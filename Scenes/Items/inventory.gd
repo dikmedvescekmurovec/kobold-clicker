@@ -289,6 +289,16 @@ func encumbered() -> bool:
 	return items.size() > capacity()
 
 
+## The move speed the map walks at: an overfull bag slows the whole pace, whatever the boots add, unless a
+## worn line says it does not (`unburdened`; the fights stay refused all the same).
+func walk_speed() -> float:
+	var worn := stats()
+	var speed := float(worn.get("move_speed", 0.0))
+	if encumbered() and float(worn.get("unburdened", 0.0)) <= 0.0:
+		return (100.0 + speed) * ENCUMBERED_SPEED - 100.0
+	return speed
+
+
 ## Whether Farm stands: once a tile fight has been lost, or on a save that farmed before it waited for one.
 func farm_unlocked() -> bool:
 	return FIRST_DEATH in tips or "first_farm" in tips
@@ -576,23 +586,15 @@ func stats() -> Dictionary:
 	var flat := _skills_worth(skills.flat(tree[0], tree[1], tree[2]), worth)
 	var percent := _skills_worth(skills.percent(tree[0], tree[1], tree[2]), worth)
 	# What a unique turns into a flat goes in with the skills', so the percents scale it like any other
-	# point. The Spiked Shield's is a share of the set's armour, which takes adding the set up once to read.
-	if "spikes" in worn:
-		var armour := float(dolls[0].totals(flat, percent, dolls[1]).get("armor", 0.0))
-		_add(flat, "damage", armour * _dial("spiked_helm", "share") / 100.0)
-	# The attribute uniques' flats. One on each doll counts twice.
+	# point. The attribute uniques' flats: one on each doll counts twice.
 	var turned := {
 		"damage": points["strength"] * _dial("ogres_knuckle", "share") / 100.0 * worn.count("ogre")
 				+ SQUIRE_DAMAGE * worn.count("squire"),
-		"time_on_hit": points["dexterity"] / _dial("fencers_signet", "dexterity") * worn.count("fencer"),
 		"bleed": points["strength"] / _dial("butchers_cleaver", "strength") * worn.count("butcher"),
 		"spawn_speed": points["dexterity"] * _dial("quickdraw_boots", "times") * worn.count("quickdraw")
 				+ COURIER_SPAWN * worn.count("courier"),
 	}
-	# At IV the Fencer's Signet adds the dexterity to dodge and the Scholar's Grimoire the intelligence
-	# to crit damage, the same way.
-	if "fencer" in worn and _peak("fencers_signet"):
-		turned["dodge"] = points["dexterity"] * worn.count("fencer")
+	# At IV the Scholar's Grimoire adds the intelligence to crit damage, the same way.
 	if "scholar" in worn and _peak("scholars_circlet"):
 		turned["crit_damage"] = points["intelligence"] / SCHOLAR_CRIT * worn.count("scholar")
 	for stat: String in turned:

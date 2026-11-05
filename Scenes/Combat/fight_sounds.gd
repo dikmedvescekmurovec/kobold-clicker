@@ -17,8 +17,6 @@ const GENERAL_CRIT := preload("res://Sounds/Sfx/general_crit.ogg")
 ## The kinds of weapon (`LootTable.KINDS`) that strike blunt.
 const BLUNT := ["mace"]
 const DEATH_SOUND := preload("res://Sounds/universfield-character-fall-impact-352287.mp3")
-## An enemy's blow that took time off the clock; a dodged or blocked one is silent.
-const STRUCK_SOUND := preload("res://Sounds/Sfx/player_hit.ogg")
 ## A lost fight's verdict, through `Juice.sound` so the scene can close under it. A won one is silent:
 ## its fanfare was annoying (the user's ruling, 2026-10-02).
 const DEFEAT_SOUND := preload("res://Sounds/Sfx/defeat.ogg")
@@ -45,7 +43,6 @@ var crit: AudioStreamPlayer
 ## `GENERAL_CRIT` for a blade, null otherwise.
 var crit_layer: AudioStreamPlayer
 var death: AudioStreamPlayer
-var struck: AudioStreamPlayer
 ## `DROP_SOUNDS`' keys -> each one's player.
 var drops := {}
 var coin: AudioStreamPlayer
@@ -63,7 +60,6 @@ func _init(weapon_kind: String) -> void:
 	if blade:
 		crit_layer = _player(GENERAL_CRIT)
 	death = _player(DEATH_SOUND)
-	struck = _player(STRUCK_SOUND)
 	for key: String in DROP_SOUNDS:
 		drops[key] = _player(Juice.takes(DROP_SOUNDS[key], DROP_PITCH))
 	coin = _player(Juice.takes([COIN_SOUND], DROP_PITCH))

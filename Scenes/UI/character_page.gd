@@ -26,12 +26,12 @@ const ATTRIBUTES := {
 ## they have come.
 const GROUPS := {
 	"Offence": ["damage", "crit_chance", "crit_damage", "attack_speed", "bleed", "burn", "click_damage",
-		"swing_damage", "elite_damage", "first_blow", "double_strike", "parry", "thorns", "less_health"],
-	"Defence": ["armor", "dodge", "block", "time_on_hit", "time_on_block", "recoup", "blow_delay",
-		"elite_ward", "tile_ward", "fight_clock"],
+		"swing_damage", "elite_damage", "first_blow", "after_click", "double_strike", "weapon_mods",
+		"less_health"],
+	"Defence": ["tile_ward", "fight_clock"],
 	"Rewards": ["drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more", "elite_chance", "camp_earnings",
 		"chest_chance", "salvage_share"],
-	"Utility": ["bag_slots", "spawn_speed", "move_speed", "sight", "extra_enemies", "strength_stones",
+	"Utility": ["bag_slots", "unburdened", "spawn_speed", "move_speed", "sight", "extra_enemies", "strength_stones",
 		"dexterity_stones", "intelligence_stones", "strength_power", "dexterity_power", "intelligence_power"],
 	"Misc": ["kills", "depth", "time"],
 }
@@ -43,12 +43,13 @@ const ALWAYS := ["damage", "fight_clock", "sight", "kills", "time"]
 ## What is a bonus on what the hero already has, written with its sign: what a crit adds, a finder's
 ## lift, a faster walk. A chance or a share of something is written bare.
 const SIGNED := ["crit_damage", "move_speed", "drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more",
-	"click_damage", "swing_damage", "elite_damage", "first_blow", "camp_earnings", "extra_enemies",
-	"strength_stones", "intelligence_stones", "dexterity_stones", "parry", "bag_slots",
+	"click_damage", "swing_damage", "elite_damage", "first_blow", "after_click", "weapon_mods", "camp_earnings",
+	"extra_enemies",
+	"strength_stones", "intelligence_stones", "dexterity_stones", "bag_slots",
 	"strength_power", "dexterity_power", "intelligence_power"]
-## The rows the fight holds to a most (`Encounter.WARD_MOST`, certainty for the recoup), read off the
-## fight (its fields of the same names) rather than the gear.
-const HELD := ["elite_ward", "tile_ward", "less_health", "recoup"]
+## The rows the fight holds to a most (`Encounter.WARD_MOST`), read off the fight (its fields of the same
+## names) rather than the gear.
+const HELD := ["tile_ward", "less_health"]
 ## The two headline numbers' keys in `_now`, and the names of their values' Labels.
 const PER_SECOND := "per_second"
 const PER_CLICK := "per_click"
@@ -155,8 +156,8 @@ static func armed(owner: Inventory, totals: Dictionary) -> Encounter:
 	return fight
 
 
-## Every number the page writes, by stat: the fight's where the fight reads one. Block, time on hit and
-## the clock are in tenths, as the gear keeps them (`LootTable.SECONDS_STATS`).
+## Every number the page writes, by stat: the fight's where the fight reads one. The clock is in tenths,
+## as the gear keeps it (`LootTable.SECONDS_STATS`).
 func _numbers(totals: Dictionary, fight: Encounter) -> Dictionary:
 	var out := {}
 	for heading: String in GROUPS:
@@ -439,16 +440,12 @@ func _sources(stat: String, totals: Dictionary, fight: Encounter) -> String:
 		"attack_speed":
 			if fight.attack_speed >= Encounter.SWING_CAP:
 				lines.append("At most %.1f/s" % Encounter.SWING_CAP)
-		"spawn_speed", "double_strike", "elite_chance", "recoup":
+		"spawn_speed", "elite_chance":
 			if raw > 100.0:
 				lines.append("At most 100%")
-		"elite_ward", "tile_ward", "less_health":
+		"tile_ward", "less_health":
 			if raw > Encounter.WARD_MOST:
 				lines.append("At most %s%%" % BigNumber.format(Encounter.WARD_MOST))
-		"armor":
-			lines.append("%d%% off every blow" % roundi((1.0 - fight.taken(1.0, 0.0)) * 100.0))
-		"dodge":
-			lines.append("%d%% of blows dodged" % roundi(fight.dodge_chance() * 100.0))
 		"fight_clock":
 			lines.append("Base %s" % LootTable.seconds_text(Encounter.SECONDS * 10.0))
 			if fight.seconds > Encounter.SECONDS:

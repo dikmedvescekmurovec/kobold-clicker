@@ -9,7 +9,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 ## Files
 | File | Contents |
 |---|---|
-| `encounter.gd` (`Encounter`) | The rules, no nodes: the lineup of a tile, a farm run, the ice wall or the dungeon, the clock, blows, the enemies' strikes, deaths and what drops |
+| `encounter.gd` (`Encounter`) | The rules, no nodes: the lineup of a tile, a farm run, the ice wall or the dungeon, the clock, blows, deaths and what drops |
 | `tile_mods.gd` (`TileMods`) | What land past the second wall does to its own fight, and what it pays |
 | `curses.gd` (`Curses`) | The world curses as a table, what a set of them costs in skulls and which may be taken together |
 | `fight_ledger.gd` (`FightLedger`) | What one fight has turned up and the one rule for when it is written; no nodes |
@@ -28,7 +28,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 ### Order and single paths in `Encounter`
 - **`wear` before `arm` before `start`.** `effects` set by hand does all but take the curses on, at rank I; `arm` may run again mid-fight (the main scene's `_rearm`), starting from the stats and moving the clock by `_clock_more`, never refilling it. (DESIGN.md: "`wear` before `arm` before `start`")
 - **`_append_enemy` is the one place an enemy joins a fight,** from `tier_for(position)`. Ask `EnemyRoster.tier_of`, never "is it the last one": a run's elites come round forever. No land profile rolls a boss since 2026-10-29 (a settlement's ends on an elite): a lair, the wall and a chest set theirs by hand, and only the dungeon rolls one, its Gollux. (DESIGN.md: "Boss lairs (2026-10-29)")
-- **A stat that lands on a field of its own name is a row of `ARM_STATS`** (the stat -> the most it may be, never under nought; `ARM_SECONDS` for the ones kept in tenths), which `arm` sets through `set`. So there is no `armor = ` to grep for, and a new plain stat is a row and a `var`. (DESIGN.md: "`wear` before `arm` before `start`")
+- **A stat that lands on a field of its own name is a row of `ARM_STATS`** (the stat -> the most it may be, never under nought), which `arm` sets through `set`. So there is no `bleed = ` to grep for, and a new plain stat is a row and a `var`. (DESIGN.md: "`wear` before `arm` before `start`")
 - **`_health_of` is the one place a body's starting health is worked out;** it is sized again (`_size_again`) only under a curse that moves health, so a fight built by hand keeps its own. The ice wall answers there to `WALL_HP` and the Long Winter and to nothing else. (DESIGN.md: "A curse is one `if`")
 - **`_shape` is the once-a-fight say over the rolled lineup** (`_promoted`): the count, health only where the gear moved it, then the elite chance. (DESIGN.md: "Defence-slot lines are read in `arm`")
 - **`_kill` is the one path to a death,** out of `_strike` because a wound and Dominoes' carry kill with no blow; the per-enemy flags are cleared in `_advance_phase`. (DESIGN.md: "`_kill` is the one path to a death")
@@ -40,20 +40,16 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **The lineup is seeded from the cell; loot is not.** `loot_rng` / `orb_rng` are unseeded, so re-fighting a tile drops something else. Tests seed them. `always_drop` exists for tests and screenshots only.
 - **`guarantee_elite` (an elite's certain piece) is set by nothing in the game, like `always_drop`.**
 
-### The clock and the enemies' strikes
+### The clock (the enemies strike no more since 2026-11-05: `DESIGN.md`, "The enemies stop striking (2026-11-05)")
 - **An endless run has no clock and no loss.** `advance` leaves `time_left` alone while `endless`; a run ends only by `stop()` or `give_up()`. Anything reading `time_left`, `remaining()` or `enemies` must ask `endless` first, and the lineup grows, so `lineup.size()` is its only honest end.
 - **A body already going down when a fight ends is a kill** (`_end`, the one way the clock, `stop()` and `give_up()` end a fight): its health ran out first, so it is counted whatever the frame rate, the last body of a tile's wins the fight (`_winning`, with no save spent on it), and Gollux felled there is his depth won.
-- **Keep `advance`'s clock order:** what `recoup` owes is paid before the clock runs, and a blow takes only what the clock still had (`_struck_by`'s `off`). (DESIGN.md: "Keep `advance`'s clock order")
-- **Nothing strikes a missing clock, or a wall:** `_be_struck` asks `strikes` (the main scene's, off in a hand-built fight), `endless` and `WALL_NAME` first; time on hit asks `endless`. The strikes' dials are `HIT_SECONDS`, `HIT_GROWTH`, `HIT_WALL_GROWTH`, `ARMOUR_K` and `DODGE_K`. (DESIGN.md: "Nothing strikes a missing clock, or a wall")
-- **A strike is a dodge, else the hit less armour's share less block** (`_struck_by`, `taken`), added to `wounds`; `test_combat._test_enemy_strikes` pins the user's example. (DESIGN.md: "encounter.gd")
-- **Everything that wins clock back goes through `_win_back`, out of `wounds` and never more.**
 - **Anything new that touches the clock must ask `endless` and must not be able to bank time.**
 - **A save of the clock is once a fight each:** `second_wind` and `worry_stone` are read where the clock runs out in `advance`, the two adding up (`_saves_used`), never `endless`. (DESIGN.md: "`wear` before `arm` before `start`")
 - **`walk_in` is the fight's own** (`WALK_IN`, doubled in a Mire, cut by the gear's `spawn_speed` in `arm` -- to nothing at 100%, so `arm` works from the const and the view guards the division): tests that play an unmodified fight still step by the const.
 - **Both hands are capped** (the user's, 2026-10-03): `arm` clamps `attack_speed` to `SWING_CAP` last, and the scene's clicks go through `click()` (`CLICK_CAP`, `CLICK_BURST`), past which a click is nothing. Only the scene calls `click()`: tests and the camp call `hit()`, which is never capped. (DESIGN.md: "Both hands are capped")
 
 ### Blows and the gear's lines
-- **Weapon lines are one sum, `gear_more`,** applied in `_strike` just before `unique_more` and never inside it. Double Strike (`crit_rng`) and Elite Chance (`_promote`, its own `elite_rng`) draw only while there is a chance, both clamped to 100, and Elite Chance never promotes in the dungeon. (DESIGN.md: "Weapon lines are one sum, `gear_more`")
+- **Weapon lines are one sum, `gear_more`,** applied in `_strike` just before `unique_more` and never inside it. Double Strike (`crit_rng`) and Elite Chance (`_promote`, its own `elite_rng`) draw only while there is a chance; Elite Chance is clamped to 100 and never promotes in the dungeon, Double Strike has no cap (each whole 100 a blow more, the user's, 2026-11-05). (DESIGN.md: "Weapon lines are one sum, `gear_more`")
 - **Unique damage is one sum, `unique_more`,** applied once, never a multiplier of its own: a new damage unique adds a line to that sum, its ranked numbers its own row's (`UniqueTable`). (DESIGN.md: "Unique damage is one sum, `unique_more`")
 - **The Serpent's Eye stays out of `unique_more`:** it is crit chance (`_serpent`), and one on each doll counts twice (the user's ruling). (DESIGN.md: "The Serpent's Eye stays out of `unique_more`")
 - **Change `average_blow` with `_strike`:** it is `_strike` averaged, for the character page's and panel's damage per second and per click. (DESIGN.md: "Change `average_blow` with `_strike`")
@@ -123,14 +119,14 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **Draw the player's fighter from `Characters`** (`CombatScene.character`, set before `begin`; `setup_player(.., id)`), stood by its row's `stand` where it has one. No hero's swing runs longer than the kobold's (`SWING_FRAMES`), so `_swing` cuts back a time into it, not a frame. (DESIGN.md: "combat_actor.gd")
 
 ### The HUD, loot popup and verdict (`FightHud`, the scene's `hud`)
-- **The HUD reads the Encounter and nothing of the scene's.** The scene tells it what happened (`keep`, `loot_changed`, `dress_nameplate`, `flash_clock`, `show_verdict`) and hears `back_pressed` / `retry_pressed`; the main scene sets `hud.hud_top`, `hud.hud_foot` and `hud.bag_room` and hears `hud.panel_up` and `hud.drop_discarded`. (DESIGN.md: "fight_hud.gd")
+- **The HUD reads the Encounter and nothing of the scene's.** The scene tells it what happened (`keep`, `loot_changed`, `dress_nameplate`, `show_verdict`) and hears `back_pressed` / `retry_pressed`; the main scene sets `hud.hud_top`, `hud.hud_foot` and `hud.bag_room` and hears `hud.panel_up` and `hud.drop_discarded`. (DESIGN.md: "fight_hud.gd")
 - **The fight's `HUD` is drawn over everything else in the fight** (`z_index` `RenderingServer.CANVAS_ITEM_Z_MAX`, the user's, 2026-10-03): a find, its beam, a coin, a gem, a number or a burst carries a `z_index` of its own, and never one that reaches it. `test_combat` holds a beam under it.
 - **Everything in the HUD is placed by `_place_corners` every frame, not anchored:** it is scaled by `ui_scale`, which anchors know nothing about. Columns are centred, so a wider elite or boss bar grows evenly either side.
 - **The HUD's corners keep to `UITheme.safe_rect`.**
 - **HUD words stand on the backdrop with no panel:** use `FightHud.hud_label` (bone with a dark outline) and `BAR_BORDER`, never a plain `Label`.
 - **Keep what the main scene stands over a fight off the HUD** (`hud_bottom()`, `corner_bottom()`, `hud_top`, `hud_foot`). Terminate is `stop()` for a run and `give_up()` for a tile fight; while `page_up` answers true, Escape is left to the bag. (DESIGN.md: "fight_hud.gd")
 - **Dress the nameplate once per enemy,** in `dress_nameplate` (from the scene's `_on_enemy_coming`), never in `refresh`; a boss's plate pops in (`_plate_pop`) at `Settings.Anim.DEFAULT` only. A title is for show: bounties and everything else count `enemy_name()`. (DESIGN.md: "Dress the nameplate once per enemy")
-- **Answer `player_hit` in `_on_player_hit`;** a flinch never cuts a swing off. Everything that floats off a fight goes through `_float_text`. (DESIGN.md: "Answer `player_hit` in `_on_player_hit`")
+- **Everything that floats off a fight goes through `_float_text`.** (DESIGN.md: "Answer `player_hit` in `_on_player_hit`")
 - **The clock bar is `KillPips.width_for(slots)` less its border,** so pips and clock are one column to the pixel.
 - **Colours ramp, they do not switch:** `_clock_color` and the counter's face are both shares of the whole, so retuning `Encounter.SECONDS` or the bag's cap retunes them.
 - **`Palette.GOLD` is the unique item step:** the verdict's gold total is in the panel's own colour behind a coin.
@@ -150,7 +146,6 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **`flip_h` does not mirror `offset`:** it flips the picture inside its box. `CombatActor._finish` negates `offset.x` for a mirrored fighter, and anything placed as its child (the shadow) is mirrored by hand. Before 2026-09-30 every mirrored enemy stood off `ENEMY_X` by twice its frame's off-centre.
 - **Tint the loot counter's styleboxes, not the Button:** `modulate` would take the icon and the count with it (`_tint_loot_button`, one copy per `UITheme.STATES`).
 - **At `GROUND` everyone floated in the cave:** its floor lies lower than a backdrop's grass band (`CAVE_GROUND`). (DESIGN.md: "Cave layer 1 goes in front")
-- **Block and time on hit arrive in tenths:** `arm` converts them with `LootTable.seconds_of`. (DESIGN.md: "`wear` before `arm` before `start`")
 - **Size the `DropsView` box by counting rows:** the grid is not laid out yet when `fill` runs. (DESIGN.md: "drops_view.gd")
 - **Keep what is read off a texture's pixels in `CombatActor._read`:** reading one back from the GPU is slow. (DESIGN.md: "combat_actor.gd")
 - **Grazing, Flush out, Heatstroke, the Frozen clock, Giantsbane and Restless dead went with the Pilgrim's set (2026-09-29).**

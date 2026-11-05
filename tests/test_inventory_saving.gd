@@ -262,26 +262,18 @@ func _test_the_map_keeps_what_dropped() -> bool:
 	_check(_bag_squares(main).is_empty(), "and the bag is empty")
 
 	main._on_bag_pressed()
-	_check(main.bag_page.visible and main._corner_buttons().all(func(button: Button) -> bool: return not button.visible),
-			"the panel opens and every corner button goes: its tabs stand there instead")
+	_check(main.bag_page.visible and main._bag_button.visible, "the panel opens and the button stays")
 	var sheet: Control = main.bag_page._worn_panel
-	_check(main.bag_page._sheet_tabs[0].visible and main.bag_page._sheet_tabs[0].position.x
-			>= sheet.position.x + (sheet.size.x - BagPage.FRAME) * main.ui_scale, "on the sheet's right edge")
-	# I shuts it and K is the tree's tab, their buttons gone; any other key's page waits for it to be closed.
-	var key := func(code: Key) -> void:
-		var press := InputEventKey.new()
-		press.keycode = code
-		press.pressed = true
-		main._unhandled_input(press)
-	key.call(KEY_K)
-	_check(main.bag_page._tree != null and main.bag_page.visible, "K opens the tree's tab")
-	key.call(KEY_K)
-	_check(main.bag_page._doll != null, "and again the doll's")
-	key.call(KEY_L)
-	_check(main.bag_page.visible and not main.collection_page.visible, "L does nothing with the bag up")
-	key.call(KEY_I)
-	_check(not main.bag_page.visible and main._bag_button.visible, "I shuts it, and the buttons come back")
-	main._on_bag_pressed()
+	_check(main._bag_button.position.x >= sheet.position.x + sheet.size.x * main.ui_scale,
+			"standing clear of the page, beside it")
+	_check(is_equal_approx(main._bag_button.position.y, sheet.position.y),
+			"and level with the top of the sheet it stands beside")
+	main.bag_page._on_fold_pressed()
+	var caret: Control = main.bag_page._show_button
+	_check(is_equal_approx(main._bag_button.position.x, caret.position.x)
+			and main._bag_button.position.y > caret.position.y,
+			"with the sheet folded away, the column stands under its caret")
+	main.bag_page._on_fold_pressed()
 	# The bag takes the character panel's corner, so the panel goes to the other one, mirrored -- its
 	# position is then its right edge -- with the button over it, clear of the column.
 	await process_frame
@@ -293,16 +285,27 @@ func _test_the_map_keeps_what_dropped() -> bool:
 			"while the bag is up the character panel stands mirrored in the top-right corner (%s)" % drawn)
 	_check(main._character_button.visible and main._character_button.get_rect() == drawn,
 			"and can still be pressed")
+	_check(main._bag_button.get_global_rect().end.x < drawn.position.x, "clear of the corner column")
 	main.inventory.tips.append("level_up")
-	main._on_left_page_closed()
+	main._show_corner(true)
 	_check(is_equal_approx(main._skills_button.position.x, main._bag_button.position.x)
-			and main._skills_button.position.y > main._bag_button.position.y, "closed, the buttons are a column")
+			and main._skills_button.position.y > main._bag_button.position.y, "the buttons are a column")
 	main._on_skills_pressed()
-	_check(main.skills_page.visible and not main.bag_page.visible, "the skill button opens its own page")
-	_check(main._character.visible and main._character.mirrored,
-			"the skill tree sends the character panel to the top-right too")
-	_check(main._bag_button.position.x >= main.skills_page.get_child(0).size.x * main.ui_scale,
-			"the column standing beside that one now")
+	await process_frame
+	_check(main.bag_page.visible and main.bag_page._tree != null and main.bag_page._doll == null,
+			"the star swaps the doll for the tree, the inventory still up")
+	_check(sheet.position.x < main.bag_page._panel.position.x, "the tree the main panel, the nodes beside it")
+	_check(not main._character.visible, "the tree taking the character panel's corner for its width")
+	_check(main._bag_button.position.x >= sheet.position.x + sheet.size.x * main.ui_scale,
+			"the column standing beside the tree")
+	main._on_bag_pressed()
+	_check(main.bag_page.visible and main.bag_page._doll != null and main.bag_page._tree == null,
+			"the chest swaps the doll back")
+	main._on_skills_pressed()
+	main._on_skills_pressed()
+	_check(not main.bag_page.visible, "and the star pressed again puts the bag away")
+	main._on_bag_pressed()
+	_check(main.bag_page._doll != null, "opening on the doll next time")
 	main._on_settings_pressed()
 	_check(not main._character.visible and not main._character_button.visible,
 			"any other page covers the character panel's corner")
@@ -749,13 +752,14 @@ func _test_a_farm_run_holds_its_loot() -> bool:
 	await process_frame
 	_check(not combat.hud._loot_panel.visible, "and Close puts it away")
 
-	# The bag opens over the run, on a layer above the fight's, its tabs in the corner's place.
+	# The bag opens over the run, on a layer above the fight's, and of the rest of the corner only the
+	# settings come with it.
 	main._on_bag_pressed()
 	await process_frame
 	_check(main.bag_page.visible and main._combat == combat, "the bag opens over the run")
 	_check(main._ui_layer.layer > combat.layer, "drawn over the fight")
-	_check(not main._skills_button.visible and not main._settings_button.visible,
-			"with none of the corner buttons beside it")
+	_check(not main._skills_button.visible and main._settings_button.visible,
+			"with the other pages earned so far beside it")
 	# A piece put on mid-fight counts from the next blow.
 	var bare: float = fight.damage
 	var sword := _piece(ItemRarity.Rarity.RARE, 1)
@@ -1006,24 +1010,32 @@ func _test_tree_in_run() -> bool:
 			"ringing an empty slot, and never a node already working")
 	page._select_item(-1)
 	_check(page._doll != null and page._tree == null, "and shut, the doll comes back")
-	_check(page._sheet_tabs[0].visible and page._sheet_tabs[1].visible, "the sheet wears its two tabs")
-	page._open_sheet(true)
-	_check(page._tree != null and page._doll == null, "the tree's tab puts the tree in the doll's place")
-	_check(page._tree._ranked, "drawn for spending, with nothing open")
+	page._doll_hidden = true
+	page._filter = SkillTree.SLOT
+	page.refresh()
+	_check(page._tree != null and page._worn_panel.visible, "the nodes' tab shows the tree, even with the doll folded")
 	# The view, its scroll, the box the − and + float in, and then the sheet itself.
 	_check(page._tree.get_parent().get_parent().get_parent() == page._worn_body,
 			"bare on the sheet's wood, in no panel of its own")
-	page._open_sheet(false)
-	_check(page._doll != null and page._tree == null, "and the bag's tab brings the doll back")
-	page._doll_hidden = true
-	page._open_filter(SkillTree.SLOT)
-	_check(page._tree != null and page._worn_panel.visible, "the nodes' filter shows the tree, even with the doll folded")
+	page._filter = ""
 	page._doll_hidden = false
+	page.tree_open = true
+	page.refresh()
+	_check(page._squares().size() == 1 and page._squares()[0].get_meta("bag_index") == run.items.find(found)
+			and not page._filter_tabs.visible, "the star's tree: the bag beside it holds only the nodes, with no filter")
+	_check(not page._panel.get_child(0).visible
+			and (page._panel.get_child(1) as PanelContainer).theme_type_variation == "WoodPanel",
+			"on bare wood as the doll's sheet is, with no bar")
+	_check(page._worn_panel.position.x < page._panel.position.x, "the tree the main panel, where the bag stood")
+	_check(page._loose(1).all(func(item: Item) -> bool: return item.is_stone()),
+			"the bin takes only the nodes shown")
+	page.tree_open = false
+	page.refresh()
+	_check(page._panel.get_child(0).visible and page._squares().size() == 2, "and back, every item under its bar")
+	page._filter = SkillTree.SLOT
 	page.shop(PackedStringArray([TownServices.GEAR]))
-	_check(page._tree == null and page._doll != null and not page._sheet_tabs[0].visible,
-			"but a counter keeps its doll, and no tabs")
+	_check(page._tree == null and page._doll != null, "but a counter keeps its doll")
 	page.shop(PackedStringArray())
-	_check(BagPage.new(run, "", 2.0, true)._sheet_tabs.is_empty(), "the heirlooms' page has none")
 	await process_frame
 	await process_frame
 
@@ -1053,7 +1065,7 @@ func _test_tree_in_run() -> bool:
 	_check(page._tree._told == "0.0" and page._tree.has_meta(TipCard.NOW),
 			"a press on it with nothing in hand says why it does nothing")
 
-	# Spending on the tree's tab: a point a press, the head and the Reset following, on the same squares.
+	# Spending on the star's tree: a point a press, the head and the Reset following, on the same squares.
 	run.level = 5
 	run.gold = 1.0e9
 	page._dress_tree()

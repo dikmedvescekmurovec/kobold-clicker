@@ -16,7 +16,6 @@ const IRON_FOES := "iron_foes"
 const SHORT_DAYS := "short_days"
 const NO_REST := "no_rest"
 const HUNGRY_MIMICS := "hungry_mimics"
-const BLOODTHIRST := "bloodthirst"
 const LEAN_PICKINGS := "lean_pickings"
 const PAUPER := "pauper"
 const WILD_TILES := "wild_tiles"
@@ -60,9 +59,6 @@ const CURSES := {
 		"stats": {"xp_more": 25.0}},
 	HUNGRY_MIMICS: {"name": "Hungry Mimics", "skulls": 1,
 		"text": "A mimic has three times the health.", "reward": "A beaten chest holds six items, not four."},
-	BLOODTHIRST: {"name": "Bloodthirst", "skulls": 2,
-		"text": "Enemies hit %.0f%% harder." % (Encounter.BLOODTHIRST_HIT * 100.0), "reward": "+30% item rarity",
-		"stats": {"item_rarity": 30.0}},
 	LEAN_PICKINGS: {"name": "Lean Pickings", "skulls": 2,
 		"text": "Gear drops half as often.", "reward": "One item in ten drops +1, and one in a hundred +2."},
 	PAUPER: {"name": "Pauper", "skulls": 2,

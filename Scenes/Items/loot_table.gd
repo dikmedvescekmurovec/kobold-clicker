@@ -9,7 +9,7 @@ const OLD_ROOT := ROOT + "Old/"
 
 ## What the bag, the book and the shovel roll past `ANY_AFFIXES` (the user's "base modifiers", 2026-11-05):
 ## the lines the helmets and the body armour left behind when they went.
-const BASE_AFFIXES := ["blow_delay", "elite_ward", "tile_ward", "less_health", "thorns", "recoup", "extra_enemies"]
+const BASE_AFFIXES := ["tile_ward", "less_health", "extra_enemies"]
 
 ## kind -> its row. Which kind drops is one weighted draw, and which of its materials another
 ## (`weighted`). Rarity changes none of it: an epic sword hits like a common one.
@@ -27,22 +27,22 @@ const BASE_AFFIXES := ["blow_delay", "elite_ward", "tile_ward", "less_health", "
 ##   tier_stats   each material's stats stated outright, in place of `stats`.
 ##   icons        a skill stone's picture by tier (`icon_path`).
 ## Every stat named needs a modifier that reaches it (`test_inventory`'s `_test_items`), and
-## `_test_slot_locks` pins which kinds may carry, and which show, damage, move speed, block, bleed and
+## `_test_slot_locks` pins which kinds may carry, and which show, damage, move speed, bleed and
 ## sight. The why: DESIGN.md.
 const KINDS := {
 	# --- Boots
 	"boot": {
 		"slot": "boots", "weight": 24, "needs": "dexterity",
-		"stats": {"move_speed": 5, "dodge": 2},
-		"affixes": ["armor", "dexterity"],
+		"stats": {"move_speed": 5},
+		"affixes": ["dexterity", "orb_find", "xp_more", "crit_chance"],
 		"tiers": ["Leather Boots", "Studded Boots", "Ranger's Boots", "Shadow Boots", "Masterwork Boots"],
 	},
 	# No first material (the Bronze Greaves went: the user's, 2026-09-24), so a greaves roll under level 3
 	# is dealt as the Leather Boots (`tier_at`).
 	"greaves": {
 		"slot": "boots", "weight": 24, "needs": "strength",
-		"stats": {"move_speed": 4, "armor": 3},
-		"affixes": ["dodge", "strength"],
+		"stats": {"move_speed": 4},
+		"affixes": ["strength", "orb_find", "xp_more", "crit_damage"],
 		"tier_levels": [3, 5, 7, 9],
 		"tiers": ["Iron Greaves", "Steel Greaves", "Golden Greaves", "Masterwork Greaves"],
 	},
@@ -51,31 +51,31 @@ const KINDS := {
 	"sword": {
 		"slot": "weapon", "weight": 12, "needs": "strength",
 		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 50, "attack_speed": 1.0},
-		"affixes": ["time_on_hit", "strength",
-			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike"],
+		"affixes": ["strength",
+			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
 		"tiers": ["Wooden Sword", "Iron Sword", "Steel Sword", "Golden Sword", "Masterwork Sword"],
 	},
 	"dagger": {
 		"slot": "weapon", "weight": 9, "needs": "dexterity",
 		"stats": {"damage": 1, "crit_chance": 8, "crit_damage": 50, "attack_speed": 1.8},
-		"affixes": ["time_on_hit", "dexterity",
-			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike"],
+		"affixes": ["dexterity",
+			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
 		"power": {"damage": 0.6},
 		"tiers": ["Bone Knife", "Iron Dagger", "Steel Stiletto", "Golden Kris", "Masterwork Dagger"],
 	},
 	"mace": {
 		"slot": "weapon", "weight": 9, "needs": "strength",
 		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 60, "attack_speed": 0.75, "bleed": 20},
-		"affixes": ["time_on_hit", "strength",
-			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike"],
+		"affixes": ["strength",
+			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
 		"power": {"damage": 1.3},
 		"tiers": ["Wooden Club", "Iron Mace", "Steel Morningstar", "Golden Sceptre", "Masterwork Mace"],
 	},
 	"greatsword": {
 		"slot": "weapon", "weight": 6, "needs": "strength", "two_handed": true,
 		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 75, "attack_speed": 0.5},
-		"affixes": ["time_on_hit", "strength",
-			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike"],
+		"affixes": ["strength",
+			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
 		"power": {"damage": 2.2},
 		"tiers": ["Wooden Greatsword", "Iron Claymore", "Steel Zweihander", "Golden Greatsword", "Masterwork Greatsword"],
 	},
@@ -83,21 +83,21 @@ const KINDS := {
 	"broken_sword": {
 		"slot": "weapon", "weight": 0, "needs": "strength",
 		"stats": {"damage": 1},
-		"affixes": ["time_on_hit", "strength",
-			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike"],
+		"affixes": ["strength",
+			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
 		"tiers": ["Broken Sword"],
 	},
 	# --- Offhand
 	"shield": {
 		"slot": "offhand", "weight": 30, "needs": "strength",
-		"stats": {"armor": 3, "block": 2},
-		"affixes": ["strength", "time_on_block"],
+		"stats": {"crit_damage": 15},
+		"affixes": ["strength", "crit_chance", "xp_more", "orb_find"],
 		"tiers": ["Wooden Shield", "Iron Shield", "Steel Kite Shield", "Golden Aegis", "Masterwork Shield"],
 	},
 	"buckler": {
 		"slot": "offhand", "weight": 24, "needs": "dexterity",
-		"stats": {"dodge": 3, "block": 2},
-		"affixes": ["armor", "dexterity", "parry"],
+		"stats": {"crit_chance": 3},
+		"affixes": ["dexterity", "crit_damage", "xp_more", "orb_find"],
 		"tiers": ["Hide Buckler", "Iron Buckler", "Steel Targe", "Golden Buckler", "Masterwork Buckler"],
 	},
 	# Sight is the whole piece: three materials on levels of their own, each stated outright. With no
@@ -107,7 +107,7 @@ const KINDS := {
 		"slot": "offhand", "weight": 18, "needs": "intelligence",
 		"tier_levels": [1, 5, 9],
 		"tier_stats": [{"sight": 1}, {"sight": 2}, {"sight": 3}],
-		"affixes": ["block", "crit_chance", "crit_damage", "intelligence", "burn", "move_speed",
+		"affixes": ["crit_chance", "crit_damage", "intelligence", "burn", "move_speed",
 			"xp_more", "orb_find"],
 		"tiers": ["Wooden Torch", "Blazing Torch", "Masterwork Torch"],
 	},
@@ -115,7 +115,7 @@ const KINDS := {
 	"broken_torch": {
 		"slot": "offhand", "weight": 0, "needs": "intelligence",
 		"stats": {"sight": 1},
-		"affixes": ["block", "crit_chance", "crit_damage", "intelligence", "burn", "move_speed",
+		"affixes": ["crit_chance", "crit_damage", "intelligence", "burn", "move_speed",
 			"xp_more", "orb_find"],
 		"tiers": ["Broken Torch"],
 	},
@@ -134,7 +134,8 @@ const KINDS := {
 		"slot": "offhand", "weight": 12, "needs": "dexterity",
 		"tier_levels": [1, 5, 9],
 		"stats": {"swing_damage": 10},
-		"affixes": ["time_on_hit", "dexterity", "click_damage", "elite_damage", "first_blow", "double_strike"],
+		"affixes": ["dexterity", "click_damage", "elite_damage", "first_blow", "double_strike",
+			"after_click", "weapon_mods"],
 		"tiers": ["Bone Parrier", "Steel Main-Gauche", "Masterwork Parrying Dagger"],
 	},
 	"shovel": {
@@ -149,7 +150,7 @@ const KINDS := {
 		"slot": "bag", "weight": 24,
 		"tier_levels": [1, 5, 9],
 		"tier_stats": [{"bag_slots": 10}, {"bag_slots": 20}, {"bag_slots": 40}],
-		"affixes": BASE_AFFIXES + ["camp_earnings", "gold_find", "orb_find", "salvage_share"],
+		"affixes": BASE_AFFIXES + ["camp_earnings", "gold_find", "orb_find", "salvage_share", "unburdened"],
 		"tiers": ["Belt Pouch", "Travel Satchel", "Masterwork Rucksack"],
 	},
 	# --- Jewellery: one material apiece, no `needs`, and the only `globals`. Offence is all modifiers
@@ -160,31 +161,31 @@ const KINDS := {
 		"slot": "ring", "weight": 5,
 		"stats": {"gold_find": 20},
 		"affixes": ["damage", "crit_chance", "crit_damage", "strength", "dexterity", "intelligence",
-			"item_rarity", "orb_find", "time_on_hit", "xp_more", "elite_chance"],
+			"item_rarity", "orb_find", "xp_more", "elite_chance"],
 		"globals": ["damage", "attack_speed", "crit_chance", "crit_damage"],
 		"tiers": ["Gold Ring"],
 	},
 	"iron_band": {
 		"slot": "ring", "weight": 5,
-		"stats": {"armor": 2},
-		"affixes": ["damage", "crit_chance", "crit_damage", "strength", "dexterity", "intelligence",
-			"item_rarity", "gold_find", "orb_find", "time_on_hit", "xp_more", "elite_chance"],
-		"globals": ["damage", "attack_speed", "crit_chance", "crit_damage", "armor"],
+		"stats": {"crit_chance": 2},
+		"affixes": ["damage", "crit_damage", "strength", "dexterity", "intelligence",
+			"item_rarity", "gold_find", "orb_find", "xp_more", "elite_chance"],
+		"globals": ["damage", "attack_speed", "crit_chance", "crit_damage"],
 		"tiers": ["Iron Band"],
 	},
 	"jade_ring": {
 		"slot": "ring", "weight": 5,
-		"stats": {"dodge": 2},
-		"affixes": ["damage", "crit_chance", "crit_damage", "strength", "dexterity", "intelligence",
-			"item_rarity", "gold_find", "orb_find", "time_on_hit", "xp_more", "elite_chance"],
-		"globals": ["damage", "attack_speed", "crit_chance", "crit_damage", "dodge"],
+		"stats": {"crit_damage": 10},
+		"affixes": ["damage", "crit_chance", "strength", "dexterity", "intelligence",
+			"item_rarity", "gold_find", "orb_find", "xp_more", "elite_chance"],
+		"globals": ["damage", "attack_speed", "crit_chance", "crit_damage"],
 		"tiers": ["Jade Ring"],
 	},
 	"opal_ring": {
 		"slot": "ring", "weight": 5,
 		"stats": {"item_rarity": 15},
 		"affixes": ["damage", "crit_chance", "crit_damage", "strength", "dexterity", "intelligence",
-			"gold_find", "orb_find", "time_on_hit", "xp_more", "elite_chance"],
+			"gold_find", "orb_find", "xp_more", "elite_chance"],
 		"globals": ["damage", "attack_speed", "crit_chance", "crit_damage"],
 		"tiers": ["Opal Ring"],
 	},
@@ -192,7 +193,7 @@ const KINDS := {
 		"slot": "ring", "weight": 4,
 		"stats": {"orb_find": 15},
 		"affixes": ["damage", "crit_chance", "crit_damage", "strength", "dexterity", "intelligence",
-			"item_rarity", "gold_find", "time_on_hit", "xp_more", "elite_chance"],
+			"item_rarity", "gold_find", "xp_more", "elite_chance"],
 		"globals": ["damage", "attack_speed", "crit_chance", "crit_damage"],
 		"tiers": ["Pearl Ring"],
 	},
@@ -200,25 +201,25 @@ const KINDS := {
 	"ruby_amulet": {
 		"slot": "amulet", "weight": 4,
 		"stats": {"crit_damage": 10},
-		"affixes": ["crit_chance", "damage", "drop_rate", "time_on_hit", "strength", "dexterity",
+		"affixes": ["crit_chance", "damage", "drop_rate", "strength", "dexterity",
 			"intelligence", "item_rarity", "all_attributes"],
-		"globals": ["damage", "attack_speed", "bleed", "armor", "dodge", "time_on_hit"],
+		"globals": ["damage", "attack_speed", "bleed"],
 		"tiers": ["Ruby Amulet"],
 	},
 	"gold_amulet": {
 		"slot": "amulet", "weight": 4,
 		"stats": {"drop_rate": 5},
-		"affixes": ["crit_chance", "crit_damage", "damage", "time_on_hit", "strength",
+		"affixes": ["crit_chance", "crit_damage", "damage", "strength",
 			"dexterity", "intelligence", "item_rarity", "all_attributes"],
-		"globals": ["damage", "attack_speed", "bleed", "armor", "dodge", "time_on_hit"],
+		"globals": ["damage", "attack_speed", "bleed"],
 		"tiers": ["Gold Amulet"],
 	},
 	"emerald_amulet": {
 		"slot": "amulet", "weight": 4,
 		"stats": {"crit_chance": 3},
-		"affixes": ["crit_damage", "damage", "drop_rate", "time_on_hit", "strength",
+		"affixes": ["crit_damage", "damage", "drop_rate", "strength",
 			"dexterity", "intelligence", "item_rarity", "all_attributes"],
-		"globals": ["damage", "attack_speed", "bleed", "armor", "dodge", "time_on_hit"],
+		"globals": ["damage", "attack_speed", "bleed"],
 		"tiers": ["Emerald Amulet"],
 	},
 	# --- Skill stones (the user's, 2026-10-08): never worn, placed in the skill tree. Weight 0, so the
@@ -317,11 +318,9 @@ const STAT_LABELS := {
 	"elite_damage": "Elite Damage",
 	"first_blow": "First Blow Damage",
 	"double_strike": "Double Strike",
-	# Defence: what keeps an enemy's blow off the fight clock (`Encounter.taken`).
-	"armor": "Armour",
-	"dodge": "Dodge",
-	"block": "Block",
-	"time_on_hit": "Time on Hit",
+	"after_click": "Damage after a Click",
+	# Read in `Equipment.totals`, on the weapon of the doll wearing it.
+	"weapon_mods": "Main Weapon Modifiers",
 	"fight_clock": "Fight Clock",
 	# Utility.
 	"move_speed": "Move Speed",
@@ -341,8 +340,6 @@ const STAT_LABELS := {
 	# How often a common comes on as an elite instead (`Encounter.arm`).
 	"elite_chance": "Elite Chance",
 	# The base lines (`Encounter.arm`) and the book's (the stone ranks and power, `Inventory._tree`).
-	"blow_delay": "Enemy First Blow Delay",
-	"elite_ward": "Elite Blow Reduction",
 	"tile_ward": "Tile Modifier Reduction",
 	"less_health": "Enemy Health Reduction",
 	"strength_stones": "Strength Node Ranks",
@@ -356,42 +353,40 @@ const STAT_LABELS := {
 	# More base lines, and the bag's camp earnings (`Camp.make`, the fight).
 	"camp_earnings": "Camp Earnings",
 	"extra_enemies": "Enemies per Fight",
-	"thorns": "Thorns",
-	"recoup": "Recoup",
 	# The offhand's: the buckler's, the torch's, and the shield's (in tenths).
-	"parry": "Crit after a Dodge",
 	"burn": "Burn",
-	"time_on_block": "Time on Block",
 	# The bag's and the shovel's: squares (`Inventory.capacity`), a share of a trader's price
 	# (`Inventory.salvage`) and the chance a Chart fight is a chest (`MapBuilder.dug_chest`).
 	"bag_slots": "Bag Slots",
 	"salvage_share": "Salvage",
 	"chest_chance": "Chest Chance",
+	# Yes or no: above nothing, an overfull bag leaves the walk alone (`Inventory.walk_speed`).
+	"unburdened": "Unburdened",
 }
 const PERCENT_STATS := ["crit_chance", "crit_damage", "move_speed", "drop_rate", "bleed",
 	"item_rarity", "gold_find", "orb_find", "spawn_speed", "click_damage", "swing_damage",
-	"elite_damage", "first_blow", "double_strike", "xp_more", "elite_chance", "blow_delay",
-	"elite_ward", "tile_ward", "less_health", "camp_earnings", "thorns", "recoup", "parry", "burn",
-	"salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power"]
+	"elite_damage", "first_blow", "double_strike", "xp_more", "elite_chance", "tile_ward", "less_health", "camp_earnings", "burn",
+	"salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power",
+	"after_click", "weapon_mods"]
 ## The stats a level adds a step to and never multiplies (`scale`): chances, shares, finders and whole
 ## counts, each of which a compounding level would walk through a ceiling. Crit damage is not one. The
 ## material's share of `power_of` skips them too. Why each is here: DESIGN.md, "Let only
 ## `LootTable.scale` know what a level does" and "Keep `gold_find`, `item_rarity`, `bleed` and `sight`
 ## in `CHANCE_STATS`".
 const CHANCE_STATS := ["crit_chance", "drop_rate", "gold_find", "item_rarity", "orb_find", "bleed",
-	"sight", "spawn_speed", "fight_clock", "double_strike", "xp_more", "elite_chance", "blow_delay",
-	"elite_ward", "tile_ward", "less_health", "strength_stones", "intelligence_stones", "dexterity_stones",
-	"stone_ranks", "camp_earnings", "extra_enemies", "thorns", "recoup", "parry", "burn",
-	"bag_slots", "salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power"]
+	"sight", "spawn_speed", "fight_clock", "double_strike", "xp_more", "elite_chance", "tile_ward", "less_health", "strength_stones", "intelligence_stones", "dexterity_stones",
+	"stone_ranks", "camp_earnings", "extra_enemies", "burn",
+	"bag_slots", "salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power",
+	"weapon_mods"]
 ## The stats every piece may roll a FLAT modifier for (`can_roll`).
 const ANY_AFFIXES := ["spawn_speed", "fight_clock"]
 ## Per second, and kept to one decimal: the one stat neither whole nor a percentage.
 const RATE_STATS := ["attack_speed"]
 ## Seconds of the fight clock, **stored in tenths**: the one place a stat is not stored as the number it
-## shows. A modifier rolls whole numbers, and a whole second of block would stop every early blow.
+## shows. A modifier rolls whole numbers, and a whole second is too coarse a step for a clock.
 ## Read and written only through `seconds_of` / `seconds_text` (`stat_value`, `stat_delta`,
 ## `ModifierTable.amount`, `Encounter.arm`).
-const SECONDS_STATS := ["block", "time_on_hit", "fight_clock", "time_on_block"]
+const SECONDS_STATS := ["fight_clock"]
 
 ## What one level multiplies a scaled number by (`scale`). `Encounter.HP_GROWTH` is the enemies' side.
 const LEVEL_GROWTH := 1.12
@@ -403,15 +398,13 @@ const LEVEL_GROWTH := 1.12
 const LEVEL_FLAT := {
 	"damage": 0.4,
 	"crit_chance": 1.0, "crit_damage": 5.0, "attack_speed": 0.05, "bleed": 1.0,
-	"armor": 2.0, "dodge": 2.0, "block": 1.0, "time_on_hit": 1.0,
 	"move_speed": 1.0, "drop_rate": 1.0,
 	"strength": 1.0, "dexterity": 1.0, "intelligence": 1.0, "all_attributes": 1.0,
-	"click_damage": 0.0, "swing_damage": 0.0, "elite_damage": 0.0, "first_blow": 0.0,
-	"double_strike": 1.0,
+	"click_damage": 0.0, "swing_damage": 0.0, "elite_damage": 0.0, "first_blow": 0.0, "after_click": 0.0,
+	"double_strike": 1.0, "weapon_mods": 1.0, "unburdened": 0.0,
 	"xp_more": 1.0, "elite_chance": 0.0,
-	"blow_delay": 1.0, "elite_ward": 1.0, "tile_ward": 1.0, "less_health": 1.0,
-	"camp_earnings": 1.0, "thorns": 1.0, "recoup": 1.0, "parry": 1.0, "burn": 1.0, "time_on_block": 1.0,
-	"extra_enemies": 0.0, "strength_stones": 0.0, "intelligence_stones": 0.0, "dexterity_stones": 0.0,
+	"tile_ward": 1.0, "less_health": 1.0,
+	"camp_earnings": 1.0, "burn": 1.0, "extra_enemies": 0.0, "strength_stones": 0.0, "intelligence_stones": 0.0, "dexterity_stones": 0.0,
 	"stone_ranks": 0.0,
 	"bag_slots": 0.0, "salvage_share": 0.0, "chest_chance": 0.0,
 	"strength_power": 1.0, "intelligence_power": 1.0, "dexterity_power": 1.0,

@@ -33,15 +33,8 @@ const MODS := {
 	# Broken Sword, which shows no attack speed, gets it only from its Augmentation (`OrbTable.SWORD_SWINGS`).
 	"added_attack_speed": {"kind": Kind.FLAT, "stat": "attack_speed", "range": [1, 1], "per_tier": [0, 0],
 			"weight": 1},
-	"increased_armor": {"kind": Kind.PERCENT, "stat": "armor", "range": [8, 20], "weight": 10},
-	"added_armor": {"kind": Kind.FLAT, "stat": "armor", "range": [2, 6], "weight": 10},
-	"increased_block": {"kind": Kind.PERCENT, "stat": "block", "range": [10, 25], "weight": 10},
-	# Block and time on hit are tenths of a second (`LootTable.SECONDS_STATS`): 1-3 is 0.1-0.3s.
-	"added_block": {"kind": Kind.FLAT, "stat": "block", "range": [1, 3], "weight": 10},
 	"increased_move_speed": {"kind": Kind.PERCENT, "stat": "move_speed", "range": [6, 15], "weight": 10},
 	"added_move_speed": {"kind": Kind.FLAT, "stat": "move_speed", "range": [2, 5], "weight": 10},
-	"increased_dodge": {"kind": Kind.PERCENT, "stat": "dodge", "range": [8, 20], "weight": 10},
-	"added_dodge": {"kind": Kind.FLAT, "stat": "dodge", "range": [2, 6], "weight": 10},
 	"increased_crit_damage": {"kind": Kind.PERCENT, "stat": "crit_damage", "range": [8, 20], "weight": 10},
 	"added_crit_damage": {"kind": Kind.FLAT, "stat": "crit_damage", "range": [5, 15], "weight": 10},
 	# The mace's alone: bleed is its kind's.
@@ -53,7 +46,9 @@ const MODS := {
 	"added_elite_damage": {"kind": Kind.FLAT, "stat": "elite_damage", "range": [15, 35], "weight": 6},
 	"added_first_blow": {"kind": Kind.FLAT, "stat": "first_blow", "range": [20, 50], "weight": 6},
 	"added_double_strike": {"kind": Kind.FLAT, "stat": "double_strike", "range": [2, 5], "weight": 6},
-	"added_time_on_hit": {"kind": Kind.FLAT, "stat": "time_on_hit", "range": [1, 2], "weight": 8},
+	# On any blow, for `Encounter.AFTER_CLICK` seconds after a click (the user's, 2026-11-05).
+	"added_after_click": {"kind": Kind.FLAT, "stat": "after_click", "range": [10, 25], "weight": 8,
+		"text": "+{n}% increased Damage for 3 seconds after a click"},
 	"added_strength": {"kind": Kind.FLAT, "stat": "strength", "range": [2, 8], "weight": 8},
 	"added_dexterity": {"kind": Kind.FLAT, "stat": "dexterity", "range": [2, 8], "weight": 8},
 	"added_intelligence": {"kind": Kind.FLAT, "stat": "intelligence", "range": [2, 8], "weight": 8},
@@ -70,10 +65,6 @@ const MODS := {
 	"added_elite_chance": {"kind": Kind.FLAT, "stat": "elite_chance", "range": [3, 8], "weight": 4},
 	# The lines the helmets and the body armour left behind (2026-11-05) and the offhands' (2026-10-07), each
 	# saying what it does (`text`). The base lines, which the bag, the book and the shovel roll:
-	"added_blow_delay": {"kind": Kind.FLAT, "stat": "blow_delay", "range": [10, 25], "weight": 6,
-		"text": "Enemies' first blows come {n}% later"},
-	"added_elite_ward": {"kind": Kind.FLAT, "stat": "elite_ward", "range": [10, 25], "weight": 6,
-		"text": "{n}% less time lost to elites' and bosses' blows"},
 	"added_tile_ward": {"kind": Kind.FLAT, "stat": "tile_ward", "range": [10, 25], "weight": 4,
 		"text": "Tile modifiers are {n}% weaker"},
 	"added_less_health": {"kind": Kind.FLAT, "stat": "less_health", "range": [5, 12], "weight": 6,
@@ -96,17 +87,9 @@ const MODS := {
 	"added_enemies": {"kind": Kind.FLAT, "stat": "extra_enemies", "range": [-1, 1], "weight": 4,
 		"signed": true, "wide": [-2, 2], "wide_from": 9,
 		"text": "{n} enemies in each fight", "text_one": "{n} enemy in each fight"},
-	"added_thorns": {"kind": Kind.FLAT, "stat": "thorns", "range": [15, 35], "weight": 6,
-		"text": "Blows that land on you strike back for {n}% of your damage"},
-	"added_recoup": {"kind": Kind.FLAT, "stat": "recoup", "range": [10, 25], "weight": 6,
-		"text": "{n}% of the time a blow takes comes back over 4 seconds"},
-	# The offhand: the buckler's crit after a dodge, the torch's burn, the shield's time on a block.
-	"added_parry": {"kind": Kind.FLAT, "stat": "parry", "range": [20, 50], "weight": 6,
-		"text": "A dodged blow adds {n}% crit chance to your next blow"},
+	# The torch's burn.
 	"added_burn": {"kind": Kind.FLAT, "stat": "burn", "range": [10, 30], "weight": 6,
 		"text": "Blows burn for {n}% of their damage over 3 seconds"},
-	"added_time_on_block": {"kind": Kind.FLAT, "stat": "time_on_block", "range": [2, 5], "weight": 6,
-		"text": "A blow your block stops entirely wins back {n}"},
 	# The bag's, the shovel's and the book's (the user's, 2026-11-05). A PERCENT band grows by a multiplier a level,
 	# which would walk a chance or a count of squares past all sense: these two are written by the tier.
 	"increased_bag_slots": {"kind": Kind.PERCENT, "stat": "bag_slots", "range": [5, 10], "weight": 8,
@@ -118,6 +101,12 @@ const MODS := {
 	"added_chest_chance": {"kind": Kind.FLAT, "stat": "chest_chance", "range": [1, 2], "weight": 6},
 	"added_salvage_share": {"kind": Kind.FLAT, "stat": "salvage_share", "range": [10, 20], "weight": 4,
 		"level_flat": 0.0, "text": "Gear you discard pays {n}% of what a trader would give"},
+	# Yes or no, so one band at every level and no tiers (the user's, 2026-11-05; `Inventory.walk_speed`).
+	"added_unburdened": {"kind": Kind.FLAT, "stat": "unburdened", "range": [1, 1], "per_tier": [0, 0], "weight": 4,
+		"text": "Being overencumbered does not slow you down"},
+	# The parrying dagger's: every line of the weapon on its doll (`Equipment.totals`; the user's, 2026-11-05).
+	"added_weapon_mods": {"kind": Kind.FLAT, "stat": "weapon_mods", "range": [5, 10], "weight": 4,
+		"text": "+{n}% increased Modifiers of your main weapon"},
 	"increased_intelligence": {"kind": Kind.PERCENT, "stat": "intelligence", "range": [8, 20], "weight": 10},
 	"added_strength_power": {"kind": Kind.FLAT, "stat": "strength_power", "range": [5, 10], "weight": 4,
 		"text": "Strength Nodes are {n}% more powerful"},
@@ -135,9 +124,6 @@ const MODS := {
 	"global_increased_crit": {"kind": Kind.GLOBAL, "stat": "crit_chance", "range": [6, 15], "weight": 6},
 	"global_increased_crit_damage": {"kind": Kind.GLOBAL, "stat": "crit_damage", "range": [5, 12], "weight": 6},
 	"global_increased_bleed": {"kind": Kind.GLOBAL, "stat": "bleed", "range": [5, 12], "weight": 6},
-	"global_increased_armor": {"kind": Kind.GLOBAL, "stat": "armor", "range": [5, 12], "weight": 6},
-	"global_increased_dodge": {"kind": Kind.GLOBAL, "stat": "dodge", "range": [5, 12], "weight": 6},
-	"global_increased_time_on_hit": {"kind": Kind.GLOBAL, "stat": "time_on_hit", "range": [5, 12], "weight": 6},
 	# Tenths of a second (`LootTable.SECONDS_STATS`): 1.0-4.0s, on any piece and the same at every level,
 	# since a clock that grew with the level would delete the only way to lose. `Encounter.CLOCK_MOST`
 	# caps what a set adds.

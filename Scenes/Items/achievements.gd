@@ -16,7 +16,7 @@ const STARTERS := ["squires_blade", "wayfarers_torch", "novices_cap", "snowball"
 ## One fight's longest streaks (`Encounter.tally`), kept at their best and counted in a tile fight only.
 const STREAKS := ["dry_streak"]
 ## A fight's counts that add up over every tile fight and farm run.
-const COUNTS := ["clicks", "crits", "crit_kills", "bleed_kills", "blows_taken", "blocked"]
+const COUNTS := ["clicks", "crits", "crit_kills", "bleed_kills"]
 ## How the page heads each tier.
 const TIER_NAMES := ["", "First Steps", "The Walls", "Far Lands", "Legends"]
 const RANK_NAMES := ["", "I", "II", "III", "IV"]
@@ -42,12 +42,8 @@ const ACHIEVEMENTS := {
 			"tier": 1, "key": "crits", "need": [100, 1000, 10000, 100000]},
 	"serpents_eye": {"name": "Cold Streak", "text": "Land {need} blows in a row without a crit.",
 			"tier": 1, "key": "dry_streak", "need": [30, 60, 100, 150]},
-	"spiked_helm": {"name": "Tough Hide", "text": "Take {need} blows.",
-			"tier": 1, "key": "blows_taken", "need": [500, 2500, 10000, 50000]},
 	"ogres_knuckle": {"name": "Heavy Lifter", "text": "Reach {need} strength.",
 			"tier": 1, "key": "strength", "need": [20, 75, 200, 500]},
-	"fencers_signet": {"name": "Nimble", "text": "Reach {need} dexterity.",
-			"tier": 1, "key": "dexterity", "need": [20, 75, 200, 500]},
 	"packmule": {"name": "Overloaded", "text": "Carry {need} items in your bag.",
 			"tier": 1, "key": "carried", "need": [40, 50, 60, 80]},
 	"rag_and_bone_sack": {"name": "Scrapper", "text": "Discard {need} items.",
@@ -69,8 +65,6 @@ const ACHIEVEMENTS := {
 			"tier": 2, "key": "kills:dirt", "need": [1000, 5000, 25000, 100000]},
 	"lucky_wound": {"name": "Lucky Strikes", "text": "Kill {need} enemies with a crit.",
 			"tier": 2, "key": "crit_kills", "need": [1000, 5000, 25000, 100000]},
-	"bulwark": {"name": "Wall of Wood", "text": "Block {need} blows entirely.",
-			"tier": 2, "key": "blocked", "need": [100, 500, 2000, 10000]},
 	"patchwork_coat": {"name": "Motley", "text": "Wear {need} attribute modifiers at once.",
 			"tier": 2, "key": "attribute_lines", "need": [10, 20, 30, 40]},
 	"quickdraw_boots": {"name": "Rush", "text": "Reach {need} Spawn Speed.",
@@ -97,8 +91,6 @@ const ACHIEVEMENTS := {
 			"tier": 3, "key": "chaos", "need": [10, 100, 200, 500]},
 	"the_tithe": {"name": "Hoarder", "text": "Hold {need} gold at once.",
 			"tier": 3, "key": "gold", "need": [1e5, 1e7, 1e9, 1e11]},
-	"heartwood_plate": {"name": "Ironclad", "text": "Reach {need} armour.",
-			"tier": 3, "key": "armor", "need": [250, 1000, 2500, 10000]},
 	"hourglass_amulet": {"name": "Thaw", "text": ["Break an ice wall.", "Break {need} ice walls.",
 			"Break {need} ice walls.", "Break {need} ice walls."],
 			"tier": 3, "key": "walls", "need": [1, 5, 20, 50]},
@@ -192,7 +184,6 @@ static func state(inventory: Inventory) -> Dictionary:
 		"attribute_lines": float(stats.get("attribute_lines", 0)),
 		"spawn_speed": float(stats.get("spawn_speed", 0.0)),
 		"crit_chance": float(stats.get("crit_chance", 0.0)),
-		"armor": float(stats.get("armor", 0.0)),
 		"gold": inventory.gold,
 		"mastery": float(inventory.skills.stones.size()),
 		"depth": float(inventory.dungeon_depth),

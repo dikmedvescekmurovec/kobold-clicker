@@ -23,6 +23,7 @@ func _run() -> void:
 	_check(_test_defence_pools() == true, "bag, book and offhand pool tests ran to the end")
 	_check(_test_bag_room() == true, "bag room tests ran to the end")
 	_check(_test_parrying_dagger() == true, "parrying dagger tests ran to the end")
+	_check(_test_unburdened() == true, "unburdened tests ran to the end")
 	_check(_test_node_power() == true, "node power tests ran to the end")
 	_check(_test_rolls() == true, "drop tests ran to the end")
 	_check(_test_a_fight_drops() == true, "fight drop tests ran to the end")
@@ -317,9 +318,9 @@ func _test_two_handed() -> bool:
 	gear.equip(Equipment.Socket.OFFHAND, _plain("Wooden Shield"))
 	gear.equip(Equipment.Socket.WEAPON, _plain(GREAT))
 	_check(gear.worn.size() == 1, "a greatsword worn is one piece on the player, not two")
-	var totals := gear.totals()
-	for stat: String in LootTable.stats_of("Wooden Shield"):
-		_check(not totals.has(stat), "the shield's %s is off the set under a greatsword" % stat)
+	var alone := Equipment.new()
+	alone.equip(Equipment.Socket.WEAPON, gear.item_at(Equipment.Socket.WEAPON))
+	_check(gear.totals() == alone.totals(), "the shield's numbers are off the set under a greatsword")
 
 	# Two coming off for one going on, so the bag has to have a square spare -- and refusing leaves
 	# everything exactly where it was, rather than destroying a piece to make room.
@@ -375,8 +376,7 @@ func _test_two_handed() -> bool:
 
 ## The stats that belong to one kind of piece and must stay there. Offence on the weapons is the rule
 ## the whole table is built on -- damage anywhere else and what is held stops being the interesting
-## slot -- and the rest are locked by what the piece is: you walk in boots, you block with a thing you
-## hold, only a mace leaves a wound and only a torch lights the way. Said by kind rather than by name,
+## slot -- and the rest are locked by what the piece is: you walk in boots, only a mace leaves a wound and only a torch lights the way. Said by kind rather than by name,
 ## because a kind's four materials are one piece with four prices on it. Pinned here so a later
 ## widening of the tables cannot quietly undo the design.
 func _test_slot_locks() -> bool:
@@ -389,16 +389,14 @@ func _test_slot_locks() -> bool:
 			"ruby_amulet", "gold_amulet", "emerald_amulet"],
 		# A torch may roll it too, the map's piece; only a boot shows it.
 		"move_speed": ["boot", "greaves", "torch", "broken_torch"],
-		"block": ["shield", "buckler", "torch", "broken_torch"],
 		"bleed": ["mace"],
 		"sight": ["torch", "broken_torch"],
 	}
-	# And the kinds whose own numbers it is, which for four of them is narrower than the line above:
-	# a ring may roll flat damage and a torch may roll flat block, and neither shows any.
+	# And the kinds whose own numbers it is, which for some of them is narrower than the line above:
+	# a ring may roll flat damage and a torch flat move speed, and neither shows any.
 	var shows := {
 		"damage": ["sword", "dagger", "mace", "greatsword", "broken_sword"],
 		"move_speed": ["boot", "greaves"],
-		"block": ["shield", "buckler"],
 		"bleed": ["mace"],
 		"sight": ["torch", "broken_torch"],
 	}
@@ -585,7 +583,7 @@ func _test_deeper_pools() -> bool:
 		"added_double_strike"]
 	var ring_lines := ["added_gold_find", "added_elite_chance", "global_increased_crit",
 		"global_increased_crit_damage"]
-	var amulet_lines := ["added_all_attributes", "global_increased_bleed", "global_increased_time_on_hit"]
+	var amulet_lines := ["added_all_attributes", "global_increased_bleed"]
 	for item in LootTable.items():
 		var pool := ModifierTable.pool_for(item)
 		var slot := LootTable.slot_of(item)
@@ -607,10 +605,9 @@ func _test_deeper_pools() -> bool:
 				if not id in shared_lines:
 					_check((id in pool) == (slot == lines[1]),
 							"%s %s %s" % [item, "rolls" if slot == lines[1] else "never rolls", id])
-		# Lines they share with other pieces: every ring rolls time on hit, orbs and experience (a helmet
-		# and a torch do too, `_test_defence_pools`), every amulet the set's defence.
-		var shared := {"ring": ["added_time_on_hit", "added_orb_find", "added_experience"],
-			"amulet": ["global_increased_armor", "global_increased_dodge"]}
+		# Lines they share with other pieces: every ring rolls time on hit, orbs and experience (a torch does
+		# too, `_test_defence_pools`), every amulet the set's time on hit.
+		var shared := {"ring": ["added_orb_find", "added_experience"]}
 		for id: String in shared.get(slot, []):
 			_check(id in pool, "%s rolls %s" % [item, id])
 		# Bleed is the mace's alone, both shapes of it.
@@ -618,11 +615,10 @@ func _test_deeper_pools() -> bool:
 		for id: String in ["increased_bleed", "added_bleed"]:
 			_check((id in pool) == mace, "%s %s %s" % [item, "rolls" if mace else "never rolls", id])
 	# The Iron Band and the Jade Ring scale their own stat for the whole set, and so not for themselves.
-	for pair: Array in [["Iron Band", "armor"], ["Jade Ring", "dodge"]]:
+	for pair: Array in [["Iron Band", "crit"], ["Jade Ring", "crit_damage"]]:
 		var pool := ModifierTable.pool_for(pair[0])
 		_check(("global_increased_" + pair[1]) in pool and not ("increased_" + pair[1]) in pool,
 				"the %s's %s is the set's" % pair)
-	_check("increased_armor" in ModifierTable.pool_for("Wooden Shield"), "and a shield still scales its own")
 
 	# All Attributes: a point of each, a line of the Patchwork Coat's count, and no stat of its own.
 	var amulet := Item.new()
@@ -653,10 +649,8 @@ func _test_defence_pools() -> bool:
 		"bag": ["added_camp_earnings", "increased_bag_slots", "added_bag_slots", "added_salvage_share"],
 		"shovel": ["increased_chest_chance", "added_chest_chance"],
 	}
-	var base := ["added_blow_delay", "added_elite_ward", "added_tile_ward", "added_less_health",
-		"added_enemies", "added_thorns", "added_recoup"]
-	var held := {"buckler": ["added_parry"], "shield": ["added_time_on_block"],
-		"torch": ["added_burn"], "broken_torch": ["added_burn"]}
+	var base := ["added_tile_ward", "added_less_health", "added_enemies"]
+	var held := {"torch": ["added_burn"], "broken_torch": ["added_burn"]}
 	for item in LootTable.items():
 		var pool := ModifierTable.pool_for(item)
 		var slot := LootTable.slot_of(item)
@@ -670,7 +664,7 @@ func _test_defence_pools() -> bool:
 		for id: String in base:
 			var based: bool = kind in ["bag", "book", "shovel"]
 			_check((id in pool) == based, "%s %s %s" % [item, "rolls" if based else "never rolls", id])
-		for id: String in ["added_parry", "added_time_on_block", "added_burn"]:
+		for id: String in ["added_burn"]:
 			var mine: bool = id in held.get(kind, [])
 			_check((id in pool) == mine, "%s %s %s" % [item, "rolls" if mine else "never rolls", id])
 		# Experience on a book and a torch beside the rings; a torch's move speed and orbs.
@@ -681,18 +675,12 @@ func _test_defence_pools() -> bool:
 
 	# Each says what it does, its number in its place, and none opens on a name and a colon.
 	var lines := {
-		"added_blow_delay": [20, "Enemies' first blows come 20% later"],
-		"added_elite_ward": [15, "15% less time lost to elites' and bosses' blows"],
 		"added_tile_ward": [25, "Tile modifiers are 25% weaker"],
 		"added_less_health": [8, "Enemies have 8% less health"],
 		"added_strength_stones": [1, "+1 rank to every Strength Node holding a point"],
 		"added_camp_earnings": [20, "Camps earn 20% more"],
 		"added_enemies": [1, "+1 enemy in each fight"],
-		"added_thorns": [30, "Blows that land on you strike back for 30% of your damage"],
-		"added_recoup": [20, "20% of the time a blow takes comes back over 4 seconds"],
-		"added_parry": [40, "A dodged blow adds 40% crit chance to your next blow"],
 		"added_burn": [20, "Blows burn for 20% of their damage over 3 seconds"],
-		"added_time_on_block": [3, "A blow your block stops entirely wins back 0.3s"],
 	}
 	for id: String in lines:
 		var written := ModifierTable.line({"id": id, "value": lines[id][0]})
@@ -709,8 +697,8 @@ func _test_defence_pools() -> bool:
 	_check(ModifierTable.band_line("added_enemies", 1) == reach_line.call(near)
 			and ModifierTable.band_line("added_enemies", wide) == reach_line.call(far),
 			"the fortuneteller reads a count as its reach (%s)" % ModifierTable.band_line("added_enemies", wide))
-	_check(ModifierTable.band_line("added_blow_delay", 1) == "Enemies' first blows come %d-%d%% later"
-			% ModifierTable.MODS["added_blow_delay"]["range"], "and a sentence with its band in the number's place")
+	_check(ModifierTable.band_line("added_tile_ward", 1) == "Tile modifiers are %d-%d%% weaker"
+			% ModifierTable.MODS["added_tile_ward"]["range"], "and a sentence with its band in the number's place")
 
 	# The count: its band either way, the wide one from its wide tier, never none, held to a band as a world ends.
 	var rng := RandomNumberGenerator.new()
@@ -733,7 +721,7 @@ func _test_defence_pools() -> bool:
 	body.type = "Masterwork Rucksack"
 	body.level = wide
 	body.stats = Item.scaled_stats(body.type, wide)
-	body.mods = [{"id": "added_enemies", "value": -far}, {"id": "added_blow_delay", "value": 30}]
+	body.mods = [{"id": "added_enemies", "value": -far}, {"id": "added_tile_ward", "value": 30}]
 	var detailed := body.mod_lines(true)
 	_check(detailed[0].begins_with("%d(±%d) enemies in each fight T" % [-far, far]),
 			"a detailed count shows its reach (%s)" % detailed[0])
@@ -839,6 +827,64 @@ func _test_parrying_dagger() -> bool:
 	var click := fight.gear_more(false, false, false)
 	_check(is_equal_approx(swing, 0.1) and is_zero_approx(click),
 			"the fight's swings count it and its clicks do not (%s, %s)" % [swing, click])
+
+	# Its Main Weapon Modifiers: every line of the weapon on its own doll, flat and percent and global, never
+	# the weapon's base, never another piece's line, never a piece on the other doll.
+	var sword := Item.new()
+	sword.type = "Wooden Sword"
+	sword.stats = {"damage": 10.0}
+	sword.mods = [{"id": "added_damage", "value": 10}, {"id": "increased_damage", "value": 50},
+		{"id": "global_increased_attack_speed", "value": 20}]
+	var ring := Item.new()
+	ring.type = "Gold Ring"
+	ring.stats = {}
+	ring.mods = [{"id": "added_damage", "value": 5}]
+	var lifted := Equipment.new()
+	lifted.equip(Equipment.Socket.WEAPON, sword)
+	lifted.equip(Equipment.Socket.RING_LEFT, ring)
+	var plain: Dictionary = lifted.totals()
+	_check(is_equal_approx(float(plain["damage"]), 35.0), "without the line (10 + 10) x 1.5 + 5 (%s)" % plain["damage"])
+	dagger.mods = [{"id": "added_weapon_mods", "value": 50}]
+	lifted.equip(Equipment.Socket.OFFHAND, dagger)
+	var more: Dictionary = lifted.totals()
+	_check(is_equal_approx(float(more["damage"]), 48.75), "with it (10 + 15) x 1.75 + 5 (%s)" % more["damage"])
+	var swinging := Equipment.new()
+	swinging.equip(Equipment.Socket.WEAPON, Item.from_dict(sword.to_dict()))
+	var attack := {"attack_speed": 1.0}
+	_check(is_equal_approx(float(swinging.totals(attack).get("attack_speed", 0.0)), 1.2)
+			and is_equal_approx(float(lifted.totals(attack).get("attack_speed", 0.0)), 1.3),
+			"and its global line, +20% as +30%")
+	var other := Equipment.new()
+	other.equip(Equipment.Socket.WEAPON, Item.from_dict(sword.to_dict()))
+	var bare := Equipment.new()
+	bare.equip(Equipment.Socket.OFFHAND, dagger)
+	_check(is_equal_approx(float(other.totals({}, {}, bare)["damage"]), float(other.totals()["damage"])),
+			"a dagger on one doll lifts no weapon on the other")
+	_check(dagger.effective_stats().get("weapon_mods", 0.0) == 50.0 and "added_weapon_mods" in ModifierTable.pool_for(dagger.type)
+			and not "added_weapon_mods" in ModifierTable.pool_for("Wooden Sword"), "it is the dagger's, not a weapon's own")
+	return true
+
+
+## Past the cap the walk is halved unless a worn line says otherwise, on either doll; fights stay refused.
+func _test_unburdened() -> bool:
+	var player := Inventory.new()
+	for i in player.capacity() + 1:
+		player.items.append(_piece(ItemRarity.Rarity.COMMON, 1))
+	_check(player.encumbered() and player.walk_speed() == -50.0, "overfull, half the pace (%s)" % player.walk_speed())
+	var pouch := Item.new()
+	pouch.type = "Belt Pouch"
+	pouch.stats = {}
+	pouch.mods = [{"id": "added_unburdened", "value": 1}]
+	player.stash().equipment.equip(Equipment.Socket.BAG, pouch)
+	_check(player.encumbered() and player.walk_speed() == 0.0, "a line on either doll keeps the pace (%s)" % player.walk_speed())
+	_check("added_unburdened" in ModifierTable.pool_for("Belt Pouch") and not ModifierTable.tiered("added_unburdened"),
+			"a bag's, with no tiers")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED
+	_check(ModifierTable.rolled_mod("added_unburdened", rng, 30) == {"id": "added_unburdened", "value": 1},
+			"and worth the same at any level")
+	_check(ModifierTable.line({"id": "added_unburdened", "value": 1}) == "Being overencumbered does not slow you down",
+			"and says what it does")
 	return true
 
 

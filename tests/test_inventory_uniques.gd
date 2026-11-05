@@ -182,15 +182,12 @@ func _test_attribute_uniques() -> bool:
 	wear.call(sage, unique.call("sages_abacus"))
 	_check(is_equal_approx(sage.skill_worth(), 1.1), "fifty intelligence, skills 10%% stronger (%s)" % sage.skill_worth())
 
-	# The four that turn points into another stat.
+	# The three that turn points into another stat.
 	var ogre: Inventory = armed.call([{"added_strength": 100}])
 	var weak: float = ogre.stats()["damage"]
 	wear.call(ogre, unique.call("ogres_knuckle"))
 	_check(is_equal_approx(ogre.stats()["damage"] - weak, 10.0 * 1.2),
 			"the Knuckle adds a tenth of the strength as flat damage (%s)" % (ogre.stats()["damage"] - weak))
-	var fencer: Inventory = armed.call([{"added_dexterity": 50}])
-	wear.call(fencer, unique.call("fencers_signet"))
-	_check(fencer.stats()["time_on_hit"] == 5.0, "fifty dexterity is half a second of time on hit")
 	var butcher: Inventory = armed.call([{"added_strength": 100}])
 	wear.call(butcher, unique.call("butchers_cleaver"))
 	_check(butcher.stats()["bleed"] == 5.0,
@@ -201,12 +198,11 @@ func _test_attribute_uniques() -> bool:
 
 	# Every one of them reads its number at the rank the player has earned, and the card says the same.
 	var at := func(id: String, key: String) -> float: return UniqueTable.dial(id, key, UniqueTable.PEAK)
-	for bag_of: Inventory in [ogre, fencer, butcher, quick, reader, sage, even, bag]:
+	for bag_of: Inventory in [ogre, butcher, quick, reader, sage, even, bag]:
 		for id: String in Achievements.ACHIEVEMENTS:
 			bag_of.achievements[id] = UniqueTable.PEAK
 	_check(is_equal_approx(ogre.stats()["damage"] - weak, 100.0 * at.call("ogres_knuckle", "share") / 100.0 * 1.2),
 			"the Knuckle at IV (%s)" % (ogre.stats()["damage"] - weak))
-	_check(fencer.stats()["time_on_hit"] == 50.0 / at.call("fencers_signet", "dexterity"), "the Signet at IV")
 	_check(butcher.stats()["bleed"] == 100.0 / at.call("butchers_cleaver", "strength"), "the Cleaver at IV")
 	_check(quick.stats()["spawn_speed"] == 50.0 * at.call("quickdraw_boots", "times"), "the Boots at IV")
 	_check(reader.attribute_gift("intelligence", 50.0) == ["damage", 10.0 * at.call("scholars_circlet", "times")],
@@ -349,22 +345,17 @@ func _test_rank_four_uniques() -> bool:
 	_check(at.call(sage, "sages_abacus", iv).stats() != at.call(sage, "sages_abacus", 3).stats(),
 			"and the Abacus at IV hands the fight that")
 
-	# The Fencer's Signet and the Scholar's Circlet: dexterity to dodge, intelligence to crit damage.
-	var fencer := _hero()
-	wear.call(fencer, ring.call({"added_dexterity": 50, "added_intelligence": 50}))
-	wear.call(fencer, lined.call(Item.rolled_unique("fencers_signet", rng, 1), {}))
+	# The Scholar's Circlet at IV: intelligence to crit damage.
+	var scholar := _hero()
+	wear.call(scholar, ring.call({"added_dexterity": 50, "added_intelligence": 50}))
 	var grimoire: Item = lined.call(Item.rolled_unique("scholars_circlet", rng, 1), {})
 	grimoire.stats = {}
-	wear.call(fencer, grimoire)
-	at.call(fencer, "fencers_signet", 3)
-	at.call(fencer, "scholars_circlet", 3)
-	var dodged := float(fencer.stats().get("dodge", 0.0))
-	var sharp := float(fencer.stats().get("crit_damage", 0.0))
-	at.call(fencer, "fencers_signet", iv)
-	at.call(fencer, "scholars_circlet", iv)
-	_check(fencer.stats()["dodge"] - dodged == 50.0
-			and fencer.stats()["crit_damage"] - sharp == 50.0 / Inventory.SCHOLAR_CRIT,
-			"both at IV and neither at III (%s, %s)" % [fencer.stats().get("dodge"), fencer.stats().get("crit_damage")])
+	wear.call(scholar, grimoire)
+	at.call(scholar, "scholars_circlet", 3)
+	var sharp := float(scholar.stats().get("crit_damage", 0.0))
+	at.call(scholar, "scholars_circlet", iv)
+	_check(scholar.stats()["crit_damage"] - sharp == 50.0 / Inventory.SCHOLAR_CRIT,
+			"at IV and not at III (%s)" % scholar.stats().get("crit_damage"))
 
 	# The Quickdraw Boots: Spawn Speed past 100% is attack speed.
 	var quick := _hero()
@@ -409,7 +400,7 @@ func _test_rank_four_uniques() -> bool:
 	return true
 
 
-## The uniques that are about the player rather than the fight: the Spiked Helm's armour, the two counts
+## The uniques that are about the player rather than the fight: the two counts
 ## `stats` hands the fight, the Rag and Bone Sack, and what a Pilgrim's set of home pieces tells it.
 func _test_unique_stats() -> bool:
 	_clear_save()
@@ -419,26 +410,15 @@ func _test_unique_stats() -> bool:
 		bag.items.append(piece)
 		_check(bag.equip(piece, bag.equipment.sockets_for(piece)[0]), "%s goes on" % piece.display_name())
 
-	# Spikes: a hundredth of the armour, in with the flat damage so a global percent scales it.
 	var bag := _hero()
 	wear.call(bag, _piece(ItemRarity.Rarity.COMMON, 5))
 	var ring := Item.new()
 	ring.type = "Gold Ring"
 	ring.stats = Item.scaled_stats(ring.type, 1)
-	ring.mods = [{"id": "global_increased_damage", "value": 50}]
 	wear.call(bag, ring)
-	var without: float = bag.stats()["damage"]
-	var helm := Item.rolled_unique("spiked_helm", rng, 5)
-	helm.stats["armor"] = 1000.0
-	helm.mods.clear()
-	wear.call(bag, helm)
-	var armour: float = bag.equipment.totals()["armor"]
-	var spikes := UniqueTable.dial("spiked_helm", "share") / 100.0
-	_check(is_equal_approx(bag.stats()["damage"], without + armour * spikes * 1.5),
-			"its share of the armour, scaled like any flat damage (%s from %s)" % [bag.stats()["damage"], without])
 
 	# The two counts the fight cannot see for itself.
-	_check(bag.stats()["bare_sockets"] == Equipment.NAMES.size() - 3, "three sockets filled, the rest bare")
+	_check(bag.stats()["bare_sockets"] == Equipment.NAMES.size() - 2, "two sockets filled, the rest bare")
 	bag.items.append(_piece(ItemRarity.Rarity.COMMON, 1))
 	bag.items.append(_piece(ItemRarity.Rarity.COMMON, 1))
 	_check(bag.stats()["bag_pieces"] == 2, "and two pieces in the bag")
@@ -646,7 +626,7 @@ func _test_achievements() -> bool:
 			and ranked.tally.get("walls") == 3 and ranked.tally.get("crits") == 7,
 			"a version 28 save's achievements are rank I, and its walls count (%s, %s)" % [ranked.achievements, ranked.tally])
 	var climbed := FileAccess.open(TEST_PATH, FileAccess.WRITE)
-	climbed.store_string(JSON.stringify({"version": Inventory.VERSION, "achievements": {"metronome": 9, "bulwark": 0}}))
+	climbed.store_string(JSON.stringify({"version": Inventory.VERSION, "achievements": {"metronome": 9, "headsman": 0}}))
 	climbed.close()
 	_check(Inventory.load_from(TEST_PATH).achievements == {"metronome": UniqueTable.PEAK},
 			"a rank off the end of the table is held to it, and none at all is nothing earned")
@@ -1072,7 +1052,7 @@ func _test_character_sheet() -> bool:
 	_check(_sheet_value(page, "fight_clock") == "30.0s",
 			"the clock is the fight's (%s)" % _sheet_value(page, "fight_clock"))
 	_check(_sheet_value(page, "sight") == str(Inventory.BASE_SIGHT), "and the sight the base")
-	_check(page.find_child("armor", true, false) == null, "armour at nothing is no row")
+	_check(page.find_child("bleed", true, false) == null, "bleed at nothing is no row")
 	var click: Label = page.find_child(CharacterPage.PER_CLICK, true, false)
 	var idle: Label = page.find_child(CharacterPage.PER_SECOND, true, false)
 	_check(click != null and click.text == "1" and idle != null and idle.text == "0",
@@ -1206,7 +1186,7 @@ func _test_character_page() -> bool:
 	_check(said.contains("Damage|") and damage != null
 			and (damage.find_child(UITheme.TABLE_VALUE, true, false) as Label).text == "6",
 			"a stat that is something is a row, and its number is what a blow does (%s)" % said)
-	_check(not said.contains("Armour"), "and one that is nothing is not")
+	_check(not said.contains("Bleed"), "and one that is nothing is not")
 	# The pencil puts the game's own text box up, holding the name as it is; what is typed and submitted
 	# is the character's. The page wears the name on its bar, as the corner and the hero's tips do.
 	var pencils: Array = main.character_page.find_children("", "Button", true, false).filter(

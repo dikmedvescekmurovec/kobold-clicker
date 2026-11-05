@@ -191,49 +191,41 @@ asks can be ticked away. So Sell all and the bin take the filter's slot, and the
 shown. Auto stays a rule about the whole level: it decides what is picked up at all, not what is looked at. The filter
 is kept while the game runs and never saved, the way a folded section is.
 
-## The bag's two tabs (2026-11-05)
-
-The user's ask: with the bag up, only the bag and the skill tree, as tabs on the doll; "the rest of the navigation
-should go through the navbar or by closing the menu on wider screens". They first named the heirlooms as a third tab
-too, and took it out in the same breath, so across a window the heirlooms are reached by closing the bag.
-
-**Across a window every corner button goes while the bag is up** (`main_scene._bag_alone`), over a fight too. A town
-keeps its heirlooms button, the only way to hold an heirloom up to a counter, and held upright the navigation bar stands
-as it was (the user's), the tabs added over it. The character panel stays, and still opens the character page.
-
-**The keys.** A hidden button's key answers nothing, so `I` and `K` are kept by hand: `I` shuts the bag and `K` turns the
-tab. The rest wait for it to be closed. **A first point's step** lights the tree tab and then the root
-(`BagPage.point_target`), since the button it lit is gone.
-
-**The tree's tab spends points as well as taking nodes,** the user's pick over opening the skills page, which would have
-closed the bag and its tabs. `SkillTreeView` is drawn for spending with nothing held, for placing with a node, and
-neither with an orb (`_dress_tree`); a point re-dresses the squares rather than rebuilding them. The skills page stays,
-for the skill button on the map and the bar.
-
-**A tab must stay under the pointer,** or pressing one moves it away. The doll and the tree differ in both directions, so
-the sheet is one width for both (`_sheet_width`), its top fixed across a window, and held upright, where its foot is the
-fixed edge on the bag, the tabs hang from the foot (`_place_sheet_tabs`). Fitted to their contents, tabs moved about
-40 px each way at 1152x648, and about 135 down held upright at 360x780. Keeping `CHARACTER_ROOM` clear beside the mirrored character panel is what sets that width at
-1152x648, where a small tree draws at half size; `+` or the wheel zooms it and it scrolls.
-
-**The open tab is the wood's colour** (`_dress_tab(.., wood)`): the sheet's frame is wood whichever it holds, and cream
-did not read as joined to it.
-
-**The tree stands bare on the wood** (the user's: "No need for title bar and the card view. Just brown panel"), with no
-title bar and no cream card, where the black screen keeps its titled panel as the bag's twin. The free points are
-outlined in `LEAF_LT` or `BONE` there, as the tree's corner words are: `LEAF` and `TEXT_SOFT` are the cream's inks.
-
 ## The skill tree during a run (2026-11-05)
 
 The rules of it are `Scenes/Skills/DESIGN.md`, "Building the tree during a run". On the screen:
 
-**Where it stands.** In the ordinary bag's doll's place, by the black screen's own `BagPage._show_tree`: with its tab
-open, or a node open or lifted on any tab, so a new player who presses their first node finds it with
+**Where it stands.** In the ordinary bag's doll's place, by the black screen's own `BagPage._show_tree`: under the
+Skill nodes filter tab, or with a node open or lifted on any tab, so a new player who presses their first node finds it with
 no tutorial step. Never at a counter (a town's three panels are full, and the user ruled the doll stands at each), nor
 on the heirlooms' page. Over a fight it stands as the doll does: a placed node changes no number there. It shows even
 with the doll folded by Hide, the one place a node can go.
 
-**Room.** As tall as on the black screen (`_transcend_height`), as wide as `_sheet_width`: see "The bag's two tabs".
+**Bare on the wood** (the user's: "No need for title bar and the card view. Just brown panel"), where the black
+screen keeps its titled panel as the bag's twin.
+
+**Room.** As tall as on the black screen (`_transcend_height`) but centred down the room as the doll is.
+`TREE_COLUMN` keeps the corner buttons past it and `CHARACTER_ROOM` clear of the mirrored character panel; it is as wide
+as the doll at the least, so opening a node does not move the column.
+
+**Tried and undone the same day: tabs on the sheet.** The user asked for the bag with only two tabs on the doll, Bag and
+Skill tree, the corner buttons gone while it was up across a window, and the tree's tab spending points and holding the
+Reset. Built and committed (4c689983), then: "Undo the tab changes. show all buttons at all times again." So every corner
+button stands beside the bag.
+
+**The star shows the inventory** (the user's: "Show inventory when skill tree tab is open"). The star opens the bag
+with its tree (`BagPage.tree_open`, `main_scene._open_bag`), since that tree already took nodes and a second tree on a
+page beside it would have had to. Then, the user's next word: "Skill tree should be on the main panel and the
+inventory should be on the supporting panel ... only skill nodes, grouped like they are in the inventory". So under
+the star (`BagPage.tree_first`) the tree is a titled panel ("Skill tree", wearing the page's X) in the bag's place, as
+tall as the room, and the bag stands beside it: the nodes alone under their level headings, no filter tabs, its bin
+and Sell all taking nodes only. That bag is dressed as the doll's sheet (the user's: "should match the character
+equipment panel"): bare wood with no bar and no count, its headings outlined `BONE` (`BRICK_LT` under Auto), as the
+tree's corner words are on the wood. The tree takes the character panel's corner for its width, the panel hidden as any
+other page hides it; mirrored, it left the tree half the bag's width. With nothing held the tree spends points, under
+the free points and over the Reset, wherever it stands. The chest and the star swap the sheet in one press, and each's own press puts the bag
+away. `SkillsPage` has no button now: it stands only because the reels and the trailer are filmed on it, and its static
+`show_points`, `fill_view` and `learn` are the bag's too.
 
 **An open node's buttons keep to the bag** (`_place_actions`), flipping left or standing under the square. Over the
 tree, where the doll's buttons have always stood, they hid the very slots the node was open for, and a slot under them

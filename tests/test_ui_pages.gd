@@ -284,12 +284,13 @@ func _pages(hero: Inventory) -> Dictionary:
 		"bag_tree_tab": func(scale: float) -> Control:
 			var page := BagPage.new(hero, "", scale)
 			root.add_child(page)
-			page._open_filter(SkillTree.SLOT)
+			page._filter = SkillTree.SLOT
+			page.refresh()
 			return page,
 		"bag_tree_points": func(scale: float) -> Control:
 			var page := BagPage.new(hero, "", scale)
+			page.tree_open = true
 			root.add_child(page)
-			page._open_sheet(true)
 			return page,
 		"bag_tree_node_open": func(scale: float) -> Control:
 			var page := BagPage.new(hero, "", scale)

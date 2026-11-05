@@ -14,7 +14,6 @@ func _run() -> void:
 	_check(_test_tile_mods() == true, "tile modifier tests ran to the end")
 	_check(_test_curses() == true, "curse tests ran to the end")
 	_check(_test_more_curses() == true, "second batch curse tests ran to the end")
-	_check(_test_no_defence_holds_the_clock() == true, "unlosable fight tests ran to the end")
 	_check(_test_a_warded_modifier_wears_off() == true, "warded modifier tests ran to the end")
 	_check(_test_a_death_beats_the_clock() == true, "death and clock tests ran to the end")
 	_check(_test_a_kill_is_paid_after_its_loot() == true, "kill paid tests ran to the end")
@@ -171,7 +170,7 @@ func _test_starter_rules() -> bool:
 
 
 ## What a fight counts for the achievements (`Encounter.tally`): clicks, crits and the blows between
-## them, one-blow kills, kills by a crit or a bleed, and blows taken or blocked whole.
+## them, one-blow kills, and kills by a crit or a bleed.
 func _test_fight_tally() -> bool:
 	var sweep := Encounter.farm(Vector2i(3, 0), "grass")
 	sweep.arm({"damage": 1.0e9, "crit_chance": 100.0})
@@ -215,13 +214,6 @@ func _test_fight_tally() -> bool:
 	_check(bled.tally.get("bleed_kills") == 1 and bled.tally.get("domino_streak", 0) == 0,
 			"a body the bleed finished is a bleed kill and not a one-blow one (%s)" % [bled.tally])
 
-	var guard := _struck_standing(EnemyRoster.Tier.COMMON, {"block": 1.0e6})
-	guard._struck_by(1.0)
-	var open := _struck_standing(EnemyRoster.Tier.COMMON)
-	open._struck_by(1.0)
-	_check(guard.tally.get("blows_taken") == 1 and guard.tally.get("blocked") == 1
-			and open.tally.get("blows_taken") == 1 and not open.tally.has("blocked"),
-			"a blow taken is counted, and one blocked whole twice over")
 	return true
 
 
@@ -315,13 +307,13 @@ func _test_tile_mods() -> bool:
 	var more_elites := Encounter.for_tile(here, "grass", "plain", false, ["elite_ground", "elite_ground"])
 	_check(more_elites.elite_every == maxi(2, ceili(pace / 2.0)) and more_elites.elite_every < elites.elite_every,
 			"Elite Ground II fields them twice as close (%d)" % more_elites.elite_every)
-	var brutal: Dictionary = rows["savage"]
-	_check(TileMods.describe("savage", 2) == PackedStringArray([str(brutal["name"]) + " II",
-			str(brutal["text"]).replace("{hit}", str(roundi(float(brutal["hit"]) * 2.0 * 100.0))),
-			"+%d%% %s" % [roundi(float(brutal["drop_rate"]) * 2.0), TileMods.PAYS["drop_rate"]]]),
-			"Brutal II reads its own numbers (%s)" % [TileMods.describe("savage", 2)])
-	_check(TileMods.describe("piercing", 2)[1] == str(rows["piercing"]["text"]).replace("{armor}",
-			str(roundi(pow(float(rows["piercing"]["armor"]), 2.0) * 100.0))), "a factor tier compounds")
+	var dusk: Dictionary = rows["short_day"]
+	_check(TileMods.describe("short_day", 2) == PackedStringArray([str(dusk["name"]) + " II",
+			str(dusk["text"]).replace("{seconds}", str(roundi(absf(float(dusk["seconds"]) * 2.0)))),
+			"+%d%% %s" % [roundi(float(dusk["xp"]) * 2.0), TileMods.PAYS["xp"]]]),
+			"Dusk II reads its own numbers (%s)" % [TileMods.describe("short_day", 2)])
+	_check(TileMods.describe("stillness", 2)[1] == str(rows["stillness"]["text"]).replace("{swing}",
+			str(roundi((1.0 - pow(float(rows["stillness"]["swing"]), 2.0)) * 100.0))), "a factor tier compounds")
 	_check(TileMods.describe("sparse", 1)[1] == str(rows["sparse"]["text"]).replace("{enemies}",
 			str(absi(int(rows["sparse"]["enemies"])))) and TileMods.describe("sparse", 1)[2] == "",
 			"Sparse reads as the boon it is")
@@ -350,13 +342,11 @@ func _test_tile_mods() -> bool:
 	_check(mire.phase == Encounter.Phase.WALKING_IN, "so the first enemy is still on its way in")
 
 	# What they do to the player's numbers, and what they pay.
-	var stats := {"armor": 100.0, "dodge": 100.0, "block": 20.0, "time_on_hit": 10.0, "attack_speed": 2.0,
+	var stats := {"attack_speed": 2.0,
 			"drop_rate": 10.0, "item_rarity": 10.0, "gold_find": 10.0}
 	var bare := Encounter.for_tile(here, "grass", "plain")
 	bare.arm(stats)
-	var pays := {"piercing": ["armor", "gold_find"], "keen_eyed": ["dodge", "gold_find"],
-			"sundering": ["block", "gold_find"], "timeless": ["time_on_hit", "xp_more"],
-			"stillness": ["attack_speed", "drop_rate"]}
+	var pays := {"stillness": ["attack_speed", "drop_rate"]}
 	for id: String in pays:
 		var fight := Encounter.for_tile(here, "grass", "plain", false, [id])
 		fight.arm(stats)
@@ -371,28 +361,12 @@ func _test_tile_mods() -> bool:
 				- bare.drop_rate - bare.item_rarity - bare.gold_find - bare.xp_more
 		_check((paid > 0.0) == (not TileMods.describe(id, 1)[2].is_empty()),
 				"%s pays exactly when its row says so (%s)" % [id, paid])
-	var wild_pay := Encounter.for_tile(here, "grass", "plain", false, ["savage"])
+	var wild_pay := Encounter.for_tile(here, "grass", "plain", false, ["horde"])
 	wild_pay.wear([Curses.effect(Curses.WILD_TILES)])
 	wild_pay.arm(stats)
 	_check(is_equal_approx(wild_pay.drop_rate,
-			float(stats["drop_rate"]) + float(brutal["drop_rate"]) * TileMods.WILD_REWARD),
+			float(stats["drop_rate"]) + float(rows["horde"]["drop_rate"]) * TileMods.WILD_REWARD),
 			"Wild Tiles lifts what a tile pays")
-
-	# The blows: a Savage tile's are half again, a Frenzied one's come round sooner.
-	var blows := {}
-	for id: String in ["", "savage", "frenzied"]:
-		var fight := Encounter.for_tile(here, "grass", "plain", false, [] if id.is_empty() else [id])
-		fight.strikes = true
-		fight.crit_rng.seed = 1
-		var lost: Array[float] = []
-		fight.player_hit.connect(func(taken: float, _d: bool, _b: bool) -> void: lost.append(taken))
-		fight.start()
-		fight.advance(Encounter.WALK_IN)
-		fight.advance(3.2)
-		blows[id] = lost
-	_check(blows[""].size() == 3 and blows["frenzied"].size() > 3, "a Frenzied tile strikes oftener %s" % [blows])
-	_check(is_equal_approx(blows["savage"][0], blows[""][0] * (1.0 + float(brutal["hit"]))),
-			"and a Brutal one its row's share harder")
 
 	# What a body leaves: nothing in a Barren purse, no gear off a Gilded one.
 	for id: String in ["barren", "gilded"]:
@@ -407,14 +381,14 @@ func _test_tile_mods() -> bool:
 		_check((fight.gold == 0.0) == (id == "barren"), "%s: the purse is %s" % [id, fight.gold])
 		_check(found.is_empty() == (id == "gilded"), "%s: %d find(s)" % [id, found.size()])
 
-	# A farm run has no clock and is never struck, so it carries only what changes the bodies.
+	# A farm run has no clock, so it carries only what changes the bodies.
 	var every: Array = TileMods.MODS.keys()
 	var run := Encounter.farm(here, "grass", "plain", every)
 	_check(run.mods == TileMods.farmable(every) and not run.mods.is_empty(),
 			"a run keeps the farmable ones %s" % [run.mods])
 	for id: String in run.mods:
 		_check(bool(TileMods.MODS[id]["farm"]), "%s is one a run can carry" % id)
-	_check(not "short_day" in run.mods and not "savage" in run.mods, "and none that needs a clock")
+	_check(not "short_day" in run.mods, "and none that needs a clock")
 	# Set pieces carry none: the chest is built before the modifiers are looked at.
 	var chest := Encounter.for_tile(here, "grass", "plain", true, ["horde", "thick_skinned"])
 	_check(chest.lineup.size() == 1 and chest.mods.is_empty(), "a chest is the mimic alone, whatever the land says")
@@ -483,23 +457,6 @@ func _test_curses() -> bool:
 			paid += 1
 			_check(found.size() == Encounter.HUNGRY_ROLLS, "and pays %d pieces (%d)" % [Encounter.HUNGRY_ROLLS, found.size()])
 	_check(paid > 0, "some of twenty chests held gear")
-
-	# Bloodthirst, added to a Savage tile's share of the blow.
-	var blows := {}
-	for worn: Array in [[], [Curses.effect(Curses.BLOODTHIRST)]]:
-		var fight := Encounter.for_tile(here, "grass", "plain", false, ["savage"])
-		fight.wear(worn)
-		fight.strikes = true
-		fight.crit_rng.seed = 1
-		var lost: Array[float] = []
-		fight.player_hit.connect(func(taken: float, _d: bool, _b: bool) -> void: lost.append(taken))
-		fight.start()
-		fight.advance(Encounter.WALK_IN)
-		fight.advance(1.05)
-		blows[worn.size()] = lost[0]
-	var brutal := 1.0 + float(TileMods.MODS["savage"]["hit"])
-	_check(is_equal_approx(blows[1] / blows[0], (brutal + Encounter.BLOODTHIRST_HIT) / brutal),
-			"Bloodthirst adds its share to the tile's (%s against %s)" % [blows[1], blows[0]])
 
 	# Pauper halves the purse; Lean Pickings halves the finished chance of gear and ascends some of it.
 	var purses := {}
@@ -888,46 +845,6 @@ func _test_more_curses() -> bool:
 	return true
 
 
-## No defence can bank time: a struck fight against a body that cannot be killed is lost inside its
-## clock and its saves, whatever wins time back -- Recoup, time on hit, a block's seconds, a dodge.
-func _test_no_defence_holds_the_clock() -> bool:
-	var step := 1.0 / 60.0
-	# A ring by the start, where a blow is small, and one past the first wall, where it is not.
-	var cells := [Vector2i(1, 0), MapBuilder.CENTER + Vector2i(MapBuilder.START_LAND_RADIUS + 2, 0)]
-	var mixes := [
-		[{}, []],
-		[{"recoup": 20.0}, []],
-		[{"recoup": 100.0, "armor": Encounter.ARMOUR_K}, []],
-		[{"recoup": 50.0, "time_on_hit": 10.0, "attack_speed": 4.0}, []],
-		[{"recoup": 100.0, "block": 2.0, "time_on_block": 10.0, "attack_speed": 2.0}, ["riposte"]],
-		[{"recoup": 100.0, "dodge": Encounter.DODGE_K, "time_on_hit": 5.0, "attack_speed": 10.0},
-				["afterimage", "second_wind", "worry_stone"]],
-	]
-	for cell: Vector2i in cells:
-		for mix: Array in mixes:
-			var worn: Array = mix[1]
-			var fight := Encounter.for_tile(cell, "grass")
-			fight.strikes = true
-			fight.effects = worn
-			fight.crit_rng.seed = WORLD_SEED
-			fight.arm(mix[0])
-			fight.health[0] = 1.0e15
-			fight.hp = 1.0e15
-			fight.start()
-			var saves := worn.count("second_wind") + worn.count("worry_stone")
-			var most := fight.seconds + Encounter.SECOND_WIND_SECONDS * saves
-			var spent := 0.0
-			while not fight.finished and spent < most + 1.0:
-				fight.hit()
-				fight.advance(step)
-				spent += step
-			# A step of slack for the one the clock ran out in, and one for each save.
-			_check(fight.finished and not fight.victory and spent <= most + step * (saves + 2),
-					"%s at %s is lost inside its %.0f s (%.2f s in, %.3f on the clock)"
-					% [mix, cell, most, spent, fight.time_left])
-	return true
-
-
 ## A modifier that wears off a run takes the whole of its health with it, whatever the helmet's Tile
 ## Modifier Reduction had taken back of it: the bodies after are a tile's that never had it.
 func _test_a_warded_modifier_wears_off() -> bool:
@@ -1071,7 +988,7 @@ func _test_the_panel_says_what_a_tile_pays() -> bool:
 							"%s at tier %d%s says the %s the fight pays (%s for %s)" % [id, tier,
 							" under Wild Tiles" if wild else "", TileMods.PAYS[key], written, pays])
 	# And the lift itself is felt: the same tile says more under the curse.
-	_check(TileMods.describe("savage", 1, true)[2] != TileMods.describe("savage", 1)[2], "Wild Tiles is on the panel")
+	_check(TileMods.describe("horde", 1, true)[2] != TileMods.describe("horde", 1)[2], "Wild Tiles is on the panel")
 	return true
 
 

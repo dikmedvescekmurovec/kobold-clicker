@@ -19,16 +19,13 @@ signal gold_dropped(index: int, amount: float)
 signal orb_dropped(index: int, orb: String)
 signal rune_dropped(index: int, rune: String)
 signal xp_dropped(index: int, amount: int)
-## An enemy struck the clock for `taken` seconds, after armour and block: none where `dodged`, and none
-## where `blocked`, block having taken the whole of what armour left.
-signal player_hit(taken: float, dodged: bool, blocked: bool)
 signal won()
 signal lost()
 
 const ENEMIES := 10
 const ELITE_EVERY := 10
 const SECONDS := 30.0
-## The most seconds the gear's Fight Clock adds: beside Heartwood's own cap, not inside it.
+## The most seconds the gear's Fight Clock adds.
 const CLOCK_MOST := 8.0
 
 ## A fight's shape, by what the world put on the tile (`PROFILES`, keyed by `MapBuilder.area_variant`).
@@ -105,35 +102,10 @@ const BARE_DAMAGE := 1
 ## Seconds an enemy spends running in, before it can be hit.
 const WALK_IN := 0.6
 
-## Seconds between a standing enemy's blows at the clock. The first comes a whole interval after it
-## arrives, so a body killed quickly never lands one.
-const ATTACK_EVERY := {
-	EnemyRoster.Tier.COMMON: 1.0,
-	EnemyRoster.Tier.ELITE: 2.0,
-	EnemyRoster.Tier.BOSS: 4.0,
-}
-## A blow's size against a common's. Matched to ATTACK_EVERY, so every tier costs bare skin the same
-## seconds a second and what differs is the shape: armour is a share, block a flat amount.
-const HIT_TIER := {
-	EnemyRoster.Tier.COMMON: 1.0,
-	EnemyRoster.Tier.ELITE: 2.0,
-	EnemyRoster.Tier.BOSS: 4.0,
-}
-## Seconds a common's blow takes off the clock at the very middle (`hit_of`).
-const HIT_SECONDS := 0.25
-## What a blow grows by a ring, and by a wall behind the cell. Slower than health on purpose: armour
-## is a share, and cannot keep up with a blow that grows as health does (the user's, 2026-09-28).
-const HIT_GROWTH := 1.1
-const HIT_WALL_GROWTH := 1.5
-## A rating's share of any blow is `rating / (rating + K)` (`_share`): K is half, nothing is the whole.
-const ARMOUR_K := 50.0
-const DODGE_K := 50.0
-## The most `elite_ward`, `tile_ward` and `less_health` each come to: a "less" that reached the whole
-## would be no blow, no modifier and no body.
+## The most `tile_ward` and `less_health` each come to: a "less" that reached the whole would be no
+## modifier and no body.
 const WARD_MOST := 75.0
-## Seconds a recoup takes to come back, and a burn to burn out. Both are written in their lines' text
-## (`ModifierTable.MODS`): change them together.
-const RECOUP_SECONDS := 4.0
+## Seconds a burn takes to burn out, written in its line's text (`ModifierTable.MODS`): change both together.
 const BURN_SECONDS := 3.0
 ## Seconds a death plays out, before the next enemy comes on.
 const DEATH := 0.5
@@ -146,27 +118,21 @@ const GAMBLE_LEAST := 0.01       ## the Gambler's Die's worst blow; its best is 
 const LAST_GASP_MORE := 2.0
 const MOMENTUM_MORE := 0.02      ## per kill
 const MOMENTUM_MOST := 1.0
-const HEARTWOOD_ARMOUR := 50.0   ## armour a second on the clock
-const AFTERIMAGE_SECONDS := 1.0  ## the most a dodge wins back, of what blows have taken
 const SECOND_WIND_SECONDS := 5.0 ## given back once a fight, as the clock runs out
 const EXECUTE_SHARE := 0.1       ## of its health a blow must leave a body under, Execute; the Headsman's adds
 const GIANT_SLAYER_TIMES := 2.0  ## a blow at an elite or a boss, Giant Slayer
-const SHIELD_WALL_TIMES := 2.0   ## block against an elite's or a boss's blow, Shield Wall
 const JACKPOT_CHANCE := 0.1      ## of purses that are JACKPOT_TIMES as full, Jackpot
 const JACKPOT_TIMES := 5.0
 const TWO_ORBS_CHANCE := 0.25    ## of orbs that fall as two, the Alchemist's `transmute`
 const MAGPIE_CHANCE := 0.05
 ## The lines a unique gains at rank IV (`UniqueTable`'s `peak` says each in words).
 const SERPENT_KEPT := 0.5        ## of the built chance a crit leaves, Serpent's Eye
-const SPIKES_BACK := 0.1         ## of the armour a blow dodged or blocked whole sends back, Spiked Shield
 const OGRE_EXECUTE_STRENGTH := 100.0  ## strength a percent of Execute, Ogre's Knuckle
 const OGRE_EXECUTE_MOST := 25.0  ## and the most percent it comes to
 const HOME_XP := 100.0           ## more experience on grass, Meadowstriders
 const HOME_PURSE := 2.0          ## what a desert purse is multiplied by, Sunscorched Sandals
 const HOME_CLOCK := 0.5          ## how fast the clock runs on ice, Rimetreads
 const HOME_ORBS := 2.0           ## what the orb chance on dirt is multiplied by, Gravedigger's Charm
-const ASCETIC_DODGE := 0.05      ## dodge chance a bare place, Ascetic's Cord
-const DODGE_MOST := 0.9          ## and the most it may lift the chance to
 const DOMINO_BIG := 0.5          ## of the carry an elite or a boss takes, Dominoes
 const HOURGLASS_BOSS := 5.0      ## seconds a boss kill puts back, Hourglass Amulet
 const BERSERK_EVERY := 10        ## clicks that land, one of which strikes twice, Berserker's Band
@@ -177,7 +143,6 @@ const CHISEL_TIMES := 3.0        ## damage against the ice wall, Mason's Chisel
 ## The world's curses. `Curses` writes its sentences' figures from these: never type one in twice.
 const IRON_HP := 0.6             ## more health, added to a tile's own `hp`
 const SHORT_DAYS := 8.0          ## seconds off every clock
-const BLOODTHIRST_HIT := 0.75    ## more of every blow, added to a tile's own `hit`
 const HUNGRY_HP := 2.0           ## more health on a mimic: three times over
 const HUNGRY_ROLLS := 6          ## in MIMIC_ROLLS' place
 const LONG_WINTER_HP := 2.0      ## what the ice wall's health is multiplied by
@@ -257,26 +222,15 @@ var click_damage := 0.0
 var swing_damage := 0.0
 var elite_damage := 0.0
 var first_blow := 0.0
-var double_strike := 0.0  ## the chance a blow lands twice
+var double_strike := 0.0  ## the chance a blow lands twice; each whole 100 past that is one blow more for sure
+var after_click := 0.0    ## more on every blow for `AFTER_CLICK` seconds after a click
 var elite_chance := 0.0   ## how often a common comes on as an elite instead (`_promote`)
 ## The base lines and the offhands'.
-var blow_delay := 0.0     ## how much later an enemy's first blow comes
-var elite_ward := 0.0     ## less of an elite's or a boss's blow
 var tile_ward := 0.0      ## less of a tile modifier's bite
 var less_health := 0.0    ## less health on every body
 var camp_more := 0.0      ## what a camp pays more (`Camp.make`)
 var extra_enemies := 0    ## a count: bodies more or fewer in a tile fight
-var thorns := 0.0         ## of `damage`, struck back at a blow that lands
-var recoup := 0.0         ## of what a blow took, coming back over RECOUP_SECONDS
-var parry := 0.0          ## crit chance a dodge hands the next blow
 var burn := 0.0           ## of a blow, burning on over BURN_SECONDS
-var time_on_block := 0.0  ## seconds a blow the block stops whole wins back
-## What keeps a blow off the clock (`taken`): two ratings, then seconds off each blow, then seconds a
-## landed hit wins back.
-var armor := 0.0
-var dodge := 0.0
-var block := 0.0
-var time_on_hit := 0.0
 var xp_more := 0.0        ## the gear's, the tile's and the world's, added
 var spawn_speed := 0.0    ## the share of the walk-in the gear takes off, 0-100
 var walk_in := WALK_IN    ## seconds an enemy of this fight spends running in
@@ -296,7 +250,6 @@ var _pure_pieces := 0     ## pieces worn with no attribute line
 var effects: Array = []
 ## Unique id -> the player's rank of it, 1..`UniqueTable.PEAK`; one not named is at rank I.
 var ranks := {}
-var strikes := false      ## whether the enemies strike the clock at all
 ## The finds a new player's first kills are scripted to leave (the user's, 2026-10-10) -> the lifetime
 ## kills each falls between: after the first and by the second, the last one certain (`_due`).
 const SWORD := "sword"
@@ -345,7 +298,9 @@ var _one_blow := 0        ## kills in a row by a first blow or by Dominoes' carr
 ## whether or not it lands, or every walk-in would break it.
 const KNUCKLE_WINDOW := 1.0
 var _click_streak := 0
-var _since_click := 0.0
+## Never 0 before the first click: the first seconds of a fight would pay `after_click` for nothing.
+var _since_click := INF
+const AFTER_CLICK := 3.0
 ## The hand's allowance (`click`; the user's dials, 2026-10-03): it fills at CLICK_CAP a second on the
 ## fight's own time and holds CLICK_BURST. Not a least gap between clicks, which would halve a steady
 ## sixteen a second to eight.
@@ -358,26 +313,18 @@ var _cursed := false
 var _dreaded := false
 var _promoted := false
 var _base_elite_every := 0  ## the elite pace before any modifier set it, which `forget_mod` goes back to
-## What the tile and the world add to every body's health, to every blow and to how often one comes,
-## as shares: **one sum each**, so a Thick-skinned tile under Iron Foes is +110% and not +140%.
+## What the tile and the world add to every body's health, as a share: **one sum**, so a Thick-skinned
+## tile under Iron Foes is +110% and not +140%.
 var _hp_more := 0.0
-var _hit_more := 0.0
-var _attack_more := 0.0
 var _clock_more := 0.0    ## the seconds `arm` last added to the clock for the gear
-## Seconds the enemies' blows have taken off the clock and nothing has yet won back (`_win_back`).
-var wounds := 0.0
-var _recouping: Array = []  ## what the blows are still owed back: one [seconds left, a second] a blow
 var _saves_used := 0      ## Second Winds and Worry Stones spent
 var _swing := 0.0         ## how much of the next automatic swing has been earned
-var _parry := 0.0         ## crit chance a dodge handed the next blow
 var _serpent := 0.0       ## the Serpent's Eye's built crit chance; kept across bodies
 var _hand_blows := 0      ## clicks that have landed, for the Berserker's Band at IV
 
 ## About the body that is out; cleared as the next comes on (`_advance_phase`).
-var _attack := 0.0        ## how far it is towards its next blow
 var _blows := 0           ## how many blows it has taken
 var _crit_kill := false   ## whether the last blow was a crit: once it is down, whether a crit felled it
-var _walled := false      ## its first blow has been blocked (Heartwood Shield at IV)
 var _bled_out := false    ## it died of its wound (Butcher's Cleaver at IV)
 var _bleed := 0.0         ## damage a second from the deepest wound it has taken, never a sum of them
 var _burn := 0.0          ## damage a second from the deepest burn, lit again by every blow
@@ -510,8 +457,6 @@ func _take_mods(carried: Array) -> void:
 	seconds = maxf(1.0, seconds + TileMods.total(mods, "seconds"))
 	time_left = seconds
 	_hp_more += TileMods.total(mods, "hp")
-	_hit_more += TileMods.total(mods, "hit")
-	_attack_more += TileMods.total(mods, "attack")
 	walk_in = WALK_IN * TileMods.factor(mods, "walk_in")
 	phase_left = walk_in
 
@@ -571,8 +516,6 @@ func forget_mod(id: String) -> void:
 	mods.remove_at(at)
 	var row: Dictionary = TileMods.MODS[id]
 	_hp_more -= float(row.get("hp", 0.0))
-	_hit_more -= float(row.get("hit", 0.0))
-	_attack_more -= float(row.get("attack", 0.0))
 	if row.has("elite_every"):
 		elite_every = int(TileMods.value(id, "elite_every", mods.count(id))) if id in mods \
 				else _base_elite_every
@@ -586,8 +529,6 @@ func _take_curses() -> void:
 	_cursed = true
 	if _cursed_with(Curses.IRON_FOES):
 		_hp_more += IRON_HP
-	if _cursed_with(Curses.BLOODTHIRST):
-		_hit_more += BLOODTHIRST_HIT
 	if _cursed_with(Curses.SHORT_DAYS) and not endless:
 		seconds = maxf(1.0, seconds - SHORT_DAYS)
 		time_left = seconds
@@ -852,16 +793,15 @@ func click() -> bool:
 
 
 ## The stats `arm` reads straight onto the field of the same name -> the most each may be; none is ever
-## under nought. Through `set`, so there is no `armor = ` to find: a new plain stat is a row here.
+## under nought. Through `set`, so there is no `bleed = ` to find: a new plain stat is a row here.
 const ARM_STATS := {
-	"armor": INF, "dodge": INF, "attack_speed": INF, "bleed": INF, "drop_rate": INF, "item_rarity": INF,
+	"attack_speed": INF, "bleed": INF, "drop_rate": INF, "item_rarity": INF,
 	"gold_find": INF, "orb_find": INF, "click_damage": INF, "swing_damage": INF, "elite_damage": INF,
-	"first_blow": INF, "blow_delay": INF, "thorns": INF, "parry": INF, "burn": INF, "xp_more": INF,
-	"elite_ward": WARD_MOST, "tile_ward": WARD_MOST, "less_health": WARD_MOST,
-	"recoup": 100.0, "double_strike": 100.0, "elite_chance": 100.0, "spawn_speed": 100.0,
+	"first_blow": INF, "burn": INF, "xp_more": INF,
+	"after_click": INF, "double_strike": INF,
+	"tile_ward": WARD_MOST, "less_health": WARD_MOST,
+	"elite_chance": 100.0, "spawn_speed": 100.0,
 }
-## And the ones kept in tenths on the gear (`LootTable.SECONDS_STATS`), where the fight wants seconds.
-const ARM_SECONDS: Array[String] = ["block", "time_on_hit", "time_on_block"]
 
 
 ## What the player's gear and skills are worth, from `Inventory.stats()`. It may run again mid-fight
@@ -871,9 +811,6 @@ func arm(stats: Dictionary) -> void:
 	for key: String in ARM_STATS:
 		assert(key in self, "ARM_STATS names no field: " + key)
 		set(key, clampf(float(stats.get(key, 0.0)), 0.0, float(ARM_STATS[key])))
-	for key: String in ARM_SECONDS:
-		assert(key in self, "ARM_SECONDS names no field: " + key)
-		set(key, maxf(0.0, LootTable.seconds_of(key, float(stats.get(key, 0.0)))))
 	damage = maxf(BARE_DAMAGE, roundf(float(stats.get("damage", 0.0))) + BARE_DAMAGE)
 	# Clamped: a chance is not a quantity, and eight pieces can total more than certainty.
 	var raw_crit := BEGINNERS_LUCK if "beginners_luck" in effects else float(stats.get("crit_chance", 0.0))
@@ -890,13 +827,10 @@ func arm(stats: Dictionary) -> void:
 	_dexterity = maxf(0.0, float(stats.get("dexterity", 0.0)))
 	_attribute_lines = maxi(0, int(stats.get("attribute_lines", 0)))
 	_pure_pieces = maxi(0, int(stats.get("pure_pieces", 0)))
-	# The gear's seconds on the clock, none of them on a run: Heartwood Shield's (armour buys clock, to
-	# its rank's most, or a clock that grew with armour would be no clock), the Fight Clock's, and what
-	# `tile_ward` gives back of a Dusk. Moved by the difference, so arming again never refills the clock.
+	# The gear's seconds on the clock, none of them on a run: the Fight Clock's, and what `tile_ward` gives
+	# back of a Dusk. Moved by the difference, so arming again never refills the clock.
 	var more := 0.0
 	if not endless:
-		if "heartwood" in effects:
-			more += minf(floorf(armor / HEARTWOOD_ARMOUR), _dial("heartwood_plate", "most"))
 		more += clampf(LootTable.seconds_of("fight_clock", float(stats.get("fight_clock", 0.0))), 0.0, CLOCK_MOST)
 		more -= TileMods.total(mods, "seconds") * tile_ward / 100.0
 	seconds += more - _clock_more
@@ -911,10 +845,6 @@ func arm(stats: Dictionary) -> void:
 		xp_more += HOME_XP
 	# The tile's own say, last: what it takes off the player's numbers, and what it pays -- added to
 	# the finders like any other percent, so the drops have no second path.
-	armor *= _tile_factor("armor")
-	dodge *= _tile_factor("dodge")
-	block *= _tile_factor("block")
-	time_on_hit *= _tile_factor("time_on_hit")
 	attack_speed = minf(attack_speed * _tile_factor("swing"), SWING_CAP)
 	walk_in = WALK_IN * _tile_factor("walk_in") * (1.0 - spawn_speed / 100.0)
 	if phase == Phase.WALKING_IN:
@@ -958,12 +888,12 @@ func _take_extra() -> void:
 
 
 ## A tile modifier's factor on one of the player's numbers, less the share of its bite `tile_ward`
-## takes back: half the armour under a Piercing tile at 50% is three quarters.
+## takes back: half the swings under a Stillness tile at 70% is 85%.
 func _tile_factor(key: String) -> float:
 	return 1.0 + (TileMods.factor(mods, key) - 1.0) * (1.0 - tile_ward / 100.0)
 
 
-## What `tile_ward` takes back of an added lift the tile put on (`hp`, `hit`, `attack`). Asked where
+## What `tile_ward` takes back of an added lift the tile put on (`hp`). Asked where
 ## the lift is used, so a modifier that leaves the fight (`forget_mod`) takes its share of this with it.
 func _softened(key: String) -> float:
 	return TileMods.total(mods, key) * tile_ward / 100.0
@@ -1041,24 +971,20 @@ func _lean(item: Item) -> Item:
 
 
 ## One blow, from a click or from the weapon swinging itself. Nothing while an enemy is running in or
-## dying, or once the fight is over; returns whether it landed. `riposte` is the Bulwark's answer to a
-## blow block stopped whole, at its rank's share of a swing. `average_blow` is this averaged: change
+## dying, or once the fight is over; returns whether it landed. `average_blow` is this averaged: change
 ## what a blow deals here and change it there.
-func _strike(automatic: bool, riposte := false) -> bool:
+func _strike(automatic: bool) -> bool:
 	if finished or phase != Phase.WAITING:
 		return false
-	# Beginner's Luck sets the chance outright: the Serpent's Eye and a dodge have nothing to build on.
-	var chance := crit_chance if "beginners_luck" in effects \
-			else minf(crit_chance + _serpent + _parry, CRIT_CAP)
-	_parry = 0.0
+	# Beginner's Luck sets the chance outright: the Serpent's Eye has nothing to build on.
+	var chance := crit_chance if "beginners_luck" in effects else minf(crit_chance + _serpent, CRIT_CAP)
 	var crit := chance > 0.0 and crit_rng.randf() * 100.0 < chance
 	var first := _blows == 0
 	_blows += 1
 	var big := _tier() != EnemyRoster.Tier.COMMON
-	# The Duelist's Buckler: the first blows an enemy takes are crits, whoever swung them. The Bulwark
-	# at IV: its answer is always one.
+	# The Duelist's Buckler: the first blows an enemy takes are crits, whoever swung them.
 	var opening := "opening_strike" in effects and _blows <= _dial("duelists_buckler", "blows")
-	if opening or (riposte and _peak("bulwark")):
+	if opening:
 		crit = true
 	if crit:
 		_count("crits")
@@ -1081,24 +1007,25 @@ func _strike(automatic: bool, riposte := false) -> bool:
 	if "giant_slayer" in effects and big:
 		dealt *= GIANT_SLAYER_TIMES
 	# The two sums, each applied once: the gear's just before the uniques', never inside it.
-	dealt *= 1.0 + gear_more(automatic, big, first)
+	dealt *= 1.0 + gear_more(automatic, big, first, _since_click < AFTER_CLICK)
 	dealt = maxf(1.0, roundf(dealt * (1.0 + unique_more(automatic))))
 	# The Mason's Chisel: one on each doll counts twice.
 	if lineup[index] == WALL_NAME and "chisel" in effects:
 		dealt *= 1.0 + (CHISEL_TIMES - 1.0) * effects.count("chisel")
-	if riposte:
-		dealt = maxf(1.0, roundf(dealt * _dial("bulwark", "share") / 100.0))
-	# Two blows' worth: every tenth click that lands under the Berserker's Band at IV, one crit in ten
-	# under the Overflowing Chalice at IV, and Double Strike. The last two are drawn only where there is
-	# a chance, so no one else's crits move.
+	# Two blows' worth: every tenth click that lands under the Berserker's Band at IV and one crit in ten
+	# under the Overflowing Chalice at IV. Then Double Strike: a blow more for each whole 100, triple at 200
+	# and quad at 300 (the user's, 2026-11-05), and what is left a chance of one more. The last two are drawn
+	# only where there is a chance, so no one else's crits move.
 	if not automatic and "berserk" in effects and _peak("berserkers_band"):
 		_hand_blows += 1
 		if _hand_blows % BERSERK_EVERY == 0:
 			dealt *= 2.0
 	if crit and "overcrit" in effects and _peak("overflowing_chalice") and crit_rng.randf() < CHALICE_TWICE:
 		dealt *= 2.0
-	if double_strike > 0.0 and crit_rng.randf() * 100.0 < double_strike:
-		dealt *= 2.0
+	if double_strike > 0.0:
+		var sure := floorf(double_strike / 100.0)
+		var extra := 1.0 if crit_rng.randf() * 100.0 < double_strike - sure * 100.0 else 0.0
+		dealt *= 1.0 + sure + extra
 	# The Gambler's Die is a different blow every time, not more damage, so it stands outside the sums.
 	# At IV the first blow on each enemy is drawn twice and the better kept.
 	if "gamble" in effects:
@@ -1121,7 +1048,7 @@ func _strike(automatic: bool, riposte := false) -> bool:
 	hit_landed.emit(dealt, crit, automatic)
 	enemy_hit.emit(hp)
 	# The Three-Headed Torc: the blow is three bites of a third each, and each strikes on as the whole
-	# blow would (the user's wording, 2026-10-29) -- three wounds, three burns, three times its time on hit.
+	# blow would (the user's wording, 2026-10-29) -- three wounds, three burns.
 	var bites := TORC_BITES if "torc" in effects else 1
 	if hp <= 0:
 		_domino = first and "domino" in effects
@@ -1140,9 +1067,6 @@ func _strike(automatic: bool, riposte := false) -> bool:
 			if burn > 0.0:
 				_burn = maxf(_burn, dealt * burn / 100.0 / BURN_SECONDS)
 				_burn_left = BURN_SECONDS
-	if not endless:
-		for bite in bites:
-			_win_back(time_on_hit)
 	return true
 
 
@@ -1173,13 +1097,17 @@ func per_second() -> float:
 
 
 ## What the weapon's lines add to a blow, as a share. `big`: at an elite or a boss. `first`: the first
-## blow a body takes. **One sum**, beside `unique_more` and never inside it.
-func gear_more(automatic: bool, big: bool, first: bool) -> float:
+## blow a body takes. `clicked`: within `AFTER_CLICK` of a click, which `average_blow` leaves out as it does
+## the first blow, or the headlines would flicker with every click. **One sum**, beside `unique_more` and
+## never inside it.
+func gear_more(automatic: bool, big: bool, first: bool, clicked := false) -> float:
 	var more := swing_damage if automatic else click_damage
 	if big:
 		more += elite_damage
 	if first:
 		more += first_blow
+	if clicked:
+		more += after_click
 	return more / 100.0
 
 
@@ -1467,17 +1395,12 @@ func advance(delta: float) -> void:
 	if finished:
 		return
 	if not endless:
-		# What the blows took coming back, before the clock runs: paid after it, a share still owed
-		# left a sliver on a clock that had run out, every frame, and the fight could not be lost.
-		if not _recouping.is_empty():
-			_recoup(delta)
 		# The Glass Edge's price, and the Glass World's: each is a third faster, and both are both.
 		var spent := delta * pow(GLASS_CLOCK, _glass())
 		# Rimetreads at IV: on ice the clock runs slower.
 		if env == "ice" and _home_peak():
 			spent *= HOME_CLOCK
-		# Past nothing for the rest of this step, so whatever is won back inside it pays the whole of
-		# what ran first; the verdict at the foot is what stops it at nothing.
+		# Past nothing for the rest of this step; the verdict at the foot is what stops it at nothing.
 		time_left -= spent
 	_since_click += delta
 	_clicks_left = minf(_clicks_left + delta * CLICK_CAP, CLICK_BURST)
@@ -1491,7 +1414,6 @@ func advance(delta: float) -> void:
 		delta -= phase_left
 		_advance_phase()
 	_swing_weapon(delta)
-	_be_struck(delta)
 	_wear_down(_bleed, delta, true)
 	if _burn_left > 0.0:
 		var burning := minf(delta, _burn_left)
@@ -1511,9 +1433,9 @@ func advance(delta: float) -> void:
 		_end(dungeon)
 
 
-## The one path for damage nobody dealt, at `a_second` a second: a wound (`bleeding`), a burn, thorns,
-## the Spiked Shield. Only while the body is standing, and a death this way was nobody's blow, so no
-## crit, no unique's more and no Dominoes come of it.
+## The one path for damage nobody dealt, at `a_second` a second: a wound (`bleeding`) or a burn. Only while
+## the body is standing, and a death this way was nobody's blow, so no crit, no unique's more and no Dominoes
+## come of it.
 func _wear_down(a_second: float, delta: float, bleeding := false) -> void:
 	if a_second <= 0.0 or finished or phase != Phase.WAITING or delta <= 0.0:
 		return
@@ -1527,129 +1449,6 @@ func _wear_down(a_second: float, delta: float, bleeding := false) -> void:
 		if bleeding:
 			_count("bleed_kills")
 		_kill()
-
-
-## The enemy standing there striking the clock, once every `_attack_every()`. Never the ice wall,
-## which is a check on damage and nothing else.
-func _be_struck(delta: float) -> void:
-	if not strikes or endless or dungeon or finished or phase != Phase.WAITING or delta <= 0.0 \
-			or lineup[index] == WALL_NAME:
-		return
-	# Last Gasp at IV: in its last seconds the enemies hold their blows.
-	if "last_gasp" in effects and _peak("last_gasp") and time_left <= _dial("last_gasp", "seconds"):
-		return
-	var every := _attack_every()
-	_attack += delta
-	while _attack >= every and phase == Phase.WAITING and not finished:
-		_attack -= every
-		# A Savage tile and the Bloodthirst make each blow bigger, less what `tile_ward` takes back.
-		_struck_by(hit_of(lineup[index], cell) * (1.0 + _hit_more - _softened("hit")))
-
-
-## Its tier's ATTACK_EVERY, sooner on a Frenzied tile, less what `tile_ward` takes back.
-func _attack_every() -> float:
-	return ATTACK_EVERY[_tier()] / (1.0 + _attack_more - _softened("attack"))
-
-
-## One blow at the clock: dodged whole, or cut by armour and then block and taken off `time_left`.
-## Apart from `_be_struck` so a test can land one blow of a size it chose.
-func _struck_by(hit: float) -> void:
-	# The Heartwood Shield at IV: every enemy's first blow is blocked whole, before any dodge is rolled
-	# -- a block like any other, so the Bulwark answers it and it is counted.
-	var walled := not _walled and "heartwood" in effects and _peak("heartwood_plate")
-	if walled:
-		_walled = true
-	# Drawn for every blow that gets this far, on the crits' generator and whatever the chance: unlike
-	# a crit or a Double Strike, a dodge nobody has still moves the stream.
-	elif crit_rng.randf() < dodge_chance():
-		if "afterimage" in effects:
-			_win_back(AFTERIMAGE_SECONDS)
-		# The buckler's line: the best of what dodges handed the next blow.
-		_parry = maxf(_parry, parry)
-		player_hit.emit(0.0, true, false)
-		_spikes_back()
-		return
-	var big := index < lineup.size() and _tier() != EnemyRoster.Tier.COMMON
-	var stops := block * (SHIELD_WALL_TIMES if big and "shieldwall" in effects else 1.0)
-	var lost := 0.0 if walled else taken(hit, stops)
-	if big:
-		lost *= 1.0 - elite_ward / 100.0
-	# Only what the clock still had to lose is a wound: a blow on a clock that has run out takes
-	# nothing, so there is nothing of it to win back, and no defence can bank time.
-	var off := clampf(time_left, 0.0, lost)
-	time_left -= off
-	wounds += off
-	if off > 0.0 and recoup > 0.0:
-		var owed := off * recoup / 100.0
-		_recouping.append([owed, owed / RECOUP_SECONDS])
-	_count("blows_taken")
-	if lost <= 0.0:
-		_count("blocked")
-	player_hit.emit(lost, false, lost <= 0.0)
-	# Bulwark: a blow block stops entirely is answered at once, by the weapon's own swing at its share.
-	if lost <= 0.0 and "riposte" in effects:
-		_strike(true, true)
-	if lost <= 0.0:
-		_win_back(time_on_block)
-		_spikes_back()
-	# Thorns answer a blow that landed, blocked or not.
-	if thorns > 0.0:
-		_wear_down(damage * thorns / 100.0, 1.0)
-
-
-## `most` seconds back on the clock out of what the blows took (`wounds`), never more, so nothing is
-## banked. Everything that wins clock back goes through here.
-func _win_back(most: float) -> void:
-	var back := minf(most, wounds)
-	if back <= 0.0:
-		return
-	wounds -= back
-	time_left += back
-
-
-## What the blows are owed back by `recoup`, a second's share of each at a time.
-func _recoup(delta: float) -> void:
-	for owed: Array in _recouping:
-		var give := minf(float(owed[0]), float(owed[1]) * delta)
-		owed[0] = float(owed[0]) - give
-		_win_back(give)
-	_recouping = _recouping.filter(func(owed: Array) -> bool: return float(owed[0]) > 0.0)
-
-
-## The Spiked Shield at IV: a blow dodged or blocked whole sends a share of the armour back into the body.
-func _spikes_back() -> void:
-	if "spikes" in effects and _peak("spiked_helm"):
-		_wear_down(armor * SPIKES_BACK, 1.0)
-
-
-## What a blow of `hit` seconds takes off the clock once it lands: armour takes its share, then block
-## (or `blocked` in its place) takes its seconds off what is left. 100 seconds against 90% armour and
-## 10 block is nothing.
-func taken(hit: float, blocked := -1.0) -> float:
-	var kept := hit * (1.0 - _share(armor, ARMOUR_K))
-	return maxf(0.0, kept - (block if blocked < 0.0 else blocked))
-
-
-## The chance, 0 to 1, that the player steps out of a blow altogether. The Ascetic's Cord at IV adds a
-## little a bare place, never lifting it past DODGE_MOST.
-func dodge_chance() -> float:
-	var chance := _share(dodge, DODGE_K)
-	if "ascetic" in effects and _peak("ascetics_cord"):
-		chance = minf(chance + ASCETIC_DODGE * _bare_sockets, maxf(chance, DODGE_MOST))
-	return chance
-
-
-static func _share(rating: float, k: float) -> float:
-	if rating <= 0.0:
-		return 0.0
-	return rating / (rating + k)
-
-
-## Seconds one blow from this enemy is worth on this tile, before the player's defence. The tile's and
-## its tier's alone: a slime and a giant of one tier take the same off the clock.
-static func hit_of(enemy_name: String, cell: Vector2i) -> float:
-	return HIT_SECONDS * pow(HIT_GROWTH, HexGrid.distance(MapBuilder.CENTER, cell)) \
-			* pow(HIT_WALL_GROWTH, walls_inside(cell)) * float(HIT_TIER[EnemyRoster.tier_of(enemy_name)])
 
 
 ## The weapon swinging on its own, earning only while an enemy stands to be hit: nothing banks through
@@ -1695,21 +1494,17 @@ func _winning() -> bool:
 func _advance_phase() -> void:
 	if phase == Phase.WALKING_IN:
 		phase = Phase.WAITING
-		# A base line's `blow_delay`: the first blow waits its share of an interval longer.
-		_attack = -_attack_every() * blow_delay / 100.0
 		enemy_spawned.emit(index, lineup[index], hp)
 		_take_carried()
 		return
 	_blows = 0
 	_crit_kill = false
-	_walled = false
 	# The Butcher's Cleaver at IV: a body that died of its wound hands it to the next.
 	if not (_bled_out and "butcher" in effects and _peak("butchers_cleaver")):
 		_bleed = 0.0
 	_bled_out = false
 	_burn = 0.0
 	_burn_left = 0.0
-	_attack = 0.0
 	index += 1
 	if index >= lineup.size():
 		if not endless and not dungeon:

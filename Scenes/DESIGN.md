@@ -384,6 +384,7 @@ A tile fight saves each find, purse, orb, experience and counted body as it land
 Capstone skills and worn uniques arrive together as `Encounter.effects` (`Inventory.effects()`).
 
 #### Turn the strikes on here
+**Gone 2026-11-05 (the user's):** the enemies no longer strike, and armour and dodge are gone with the strikes; see `Scenes/Combat/DESIGN.md`, "The enemies stop striking (2026-11-05)". What follows is history.
 **The enemies strike the clock, and the main scene is what turns it on** (`fight.strikes = true` in `_open_fight`; a hand-built fight is never struck, so every test that times a clock to the second still does).
 Armour takes a share of each blow, block (kept in **tenths of a second**, `LootTable.SECONDS_STATS`) a flat amount after it, dodge now and then all of it, and time on hit wins back what the blows took and never more. A farm run, a camp and the ice wall are never struck.
 Three uniques put defence to a second use: armour feeds damage under the Spiked Helm, armour buys clock under the Heartwood Plate, a blow blocked whole is answered with a swing under the Bulwark. Health, energy shield, regen, leech and the resistances are gone, with the hat, robe, slippers and Sapphire Amulet built on them.

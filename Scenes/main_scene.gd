@@ -468,10 +468,7 @@ func _ready() -> void:
 	map.cell_aimed.connect(_on_cell_aimed)
 	view.arrived.connect(_on_player_arrived)
 	view.dark_reach = func() -> int: return inventory.dark_reach()
-	map.player.move_speed = func() -> float:
-		var speed := float(inventory.stats().get("move_speed", 0.0))
-		# An overfull bag slows the whole pace, whatever the boots add to it.
-		return (100.0 + speed) * Inventory.ENCUMBERED_SPEED - 100.0 if inventory.encumbered() else speed
+	map.player.move_speed = func() -> float: return inventory.walk_speed()
 	# Before the interface, which is what decides whether the heirlooms' button stands in the corner.
 	_credit_walls()
 	_build_ui()
@@ -725,8 +722,6 @@ func _build_ui() -> void:
 	_wear_character()
 
 	get_viewport().size_changed.connect(_layout_ui)
-	# Turned on its side or back, the bag's corner buttons go or come (`_bag_alone`).
-	get_viewport().size_changed.connect(func() -> void: _show_corner(_combat == null))
 	_layout_ui.call_deferred()
 	# A new player has nothing for either corner button to open yet.
 	_show_corner(true)
@@ -767,8 +762,9 @@ func _banner_top() -> float:
 func _character_right() -> bool:
 	var page := _left_page()
 	# Nor beside the tile panel, which has that edge: a rune in a finger's hand has both up (`_on_cell_aimed`).
+	# The star's tree takes that corner's width for itself (`BagPage.tree_first`).
 	return (page is BagPage or page == skills_page) and not town_page.visible and not _narrow() \
-			and not tile_panel.panel.visible
+			and not tile_panel.panel.visible and not bag_page.tree_first()
 
 
 ## The character panel in its corner -- the top-left, or mirrored in the top-right (`_character_right`),
@@ -1000,7 +996,7 @@ func _build_pages(layer: CanvasLayer) -> void:
 	# A skill point lights the card as an orb does, in its node's colour.
 	skills_page.learned.connect(_item_card.flash)
 	bag_page.learned.connect(_item_card.flash)
-	bag_page.learned.connect(func(_glow: Color) -> void: _pulse(_skills_button, "skill_point", _skill_point_free()))
+	bag_page.points_moved.connect(func() -> void: _pulse(_skills_button, "skill_point", _skill_point_free()))
 	# A rune in the bag's hand goes on a tile: the map is aimed at while one is held (`_rune_on`).
 	bag_page.held_changed.connect(func(orb: String) -> void:
 		if _aiming.is_empty():
@@ -1361,7 +1357,6 @@ func _open_fight(fight: Encounter, cell: Vector2i, farming: bool) -> void:
 	fight.promised = inventory.promised()
 	fight.kills_before = inventory.kills
 	_hand_drops(fight)
-	fight.strikes = true
 	fight.even_loot = Settings.even_loot_on()
 	ledger = FightLedger.new(inventory, inventory_path, farming)
 	ledger.tile_level = view.level_of(cell)
@@ -1941,13 +1936,17 @@ func _place_corner_row(buttons: Array) -> void:
 	# Centred as `UITheme.dock` centres a page, so the shares line up under its panel.
 	var across := minf(BagPage.WIDTH + 2 * UITheme.PANEL_MARGIN, floorf(safe.size.x / ui_scale))
 	var left := floorf(safe.position.x + (safe.size.x - across * ui_scale) / 2.0)
-	var pages := {_bag_button: bag_page, _heirloom_button: heirloom_page, _skills_button: skills_page,
-			_bounty_button: bounty_page}
-	var open := shown.any(func(button: Button) -> bool: return (pages[button] as Control).visible)
+	var pages := {_heirloom_button: heirloom_page, _bounty_button: bounty_page}
+	# The chest and the star are the one bag page, the tab lit being what its sheet holds.
+	var up := func(button: Button) -> bool:
+		if button == _bag_button or button == _skills_button:
+			return bag_page.visible and bag_page.tree_open == (button == _skills_button)
+		return (pages[button] as Control).visible
+	var open: bool = shown.any(up)
 	for i in shown.size():
 		var button: Button = shown[i]
 		var from := floorf(across * i / shown.size())
-		var here := (pages[button] as Control).visible
+		var here: bool = up.call(button)
 		_fit_cell(button, floorf(across * (i + 1) / shown.size()) - from, here, open and not here)
 		_move_corner(button, Vector2(left + from * ui_scale, top))
 
@@ -2071,11 +2070,6 @@ func _show_corner(shown: bool) -> void:
 			or inventory.dungeon_floors > 0)
 	if _bag_button.visible:
 		_flash(_bag_button, "opened_bag")
-	# Across a window the bag's own tabs are all that stands by it, and the rest wait for it to be closed; a
-	# town's button stays, and the navigation bar held upright (the user's, 2026-11-05).
-	if _bag_alone():
-		for button in _corner_buttons():
-			button.visible = false
 	_pulse(_skills_button, "skill_point", _skill_point_free())
 	_mark_new()
 	# Held upright the row takes its height from the pages' room, so they are laid out again with it.
@@ -2088,11 +2082,6 @@ func _show_corner(shown: bool) -> void:
 ## Whether a fight is on and not yet over: the bag can be opened over it until its verdict.
 func _fight_up() -> bool:
 	return _combat != null and _combat.fight != null and not _combat.fight.finished
-
-
-## Whether the bag stands with its tabs in place of every corner button (`_show_corner`).
-func _bag_alone() -> bool:
-	return bag_page.visible and not town_page.visible and not _narrow()
 
 
 ## Whether the thing a tip is about has happened yet.
@@ -2385,9 +2374,8 @@ func _step_target(step: String) -> Control:
 			# "I feel stronger": the skill tree, its root.
 			if inventory.skills.points(inventory.level) <= 0:
 				return null
-			if _bag_alone():
-				return bag_page.point_target()
-			return skills_page.square("") if skills_page.visible else _skills_button
+			var root: Control = bag_page.root_square() if bag_page.visible else null
+			return root if root != null else _skills_button
 	return null
 
 
@@ -2540,12 +2528,24 @@ func _close_town() -> void:
 
 
 func _on_skills_pressed() -> void:
-	_toggle_left_page(skills_page)
+	_open_bag(true)
 
 
 func _on_bag_pressed() -> void:
 	_stop_flash("opened_bag")
-	_toggle_left_page(bag_page)
+	_open_bag(false)
+
+
+## The chest and the star are one page: the bag, its sheet the doll or the tree. The other's button swaps the
+## sheet where it stands, and its own puts the bag away (the user's, 2026-11-05).
+func _open_bag(tree: bool) -> void:
+	var swap: bool = bag_page.visible and bag_page.tree_open != tree
+	bag_page.tree_open = tree
+	if swap:
+		bag_page.open()
+		_show_corner(true)
+	else:
+		_toggle_left_page(bag_page)
 
 
 ## The heirlooms' button. On the map it is a page like the rest. In a town it swaps which of the two bag pages
@@ -2899,14 +2899,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if (event is InputEventKey and event.pressed and not event.echo and HOTKEYS.has(event.keycode)
 			and not (event.shift_pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed)
 			and _tip_panel == null and _transcend_page == null and _camp == null and not _popup_up()):
-		# Their buttons are gone with the bag up (`_bag_alone`), but I still shuts it and K is the tree's tab.
-		if _bag_alone() and event.keycode in [KEY_I, KEY_K]:
-			get_viewport().set_input_as_handled()
-			if event.keycode == KEY_I:
-				_on_bag_pressed()
-			else:
-				bag_page.toggle_tree()
-			return
 		var button: Button = get(HOTKEYS[event.keycode])
 		if button.is_visible_in_tree() and not button.disabled:
 			get_viewport().set_input_as_handled()

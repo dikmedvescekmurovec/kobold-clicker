@@ -153,7 +153,6 @@ func _reel_loot() -> void:
 ## boss, the clock running down under him and gone with a sliver left.
 func _reel_boss() -> void:
 	var fight := Encounter.for_tile(CELL, "grass", "village")
-	fight.strikes = false
 	_fight_here(fight, "grass", "village", 3, 0.5)
 	# The boss, whenever he comes, stands for the whole of the reel's clicking.
 	const FALLS := 5.0
@@ -170,11 +169,6 @@ func _reel_boss() -> void:
 		fight.time_left = lerpf(14.0, 0.3, clampf(_beats_since(0.0) / FALLS, 0.0, 1.0))
 		if Encounter.tier_in(fight, fight.index) == EnemyRoster.Tier.BOSS:
 			fight.hp = maxf(fight.hp, fight.health[fight.index] * 0.06)
-	var struck := func() -> void:
-		for at: float in [2.6, 4.1]:
-			await _until(at)
-			_combat._on_player_hit(2.0, false, false)
-	struck.call()
 	await _clicking_hand(FALLS, hold)
 	fight.hp = 1.0
 	_tap()
@@ -273,7 +267,7 @@ func _reel_skills() -> void:
 	var skills: Skills = _main.inventory.skills
 	_main._resetting = true
 	await _light_start()
-	_main._on_skills_pressed()
+	_main._toggle_left_page(_main.skills_page)
 	for i in 3:
 		await process_frame
 	_roll()

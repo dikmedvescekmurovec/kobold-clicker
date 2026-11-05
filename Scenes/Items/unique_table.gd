@@ -70,7 +70,7 @@ const UNIQUES := {
 	},
 	"couriers_boots": {
 		"name": "Courier's Boots", "base": "Leather Boots",
-		"mods": ["increased_move_speed", "added_spawn_speed", "added_dodge"],
+		"mods": ["increased_move_speed", "added_spawn_speed"],
 		"effect": "courier",
 		"effect_text": "+30% Spawn Speed.",
 	},
@@ -82,7 +82,7 @@ const UNIQUES := {
 	},
 	"worry_stone": {
 		"name": "Worry Stone", "base": "Emerald Amulet",
-		"mods": ["added_damage", "added_time_on_hit"],
+		"mods": ["added_damage", "added_fight_clock"],
 		"effect": "worry_stone",
 		"effect_text": "Once a fight, running out of time gives back 5 seconds.",
 	},
@@ -156,7 +156,7 @@ const UNIQUES := {
 	"sunscorched_cowl": {
 		"name": "Sunscorched Sandals", "base": "Leather Boots",
 		"hint": "Deals more damage in desert.",
-		"mods": ["added_crit", "increased_dodge"],
+		"mods": ["added_crit", "increased_move_speed"],
 		"effect": "home", "home": "desert",
 		"effect_text": "Deals {times} times the damage in desert.",
 		"ranks": {"times": [2, 2.5, 3, 4]},
@@ -165,7 +165,7 @@ const UNIQUES := {
 	"rimeplate": {
 		"name": "Rimetreads", "base": "Iron Greaves",
 		"hint": "Deals more damage on ice.",
-		"mods": ["added_damage", "increased_armor"],
+		"mods": ["added_damage", "increased_move_speed"],
 		"effect": "home", "home": "ice",
 		"effect_text": "Deals {times} times the damage on ice.",
 		"ranks": {"times": [2, 2.5, 3, 4]},
@@ -225,7 +225,6 @@ const UNIQUES := {
 		"effect": "ascetic",
 		"effect_text": "{more}% more damage for every empty slot.",
 		"ranks": {"more": [15, 20, 25, 35]},
-		"peak": "Each empty slot also gives 5% dodge.",
 	},
 	# --- The clock ---
 	"last_gasp": {
@@ -235,13 +234,12 @@ const UNIQUES := {
 		"effect": "last_gasp",
 		"effect_text": "Triple damage while {seconds} seconds or fewer remain.",
 		"ranks": {"seconds": [5, 6, 8, 10]},
-		"peak": "In the last seconds, enemies' blows take nothing from the clock.",
 	},
 	# --- Crits and the lineup ---
 	"duelists_buckler": {
 		"name": "Duelist's Buckler", "base": "Wooden Shield",
 		"hint": "Your first blow against each enemy is a crit.",
-		"mods": ["added_crit_damage", "increased_block"],
+		"mods": ["added_crit_damage", "added_crit"],
 		"effect": "opening_strike",
 		"effect_text": ["Your first blow against every enemy is a crit.",
 				"Your first {blows} blows against every enemy are crits.",
@@ -295,34 +293,6 @@ const UNIQUES := {
 		"ranks": {"more": [1, 1.5, 2, 3]},
 		"peak": "Your bag holds 20 more items.",
 	},
-	# --- Defence given a second job, on top of keeping blows off the clock ---
-	"bulwark": {
-		"name": "Bulwark", "base": "Wooden Shield",
-		"hint": "A blow you block entirely is answered with a swing of your own.",
-		"mods": ["increased_block", "added_block"],
-		"effect": "riposte",
-		"effect_text": "A blow your block stops entirely is answered at once with a swing of your own, at {share}% damage.",
-		"ranks": {"share": [100, 150, 200, 300]},
-		"peak": "The answering swing is always a crit.",
-	},
-	"heartwood_plate": {
-		"name": "Heartwood Shield", "base": "Wooden Shield",
-		"hint": "Your armour adds time to the clock.",
-		"mods": ["increased_armor", "added_armor"],
-		"effect": "heartwood",
-		"effect_text": "Every fifty armour you have is a second more on the clock, up to {most}.",
-		"ranks": {"most": [10, 15, 20, 25]},
-		"peak": "The first blow of every enemy is blocked entirely.",
-	},
-	"spiked_helm": {
-		"name": "Spiked Shield", "base": "Wooden Shield",
-		"hint": "Part of your armour is added to your damage.",
-		"mods": ["increased_armor", "added_armor"],
-		"effect": "spikes",
-		"effect_text": "{share}% of your armour is added to your damage.",
-		"ranks": {"share": [1, 2, 4, 10]},
-		"peak": "A blow you dodge or block sends a tenth of your armour back as damage.",
-	},
 	# --- Loot ---
 	"magpies_band": {
 		"name": "Magpie's Band", "base": "Opal Ring",
@@ -358,15 +328,6 @@ const UNIQUES := {
 		"effect_text": "{share}% of your strength is added to your damage.",
 		"ranks": {"share": [10, 20, 33, 50]},
 		"peak": "Every hundred strength is 1% Execute, up to 25%.",
-	},
-	"fencers_signet": {
-		"name": "Fencer's Signet", "base": "Jade Ring",
-		"hint": "Dexterity gives Time on Hit.",
-		"mods": ["added_dexterity", "added_time_on_hit"],
-		"effect": "fencer",
-		"effect_text": "Every {dexterity} dexterity is a tenth of a second of Time on Hit.",
-		"ranks": {"dexterity": [10, 6, 4, 2]},
-		"peak": "Your dexterity is added to your dodge.",
 	},
 	"scholars_circlet": {
 		"name": "Scholar's Grimoire", "base": "Tattered Book of Magic",
@@ -468,7 +429,7 @@ const UNIQUES := {
 	"nightwalkers": {
 		"name": "Nightwalkers", "base": "Leather Boots",
 		"hint": "Chart tiles deep into the dark, fighting for each one on the way.",
-		"mods": ["increased_move_speed", "added_dodge"],
+		"mods": ["increased_move_speed", "added_spawn_speed"],
 		"effect": "nightwalker",
 		"effect_text": "You can chart a tile up to {tiles} steps into the dark, "
 				+ "fighting for every tile on the way, one after another.",
@@ -485,13 +446,13 @@ const UNIQUES := {
 	# --- The lairs' (the user's picks, 2026-10-29): one a boss, its only drop, each a rule nothing else has.
 	"banner_of_challenge": {
 		"name": "Banner of Challenge", "base": "Wooden Shield", "lair": "Huge Knight",
-		"mods": ["increased_block", "added_strength"],
+		"mods": ["added_strength", "added_crit_damage"],
 		"effect": "challenge",
 		"effect_text": "Every common enemy comes on as an elite, and drops as one.",
 	},
 	"three_headed_torc": {
 		"name": "Three-Headed Torc", "base": "Gold Amulet", "lair": "Cerberus",
-		"mods": ["added_time_on_hit", "added_damage"],
+		"mods": ["added_damage", "global_increased_bleed"],
 		"effect": "torc",
 		"effect_text": "Every blow is three bites, each a third of its damage. "
 				+ "Each bite triggers on-attack effects as if it were full damage.",

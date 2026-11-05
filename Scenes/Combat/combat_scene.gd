@@ -145,9 +145,8 @@ const DAMAGE_DRIFT := 24.0
 ## The damage red and not `Palette.GOLD`: gold is the unique item step and reads as a reward.
 const CRIT_COLOR := FightHud.BAR_HEALTH
 ## Where up a fighter a number starts, as a share of its height: low on the enemy, so the whole rise is
-## read against the body it came off; over the hero's head for what a blow did to the clock.
+## read against the body it came off.
 const DAMAGE_HEIGHT := 0.45
-const STRUCK_HEIGHT := 1.05
 
 ## The arc everything a body drops is thrown on: the seconds it takes, and the screen pixels it rises
 ## and may land to either side -- wider than a number's spread, because three coins landing on one spot
@@ -275,7 +274,6 @@ func begin(encounter: Encounter, for_cell: Vector2i, ui_scale: float, variant :=
 	fight.enemy_spawned.connect(_on_enemy_spawned)
 	fight.enemy_hit.connect(_on_enemy_hit)
 	fight.hit_landed.connect(_on_hit_landed)
-	fight.player_hit.connect(_on_player_hit)
 	fight.enemy_died.connect(_on_enemy_died)
 	fight.loot_dropped.connect(_on_loot_dropped)
 	fight.gold_dropped.connect(_on_gold_dropped)
@@ -642,10 +640,9 @@ func _on_hit_landed(amount: float, crit: bool, automatic: bool) -> void:
 		Juice.shake(_arena, SHAKE_CRIT)
 
 
-## A blow the enemy survived flinches it -- unless it is swinging at the clock, which a flinch would cut
-## off before the blow it stands for had been seen.
+## A blow the enemy survived flinches it.
 func _on_enemy_hit(hp_left: float) -> void:
-	if hp_left > 0 and not (_enemy.is_playing() and _enemy.animation == "attack"):
+	if hp_left > 0:
 		_enemy.play_once("hurt")
 
 
@@ -687,27 +684,6 @@ func _show_damage(amount: float, crit: bool) -> void:
 	var written := BigNumber.format(amount)
 	_float_text((written + "!") if crit else written, CRIT_COLOR if crit else Palette.BONE,
 			CRIT_FONT if crit else DAMAGE_FONT, ENEMY_X, 1.25 if crit else 1.0)
-
-
-## What an enemy's blow did to the clock, over the hero's head: the seconds it took, or the word for a
-## blow that took nothing. Only one that cost something flashes the clock and sounds.
-func _on_player_hit(taken: float, dodged: bool, blocked: bool) -> void:
-	if _enemy != null and _enemy.sprite_frames != null:
-		_enemy.play_once("attack")
-	var cost := not dodged and not blocked
-	# Over the hero's own head: one drawn taller than the fight's fighter (`CombatActor.PIXEL_STEP`) is not
-	# written across its chest.
-	var tall := maxf(1.0, _player.drawn_size().y / _actor_height(_size()))
-	_float_text("Dodge" if dodged else "Block" if blocked else "-%ss" % _seconds_written(taken),
-			FightHud.BAR_HEALTH if cost else Palette.BONE, DAMAGE_FONT, PLAYER_X, 1.0, STRUCK_HEIGHT * tall, true)
-	if cost:
-		hud.flash_clock()
-		_sounds.struck.play()
-
-
-## Seconds as a blow's number says them: a tenth while it is small enough for a tenth to matter.
-static func _seconds_written(seconds: float) -> String:
-	return "%.1f" % seconds if seconds < 100.0 else BigNumber.format(seconds)
 
 
 ## A word or a number rising off one of the fighters: across at `across` of the view, `height` of a

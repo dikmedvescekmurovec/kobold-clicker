@@ -159,15 +159,14 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 ### The skill tree (DESIGN.md: "skill_tree_view.gd", "skills_page.gd")
 - **Build the squares only when the root's slots or the stones change** (`SkillTreeView.fill`, `_shape`): rebuilding hundreds a point froze a grown tree.
 - **Fade, never darken** (`FAINT`, `UNLEARNED`): a dimmed disc lost its base's colour. (DESIGN.md: "The skill tree's look (2026-10-09)")
-- **Give the ordinary bag's sheet two tabs, the doll's and the tree's, never at a counter** (`SHEET_TABS`, `_sheet_tabbed`; the user's, 2026-11-05), the same width for both and steady under the pointer (`_sheet_width`, `_place_sheet_tabs`). The tree's spends points as the skills page does (`SkillsPage.learn`, `show_points`). (DESIGN.md: "The bag's two tabs (2026-11-05)")
-- **Stand the tree in the doll's place with its tab open or a node open or lifted** (`BagPage._shows_tree`; the nodes' filter opens its tab). Across a window that node's buttons keep to the bag, or they would hide the slots it is open for. (DESIGN.md: "The skill tree during a run (2026-11-05)")
+- **Stand the tree in the ordinary bag's doll's place, bare on the wood, once the star is pressed, under the nodes' filter tab or with a node open or lifted, never at a counter** (`BagPage.tree_open`, `_shows_tree`; the user's, 2026-11-05). Under the star the tree is the main panel and the bag beside it shows only the nodes (`tree_first`). With nothing held it spends points; across a window a node's buttons keep to the bag, or they would hide the slots it is open for. (DESIGN.md: "The skill tree during a run (2026-11-05)")
 - **Grey an inert node at full strength with `-/-` on its corner** (`ItemSlot.grey`, `INERT_MARK`; the user's pick over the fade), but not on the black screen, where it is about to wake. Its card says Inert, and a press on it says why (`tell`), its card going so the two never overlap. (DESIGN.md: "The skill tree during a run (2026-11-05)")
-- **Mark what something can go into (`_rings`) with a light on the skills page** (`_light`, `node_glow.gdshader`; the user's, 2026-10-10) **and a gold ring on the black screen** (`RING`); the light shows at every animation level.
+- **Mark what something can go into (`_rings`) with a light where points are spent** (`_light`, `node_glow.gdshader`; the user's, 2026-10-10) **and a gold ring on the black screen** (`RING`); the light shows at every animation level.
   - **Breathe the root's light until the player's first point ever is spent** (`teaching`, `Inventory.FIRST_POINT`), still at `Anim.NONE`.
   - **Flash a node's card as a point goes in** (`SkillsPage.learned` -> `ItemCard.flash`: the node's colour at `POINT_POWER`, no rays; the user's, 2026-10-10), a second light swelling on from where the last had got to.
 - **Stop each line at its slots' edges** (`_reach`), so none shows through a faded slot; into a stone holding a point it is ink.
 - **Stand the corner words in `_marks`,** over the canvas, never scaled or faded with it.
-- **Count a press as it lets go** (`slot_pressed`): past `BagPage.DRAG_THRESHOLD` it drags the scroll, and held still it repeats on the skills page only (`repeating`), saved once as it lets go (`hold_ended`).
+- **Count a press as it lets go** (`slot_pressed`): past `BagPage.DRAG_THRESHOLD` it drags the scroll, and held still it repeats where it is spending points (`repeating`), saved once as it lets go (`hold_ended`).
 - **Scale the tree in whole steps** (`fit`; `zoom_by` up to `ZOOM_MOST`, the user's, 2026-10-09), and keep `zoom` across redraws.
 - **Keep the nodes small** (the user's, 2026-10-09): a stone is `ItemSlot.bare` with `SkillTree.node_icon`, kept apart by `_room`; the root has one branch, straight down.
 
@@ -238,7 +237,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `palette.gd` (`Palette`) | The colours drawn in code, every one in ENDESGA 64. |
 | `bag_page.gd` (`BagPage`) | The bag, the doll beside it and the orb and rune trays at its foot; also the heirlooms' page, a transcension's bag and its stones page. |
 | `doll.gd` (`Doll`) | The figure on the bag's sheet under its seven socket squares: where each sits, and which is under a point. |
-| `skills_page.gd` (`SkillsPage`) | The skill tree page: the free points and the zoom over a `SkillTreeView`, and one Reset. |
+| `skills_page.gd` (`SkillsPage`) | The old skill tree page, with no button, for the reels and the trailer; its statics spend points for the bag's tree. |
 | `town_page.gd` (`TownPage`) | The settlement on the right edge, a tab a counter: shelves, smith, bounty board, fortuneteller and her banishing. |
 | `smith_swing.gd` (`SmithSwing`) | The smith at `TownPage`'s bench: his portrait, his hammer strike's clock and its sound. |
 | `transcend_page.gd` (`TranscendPage`) | The screen between two worlds: a star chart (an heirloom, curses once a skull is had, skill tree) over a nebula, its orb the way into the new world. |

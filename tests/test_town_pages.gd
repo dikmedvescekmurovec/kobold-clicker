@@ -1413,7 +1413,7 @@ func _test_fortune_page() -> bool:
 	await process_frame
 	_check(black._curse_face != null and not black._choice.visible and black._back.visible,
 			"the third card opens the curses, with the arrow back")
-	for id: String in [Curses.THICK_FOG, Curses.NO_REST, Curses.BLOODTHIRST]:
+	for id: String in [Curses.THICK_FOG, Curses.NO_REST, Curses.PAUPER]:
 		(black._curse_face.find_child(id, true, false) as Button).toggled.emit(true)
 		await process_frame
 	var winter := black._curse_face.find_child(Curses.LONG_WINTER, true, false) as Button
@@ -1425,7 +1425,7 @@ func _test_fortune_page() -> bool:
 	winter.toggled.emit(true)
 	await process_frame
 	_check(main.inventory.pending_curses.size() == 3, "and a greyed one pressed anyway is refused")
-	(black._curse_face.find_child(Curses.BLOODTHIRST, true, false) as Button).toggled.emit(false)
+	(black._curse_face.find_child(Curses.PAUPER, true, false) as Button).toggled.emit(false)
 	await process_frame
 	(black._curse_face.find_child(Curses.LONG_WINTER, true, false) as Button).toggled.emit(true)
 	await process_frame

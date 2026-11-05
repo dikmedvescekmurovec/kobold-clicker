@@ -59,12 +59,12 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
   - **Keep every tier and number through a smith's upgrade,** but a perfected line (the new top) and an heirloom's (back towards its `"peak"`).
 - **Keep every modifier value a whole number** (saves hold `14`, not `14.0`; round-tripped items compare with `==`); stats are stored as the number they display. (DESIGN.md)
 - **Spell a stat in one place:** `LootTable.STAT_LABELS`, `stat_line`, `stat_value`, `stat_delta`, `delta_shows`. (DESIGN.md: "loot_table.gd")
-- **Store `SECONDS_STATS` (block, time on hit) in tenths of a second,** written in seconds by `seconds_of` / `seconds_text`; a whole-number roll can be a fraction of one. (DESIGN.md: "loot_table.gd")
+- **Store `SECONDS_STATS` (the fight clock) in tenths of a second,** written in seconds by `seconds_of` / `seconds_text`; a whole-number roll can be a fraction of one. (DESIGN.md: "loot_table.gd")
 - **Lead every line an item writes with its number:** `ItemDetails` splits on the first space. (DESIGN.md: "item.gd")
 - **Write no word for a lock on its line:** `ItemDetails` writes `Item.locked_line()` in a base stat's ink. (DESIGN.md: "item.gd")
 - **Add flat mods, then scale by percent mods** (`Item.effective_stats`). (DESIGN.md: "item.gd")
 - **Apply a GLOBAL mod in `Equipment.totals`, never in `Item.effective_stats`:** once for the set, and two of them add rather than compound. (DESIGN.md)
-- **Spend all four defence stats on the fight clock** (`Encounter.taken`): `armor` and `dodge` are ratings that grow with the level, never chances on the gear; `block` and `time_on_hit` are tenths. Block lives only on what is held. (DESIGN.md)
+- **Keep defence out of the game:** armour, dodge, block, time on hit and every line that answered an enemy's blow went with the strikes (2026-11-05); a save's are dropped and named in `lost`. (DESIGN.md: "Spend all four defence stats on the fight clock")
 - **Keep `gold_find`, `item_rarity`, `bleed` and `sight` in `CHANCE_STATS`:** a level adds a point and never multiplies; only the material moves `sight`. (DESIGN.md)
 - **Give the narrow finders the bigger numbers:** `drop_rate` is the broad one, `item_rarity`, `gold_find` and `orb_find` the narrow; all four are `CHANCE_STATS`. (DESIGN.md)
 - **Roll `spawn_speed` on every piece** (`LootTable.ANY_AFFIXES`, read by `can_roll`): no flat step and one band at every level, so the cap is a set's worth of top rolls, not a level's. (DESIGN.md)
@@ -138,7 +138,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Keep the starters' numbers in `Inventory` or the fight** (`SQUIRE_DAMAGE`, `COURIER_SPAWN`, `NOVICE_XP`; `Encounter.BEGINNERS_LUCK`). (DESIGN.md)
   - **Leave the Stat Stick (`wayfarers_torch`) the one unique with no rule** (the user's stat stick); `test_inventory` allows it for that id alone.
 - **Tell the fight one `UniqueTable.effect_of` a worn unique** (`Equipment.effects()`), a home piece as `"home:<env>"`. The Pilgrim's set went on 2026-09-29 (the user's, "for now"). (DESIGN.md)
-- **Carry what a unique asks of the player in `Inventory.stats()`:** the Spiked Shield's share goes in with the skill tree's flat damage, so the percents scale it. (DESIGN.md)
+- **Carry what a unique asks of the player in `Inventory.stats()`:** an attribute unique's flat goes in with the skill tree's flat damage, so the percents scale it. (DESIGN.md)
   - **Put the attributes through `attributes()` first** (both dolls, the Echo, the Pendant, then the Brand); everything reads those counted points.
 - **Only ever grow `uniques_found`** (`Inventory.note_unique`, beside each `add`: `FightLedger.add_loot`, `TownPage`). (DESIGN.md)
   - **Apply the collection bonus in `Inventory.stats()`, never in `Equipment.totals`:** its own multiplier after gear and skills.

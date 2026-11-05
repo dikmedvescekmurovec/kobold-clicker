@@ -4,7 +4,7 @@ extends Control
 ## and the clock top centre, the enemy's nameplate bottom centre, the loot counter and Terminate in two
 ## corners, and the two panels that come up in the middle, the loot popup and the verdict. It reads the
 ## Encounter it is built for and nothing of the scene's; the scene tells it what happened (`keep`,
-## `dress_nameplate`, `flash_clock`, `show_verdict`). Why it is laid out as it is: `DESIGN.md`.
+## `dress_nameplate`, `show_verdict`). Why it is laid out as it is: `DESIGN.md`.
 
 ## A find the player threw away by hand, from the verdict.
 signal drop_discarded(item: Item)
@@ -34,10 +34,6 @@ const CLOCK_HEIGHT := 8
 ## `CLOCK_GREEN`, ambering through the middle, reddening under `CLOCK_AMBER`.
 const CLOCK_GREEN := 0.6
 const CLOCK_AMBER := 0.3
-## What the clock turns as an enemy's blow lands on it, and how long it takes to fade back. Over-bright,
-## because it is multiplied over the clock's own ramp.
-const CLOCK_STRUCK := Color(2.2, 0.6, 0.6)
-const CLOCK_STRUCK_TIME := 0.35
 ## The loot counter's face as the bag fills: a tint multiplied over the square button's art, so
 ## `FACE_BROWN` has to be what `ui_kit.py` draws (the base step of `ui_btn_brown_normal`). `FACE_DANGER`
 ## is the pack's own red, the key its danger button is played in.
@@ -545,15 +541,6 @@ func dress_nameplate() -> void:
 
 func _tint_nameplate(colour: Color) -> void:
 	_enemy_label.add_theme_color_override("font_color", colour)
-
-
-## The clock showing it has just been struck. Not behind the animation level: it is how a player
-## without the numbers sees that the time went.
-func flash_clock() -> void:
-	if _clock == null or fight.endless:
-		return
-	_clock.modulate = CLOCK_STRUCK
-	create_tween().tween_property(_clock, "modulate", Color.WHITE, CLOCK_STRUCK_TIME)
 
 
 ## A brightening rather than a swell: `_place_corners` pins the counter by its top-left corner every

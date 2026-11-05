@@ -154,22 +154,6 @@ func _test_heirlooms() -> bool:
 	counted.stash().items.append(_piece(ItemRarity.Rarity.COMMON, 1))
 	_check(counted.stats()["bag_pieces"] == 1, "the harness on the heirlooms' doll counts the stash and not the bag")
 
-	# A stat is the player's: the helm on one doll is paid for armour on the other.
-	var spiked := _hero()
-	wear.call(spiked, _piece(ItemRarity.Rarity.COMMON, 5))
-	var bare_damage: float = spiked.stats()["damage"]
-	var helm := Item.rolled_unique("spiked_helm", rng, 5)
-	helm.stats["armor"] = 0.0
-	helm.mods.clear()
-	wear.call(spiked.stash(), helm)
-	var plate := Item.new()
-	plate.type = "Iron Greaves"
-	plate.stats = {"armor": 1000.0}
-	wear.call(spiked, plate)
-	_check(is_equal_approx(spiked.stats()["damage"],
-			bare_damage + 1000.0 * UniqueTable.dial("spiked_helm", "share") / 100.0),
-			"the helm among the heirlooms reads the ordinary doll's armour (%s)" % spiked.stats()["damage"])
-
 	# Each doll's home piece is its own, and the sack pays from either.
 	var split := Inventory.new()
 	wear.call(split, Item.rolled_unique("meadowstriders", rng, 1))
@@ -187,7 +171,7 @@ func _test_heirlooms() -> bool:
 	leaving.level = 20
 	leaving.kills = 900
 	leaving.tips = ["first_item"]
-	leaving.note_unique("spiked_helm")
+	leaving.note_unique("metronome")
 	leaving.add_orb(OrbTable.orbs()[0], 3)
 	leaving.walls_credited = 2
 	leaving.items.append(_piece(ItemRarity.Rarity.ELITE, 20))
@@ -198,7 +182,7 @@ func _test_heirlooms() -> bool:
 	var next := leaving.transcended()
 	_check(next.gold == 0.0 and next.level == 1 and next.total() == 0 and next.total_orbs() == 0
 			and next.equipment.worn.is_empty() and next.walls_credited == 0, "the world's things stay in it")
-	_check(next.kills == 900 and next.tips == ["first_item"] and next.uniques_found == ["spiked_helm"]
+	_check(next.kills == 900 and next.tips == ["first_item"] and next.uniques_found == ["metronome"]
 			and next.first_sword_taken and next.first_orb_taken, "what the player knows goes along")
 	_check(next.stash().total() == 1 and next.stash().items[0].level == 1 and next.stash().items[0].safe_level == 15,
 			"the stash goes along, at level 1")
@@ -295,7 +279,7 @@ func _test_heirlooms() -> bool:
 ## moves with the piece's level and with nothing else.
 func _test_mod_tiers() -> bool:
 	var falloff := ModifierTable.TIER_FALLOFF
-	for id: String in ["increased_damage", "global_increased_damage", "added_armor", "added_crit", "added_damage"]:
+	for id: String in ["increased_damage", "global_increased_damage", "added_crit_damage", "added_crit", "added_damage"]:
 		for level: int in [1, 5, 20]:
 			var sum := 0.0
 			var weights := 0.0
@@ -337,12 +321,15 @@ func _test_mod_tiers() -> bool:
 		var band := ModifierTable.band_for(str(mod["id"]), sword.tier_of(mod))
 		_check(int(mod["value"]) >= int(band[0]) and int(mod["value"]) <= int(band[1]),
 				"and rolls inside it: %s in %s" % [mod, band])
-	var tiers := sword.mods.map(sword.tier_of)
+	# A line with one band at every level (+1 Attack Speed) has no tier to keep: `tier_of` is the piece's level.
+	var tier_of := func(mod: Dictionary) -> int:
+		return sword.tier_of(mod) if ModifierTable.tiered(str(mod["id"])) else 0
+	var tiers := sword.mods.map(tier_of)
 	var values := sword.mods.map(func(mod: Dictionary) -> int: return int(mod["value"]))
 	_check(Blacksmith.upgrade(sword, 99, _never_breaks()), "the hammer lands")
-	_check(sword.mods.map(sword.tier_of) == tiers
+	_check(sword.mods.map(tier_of) == tiers
 			and sword.mods.map(func(mod: Dictionary) -> int: return int(mod["value"])) == values,
-			"an upgrade is a level and leaves every tier and number")
+			"an upgrade is a level and leaves every tier and number (%s %s -> %s)" % [tiers, values, sword.mods])
 
 	# A line saved before there were tiers keeps its number and is given the tier that holds it.
 	var saved := sword.to_dict()
@@ -934,21 +921,22 @@ func _test_item_levels() -> bool:
 		_check(old.level == 1, "as a level-1 piece")
 		_check(old.base_stats() == LootTable.stats_of("Wooden Sword"), "carrying the table as written")
 
-	# And a piece saved with a stat its kind has since lost keeps it. A ring found today shows no Time
-	# on Hit; one already on a finger is frozen, and what the file holds is what it is worth.
+	# And a piece saved with a stat its kind has since lost keeps it. A ring found today shows no Move
+	# Speed; one already on a finger is frozen, and what the file holds is what it is worth.
 	var ringed := Item.from_dict({"type": "Gold Ring", "rarity": "common", "level": 1,
-			"stats": {"drop_rate": 5.0, "time_on_hit": 1.0}, "mods": []})
+			"stats": {"drop_rate": 5.0, "move_speed": 1.0}, "mods": []})
 	_check(ringed != null, "a Gold Ring from an older save loads")
 	if ringed != null:
-		_check(is_equal_approx(float(ringed.base_stats().get("time_on_hit", 0.0)), 1.0),
-				"with the Time on Hit it was found with")
+		_check(is_equal_approx(float(ringed.base_stats().get("move_speed", 0.0)), 1.0),
+				"with the Move Speed it was found with")
 		_check(is_equal_approx(float(ringed.base_stats().get("drop_rate", 0.0)), 5.0), "and its drop rate")
-	_check(not LootTable.stats_of("Gold Ring").has("time_on_hit"), "though a ring found today has none")
+	_check(not LootTable.stats_of("Gold Ring").has("move_speed"), "though a ring found today has none")
 	# A stat the game no longer has at all is dropped on the way in, and a kind it no longer has
 	# drops the whole piece: that is the migration for the health and the mage's gear that went.
 	var gone := Item.from_dict({"type": "Iron Greaves", "rarity": "common", "level": 1,
-			"stats": {"armor": 5.0, "health": 10.0}, "mods": [{"id": "added_health", "value": 8}]})
-	_check(gone != null and gone.base_stats() == {"armor": 5.0} and gone.mods.is_empty(),
+			"stats": {"move_speed": 5.0, "health": 10.0, "armor": 3.0},
+			"mods": [{"id": "added_health", "value": 8}, {"id": "added_armor", "value": 2}]})
+	_check(gone != null and gone.base_stats() == {"move_speed": 5.0} and gone.mods.is_empty(),
 			"a retired stat and a retired modifier are dropped")
 	_check(Item.from_dict({"type": "Linen Robe", "rarity": "common", "level": 1}) == null,
 			"and a retired kind is dropped whole")
@@ -1009,8 +997,8 @@ func _test_kinds() -> bool:
 		_check(int(row["material"]) == LootTable.TIER_MIN_LEVEL.find(int(levels[row["tier"]])),
 				"%s is the material found from level %d (%d)" % [type, levels[row["tier"]], row["material"]])
 
-	# A material is more of every quantity and no more of a chance or a rate: a steel shield holds
-	# more armour than a wooden one and blocks exactly as often. Read at level 20, where a dagger's
+	# A material is more of every quantity and no more of a chance or a rate: a steel sword hits harder
+	# than a wooden one and crits exactly as often. Read at level 20, where a dagger's
 	# damage is big enough that a fifth of it survives the rounding to whole points.
 	for kind: String in LootTable.KINDS:
 		if LootTable.KINDS[kind].has("tier_stats"):
@@ -1072,22 +1060,22 @@ func _test_deltas() -> bool:
 	better.type = "Wooden Sword"
 	better.rarity = ItemRarity.Rarity.RARE
 	better.level = 1
-	better.stats = {"damage": 20.0, "crit_chance": 6.0, "armor": 5.0}
+	better.stats = {"damage": 20.0, "crit_chance": 6.0, "bleed": 5.0}
 	var worse := Item.new()
 	worse.type = "Wooden Sword"
 	worse.rarity = ItemRarity.Rarity.COMMON
 	worse.level = 1
-	worse.stats = {"damage": 12.0, "crit_chance": 6.0, "dodge": 30.0}
+	worse.stats = {"damage": 12.0, "crit_chance": 6.0, "first_blow": 30.0}
 
 	# What the swap takes off is a list now, because a two-hander takes two pieces off for one going on.
 	var off: Array[Item] = [worse]
 	var change := ItemDetails.deltas(better, off)
 	_check(change.get("damage") == 8.0, "a stat both have is the difference: %s" % change.get("damage"))
-	_check(change.get("armor") == 5.0, "a stat only the new piece has is the whole of it")
-	_check(change.get("dodge") == -30.0, "and one only the old piece has is the whole of it, lost")
+	_check(change.get("bleed") == 5.0, "a stat only the new piece has is the whole of it")
+	_check(change.get("first_blow") == -30.0, "and one only the old piece has is the whole of it, lost")
 	_check(not change.has("crit_chance"), "a stat that does not move is not mentioned at all")
 
-	# Nothing rounds to zero on the line, either. An "+0 Armour" line says a stat changed and then
+	# Nothing rounds to zero on the line, either. An "+0 Damage" line says a stat changed and then
 	# says it did not, so the pieces are compared as the numbers the player can actually see.
 	var hair := Item.new()
 	hair.type = "Wooden Sword"
@@ -1105,10 +1093,10 @@ func _test_deltas() -> bool:
 
 	# And the spelling, which lives beside stat_line for the reason stat_line gives.
 	_check(LootTable.stat_delta("damage", 8.0) == "+8 Damage", "a gain is written with its sign")
-	_check(LootTable.stat_delta("dodge", -30.0) == "-30 Dodge", "and a loss with its own")
-	_check(LootTable.stat_delta("block", 3.0) == "+0.3s Block", "and seconds say they are seconds")
-	_check(LootTable.stat_line("time_on_hit", 12.0) == "1.2s Time on Hit", "kept in tenths, written in seconds")
-	_check(ModifierTable.line({"id": "added_block", "value": 2}) == "+0.2s Block", "a roll the same way")
+	_check(LootTable.stat_delta("damage", -30.0) == "-30 Damage", "and a loss with its own")
+	_check(LootTable.stat_delta("fight_clock", 3.0) == "+0.3s Fight Clock", "and seconds say they are seconds")
+	_check(LootTable.stat_line("fight_clock", 12.0) == "1.2s Fight Clock", "kept in tenths, written in seconds")
+	_check(ModifierTable.line({"id": "added_fight_clock", "value": 20}) == "+2.0s Fight Clock", "a roll the same way")
 	_check(LootTable.stat_delta("crit_chance", 3.0) == "+3% Crit Chance", "a percentage keeps its sign")
 	_check(LootTable.stat_delta("attack_speed", 0.3) == "+0.3/s Attack Speed", "and so does a rate")
 	_check(LootTable.stat_line("damage", 5.0) == "5 Damage", "a base stat leads with its number too")
@@ -1256,14 +1244,14 @@ func _test_curses() -> bool:
 	_clear_save()
 	var leaving := Inventory.new()
 	leaving.curses = [Curses.IRON_FOES]
-	leaving.pending_curses = [Curses.THICK_FOG, Curses.BLOODTHIRST, "one this build never had"]
+	leaving.pending_curses = [Curses.THICK_FOG, Curses.NO_SECOND_CHANCES, "one this build never had"]
 	_check(Curses.effect(Curses.IRON_FOES) in leaving.effects()
 			and not Curses.effect(Curses.THICK_FOG) in leaving.effects(),
 			"the fight hears of the world's curses, and not of the ones only chosen")
 	_check(float(leaving.stats().get("gold_find", 0.0)) == float(Curses.CURSES[Curses.IRON_FOES]["stats"]["gold_find"]),
 			"and Iron Foes pays its gold find in the stats")
 	var next := leaving.transcended()
-	_check(next.curses == [Curses.BLOODTHIRST, Curses.THICK_FOG] and next.pending_curses.is_empty(),
+	_check(next.curses == [Curses.THICK_FOG, Curses.NO_SECOND_CHANCES] and next.pending_curses.is_empty(),
 			"the chosen ones are the next world's, the old world's are left in it (%s)" % [next.curses])
 	var paid := 0.0
 	for curse: String in next.curses:
@@ -1429,17 +1417,17 @@ func _test_more_curses() -> bool:
 	# skull, and the depth and its skulls are kept through a transcension.
 	var climber := Inventory.new()
 	climber.walls_credited = 3
-	climber.curses = [Curses.BLOODTHIRST, Curses.IRON_FOES]
+	climber.curses = [Curses.PAUPER, Curses.IRON_FOES]
 	_check(climber.skull_allowance() == 0, "three walls and three skulls carried earn nothing")
 	var delver := Inventory.new()
 	delver.walls_credited = 1
 	delver.dungeon_depth = 4
-	delver.curses = [Curses.BLOODTHIRST, Curses.IRON_FOES, Curses.LONG_WINTER]
+	delver.curses = [Curses.PAUPER, Curses.IRON_FOES, Curses.LONG_WINTER]
 	_check(delver.skull_allowance() == 4 and delver.transcended().skull_allowance() == 4,
 			"four depths won are four skulls, and again in the next world (%d)" % delver.skull_allowance())
 	_check(Curses.skulls_of([Curses.LONG_WINTER, Curses.IRON_FOES]) == 4
 			and Curses.fits(Curses.IRON_FOES, [Curses.LONG_WINTER], 4)
-			and not Curses.fits(Curses.BLOODTHIRST, [Curses.LONG_WINTER], 4)
+			and not Curses.fits(Curses.PAUPER, [Curses.LONG_WINTER], 4)
 			and not Curses.fits(Curses.BERSERKERS_WORLD, [Curses.PACIFIST_HANDS], 99),
 			"a curse fits the skulls left, and still not beside one it cannot stand with")
 

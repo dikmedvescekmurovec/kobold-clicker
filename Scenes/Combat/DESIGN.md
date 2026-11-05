@@ -53,7 +53,14 @@ The cap is not a taste decision. `LootTable.chance_for` clamps at 1.0 and a late
 
 **The nameplate speaks in tiers too.** The name used to be bone for everyone with "(elite)" tacked on, while the pips and the bar's frame already said green and gold. Now the name takes the tier's colour, stands between two marks (a skull, a crown), and carries a title seeded from the cell and the slot -- a word in front of an elite ("Ancient Werewolf"), a line under a boss ("Scourge of the Meadows", the ground from `Encounter.TITLE_GROUND`). A boss's name is 32 px and its plate pops in white; an elite's does not, so the pop stays the boss's. Tried and turned down: tinting the skull green -- the pack's brown outline times green sank into every meadow, so it stays the bone it is cut in -- and a third, gothic font, which would have been one more face that is only clean at one size.
 
+## The enemies stop striking (2026-11-05)
+**The user's call: the enemies no longer attack, and armour and evasion (dodge) are gone.** The clock now runs down only by itself (and the Glass Edge, the Glass World, a Dusk); `Encounter` has no `strikes`, `player_hit`, `_be_struck`, `_struck_by`, `taken`, `dodge_chance`, `wounds`, `_win_back` or the hit dials, and the view no longer floats "-2.4s"/"Dodge"/"Block", flashes the clock or plays `player_hit.ogg` (the file is left in `Sounds/Sfx/`).
+- Gone with the blows: the Brutal and Frenzied tiles, the Piercing and Keen-eyed tiles, the Bloodthirst curse, the Bulwark, the Heartwood and Spiked Shields and their three achievements (Wall of Wood, Ironclad, Tough Hide), the Phantom and Bastion capstones, and the rank IV lines of Last Gasp, the Ascetic's Cord and the Fencer's Signet. A save that holds one names it in `lost`.
+- Armour and dodge on the gear went the same way, and, in a second pass the same day (the user's "remove the entire list"), every line that only answered a blow: block, time on hit, time on block, thorns, recoup, crit after a dodge (`parry`), the enemies' first-blow delay and elite ward; with them the Sundering and Miserly tiles and the Fencer's Signet and its achievement (Nimble). The base lines the bag, the book and the shovel roll are three now (`LootTable.BASE_AFFIXES`), and `SECONDS_STATS` is the fight clock alone.
+- What the pieces show instead (mine, unruled): boots and greaves move speed alone, a shield crit damage 15, a buckler crit chance 3, the Iron Band crit chance 2, the Jade Ring crit damage 10. Uniques and capstones that rolled a dead line roll a live one in its place (the Worry Stone and Undying the fight clock, the Torc global bleed, the Duelist's Buckler crit, the Banner crit damage). Old pieces keep their frozen stats less the dropped ones, so an old shield or ring shows nothing.
+
 ## The enemies strike the clock (2026-09-21)
+**Gone 2026-11-05 (the user's):** the enemies no longer strike, and armour and dodge are gone with the strikes; see `Scenes/Combat/DESIGN.md`, "The enemies stop striking (2026-11-05)". What follows is history.
 Half of every piece's numbers did nothing: armour, health, block, dodge, energy shield, regen, leech, life on hit and the resistances were rolled and shown, and the one thing that could hurt the player was the clock. **The user's answer was to let the enemies strike the clock itself** rather than to give the player a second pool to lose -- the clock stays the only way to lose, and a blow is seconds off it. Everything below is the user's decision unless it says otherwise.
 
 - **Armour takes a share, block a flat amount, and armour goes first.** The user's own figure is the test: a 100-second blow against 90% armour and 10 s of block costs nothing (`taken`, `_test_enemy_strikes`). The two answer different enemies -- a share is strongest against a big blow, a flat amount against many small ones -- which is what makes a shield and a greatsword's empty hand a real choice.
@@ -335,6 +342,7 @@ a fight abroad (`Curses.effect(HOMELAND)` without `HOME_PREFIX + env`) rolls no 
 **A Restless camp is still arithmetic:** `Camp.make` reads the curse off the fight's `effects`, doubles the gold and the experience it pays a second (`RESTLESS_PAY`; never the bodies, so never the finds -- the user's, 2026-10-11) and writes `MOST`, `RESTLESS_SHARE` (a quarter) of the hours it was handed, into the camp; `earned` clamps to its `MOST`. It was two hours of eight until the hours became the walls', and a quarter keeps that ratio (the user's pick over a half).
 
 #### Keep `advance`'s clock order
+**Gone 2026-11-05 (the user's):** with the enemies' strikes went recoup and every wound; see "The enemies stop striking (2026-11-05)". What follows is history.
 **The clock inside one `advance`:** what `recoup` owes is paid before the clock runs, the tick may take `time_left` under nothing for the rest of the step (so what is won back inside it pays the whole of what ran first), and the verdict at the foot is what stops it at nothing.
 A blow takes only what the clock still had (`_struck_by`'s `off`), and only that is a wound or owed back.
 
@@ -370,8 +378,8 @@ Autodiscard never applies to one.
 
 #### Weapon lines are one sum, `gear_more`
 **The weapon's lines are one sum, `gear_more(automatic, big, first)`, applied in `_strike` just before `unique_more` and never inside it** (a gear line is not a unique):
-Click Damage on a click, Swing Damage on a swing (a riposte is one), Elite Damage where `big`, First Blow Damage where `first` (`_blows` was 0).
-**Double Strike** doubles a blow beside the Band's and the Chalice's, drawn on `crit_rng` only while `double_strike` is above 0. Both chances `arm` reads (`double_strike`, `elite_chance`) are clamped to 100.
+Click Damage on a click, Swing Damage on a swing (a riposte is one), Elite Damage where `big`, First Blow Damage where `first` (`_blows` was 0), and Damage after a Click (`after_click`) on any blow within `AFTER_CLICK` (3) seconds of a click (`_since_click`, INF until the first, so a fight's opening seconds pay nothing). The click that opens the window is not inside it; `average_blow` leaves the line out as it does First Blow, or the headlines would flicker with every click.
+**Double Strike** multiplies a blow beside the Band's and the Chalice's, drawn on `crit_rng` only while `double_strike` is above 0. It has no cap (the user's, 2026-11-05): each whole 100 is a blow more for sure and what is left a chance of one more, so 150% is two or three blows and 300% always four; `average_blow`'s `1 + c/100` is that exactly. `elite_chance` is still clamped to 100.
 **Elite Chance promotes** (`_promote(at)`): a common comes on as an elite of `env` (`EnemyRoster.pick`, health by `_health_of`), on its own unseeded `elite_rng`, drawn only while there is a chance;
 the lineup already rolled once on the first `arm` (`_promoted`, the current body's `hp` with it), and every body `_append_enemy` adds after.
 Never the dungeon; the wall and a mimic are bosses and never asked.
@@ -458,11 +466,13 @@ never for a BOSS, never `endless`), `tithe` (no `LootTable.roll` at all; the pur
 One that rolls draws only under its piece at IV (the Chalice on `crit_rng`, the second unique chance on `unique_rng`), so nobody else's rolls move; the clock ones (Rimeplate, Last Gasp, Hourglass, Heartwood) ask `endless` like the rest.
 
 #### Nothing strikes a missing clock, or a wall
+**Gone 2026-11-05 (the user's):** the enemies no longer strike, and armour and dodge are gone with the strikes; see `Scenes/Combat/DESIGN.md`, "The enemies stop striking (2026-11-05)". What follows is history.
 **Nothing strikes a clock that is not there, or a wall.** `_be_struck` asks `strikes`, `endless` and `WALL_NAME` first; time on hit asks `endless`.
 A blow grows by `HIT_GROWTH` a ring and `HIT_WALL_GROWTH` a wall, far slower than health, because armour is a share and could not keep up with health's curve, and `HIT_TIER` against `ATTACK_EVERY` keeps every tier's seconds-a-second equal.
 `test_combat._test_enemy_strikes` pins the user's example (100 s against 90% armour and 10 s of block is nothing). `HIT_SECONDS`, `HIT_GROWTH`, `HIT_WALL_GROWTH`, `ARMOUR_K` and `DODGE_K` (50 each: 50 is half, 450 is 90%) are the dials.
 
 #### Answer `player_hit` in `_on_player_hit`
+**Gone 2026-11-05 (the user's):** the enemies no longer strike, and armour and dodge are gone with the strikes; see `Scenes/Combat/DESIGN.md`, "The enemies stop striking (2026-11-05)". What follows is history.
 **The view answers `player_hit` in `_on_player_hit`:** the enemy plays `attack` (and `_on_enemy_hit` plays `hurt` only while it is not mid-attack, so a flinch never cuts a swing off), the clock flashes (`CLOCK_STRUCK`), and "-2.4s", "Dodge" or "Block" rises over the hero's head (`STRUCK_HEIGHT`, outlined).
 Everything that floats off a fight goes through `_float_text`.
 

@@ -178,8 +178,6 @@ func _gryphon() -> void:
 	var blows := _seconds(GRYPHON_FALLS - from) * FPS / CLICK_EVERY
 	fight.health[0] = roundf(_blow(fight) * blows * 1.15)
 	fight.hp = fight.health[0]
-	# His blows would take the clock, and the clock is what this shot runs down by hand.
-	fight.strikes = false
 	_open(fight, CELL, "village", 3, "grass", "", 0.0)
 	var hold := func(_frame: int) -> void:
 		var share := clampf((_beats_since(0.0) - from) / (GRYPHON_FALLS - from), 0.0, 1.0)
@@ -302,7 +300,7 @@ func _grow() -> void:
 	var skills: Skills = _main.inventory.skills
 	# Growing the tree earns an achievement, and its banner would stand over the page.
 	_main._resetting = true
-	_main._on_skills_pressed()
+	_main._toggle_left_page(_main.skills_page)
 	_caption("GROW", 46.0, 48.0)
 	var last := 54.0
 	var page: SkillsPage = _main.skills_page

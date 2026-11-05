@@ -73,7 +73,7 @@ func open() -> void:
 		layout()
 
 
-## The free points and the Reset as the inventory has them: this page's, and the bag's tree tab's.
+## The free points and the Reset as the inventory has them: this page's, and the bag's tree's.
 static func show_points(player: Inventory, points: Label, reset: Button) -> void:
 	var free := player.skills.points(player.level)
 	points.text = "%d skill point%s" % [free, "" if free == 1 else "s"]

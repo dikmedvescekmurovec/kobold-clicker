@@ -258,7 +258,7 @@ func _test_retired_sockets() -> bool:
 	var helm := {"type": "Iron Helmet", "rarity": "rare", "level": 4, "stats": {"armor": 12.0},
 			"mods": [{"id": "added_armor", "value": 5}]}
 	var jerkin := {"type": "Hide Jerkin", "rarity": "common", "level": 2, "stats": {"dodge": 7.0}}
-	var spikes := {"type": "Leather Helmet", "unique": "spiked_helm", "rarity": "unique", "level": 9, "plus": 1,
+	var spikes := {"type": "Leather Helmet", "unique": "dreadmask", "rarity": "unique", "level": 9, "plus": 1,
 			"safe_level": 12, "locked": true, "nickname": "Pricks", "stats": {"armor": 99.0},
 			"mods": [{"id": "retired_line", "value": 3}]}
 	var mule := {"type": "Wooden Armour", "unique": "packmule", "rarity": "unique", "level": 3, "stats": {"armor": 9.0},
@@ -279,9 +279,9 @@ func _test_retired_sockets() -> bool:
 			"the plain pieces are named, each once (%s)" % [lost])
 	_check(loaded.equipment.item_at(Equipment.Socket.WEAPON) != null, "and what still has a socket stays in it")
 	var carried := loaded.items.map(func(item: Item) -> String: return item.unique)
-	_check(carried == ["sunscorched_cowl", "spiked_helm"], "a worn unique is carried now (%s)" % [carried])
+	_check(carried == ["sunscorched_cowl", "dreadmask"], "a worn unique is carried now (%s)" % [carried])
 	var worn: Item = loaded.items[1]
-	var row: Dictionary = UniqueTable.UNIQUES["spiked_helm"]
+	var row: Dictionary = UniqueTable.UNIQUES["dreadmask"]
 	_check(worn.type == row["base"] and worn.level == 9 and worn.plus == 1 and worn.safe_level == 12 and worn.locked
 			and worn.nickname == "Pricks", "on its new base, with what it was saved with")
 	_check(worn.stats == Item.scaled_stats(worn.type, 9) and worn.mods.map(

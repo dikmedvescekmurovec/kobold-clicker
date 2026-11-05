@@ -226,11 +226,20 @@ func _test_weapon_lines() -> bool:
 	_check(opener.hp == top - 25.0, "the first blow adds its share to the click's, one sum (%s)" % (top - opener.hp))
 	opener.hit()
 	_check(opener.hp == top - 40.0, "and the second has only the click's")
-	# Double Strike: capped at certainty, where every blow lands twice; with none, nothing is drawn.
-	var twice := _standing([], {"damage": 9.0, "double_strike": 150.0})
-	_check(twice.double_strike == 100.0, "a chance is at most certain")
-	twice.hit()
-	_check(twice.hp == top - 20.0, "a blow of 10 lands as 20 (%s)" % (top - twice.hp))
+	# Double Strike: no cap. Each whole 100 is a blow more for sure, what is left a chance of one more; with
+	# none, nothing is drawn.
+	for pair: Array in [[100.0, 20.0], [200.0, 30.0], [300.0, 40.0]]:
+		var sure := _standing([], {"damage": 9.0, "double_strike": pair[0]})
+		sure.hit()
+		_check(sure.hp == top - pair[1], "at %s%% a blow of 10 lands as %s (%s)" % [pair[0], pair[1], top - sure.hp])
+	var between := _standing([], {"damage": 9.0, "double_strike": 150.0})
+	var landed := {}
+	for i in 200:
+		var was := between.hp
+		between.hit()
+		landed[was - between.hp] = true
+	_check(landed.size() == 2 and landed.has(20.0) and landed.has(30.0),
+			"at 150%% a blow of 10 lands as 20 or 30 (%s)" % [landed.keys()])
 	var plain := _standing([], {"damage": 9.0})
 	var drawn := plain.crit_rng.state
 	plain.hit()
@@ -241,6 +250,25 @@ func _test_weapon_lines() -> bool:
 		"double_strike": 50.0, "elite_damage": 300.0, "first_blow": 300.0})
 	_check(is_equal_approx(average.average_blow(false), 22.5) and is_equal_approx(average.average_blow(true), 30.0),
 			"a click averages 22.5 and a swing 30 (%s, %s)" % [average.average_blow(false), average.average_blow(true)])
+	_check(is_equal_approx(_standing([], {"damage": 9.0, "double_strike": 250.0}).average_blow(false), 35.0),
+			"and at 250% a blow averages three and a half")
+	# After a click: not before the first (a fight's first seconds pay nothing), then every blow for the window,
+	# a swing as well as a click, and nothing once it has run out. The headlines leave it out.
+	var clicking := _standing([], {"damage": 9.0, "after_click": 100.0})
+	clicking.hit()
+	_check(clicking.hp == top - 10.0, "the click that opens the window is a plain blow")
+	var ahead := clicking.average_blow(false)
+	clicking.hit()
+	_check(clicking.hp == top - 30.0, "the next one takes the line (%s)" % (top - clicking.hp))
+	_check(is_equal_approx(ahead, clicking.average_blow(false)) and is_equal_approx(ahead, 10.0),
+			"the average blow leaves it out (%s)" % ahead)
+	var swung := clicking.hp
+	clicking._strike(true)
+	_check(clicking.hp == swung - 20.0, "and so does a swing (%s)" % (swung - clicking.hp))
+	clicking.advance(Encounter.AFTER_CLICK)
+	var late := clicking.hp
+	clicking._strike(true)
+	_check(clicking.hp == late - 10.0, "and not once it has run out (%s)" % (late - clicking.hp))
 	return true
 
 
@@ -289,49 +317,27 @@ func _test_elite_chance() -> bool:
 	return true
 
 
-## The helmet's, the body's and the offhand's lines (2026-10-07): each does what its sentence says, on
-## the fights it says, and the "less" ones stop at `WARD_MOST`.
+## The base lines and the offhands' (2026-10-07) that a fight still reads: each does what its sentence says,
+## on the fights it says, and the "less" ones stop at `WARD_MOST`.
 func _test_defence_lines() -> bool:
 	var top := 1.0e9
-	# A later first blow: half an interval late, and the blows after it on their own rhythm.
-	var late := _struck_standing(EnemyRoster.Tier.COMMON, {"blow_delay": 50.0})
-	var blows: Array = []
-	late.player_hit.connect(func(t: float, _d: bool, _b: bool) -> void: blows.append(t))
-	late.advance(1.499)
-	_check(blows.is_empty(), "the first blow waits half an interval more (%d)" % blows.size())
-	late.advance(0.002)
-	_check(blows.size() == 1, "and then lands")
-	late.advance(1.0)
-	_check(blows.size() == 2, "and the next a whole interval after it")
-
-	# Less off an elite's or a boss's blow, nothing off a common's, and never past the most.
-	for tier: EnemyRoster.Tier in [EnemyRoster.Tier.COMMON, EnemyRoster.Tier.ELITE]:
-		var warded := _struck_standing(tier, {"elite_ward": 50.0})
-		var taken: Array = []
-		warded.player_hit.connect(func(t: float, _d: bool, _b: bool) -> void: taken.append(t))
-		warded.advance(float(Encounter.ATTACK_EVERY[tier]) + 0.001)
-		var whole := Encounter.hit_of(warded.enemy_name(), warded.cell)
-		var want := whole * (0.5 if tier == EnemyRoster.Tier.ELITE else 1.0)
-		_check(taken.size() == 1 and is_equal_approx(float(taken[0]), want),
-				"tier %d's blow takes %.3f (%s)" % [tier, want, taken])
 	var most := Encounter.new()
-	most.arm({"elite_ward": 500.0, "tile_ward": 500.0, "less_health": 500.0, "recoup": 500.0})
-	_check(most.elite_ward == Encounter.WARD_MOST and most.tile_ward == Encounter.WARD_MOST
-			and most.less_health == Encounter.WARD_MOST and most.recoup == 100.0, "each stops at its most")
+	most.arm({"tile_ward": 500.0, "less_health": 500.0})
+	_check(most.tile_ward == Encounter.WARD_MOST and most.less_health == Encounter.WARD_MOST, "each stops at its most")
 
-	# Weaker tile modifiers: half of a Piercing tile's armour back, half a Dusk's seconds, half a
-	# Thick-skinned tile's health and half a Brutal tile's blow; what the tile pays is untouched.
+	# Weaker tile modifiers: half of a Stillness tile's swing back, half a Dusk's seconds and half a
+	# Thick-skinned tile's health; what the tile pays is untouched.
 	var here := Vector2i(4, 6)
-	var mods := ["piercing", "short_day", "thick_skinned", "savage"]
+	var mods := ["stillness", "short_day", "thick_skinned"]
 	var bitten := Encounter.for_tile(here, "grass", "plain", false, mods)
-	bitten.arm({"armor": 100.0})
+	bitten.arm({"attack_speed": 1.0})
 	var softer := Encounter.for_tile(here, "grass", "plain", false, mods)
-	softer.arm({"armor": 100.0, "tile_ward": 50.0})
+	softer.arm({"attack_speed": 1.0, "tile_ward": 50.0})
 	var rows := TileMods.MODS
-	var pierced := float(rows["piercing"]["armor"])
-	_check(is_equal_approx(bitten.armor, 100.0 * pierced)
-			and is_equal_approx(softer.armor, 100.0 * (1.0 + (pierced - 1.0) * 0.5)),
-			"a Piercing tile cuts the armour, and half as deep with half its bite gone (%s)" % softer.armor)
+	var still := float(rows["stillness"]["swing"])
+	_check(is_equal_approx(bitten.attack_speed, still)
+			and is_equal_approx(softer.attack_speed, 1.0 + (still - 1.0) * 0.5),
+			"a Stillness tile slows the swing, and half as much with half its bite gone (%s)" % softer.attack_speed)
 	_check(is_equal_approx(softer.seconds, bitten.seconds - float(rows["short_day"]["seconds"]) * 0.5)
 			and is_equal_approx(softer.time_left, softer.seconds),
 			"a Dusk takes half its seconds (%s, %s)" % [bitten.seconds, softer.seconds])
@@ -342,23 +348,6 @@ func _test_defence_lines() -> bool:
 				and bitten.health[at] == maxf(1.0, roundf(plain * (1.0 + thicker))),
 				"%s has half of Thick-skinned's more health" % bitten.lineup[at])
 	_check(softer.gold_find == bitten.gold_find and softer.drop_rate == bitten.drop_rate, "and the tile pays as much")
-	# Armed again with no armour, so the blows are the tile's alone.
-	bitten.arm({})
-	softer.arm({"tile_ward": 50.0})
-	for fight: Encounter in [bitten, softer]:
-		fight.strikes = true
-		fight.lineup[0] = _enemy_of(EnemyRoster.Tier.COMMON)
-		fight.hp = top
-		fight.start()
-		fight.advance(fight.walk_in)
-	var sizes: Array = []
-	for fight: Encounter in [bitten, softer]:
-		fight.player_hit.connect(func(t: float, _d: bool, _b: bool) -> void: sizes.append(t))
-		fight.advance(1.001)
-	var bare_hit := Encounter.hit_of(bitten.lineup[0], here)
-	var harder := float(rows["savage"]["hit"])
-	_check(sizes.size() == 2 and is_equal_approx(float(sizes[0]) / float(sizes[1]), (1.0 + harder) / (1.0 + harder * 0.5)),
-			"a Brutal tile's blow is half as much harder (%s against %s)" % [sizes, bare_hit])
 
 	# Less health: on every body of a tile, on the wall, and on the dungeon's floors as they come.
 	var cell := Vector2i(12, 0)
@@ -402,36 +391,9 @@ func _test_defence_lines() -> bool:
 	var run := Encounter.farm(cell, "grass")
 	run.arm({"extra_enemies": 2.0})
 	_check(run.lineup.size() == 1, "a run has no count to change")
-	var still := Encounter.for_wall(cell)
-	still.arm({"extra_enemies": 2.0})
-	_check(still.lineup == PackedStringArray([Encounter.WALL_NAME]), "a wall is one body")
-
-	# Thorns: a blow that lands strikes back a share of the damage, and a dodged one nothing.
-	var spiky := _struck_standing(EnemyRoster.Tier.COMMON, {"damage": 9.0, "thorns": 50.0})
-	spiky.advance(1.001)
-	_check(spiky.hp == 1.0e9 - 5.0, "half of 10 struck back (%s)" % (1.0e9 - spiky.hp))
-	var slippery := _standing([], {"damage": 9.0, "thorns": 50.0, "dodge": 1.0e15})
-	slippery._struck_by(1.0)
-	_check(slippery.hp == top, "a dodged blow strikes nothing back")
-
-	# Recoup: half of a 4 s blow back over four seconds, a second's share at a time.
-	var mended := _standing([], {"recoup": 50.0})
-	var start := mended.time_left
-	mended._struck_by(4.0)
-	mended.advance(2.0)
-	_check(is_equal_approx(mended.time_left, start - 4.0 - 2.0 + 1.0), "half of it is back after two seconds (%.3f)"
-			% (mended.time_left - start))
-	mended.advance(10.0)
-	_check(is_equal_approx(mended.time_left, start - 4.0 - 12.0 + 2.0) and is_equal_approx(mended.wounds, 2.0),
-			"and all of the half after four, and no more (%.3f)" % (mended.time_left - start))
-
-	# A dodge hands the next blow its crit chance, and the blow after it has none.
-	var parried := _standing([], {"damage": 9.0, "crit_damage": 100.0, "parry": 100.0, "dodge": 1.0e15})
-	parried._struck_by(1.0)
-	parried.hit()
-	_check(parried.hp == top - 20.0, "the blow after a dodge crits (%s)" % (top - parried.hp))
-	parried.hit()
-	_check(parried.hp == top - 30.0, "and the next does not")
+	var walled := Encounter.for_wall(cell)
+	walled.arm({"extra_enemies": 2.0})
+	_check(walled.lineup == PackedStringArray([Encounter.WALL_NAME]), "a wall is one body")
 
 	# Burn: 30% of a blow of 10 over three seconds is a point a second, the deepest burn, for three seconds.
 	var burnt := _standing([], {"damage": 9.0, "burn": 30.0})
@@ -441,19 +403,6 @@ func _test_defence_lines() -> bool:
 	burnt.advance(5.0)
 	_check(is_equal_approx(burnt.hp, top - 13.0), "and three in all (%s)" % (top - burnt.hp))
 
-	# Time on block: a blow the block stops whole wins back its seconds out of the wounds, one that gets
-	# through wins nothing.
-	var blocker := _standing([], {"block": 100.0, "time_on_block": 10.0})
-	blocker.wounds = 5.0
-	blocker.time_left = 20.0
-	blocker._struck_by(1.0)
-	_check(is_equal_approx(blocker.time_left, 21.0) and is_equal_approx(blocker.wounds, 4.0),
-			"a second back for a blow stopped whole (%.2f)" % blocker.time_left)
-	var through := _standing([], {"time_on_block": 10.0})
-	through.wounds = 5.0
-	through.time_left = 20.0
-	through._struck_by(1.0)
-	_check(is_equal_approx(through.time_left, 19.0), "and nothing for one that got through (%.2f)" % through.time_left)
 	return true
 
 

@@ -12,7 +12,6 @@ func _run() -> void:
 	_check(_test_the_dungeon() == true, "dungeon tests ran to the end")
 	_check(_test_runes_in_the_fight() == true, "rune fight tests ran to the end")
 	_check(_test_a_lost_fight() == true, "lost fight tests ran to the end")
-	_check(_test_enemy_strikes() == true, "enemy strike tests ran to the end")
 	_check(_test_guard_capstones() == true, "guard capstone tests ran to the end")
 	_check(_test_hits_only_land_on_a_waiting_enemy() == true, "hit timing tests ran to the end")
 	_check(_test_unique_drops() == true, "unique drop tests ran to the end")
@@ -184,136 +183,8 @@ func _test_a_lost_fight() -> bool:
 	return true
 
 
-## The enemies strike the clock: every tier on its own rhythm, each blow cut by armour and then block,
-## dodged whole now and then, and won back by time on hit -- and never on a run, which has no clock.
-func _test_enemy_strikes() -> bool:
-	# The user's own example, as the formula: a hundred-second blow against 90% armour and ten seconds
-	# of block is nothing. 90% armour is a rating of 9 * ARMOUR_K.
-	var sums := Encounter.new()
-	sums.arm({"armor": 9.0 * Encounter.ARMOUR_K, "block": 100.0})
-	_check(is_equal_approx(sums.taken(100.0), 0.0), "100s against 90%% armour and 10s block is 0 (%.3f)"
-			% sums.taken(100.0))
-	sums.arm({"armor": 9.0 * Encounter.ARMOUR_K})
-	_check(is_equal_approx(sums.taken(100.0), 10.0), "armour alone takes 90%% (%.3f)" % sums.taken(100.0))
-	sums.arm({"block": 100.0})
-	_check(is_equal_approx(sums.taken(100.0), 90.0), "block alone takes its ten seconds (%.3f)" % sums.taken(100.0))
-	# A flat share, so the same armour turns the same part of a small blow as of a big one, and none
-	# of it is ever the whole.
-	sums.arm({"armor": Encounter.ARMOUR_K})
-	_check(is_equal_approx(sums.taken(1.0), 0.5) and is_equal_approx(sums.taken(100.0), 50.0),
-			"K armour is half of any blow")
-	sums.arm({"armor": 1.0e12})
-	_check(sums.taken(1.0) > 0.0, "and never all of one")
-	sums.arm({"dodge": 9.0 * Encounter.DODGE_K})
-	_check(is_equal_approx(sums.dodge_chance(), 0.9), "dodge is the same share, as a chance")
-
-	# Each tier strikes on its own rhythm, and the first blow waits a whole interval.
-	# Common every second, elite every two, boss every four: nothing lands in the first 0.999 s, and in
-	# the first 4.001 s that is four, two and one.
-	for case: Array in [[EnemyRoster.Tier.COMMON, 4], [EnemyRoster.Tier.ELITE, 2], [EnemyRoster.Tier.BOSS, 1]]:
-		var fight := _struck_standing(case[0])
-		var blows: Array = []
-		fight.player_hit.connect(func(t: float, _d: bool, _b: bool) -> void: blows.append(t))
-		fight.advance(0.999)
-		_check(blows.is_empty(), "tier %d waits out its first interval (%d)" % [case[0], blows.size()])
-		fight.advance(3.002)
-		_check(blows.size() == case[1], "and strikes %d times in four seconds (%d)" % [case[1], blows.size()])
-		var hit := Encounter.hit_of(fight.enemy_name(), fight.cell)
-		_check(is_equal_approx(float(blows[-1]), hit), "a blow with nothing on is the whole of it")
-		_check(is_equal_approx(fight.time_left, Encounter.SECONDS - Encounter.WALK_IN - 4.001 - hit * blows.size()),
-				"and comes off the clock (%.3f)" % fight.time_left)
-	# A boss's blow is four commons', which its slower rhythm pays for: every tier takes the same a second.
-	var here := Vector2i(12, 0)
-	for tier: EnemyRoster.Tier in [EnemyRoster.Tier.ELITE, EnemyRoster.Tier.BOSS]:
-		var some := _enemy_of(tier)
-		_check(is_equal_approx(Encounter.hit_of(some, here) / float(Encounter.ATTACK_EVERY[tier]),
-				Encounter.hit_of(_enemy_of(EnemyRoster.Tier.COMMON), here)
-				/ float(Encounter.ATTACK_EVERY[EnemyRoster.Tier.COMMON])), "tier %d takes what a common does a second" % tier)
-	# Blows grow by their own HIT_GROWTH a ring and HIT_WALL_GROWTH a wall, not by health's.
-	var common := _enemy_of(EnemyRoster.Tier.COMMON)
-	var inside := MapBuilder.CENTER + Vector2i(MapBuilder.START_LAND_RADIUS, 0)
-	var past := inside + Vector2i(2, 0)
-	_check(Encounter.walls_inside(inside) == 0 and Encounter.walls_inside(past) == 1, "one wall between them")
-	_check(is_equal_approx(Encounter.hit_of(common, past) / Encounter.hit_of(common, inside),
-			Encounter.HIT_GROWTH * Encounter.HIT_GROWTH * Encounter.HIT_WALL_GROWTH),
-			"a blow grows with the walk and its wall's step")
-
-	# Dodge: over a long run of blows, about the share the formula says, and a dodge costs nothing.
-	var dodger := _struck_standing(EnemyRoster.Tier.COMMON, {"dodge": 0.5 * Encounter.DODGE_K})
-	dodger.crit_rng.seed = WORLD_SEED
-	var hit := Encounter.hit_of(dodger.enemy_name(), dodger.cell)
-	var chance := dodger.dodge_chance()
-	var dodged := [0, 0]
-	dodger.player_hit.connect(func(t: float, d: bool, _b: bool) -> void:
-		dodged[0 if d else 1] += 1
-		if d:
-			_check(t == 0.0, "a dodge costs nothing"))
-	for i in 2000:
-		dodger.time_left = 1000.0
-		dodger._struck_by(hit)
-	var share := float(dodged[0]) / 2000.0
-	_check(absf(share - chance) < 0.04, "dodged %.2f of blows where the formula says %.2f" % [share, chance])
-
-	# Time on hit wins back what the blows took and never more: the clock's own running is not a wound.
-	var healer := _struck_standing(EnemyRoster.Tier.COMMON, {"time_on_hit": 10.0})
-	var start := healer.time_left
-	healer.hit()
-	_check(healer.time_left == start, "with no wound, a hit wins nothing back")
-	healer._struck_by(2.5)
-	healer.hit()
-	_check(is_equal_approx(healer.time_left, start - 1.5) and is_equal_approx(healer.wounds, 1.5),
-			"a hit wins back its second of the blow (%.2f)" % healer.time_left)
-	healer.hit()
-	healer.hit()
-	_check(is_equal_approx(healer.time_left, start) and healer.wounds == 0.0,
-			"and stops once the wound is healed (%.2f)" % healer.time_left)
-
-	# Nobody strikes a run, the wall or a fight nobody told to (`strikes`).
-	var run := Encounter.farm(Vector2i(12, 0), "grass")
-	run.strikes = true
-	var run_blows: Array = []
-	run.player_hit.connect(func(t: float, _d: bool, _b: bool) -> void: run_blows.append(t))
-	run.start()
-	run.advance(10.0)
-	_check(run_blows.is_empty(), "a farm run is never struck")
-	var wall := Encounter.for_wall(Vector2i(MapBuilder.START_LAND_RADIUS + 1, 0))
-	wall.strikes = true
-	wall.start()
-	wall.advance(10.0)
-	_check(is_equal_approx(wall.time_left, wall.seconds - 10.0), "the ice wall never strikes")
-	var quiet := Encounter.for_tile(Vector2i(12, 0), "grass")
-	quiet.start()
-	quiet.advance(5.0)
-	_check(is_equal_approx(quiet.time_left, Encounter.SECONDS - 5.0), "nor does a fight nobody armed for it")
-
-	return true
-
-
-## A tile fight with the enemies striking and the first body of `tier` standing there, armed with
-## `stats`. Walked on to the moment it can be hit, so its first blow is a whole interval away.
-## The Guard tree's three capstones.
+## The one capstone of the old Guard tree a fight still reads: Second Wind.
 func _test_guard_capstones() -> bool:
-	# Afterimage: a dodge wins back up to a second of what blows took, and never more than they took.
-	var dodger := _struck_standing(EnemyRoster.Tier.COMMON, {"dodge": 1.0e12})
-	dodger.effects = ["afterimage"]
-	var start := dodger.time_left
-	dodger._struck_by(3.0)
-	_check(dodger.time_left == start, "with no wound, a dodge wins nothing back")
-	dodger.wounds = 2.5
-	dodger.time_left = start - 2.5
-	dodger._struck_by(3.0)
-	_check(is_equal_approx(dodger.wounds, 1.5) and is_equal_approx(dodger.time_left, start - 1.5),
-			"a dodge wins back one second (%.2f)" % dodger.time_left)
-
-	# Shield Wall: block counts double against an elite, and only against one.
-	for case: Array in [[EnemyRoster.Tier.COMMON, 2.0], [EnemyRoster.Tier.ELITE, 1.0]]:
-		var guard := _struck_standing(case[0], {"block": 10.0})
-		guard.effects = ["shieldwall"]
-		var before := guard.time_left
-		guard._struck_by(3.0)
-		_check(is_equal_approx(before - guard.time_left, case[1]),
-				"tier %d takes %.1fs of a 3s blow (%.2f)" % [case[0], case[1], before - guard.time_left])
-
 	# Second Wind: the clock running out gives back five seconds, once.
 	var winded := Encounter.for_tile(Vector2i(1, 0), "grass")
 	winded.health[0] = 1.0e9
@@ -707,8 +578,7 @@ func _test_the_dungeon() -> bool:
 	var cursed := Encounter.for_dungeon(2)
 	cursed.wear([Curses.effect(Curses.IRON_FOES)])
 	_check(is_equal_approx(cursed.hp, deep.hp), "Iron Foes does not reach down the dungeon")
-	# The player's own hand lands as it does anywhere, and nothing strikes the clock -- which runs as it
-	# does anywhere, through a walk-in too (the user's, 2026-10-03).
+	# The player's own hand lands as it does anywhere, and the clock runs as it does anywhere, through a walk-in too (the user's, 2026-10-03).
 	fight.start()
 	fight.advance(Encounter.WALK_IN)
 	_check(is_equal_approx(fight.time_left, float(Encounter.DUNGEON["seconds"]) - Encounter.WALK_IN),
@@ -719,7 +589,6 @@ func _test_the_dungeon() -> bool:
 	var bare := _descended(0.0, 0.0)
 	_check(bare.finished and bare.victory and bare.depth() == 1 and bare.cleared() == 0 and bare.index == 0,
 			"nobody swinging ends on the first floor of the first depth, not lost")
-	_check(is_zero_approx(bare.wounds), "and was never struck")
 	# It pays nothing, however far it goes.
 	var paid: Array = []
 	var armed := Encounter.for_dungeon()
@@ -974,19 +843,11 @@ func _test_lair_uniques() -> bool:
 			% [deep._bleed, summed._bleed])
 
 	# The Three-Headed Torc: three bites, each striking on as the whole blow -- three wounds under the
-	# Labrys, three times the time on hit -- and the blow's damage the same.
+	# Labrys -- and the blow's damage the same.
 	var bitten := _standing(["torc", "labrys"], {"damage": 10.0, "bleed": 50.0})
 	bitten.hit()
 	_check(bitten._bleed == 3.0 * wound and bitten.hp == 1.0e9 - 2.0 * wound,
 			"one blow leaves three wounds and its own damage (%s)" % bitten._bleed)
-	var timed := [_standing([], {"damage": 10.0, "time_on_hit": 1.0}), _standing(["torc"], {"damage": 10.0, "time_on_hit": 1.0})]
-	var back := []
-	for fight: Encounter in timed:
-		fight.wounds = 10.0
-		var clock := fight.time_left
-		fight.hit()
-		back.append(fight.time_left - clock)
-	_check(back[0] > 0.0 and is_equal_approx(back[1], 3.0 * back[0]), "and three times the time back %s" % [back])
 
 	# The Mason's Chisel: three times the damage at the ice wall, and nowhere else.
 	var hits := []
@@ -1394,27 +1255,6 @@ func _test_more_unique_effects() -> bool:
 	_check(is_equal_approx(ten, 0.2) and is_equal_approx(many, 1.0), "momentum builds and stops at double (%s, %s)"
 			% [ten, many])
 
-	# Bulwark: a blow block stops entirely is answered with a swing; one it only cuts is not.
-	var wall := _standing(["riposte"], {"damage": 0.0, "block": 50.0})
-	listen.call(wall)
-	wall._struck_by(4.0)
-	_check(blows.size() == 1, "a blow blocked whole is answered (%d)" % blows.size())
-	wall._struck_by(9.0)
-	_check(blows.size() == 1, "and one that gets through is not (%d)" % blows.size())
-	blows.clear()
-
-	# Heartwood Plate: a second every HEARTWOOD_ARMOUR armour, its rank's most at most, none on a run.
-	for case: Array in [[225.0, 4.0], [50000.0, UniqueTable.dial("heartwood_plate", "most")]]:
-		var oak := Encounter.for_tile(cell, "grass")
-		oak.effects = ["heartwood"]
-		oak.arm({"armor": case[0]})
-		_check(oak.seconds == Encounter.SECONDS + float(case[1]) and oak.time_left == oak.seconds,
-				"%s armour is %s seconds" % case)
-	var oak_run := Encounter.farm(cell, "grass")
-	oak_run.effects = ["heartwood"]
-	oak_run.arm({"armor": 225.0})
-	_check(oak_run.seconds == Encounter.SECONDS, "and a run has no clock to add to")
-
 	# The Fight Clock on gear, in tenths: capped at CLOCK_MOST, and none on a run either.
 	for case: Array in [[25.0, 2.5], [400.0, Encounter.CLOCK_MOST]]:
 		var clocked := Encounter.for_tile(cell, "grass")
@@ -1629,14 +1469,6 @@ func _test_unique_ranks() -> bool:
 	serpent.hit()
 	_check(serpent._serpent == four.call("serpents_eye", "step"), "a Serpent's Eye at IV")
 
-	# The Bulwark's answer, at its rank's share of a swing.
-	var wall: Encounter = told.call(["riposte"], {"bulwark": 4}, {"damage": 9.0, "block": 50.0})
-	listen.call(wall)
-	wall._struck_by(4.0)
-	_check(blows == [roundf(10.0 * four.call("bulwark", "share") / 100.0)],
-			"a Bulwark at IV answers harder (%s)" % [blows])
-	blows.clear()
-
 	# The Gambler's Die reaches its rank's top, and never past it.
 	var die: Encounter = told.call(["gamble"], {"gamblers_die": 4}, {"damage": 999.0})
 	die.gamble_rng.seed = WORLD_SEED
@@ -1648,15 +1480,11 @@ func _test_unique_ranks() -> bool:
 			"a Gambler's Die at IV (best %s of %s)" % [blows.max(), top])
 	blows.clear()
 
-	# What `arm` reads: the Chalice's overflow and the Heartwood's most.
+	# What `arm` reads: the Chalice's overflow.
 	var chalice := Encounter.for_tile(Vector2i(12, 0), "grass")
 	chalice.wear(["overcrit"], {"overflowing_chalice": 4})
 	chalice.arm({"crit_chance": Encounter.CRIT_CAP + 30.0, "crit_damage": 50.0})
 	_check(chalice.crit_damage == 50.0 + 30.0 * four.call("overflowing_chalice", "times"), "an Overflowing Chalice at IV")
-	var oak := Encounter.for_tile(Vector2i(12, 0), "grass")
-	oak.wear(["heartwood"], {"heartwood_plate": 4})
-	oak.arm({"armor": 1.0e6})
-	_check(oak.seconds == Encounter.SECONDS + four.call("heartwood_plate", "most"), "a Heartwood Plate at IV")
 
 	# What a kill pays: the Hourglass's seconds, the Tithe's purse, Dominoes' share.
 	var glass: Encounter = told.call(["hourglass"], {"hourglass_amulet": 4}, {"damage": 1.0e9}, 1.0)
@@ -1713,14 +1541,6 @@ func _test_rank_four() -> bool:
 		serpent.hit()
 		_check(serpent._serpent == (40.0 * Encounter.SERPENT_KEPT if rank == iv else 0.0),
 				"a crit leaves the Serpent %s at rank %d" % [serpent._serpent, rank])
-
-	# Spiked Helm: a blow blocked whole, or dodged, sends a tenth of the armour back.
-	for stats: Dictionary in [{"armor": 1000.0, "block": 1.0e6}, {"armor": 1000.0, "dodge": 1.0e12}]:
-		for rank in [3, iv]:
-			var helm := _told(["spikes"], {"spiked_helm": rank}, stats)
-			helm._struck_by(1.0)
-			_check(helm.hp == (1.0e9 - 1000.0 * Encounter.SPIKES_BACK if rank == iv else 1.0e9),
-					"the Helm sends %s back at rank %d (%s)" % [1.0e9 - helm.hp, rank, stats.keys()])
 
 	# Ogre's Knuckle: strength is Execute too, to its most.
 	for rank in [3, iv]:
@@ -1796,33 +1616,11 @@ func _test_rank_four() -> bool:
 		orbs.append(run.orbs.values().reduce(func(a: int, b: int) -> int: return a + b, 0))
 	_check(orbs[1] > orbs[0] * 1.5, "the Charm at IV: more orbs on dirt (%s)" % [orbs])
 
-	# Bulwark: the answer is always a crit.
-	var wall := _told(["riposte"], {"bulwark": iv}, {"damage": 9.0, "block": 50.0, "crit_damage": 100.0})
-	listen.call(wall)
-	wall._struck_by(4.0)
-	_check(blows == [roundf(20.0 * UniqueTable.dial("bulwark", "share", iv) / 100.0)],
-			"the Bulwark at IV answers with a crit (%s)" % [blows])
-	blows.clear()
-
 	# Brawler's Wraps: strength and dexterity both, on clicks and on swings.
 	var brawl := _told(["brawler"], {"brawlers_wraps": iv}, {"damage": 9.0, "strength": 50.0, "dexterity": 100.0})
 	var each := UniqueTable.dial("brawlers_wraps", "more", iv) / 100.0 * 150.0
 	_check(is_equal_approx(brawl.unique_more(false), each) and is_equal_approx(brawl.unique_more(true), each),
 			"the Wraps at IV count both on both")
-
-	# Last Gasp: in its last seconds the enemies hold their blows.
-	for rank in [3, iv]:
-		var gasp := _told(["last_gasp"], {"last_gasp": rank}, {})
-		gasp.strikes = true
-		gasp.time_left = 3.0
-		gasp.advance(2.5)
-		_check(gasp.tally.has("blows_taken") == (rank != iv), "blows in the last seconds at rank %d" % rank)
-
-	# Ascetic's Cord: a little dodge a bare place, never past the most.
-	for case: Array in [[4, 4 * Encounter.ASCETIC_DODGE], [100, Encounter.DODGE_MOST]]:
-		var cord := _told(["ascetic"], {"ascetics_cord": iv}, {"bare_sockets": case[0]})
-		_check(is_equal_approx(cord.dodge_chance(), case[1]),
-				"%d bare places at IV dodge %s" % [case[0], cord.dodge_chance()])
 
 	# Dominoes: into an elite, half of the carry.
 	var elite := _told(["domino"], {"dominoes": iv}, {"damage": 999.0}, 100.0)
@@ -1859,17 +1657,6 @@ func _test_rank_four() -> bool:
 		tithe.hit()
 		through.append(gear[0])
 	_check(through[0] == 0 and through[1] >= 1, "the Tithe lets an elite's gear through at IV (%s)" % [through])
-
-	# Heartwood Plate: every enemy's first blow is blocked whole, and a Bulwark answers it.
-	var oak := _told(["heartwood", "riposte"], {"heartwood_plate": iv}, {"damage": 9.0})
-	listen.call(oak)
-	var clock := oak.time_left
-	oak._struck_by(5.0)
-	_check(oak.time_left == clock and oak.tally.get("blocked") == 1 and blows.size() == 1,
-			"the first blow is blocked, counted and answered")
-	oak._struck_by(5.0)
-	_check(oak.time_left < clock, "and the second is not")
-	blows.clear()
 
 	# Hourglass Amulet: a boss kill puts its seconds back.
 	for rank in [3, iv]:

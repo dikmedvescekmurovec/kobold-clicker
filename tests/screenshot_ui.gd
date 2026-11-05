@@ -365,7 +365,7 @@ func _shoot_skills() -> void:
 	main._on_skills_pressed()
 	for i in 2:
 		await process_frame
-	var capstone: Control = main.skills_page._view.squares["0.1"]
+	var capstone: Control = main.bag_page._tree.squares["0.1"]
 	_hover(capstone.get_global_rect().get_center())
 	for i in 3:
 		await process_frame
@@ -375,7 +375,7 @@ func _shoot_skills() -> void:
 	print("Saved ", ProjectSettings.globalize_path("user://ui_skills.png"))
 
 	# A plain tooltip on the tip card: the cursor left on the Reset for longer than `TipCard.DELAY`.
-	_hover(main.skills_page._reset.get_global_rect().get_center())
+	_hover(main.bag_page._tree_reset.get_global_rect().get_center())
 	await create_timer(TipCard.DELAY + 0.3).timeout
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://ui_tooltip.png")
@@ -879,7 +879,7 @@ func _shoot_town() -> void:
 					["Dexterity Node", 1, 3, ItemRarity.Rarity.UNCOMMON],
 					["Intelligence Node", 3, 1, ItemRarity.Rarity.ELITE]]:
 				main.inventory.add(Item.rolled(shape[0], shape[3], stones, 12, shape[1], shape[2]))
-			main.inventory.add(Item.rolled_capstone("phantom", 2, stones, 12))
+			main.inventory.add(Item.rolled_capstone("undying", 2, stones, 12))
 			black._show_choice()
 			black._open(black._stones_page)
 			black._stones_page._select_item(main.inventory.items.size() - 4), "ui_transcend_tree"],
@@ -972,12 +972,12 @@ func _shoot_town() -> void:
 	root.get_texture().get_image().save_png("user://ui_achievement_banner.png")
 	print("Saved ", ProjectSettings.globalize_path("user://ui_achievement_banner.png"))
 	main.banner.close()
-	main.inventory.tick("blows_taken", 320)
+	main.inventory.tick("clicks", 320)
 	main._on_achievements_pressed()
 	for i in 2:
 		await process_frame
 	var tile: ItemSlot = main.achievements_page.find_children("*", "ItemSlot", true, false).filter(
-			func(slot: ItemSlot) -> bool: return slot.item.unique == "spiked_helm")[0]
+			func(slot: ItemSlot) -> bool: return slot.item.unique == "knucklebone_ring")[0]
 	root.warp_mouse(tile.get_global_rect().get_center())
 	for i in 3:
 		await process_frame

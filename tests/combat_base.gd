@@ -33,18 +33,6 @@ func _thrown_piece(rarity: ItemRarity.Rarity) -> Item:
 	return item
 
 
-func _struck_standing(tier: EnemyRoster.Tier, stats := {}) -> Encounter:
-	var fight := Encounter.for_tile(Vector2i(1, 0), "grass")
-	fight.lineup[0] = _enemy_of(tier)
-	fight.health[0] = 1.0e9
-	fight.hp = 1.0e9
-	fight.strikes = true
-	fight.arm(stats)
-	fight.start()
-	fight.advance(Encounter.WALK_IN)
-	return fight
-
-
 ## Some enemy of `tier` that lives on grass.
 func _enemy_of(tier: EnemyRoster.Tier) -> String:
 	for name: String in EnemyRoster.names():
@@ -57,7 +45,6 @@ func _enemy_of(tier: EnemyRoster.Tier) -> String:
 ## second, begun under `won` depths: the fight, finished.
 func _descended(damage: float, speed: float, won := 0) -> Encounter:
 	var fight := Encounter.for_dungeon(won)
-	fight.strikes = true
 	fight.arm({"damage": damage, "attack_speed": speed})
 	fight.start()
 	for i in 100000:

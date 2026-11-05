@@ -126,7 +126,7 @@ func items() -> Array[Item]:
 
 ## What the set is worth, stat -> number, built in this order:
 ##   1. every worn piece's `effective_stats`, added -- `also`'s too, a second doll worn as well (the
-##      heirlooms');
+##      heirlooms') -- each doll's `weapon_mods` lifting the lines of that doll's own weapon;
 ##   2. `skill_flat`, added, so the percents below scale a skill's point as they do the gear's;
 ##   3. each doll's GLOBAL percents, summed over the doll and applied once: +20% on each of two dolls
 ##      is x1.44, not x1.4;
@@ -138,11 +138,16 @@ func totals(skill_flat := {}, skill_percent := {}, also: Equipment = null) -> Di
 	var globals: Array[Dictionary] = []
 	for doll: Equipment in [self] if also == null else [self, also]:
 		var global := {}
+		var lift := 0.0
 		for item in doll.items():
-			var stats := item.effective_stats()
+			lift += float(item.effective_stats().get("weapon_mods", 0.0))
+		var weapon := doll.item_at(Socket.WEAPON)
+		for item in doll.items():
+			var more := lift if item == weapon else 0.0
+			var stats := item.effective_stats(more)
 			for stat: String in stats:
 				out[stat] = float(out.get(stat, 0.0)) + float(stats[stat])
-			var percents := item.global_percents()
+			var percents := item.global_percents(more)
 			for stat: String in percents:
 				global[stat] = float(global.get(stat, 0.0)) + float(percents[stat])
 		globals.append(global)

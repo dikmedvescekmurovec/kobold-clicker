@@ -7,11 +7,10 @@ extends RefCounted
 ##
 ## A row's numbers are the dials, and `Encounter` knows each key by name:
 ## `enemies` / `seconds` (added to the profile's), `elite_every` (put in its place, `value`) and
-## `elite_last` (the elite moves to the end of however many there now are), `hp`, `hit` and
-## `attack` (shares **added** to every other lift of that kind, never compounded), `armor`, `dodge`,
-## `block`, `time_on_hit`, `swing` and `walk_in` (factors), and the four it pays in -- `drop_rate`,
-## `item_rarity`, `gold_find`, `xp`, all in percent. Barren and Gilded are asked for by id.
-## `farm` is whether it can bite where there is no clock and nothing strikes: a farm run and a camp
+## `elite_last` (the elite moves to the end of however many there now are), `hp` (a share **added** to
+## every other lift of health, never compounded), `swing` and `walk_in` (factors),
+## and the four it pays in -- `drop_rate`, `item_rarity`, `gold_find`, `xp`, all in percent. Barren and
+## Gilded are asked for by id. `farm` is whether it can bite where there is no clock: a farm run and a camp
 ## carry those and no others, reward and all.
 
 ## How many walls have to stand between a tile and the middle of the map before it carries any.
@@ -39,19 +38,6 @@ const MODS := {
 		"not_with": ["horde", "elite_ground"]},
 	"short_day": {"name": "Dusk", "text": "{seconds} seconds less on the clock.",
 		"weight": 10, "seconds": -8.0, "xp": 25.0},
-	"savage": {"name": "Brutal", "text": "Enemies hit {hit}% harder.",
-		"weight": 10, "hit": 0.5, "drop_rate": 20.0},
-	"frenzied": {"name": "Frenzied", "text": "Enemies attack {attack}% faster.",
-		"weight": 10, "attack": 0.3, "drop_rate": 15.0},
-	"piercing": {"name": "Piercing", "text": "Only {armor}% of your armour counts.",
-		"weight": 8, "armor": 0.5, "gold_find": 25.0},
-	"keen_eyed": {"name": "Keen-eyed", "text": "Only {dodge}% of your dodge counts.",
-		"weight": 8, "dodge": 0.5, "gold_find": 25.0},
-	"sundering": {"name": "Sundering", "text": "Only {block}% of your block counts.",
-		"weight": 8, "block": 0.5, "gold_find": 25.0},
-	# Cut and not taken away: it is the defence that wins back what the blows took.
-	"timeless": {"name": "Miserly", "text": "Only {time_on_hit}% of your Time on Hit counts.",
-		"weight": 4, "time_on_hit": 0.5, "xp": 30.0},
 	"mire": {"name": "Mire", "text": "Enemies spawn {walk_in} times slower.",
 		"weight": 10, "walk_in": 2.0, "xp": 15.0},
 	"stillness": {"name": "Stillness", "text": "Your weapon swings {swing}% slower on its own.",
@@ -65,7 +51,7 @@ const MODS := {
 		"not_with": ["barren"]},
 }
 ## The keys that multiply, so a tier raises them to its power rather than adding them again.
-const FACTORS := ["armor", "dodge", "block", "time_on_hit", "swing", "walk_in"]
+const FACTORS := ["swing", "walk_in"]
 ## What each pay key is called on the tile panel, in the order it is written.
 const PAYS := {"drop_rate": "drop rate", "item_rarity": "item rarity", "gold_find": "gold", "xp": "experience"}
 const NUMERALS := ["", "", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"]
@@ -123,7 +109,7 @@ static func describe(id: String, tier: int, wild := false) -> PackedStringArray:
 		if not text.contains("{%s}" % key):
 			continue
 		var number := value(id, key, tier)
-		if key in ["hp", "hit", "attack", "armor", "dodge", "block", "time_on_hit"]:
+		if key == "hp":
 			number *= 100.0
 		elif key == "swing":
 			number = (1.0 - number) * 100.0

@@ -65,14 +65,8 @@ const CAPSTONES := {
 	"alchemist": {"name": "Alchemist", "base": "Intelligence Node",
 		"mods": ["added_orb_find", "added_item_rarity"], "effect": "transmute",
 		"effect_text": "An orb that falls has a one in four chance to fall twice."},
-	"phantom": {"name": "Phantom", "base": "Dexterity Node",
-		"mods": ["global_increased_dodge"], "effect": "afterimage",
-		"effect_text": "A dodge wins back up to 1s of lost time."},
-	"bastion": {"name": "Bastion", "base": "Dexterity Node",
-		"mods": ["added_block"], "effect": "shieldwall",
-		"effect_text": "Block counts double against elites and bosses."},
 	"undying": {"name": "Undying", "base": "Dexterity Node",
-		"mods": ["added_time_on_hit"], "effect": "second_wind",
+		"mods": ["added_fight_clock"], "effect": "second_wind",
 		"effect_text": "Once a fight, running out of time gives back 5s."},
 }
 
@@ -86,11 +80,10 @@ const BASES := ["Strength Node", "Dexterity Node", "Intelligence Node"]
 ## pools are a list, not a gate").
 const LINES := {
 	"Strength Node": {
-		"added_strength": 1, "added_damage": 1, "added_armor": 1, "added_stone_ranks": 1,
-		"added_block": 2, "added_crit_damage": 2,
-		"added_bleed": 3, "added_time_on_block": 3,
-		"added_thorns": 4, "global_increased_armor": 4,
-		"added_click_damage": 5, "added_elite_ward": 5,
+		"added_strength": 1, "added_damage": 1, "added_stone_ranks": 1,
+		"added_crit_damage": 2,
+		"added_bleed": 3,
+		"added_click_damage": 5,
 		"global_increased_bleed": 6,
 		"global_increased_crit_damage": 7,
 		"added_elite_damage": 8,
@@ -98,13 +91,10 @@ const LINES := {
 	},
 	"Dexterity Node": {
 		# Attack speed has no flat form, so its global is the dexterity stone's first line.
-		"added_dexterity": 1, "added_dodge": 1, "global_increased_attack_speed": 1, "added_move_speed": 1,
+		"added_dexterity": 1, "global_increased_attack_speed": 1, "added_move_speed": 1,
 		"added_stone_ranks": 1,
-		"added_time_on_hit": 2, "added_spawn_speed": 2,
-		"added_parry": 3, "added_blow_delay": 3,
-		"global_increased_dodge": 4, "added_recoup": 4,
+		"added_spawn_speed": 2,
 		"added_swing_damage": 5,
-		"global_increased_time_on_hit": 6,
 		"added_first_blow": 7,
 		"added_fight_clock": 8,
 		"added_double_strike": 9,

@@ -464,12 +464,16 @@ func _test_every_page_has_its_button_and_key() -> bool:
 	for button: Button in buttons:
 		button.pressed.emit()
 		var page: Control = main._left_page()
-		_check(page != null and page not in opened, "%s opens a page of its own" % button.tooltip_text)
+		# The star is the bag's other sheet.
+		var own: bool = page not in opened or (button == main._skills_button and page == main.bag_page)
+		_check(page != null and own, "%s opens a page of its own" % button.tooltip_text)
 		opened.append(page)
 		button.pressed.emit()
 		_check(main._left_page() == null, "and pressed again puts it away")
+	# The skills page has no button: it stands only for the reels and the trailer, whose scenarios are the user's.
 	for page: Control in main._left_pages():
-		_check(page in opened, "every left-hand page has a button (%s)" % page.get_script().resource_path.get_file())
+		_check(page in opened or page == main.skills_page,
+				"every left-hand page has a button (%s)" % page.get_script().resource_path.get_file())
 	_check(main.HOTKEYS.size() == buttons.size(), "every one of them has a key")
 	for key: int in main.HOTKEYS:
 		_check(main.get(main.HOTKEYS[key]) in buttons,

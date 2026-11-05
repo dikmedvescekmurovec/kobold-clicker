@@ -269,31 +269,34 @@ func base_stats() -> Dictionary:
 ## What the piece is worth with its own modifiers folded in. FLAT first, then PERCENT scaling the sum:
 ## "+2 Damage" and "+20% increased Damage" on 1 make (1 + 2) * 1.2. A FLAT line may name a stat the
 ## piece has none of, so a stat can appear that `base_stats` never had. A GLOBAL line is not folded in:
-## it is a share of the set, and `Equipment.totals` applies it.
-func effective_stats() -> Dictionary:
+## it is a share of the set, and `Equipment.totals` applies it. `lift` is what percent more every line is
+## worth, a main weapon's on a doll with the parrying dagger's line (`Equipment.totals`).
+func effective_stats(lift := 0.0) -> Dictionary:
 	var out := {}
 	var base := base_stats()
 	for stat: String in base:
 		out[stat] = float(base[stat])
+	var worth := 1.0 + lift / 100.0
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == ModifierTable.Kind.FLAT:
-			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + float(mod["value"])
+			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + float(mod["value"]) * worth
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == ModifierTable.Kind.PERCENT:
-			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) * (1.0 + float(mod["value"]) / 100.0)
+			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) * (1.0 + float(mod["value"]) * worth / 100.0)
 	return out
 
 
 ## What the piece asks of the set: stat -> the percent its GLOBAL modifiers sum to (two of +10% are
-## +20%, never compounded).
-func global_percents() -> Dictionary:
+## +20%, never compounded). `lift` as in `effective_stats`.
+func global_percents(lift := 0.0) -> Dictionary:
 	var out := {}
+	var worth := 1.0 + lift / 100.0
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == ModifierTable.Kind.GLOBAL:
-			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + float(mod["value"])
+			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + float(mod["value"]) * worth
 	return out
 
 
