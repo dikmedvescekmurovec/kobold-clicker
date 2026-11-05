@@ -67,6 +67,8 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Ask `Juice.leaving(panel)` before a button answers:** the buttons can be pressed for the `LEAVE_TIME` the panel shrinks, and a second press is no second answer.
   - **Close a page's popup as the page hides** (`BagPage`'s and `TownPage`'s `visibility_changed`), or `asking()` / `telling()` hold every hotkey and banner behind a question nobody can see.
   - **Pass `win` (the wash and sparks) only for something gained,** never on a question or a tip; name the panel (`CONFIRM_PANEL`, `TOLD_PANEL`), the wash being added before it in its holder.
+- **Stand a cleared board's reward on no panel, with no header and no X** (the user's, 2026-11-05): the one popup that breaks the rule above, left by Skip under its chest, which forfeits it, and by Escape, which keeps it waiting. (DESIGN.md: "bounty_rewards.gd")
+  - **Ask `Juice.leaving` and `_rising` before a Take or Skip answers:** a plate still rising is not chosen yet, and a second press must not reach the reward waiting behind this one.
 - **Bring a page to the front with its popup** (`move_to_front()` in `BagPage._ask` and `TownPage._open_told`), or held upright the question stands under whichever page came later in the layer. (DESIGN.md)
 - **Ask before Sell all and the bin, through `BagPage._ask`:** Cancel beside the verb, and "Don't show this again" beside a toggled `BrownIconButton` named `TICK_NAME`, never a Godot `CheckBox`. A ticked Yes writes `SKIP_CONFIRM + id` into `inventory.tips` (`_remember`). (DESIGN.md: "Give a level's heading marks, not words")
   - **Ask the same before a rarity orb lowers a piece** (`_craft`, id `lower_rarity`), and spend nothing until Use: `_apply_orb` is the deed, and the shelf redraws from its `written`, not after `craft_held` returns.
@@ -238,7 +240,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `smith_swing.gd` (`SmithSwing`) | The smith at `TownPage`'s bench: his portrait, his hammer strike's clock and its sound. |
 | `transcend_page.gd` (`TranscendPage`) | The screen between two worlds: a star chart (an heirloom, curses once a skull is had, skill tree) over a nebula, its orb the way into the new world. |
 | `bounty_list.gd` (`BountyList`) | The bounty journal on the left edge, and `row`, the card a posting is written out as. |
-| `bounty_rewards.gd` (`BountyRewards`) | What the bounty board hands over, each a panel in a screen-wide catch over the town: a claim's verdict (`show_paid`) and a cleared board's three options (`show_choice`). |
+| `bounty_rewards.gd` (`BountyRewards`) | What the bounty board hands over, each a panel in a screen-wide catch over the town: a claim's verdict (`show_paid`) and a cleared board's three options over the tier's chest (`show_choice`). |
 | `leaderboard_page.gd` (`LeaderboardPage`) | The leaderboards on the left edge, a tab a board, with the sign-in and the name. |
 | `cloud_question.gd` (`CloudQuestion`) | The cloud's "Keep which save?" over the whole window: the two saves and a button each. |
 | `text_prompt.gd` (`TextPrompt`) | A line of text asked for over the whole window: a field, Cancel and a green verb. |

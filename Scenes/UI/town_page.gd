@@ -140,6 +140,8 @@ var _rows: VBoxContainer
 var _cell := Vector2i.ZERO
 var _spot := Vector2i.ZERO
 var _tier := -1
+## Whether the last Claim cleared its board: its reward opens with the chest, one already waiting does not.
+var just_cleared := false
 var _drawer := {}
 ## The nearest unseen chest as the town was walked into: finding it scans the whole map, and the
 ## player does not move while the page is up.
@@ -796,12 +798,13 @@ func _board_heading(board: Array, waiting: bool) -> HBoxContainer:
 
 
 ## A finished posting's Claim. Its figure is on the card above and in the tooltip: a small button has
-## no room for a reward that grows with the walk. A promised piece needs room in the bag.
+## no room for a reward that grows with the walk. Never refused: a promised piece goes in over a full bag,
+## overencumbering the player as a drop does (the user's, 2026-11-05).
 func _claim_button(bounty: Dictionary) -> Button:
 	var gold := float(bounty.get(BountyBoard.GOLD, 0))
 	var prize := BountyBoard.reward_text(bounty)
 	var xp := int(bounty.get(BountyBoard.XP, 0))
-	return _priced("Claim", gold, "SmallGoButton", _why_not(0.0, not prize.is_empty()),
+	return _priced("Claim", gold, "SmallGoButton", "",
 			"Hand this in for %s gold%s%s" % [BigNumber.format(gold), "" if xp == 0 else ", %d experience" % xp,
 			"" if prize.is_empty() else " and " + prize], _on_claim_pressed.bind(bounty), false)
 
@@ -843,8 +846,6 @@ func _on_accept_pressed(bounty: Dictionary) -> void:
 ## One bounty handed in. It pays exactly once -- `claim` is what refuses the second press -- and the
 ## posting stays on the board, spent, until the restock fills its place.
 func _on_claim_pressed(bounty: Dictionary) -> void:
-	if not BountyBoard.item_of(bounty).is_empty() and inventory.is_full():
-		return
 	if not BountyBoard.claim(bounty):
 		return
 	var enemy := str(bounty.get(BountyBoard.ENEMY, ""))
@@ -862,7 +863,7 @@ func _on_claim_pressed(bounty: Dictionary) -> void:
 		_hand_over(piece)
 	# `clear` before `restock`: the last one handed in clears the board, which offers its reward and
 	# raises the town's tier, and the new work is posted at the new tier.
-	BountyBoard.clear(_drawer, _cell, _stock_rng, _dropping(), inventory.walls_ever())
+	just_cleared = BountyBoard.clear(_drawer, _cell, _stock_rng, _dropping(), inventory.walls_ever())
 	BountyBoard.restock(_drawer, _board_land(), _cell, _stock_rng, inventory.walls_ever())
 	print("Claimed the bounty on %s for %s gold, %d experience and %s"
 			% [enemy, BigNumber.format(reward), xp, orbs])
@@ -878,19 +879,24 @@ func pending_choice() -> Array:
 	return BountyBoard.choice(_drawer)
 
 
-## Why option `index` of the cleared board cannot be taken now, or "": a piece needs room in the bag.
-func why_not_take(index: int) -> String:
-	var offered := pending_choice()
-	if index < 0 or index >= offered.size():
-		return "Nothing to take"
-	return _why_not(0.0, offered[index].has(BountyBoard.CHOICE_ITEM))
+## The tier of the board `pending_choice` was offered for, which dresses its popup.
+func pending_tier() -> int:
+	return BountyBoard.choice_tier(_drawer)
 
 
-## Takes option `index` of the cleared board; the other two are gone. False when it was refused.
+## Skip: the cleared board's options are gone, nothing paid for them.
+func forfeit_choice() -> void:
+	BountyBoard.forfeit_choice(_drawer)
+	print("Skipped the reward for clearing the board")
+	_deed_done()
+
+
+## Takes option `index` of the cleared board; the other two are gone. False when there is no such option.
+## A piece is taken into a full bag too, overencumbering the player as a drop does (the user's, 2026-11-05).
 func take_choice(index: int) -> bool:
-	if not why_not_take(index).is_empty():
-		return false
 	var option := BountyBoard.take_choice(_drawer, index)
+	if option.is_empty():
+		return false
 	var piece: Item = option.get(BountyBoard.CHOICE_ITEM)
 	if piece != null:
 		_hand_over(piece)

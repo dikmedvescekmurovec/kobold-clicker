@@ -166,6 +166,25 @@ func _pages(hero: Inventory) -> Dictionary:
 		var page: TownPage = town.call(scale)
 		page._on_tab_pressed(service)
 		return page
+	# Over its town, as the board puts it up: its Backdrop's light runs off the window, its plates never.
+	var reward := func(scale: float, tier: int) -> TownPage:
+		var page: TownPage = town.call(scale)
+		var drawer := hero.towns.visit(_view.start_town)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = WORLD_SEED
+		drawer[BountyBoard.CHOICE] = BountyBoard.roll_choice(tier, town_cell, rng)
+		drawer[BountyBoard.CHOICE_TIER] = tier
+		page.tree_exited.connect(func() -> void: drawer.erase(BountyBoard.CHOICE))
+		var layer := Control.new()
+		layer.size = root.get_visible_rect().size
+		page.add_child(layer)
+		var item_card := ItemCard.new(scale)
+		item_card.set_process(false)
+		layer.add_child(item_card)
+		var rewards := BountyRewards.new(page, item_card, scale)
+		layer.add_child(rewards)
+		rewards.show_choice()
+		return page
 	var black := func(scale: float) -> TranscendPage:
 		var page := TranscendPage.new(hero, scale)
 		root.add_child(page)
@@ -307,6 +326,8 @@ func _pages(hero: Inventory) -> Dictionary:
 			page._banish_pick = UniqueTable.ids()[0]
 			page.redraw()
 			return page,
+		"board_reward": func(scale: float) -> Control: return reward.call(scale, 1),
+		"board_reward_rays": func(scale: float) -> Control: return reward.call(scale, 3),
 		"black_choice": func(scale: float) -> Control: return black.call(scale),
 		"comic": func(scale: float) -> Control:
 			# The first page's last panel: across, the page whole; held upright, the column scrolled.

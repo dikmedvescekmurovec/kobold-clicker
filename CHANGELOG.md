@@ -6,6 +6,14 @@ a player has not seen yet once, together, newest first (`main_scene.gd` `_show_c
 written for players. A section may hold a two-column table instead (`| left | right |`, a header row, then
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
 
+## v0.9.2 (2026-11-05)
+
+### Bounties
+- Clearing a board now opens a chest, and the higher the tier you cleared, the better the chest and the brighter its light.
+- Skip gives up a board's reward for good. Escape puts it away for later, and Reward on the board brings it back.
+- Rewards you leave waiting now stack up, so clearing that town's next board no longer loses one.
+- A full bag no longer stops you taking a board's reward or claiming a bounty that pays gear. It just puts you over capacity.
+
 ## v0.9.1 (2026-11-05)
 
 ### Transcending

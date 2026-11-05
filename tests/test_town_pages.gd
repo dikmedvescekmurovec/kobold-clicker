@@ -12,6 +12,7 @@ func _run() -> void:
 	_check(await _test_orb_on_a_shelf() == true, "orb on a shelf tests ran to the end")
 	_check(await _test_smithing() == true, "smithing tests ran to the end")
 	_check(await _test_board() == true, "board tests ran to the end")
+	_check(await _test_board_reward() == true, "board reward tests ran to the end")
 	_check(await _test_entering() == true, "entering tests ran to the end")
 	_check(await _test_fortune_page() == true, "fortune page tests ran to the end")
 	_check(await _test_first_way_out() == true, "first way out tests ran to the end")
@@ -484,6 +485,114 @@ func _test_smithing() -> bool:
 	return true
 
 
+## A cleared board's reward: no header, Escape keeping it waiting and Skip giving it up, a press while the
+## chest opens answering nothing, and one press as it shrinks away not reaching the reward behind it.
+func _test_board_reward() -> bool:
+	var animations := Settings.animations
+	Settings.animations = Settings.Anim.DEFAULT
+	var inventory := Inventory.new()
+	var page := TownPage.new(inventory, TEST_PATH, 1.0)
+	root.add_child(page)
+	await process_frame
+	var spot := Vector2i(130, 128)
+	page.open("Testholm", TownServices.services_for(TownWorld.Tier.SMALL, spot, WORLD_SEED),
+			TOWN_CELL, spot, TownWorld.Tier.SMALL)
+	var drawer := inventory.towns.visit(spot)
+	drawer[BountyBoard.CHOICE] = [{BountyBoard.CHOICE_GOLD: 10.0}, {BountyBoard.CHOICE_GOLD: 20.0},
+			{BountyBoard.CHOICE_GOLD: 30.0}]
+	drawer[BountyBoard.CHOICE_TIER] = 3
+	drawer[BountyBoard.CHOICES_WAITING] = [{BountyBoard.CHOICE: [{BountyBoard.CHOICE_GOLD: 40.0}],
+			BountyBoard.CHOICE_TIER: 1}]
+	var layer := Control.new()
+	layer.size = root.get_visible_rect().size
+	root.add_child(layer)
+	var item_card := ItemCard.new(1.0)
+	item_card.set_process(false)
+	layer.add_child(item_card)
+	var rewards := BountyRewards.new(page, item_card, 1.0)
+	layer.add_child(rewards)
+
+	rewards.show_choice(true)
+	var buttons := rewards.choice.find_children("*", "Button", true, false)
+	_check(buttons.all(func(b: Button) -> bool: return b.theme_type_variation != "CloseButton")
+			and rewards.choice.get_node("Panel").find_children("*", "PanelContainer", true, false).all(
+			func(c: PanelContainer) -> bool: return c.theme_type_variation != "HeaderBar"),
+			"the reward wears no header and no X")
+	var take := _deep_button(rewards.choice, "Take")
+	take.pressed.emit()
+	_check(inventory.gold == 0.0, "a plate not yet up cannot be taken, even in its first frame")
+	await process_frame
+	take.pressed.emit()
+	_check(inventory.gold == 0.0 and not rewards._rising, "and a press hurries the chest open and takes nothing")
+	_check(is_equal_approx(take.get_parent().get_parent().modulate.a, 1.0), "with every plate showing")
+
+	rewards.leave_choice()
+	await create_timer(Juice.LEAVE_TIME + 0.1).timeout
+	_check(rewards.choice == null and page.pending_choice().size() == 3, "Escape puts it away, and it waits")
+
+	# A claim that did not clear the board brings a reward already waiting up as it was, chest open.
+	page.just_cleared = false
+	rewards.show_paid("Imp", 1.0, 0, {}, null)
+	rewards.leave_paid()
+	await create_timer(Juice.LEAVE_TIME + 0.1).timeout
+	_check(rewards.choice != null and not rewards._rising, "a reward already seen does not open again")
+	await process_frame
+	take = _deep_button(rewards.choice, "Take")
+	take.pressed.emit()
+	_check(inventory.gold == 10.0, "Take pays what it stands on")
+	take.pressed.emit()
+	_check(inventory.gold == 10.0 and page.pending_choice().size() == 1 and page.pending_tier() == 1,
+			"and a second press as it shrinks away leaves the reward behind it alone")
+	await create_timer(Juice.LEAVE_TIME + 0.1).timeout
+	_check(rewards.choice == null, "which is left for the board's Reward")
+
+	# Skip: not while the chest opens, then for good, the save knowing it.
+	rewards.show_choice(true)
+	var skip := _deep_button(rewards.choice, "Skip")
+	skip.pressed.emit()
+	await process_frame
+	skip.pressed.emit()
+	_check(page.pending_choice().size() == 1 and not rewards._rising, "a Skip while the chest opens loses nothing")
+	skip.pressed.emit()
+	_check(page.pending_choice().is_empty() and inventory.gold == 10.0, "and the next gives it up, paying nothing")
+	_check(BountyBoard.choice(Inventory.load_from(TEST_PATH).towns.visit(spot)).is_empty(), "and that is written down")
+	await create_timer(Juice.LEAVE_TIME + 0.1).timeout
+	_check(rewards.choice == null, "and the popup goes")
+
+	# A full bag stops no Take: the piece goes in over the cap, as a drop does.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED
+	while not inventory.is_full():
+		inventory.add(Item.rolled("Leather Boots", ItemRarity.Rarity.COMMON, rng, 1))
+	var held := inventory.total()
+	drawer[BountyBoard.CHOICE] = [{BountyBoard.CHOICE_ITEM:
+			Item.rolled("Leather Boots", ItemRarity.Rarity.RARE, rng, 1).to_dict()}]
+	rewards.show_choice()
+	take = _deep_button(rewards.choice, "Take")
+	_check(not take.disabled, "Take stands live over a full bag")
+	take.pressed.emit()
+	_check(inventory.total() == held + 1 and inventory.encumbered() and page.pending_choice().is_empty(),
+			"and takes the piece, over capacity (%d of %d)" % [inventory.total(), held])
+	await create_timer(Juice.LEAVE_TIME + 0.1).timeout
+
+	# Nor does it stop a Claim: a promised piece goes in over the cap too.
+	var promised := {BountyBoard.ENEMY: "Imp", BountyBoard.NEED: 1, BountyBoard.HAVE: 1, BountyBoard.GOLD: 5.0,
+			BountyBoard.ITEM: {"kind": "sword", "rarity": "elite", "plus": 0}, BountyBoard.ACCEPTED: true}
+	drawer[BountyBoard.BOUNTIES] = [promised]
+	page._fill()
+	var claim := _deep_button(page._rows, "Claim")
+	held = inventory.total()
+	_check(claim != null and not claim.disabled, "Claim stands live over a full bag")
+	claim.pressed.emit()
+	_check(bool(promised[BountyBoard.DONE]) and inventory.total() == held + 1 and inventory.gold == 15.0,
+			"and pays the gold and the piece, over capacity (%d of %d)" % [inventory.total(), held])
+	Settings.animations = animations
+	layer.queue_free()
+	page.queue_free()
+	await process_frame
+	return true
+
+
 ## The board on the page: the tab a town opens on, reading it being what takes the work on, and the
 ## Claim that pays for it -- once, and only for a posting that is finished.
 func _test_board() -> bool:
@@ -535,18 +644,8 @@ func _test_board() -> bool:
 	bounty[BountyBoard.ITEM] = {"kind": "sword", "rarity": "elite", "plus": 1}
 	BountyBoard.count_kill(inventory.towns, str(bounty[BountyBoard.ENEMY]),
 			int(bounty[BountyBoard.NEED]))
-	# A promised piece needs room: over a full bag the Claim is grey and a press pays nothing.
-	while not inventory.is_full():
-		inventory.add(Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng))
 	page._fill()
 	var claim := _deep_button(page._rows, "Claim")
-	_check(claim != null and claim.disabled and claim.tooltip_text == "The bag is full",
-			"a promised piece cannot be claimed into a full bag (%s)" % [claim.tooltip_text if claim else "no button"])
-	page._on_claim_pressed(bounty)
-	_check(inventory.gold == 0 and not bool(bounty[BountyBoard.DONE]), "and a press pays nothing")
-	inventory.items.clear()
-	page._fill()
-	claim = _deep_button(page._rows, "Claim")
 	_check(claim != null and not claim.disabled and claim.tooltip_text.contains(BigNumber.format(reward))
 			and claim.tooltip_text.ends_with("and an epic sword +1"),
 			"the finished one carries its reward (%s)" % [claim.tooltip_text if claim != null else "no button"])

@@ -764,9 +764,28 @@ func _test_board_tiers() -> bool:
 	_check(BountyBoard.take_choice(back, BountyBoard.CHOICES).is_empty()
 			and BountyBoard.choice(back).size() == after.size(),
 			"an option that is not there is not taken, and nothing goes")
-	var taken := BountyBoard.take_choice(back, 1)
-	_check(not taken.is_empty() and BountyBoard.choice(back).is_empty(), "one taken, and the others are gone")
+	# Three boards cleared and nothing taken: all three wait, oldest first, each at the tier it was cleared at.
+	for tier: int in [1, 2, 3]:
+		_check(BountyBoard.choice_tier(back) == tier and BountyBoard.choice(back).size() == BountyBoard.CHOICES,
+				"the tier %d clear's reward is up, whole (tier %d)" % [tier, BountyBoard.choice_tier(back)])
+		_check(not BountyBoard.take_choice(back, 1).is_empty(), "one is taken and the others of its clear go")
+	_check(BountyBoard.choice(back).is_empty() and not back.has(BountyBoard.CHOICES_WAITING),
+			"and with the last taken nothing waits")
 	_check(BountyBoard.take_choice(back, 0).is_empty(), "so nothing more can be taken")
+	_check(BountyBoard.choice_tier({BountyBoard.CHOICE: [], BountyBoard.CLEARS: 2}) == 2,
+			"an older save's reward is of its last clear's tier")
+	var gold_option := {BountyBoard.CHOICE_GOLD: 5.0}
+	var skipped := {BountyBoard.CHOICE: [gold_option], BountyBoard.CHOICE_TIER: 3,
+			BountyBoard.CHOICES_WAITING: [{BountyBoard.CHOICE: [gold_option], BountyBoard.CHOICE_TIER: 1}]}
+	BountyBoard.forfeit_choice(skipped)
+	_check(BountyBoard.choice(skipped).size() == 1 and BountyBoard.choice_tier(skipped) == 1,
+			"a reward given up lets the one waiting behind it come up")
+	BountyBoard.forfeit_choice(skipped)
+	_check(BountyBoard.choice(skipped).is_empty(), "and with that one given up too, none is left")
+	var stuck := {BountyBoard.CHOICE: ["nor this"], BountyBoard.CHOICES_WAITING: [{BountyBoard.CHOICE: [gold_option],
+			BountyBoard.CHOICE_TIER: 2}]}
+	_check(BountyBoard.choice(stuck).size() == 1 and BountyBoard.choice_tier(stuck) == 2,
+			"an offer this build cannot read gives way to the one behind it")
 	_check(BountyBoard.choice({BountyBoard.CHOICE: [{BountyBoard.CHOICE_ORB: "Orb of Nothing",
 			BountyBoard.CHOICE_COUNT: 3},
 			{BountyBoard.CHOICE_ITEM: "not a piece"}, "nor this"]}).is_empty(), "an offer this build cannot read is none")

@@ -520,6 +520,7 @@ func _shoot_town() -> void:
 	offered[1] = {BountyBoard.CHOICE_GOLD: BountyBoard.pile_gold(3, town)}
 	offered[2] = {BountyBoard.CHOICE_XP: BountyBoard.pile_xp(3, town)}
 	here_drawer[BountyBoard.CHOICE] = offered
+	here_drawer[BountyBoard.CHOICE_TIER] = 3
 	# One posting handed in behind it, so the board's heading shows a gold pip and the chest lit.
 	if board.size() > 1:
 		board[0][BountyBoard.DONE] = true
@@ -540,6 +541,7 @@ func _shoot_town() -> void:
 	main._on_tip_closed()
 	main.rewards.close_choice()
 	here_drawer.erase(BountyBoard.CHOICE)
+	here_drawer.erase(BountyBoard.CHOICE_TIER)
 	if board.size() > 1:
 		board[0][BountyBoard.DONE] = false
 	await create_timer(Juice.LEAVE_TIME + 0.1).timeout

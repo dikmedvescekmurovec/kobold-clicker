@@ -353,8 +353,9 @@ unlocked), so before the first wall falls there is no bundle, and the three come
 
 The options are **rolled whole when the board is cleared and written down** in the town's drawer, the
 way a shelf is. They are real pieces that the player can open and compare against their own, which a
-promise could not offer. And nothing that happens before one is taken -- a closed game, the X, a full
-bag -- rerolls them or loses them: the board's **Reward** puts them back up.
+promise could not offer. And nothing that happens before one is taken -- a closed game, Escape, the next
+board cleared -- rerolls them or loses them: the board's **Reward** puts them back up. Only
+**Skip** gives them up, by the player's own press (the user's, 2026-11-05; `forfeit_choice`).
 
 **The first clear has the smith say so** (`first_board_cleared`), over the choice he is handing over:
 the player is a proper adventurer, here is the best he has, and he will tell the board they can
@@ -595,13 +596,14 @@ Paying never touches the board.
 
 **A bounty is handed in at the town that posted it** (`TownPage`'s Claim), and `claim` is what makes that once: it refuses a posting that is not `ready` or is already `done`.
 A handed-in posting keeps its square, spent, until the whole board is cleared.
-**A promised piece goes in the bag by the vendor's own rule** (`_why_not`): over a full bag the Claim is greyed with "The bag is full" and a press pays nothing, since the gold and the piece go together;
+**A Claim is never refused over a full bag** (the user's, 2026-11-05; it used to be greyed by the vendor's rule): the promised piece goes in and overencumbers the player, as a drop does;
 the page emits `item_claimed(piece)` before the log and the bag hear of it, which is how a unique new to the log gets its banner.
 
 #### Write a cleared board's options down
 
 **A cleared board offers three and pays one, and what it offers is written down:** the options are rolled whole at the clear and kept in the town's drawer until one is taken, so closing the game,
-the X or a full bag never loses or rerolls them.
+or Escape never loses or rerolls them; only Skip gives them up (`forfeit_choice`). Take is never refused: a piece over a full bag overencumbers the player, as a drop does (the user's, 2026-11-05).
+**Nor does the next clear** (the user's ask, 2026-11-05; it used to write over them): options a clear rolls while others wait queue behind them in `CHOICES_WAITING`, oldest first, each with the tier it was cleared at (`CHOICE_TIER`, `choice_tier`), and `take_choice` brings the next up. An older save's lone offer has no `CHOICE_TIER` and reads as its last clear's tier.
 The tier is the town's own and is never shared between towns.
 
 #### Post only reachable targets

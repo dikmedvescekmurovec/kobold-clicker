@@ -77,6 +77,10 @@ const TIER_PLUS := [1.0, 4.0 / 3.0, 2.0]
 ## player has not yet taken (`clear`, `choice`, `take_choice`).
 const CLEARS := "boards_cleared"
 const CHOICE := "choice"
+## The tier of the board `CHOICE` was rolled for, and the clears' options behind it, oldest first, each
+## `{choice, choice_tier}`: a clear never writes over a reward still waiting. An older save has neither.
+const CHOICE_TIER := "choice_tier"
+const CHOICES_WAITING := "choices_waiting"
 
 ## What a clear may offer, `CHOICES` different kinds a time: an epic at the town's ceiling, ascended; an
 ## epic above the ceiling; a unique; an ascended unique; a rare rolled lucky; a handful of one of the
@@ -159,9 +163,37 @@ static func clear(drawer: Dictionary, cell: Vector2i, rng: RandomNumberGenerator
 		unlocked: Array = Achievements.STARTERS, walls := OrbTable.EVERY_WALL) -> bool:
 	if bounties(drawer).is_empty() or not cleared(drawer):
 		return false
-	drawer[CHOICE] = roll_choice(board_tier(drawer), cell, rng, unlocked, walls)
+	var tier := board_tier(drawer)
+	var options := roll_choice(tier, cell, rng, unlocked, walls)
+	if choice(drawer).is_empty():
+		drawer[CHOICE] = options
+		drawer[CHOICE_TIER] = tier
+	else:
+		var waiting := _saved(drawer, CHOICES_WAITING)
+		waiting.append({CHOICE: options, CHOICE_TIER: tier})
+		drawer[CHOICES_WAITING] = waiting
 	drawer[CLEARS] = int(drawer.get(CLEARS, 0)) + 1
 	return true
+
+
+## Moves the oldest waiting options up into `CHOICE`. False when none wait.
+static func _next_choice(drawer: Dictionary) -> bool:
+	var waiting := _saved(drawer, CHOICES_WAITING)
+	if waiting.is_empty():
+		return false
+	var next: Dictionary = waiting.pop_front()
+	drawer[CHOICE] = next.get(CHOICE, [])
+	drawer[CHOICE_TIER] = int(next.get(CHOICE_TIER, 1))
+	if waiting.is_empty():
+		drawer.erase(CHOICES_WAITING)
+	else:
+		drawer[CHOICES_WAITING] = waiting
+	return true
+
+
+## The tier of the board the options `choice` reads were rolled for. An older save's offer is its last clear's.
+static func choice_tier(drawer: Dictionary) -> int:
+	return clampi(int(drawer.get(CHOICE_TIER, drawer.get(CLEARS, 0))), 1, BOARD_TIERS)
 
 
 ## `CHOICES` options of different kinds, as they are saved, the pieces rolled whole at the boss's ceiling
@@ -249,8 +281,16 @@ static func _saved(drawer: Dictionary, key: String) -> Array:
 
 
 ## The options a clear has offered and the player has not taken, read back: `{item: Item}`,
-## `{orb, count}`, `{gold}` or `{xp}`. One this build cannot read is stepped over.
+## `{orb, count}`, `{gold}` or `{xp}`. One this build cannot read is stepped over, and a whole offer it
+## cannot read gives way to the next, which would otherwise wait behind it for ever.
 static func choice(drawer: Dictionary) -> Array:
+	var offered := _read_choice(drawer)
+	while offered.is_empty() and _next_choice(drawer):
+		offered = _read_choice(drawer)
+	return offered
+
+
+static func _read_choice(drawer: Dictionary) -> Array:
 	var offered := []
 	for entry: Dictionary in _saved(drawer, CHOICE):
 		if entry.has(CHOICE_ITEM):
@@ -272,14 +312,22 @@ static func choice(drawer: Dictionary) -> Array:
 	return offered
 
 
-## Takes option `index` and lets the others go. Returns it read back, or `{}` when there is no such
-## option -- and then nothing is spent. The caller pays it: the bag is not this file's business.
+## Takes option `index` and lets the others go, and the next clear's options, if any wait, come up.
+## Returns it read back, or `{}` when there is no such option -- and then nothing is spent. The caller
+## pays it: the bag is not this file's business.
 static func take_choice(drawer: Dictionary, index: int) -> Dictionary:
 	var offered := choice(drawer)
 	if index < 0 or index >= offered.size():
 		return {}
-	drawer.erase(CHOICE)
+	forfeit_choice(drawer)
 	return offered[index]
+
+
+## Lets the options up go, for nothing, and the next clear's, if any wait, come up.
+static func forfeit_choice(drawer: Dictionary) -> void:
+	drawer.erase(CHOICE)
+	drawer.erase(CHOICE_TIER)
+	_next_choice(drawer)
 
 
 ## Whether every posting has been handed in, which is what brings new work. A board with nothing on it
