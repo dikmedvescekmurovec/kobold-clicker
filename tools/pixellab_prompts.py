@@ -1352,12 +1352,14 @@ POSE["SHOVEL"] = POSE["MACE"].replace("the grip at the bottom-left, the head",
 ONE.update({"BAG": "A single bag on its own and nothing else: no person, no shoulder, no coins.",
             "BOOK": "A single closed book on its own and nothing else: no hand, no stand, no glow.",
             "SHOVEL": "A single shovel on its own and nothing else: no hand, no pile of earth."})
-BAG_SHAPE = ("Shape: one plump bag, wider at the bottom than the top, its body rounded and full; a flap folded over its "
+BAG_SHAPE = ("Shape: one plump bag, wider at the bottom than the top, its body rounded and full; a flap folded "
+"over its "
              "top third, and a short carrying strap arching over the top in a loop.")
 BOOK_SHAPE = ("Shape: one thick upright book, a little taller than wide, its front cover filling most of the view, a "
               "rounded spine down the left side and a thin strip of page edges down the right.")
 # A parrying dagger is its guard: without the arms it would be the dagger the weapon socket already has.
-PARRY_SHAPE = ("Shape: one short dagger: a straight narrow blade tapering to the point, a wide crossguard whose two long "
+PARRY_SHAPE = ("Shape: one short dagger: a straight narrow blade tapering to the point, a wide crossguard whose "
+"two long "
                "arms curve forward along the blade, one each side, a thick grip about as long as the blade's lower "
                "half, and a flat round cap at the end of the grip.")
 SHOVEL_SHAPE = ("Shape: one digging shovel: a straight handle about three pixels wide running from the bottom-left "
@@ -1382,7 +1384,8 @@ def _rework(name, pose, pal, subject, look, shape):
 REWORK_BASES = [
  ("Bags -- room in the bag", [
   _rework("Belt Pouch", "BAG", "d1",
-          "A small soft bag of tan orange leather, its flap held by a short leather tie, a stitched seam down its front.",
+          "A small soft bag of tan orange leather, its flap held by a short leather tie, a stitched seam down its "
+          "front.",
           PLAIN_LEATHER, BAG_SHAPE),
   _rework("Travel Satchel", "BAG", "d3",
           "A sturdy square-cornered bag of bronze leather, its flap held shut by one big neutral grey steel buckle, "
@@ -1455,7 +1458,8 @@ UNIQUE_REWORK_PROMPTS = [
   "steel blue #546783 covers, sand #cca67b on the page edges and sheets, light grey #d1d1d1 on the clasp, navy shadows "
   "#1a2134", "the sword-shaped clasp", ONE["BOOK"]),
  ("dreadmask", "Book of Dread -- fewer common enemies", "BOOK",
-  "A dark book whose whole front cover is a scowling horned face in raised relief, its two eyes glowing.\n" + BOOK_SHAPE,
+  "A dark book whose whole front cover is a scowling horned face in raised relief, its two eyes glowing.\n" + "
+  "BOOK_SHAPE,
   "dark grey #2f3236 covers, navy #1a2134 in the relief's hollows, brick red #ba3423 eyes, dark crimson #5a1122 "
   "shadows", "the two eyes", ONE["BOOK"]),
  ("last_gasp", "Last Gasp -- triple damage as the clock runs out", "DAGGER",
