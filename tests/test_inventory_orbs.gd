@@ -297,7 +297,7 @@ func _test_orb_verbs() -> bool:
 	_check(climbing.rarity == ItemRarity.Rarity.ELITE, "and it stays elite, never unique")
 	_check(OrbTable.apply("Orb of Alchemy", climbing, rng) and climbing.rarity == ItemRarity.Rarity.RARE,
 			"alchemy takes an elite back down to rare")
-	var bare := Item.rolled("Wooden Armour", ItemRarity.Rarity.COMMON, rng, 1)
+	var bare := Item.rolled("Iron Greaves", ItemRarity.Rarity.COMMON, rng, 1)
 	_check(not OrbTable.can_apply("Orb of Chaos", bare), "a common has nothing to chaos")
 
 	# --- Augmentation: any rarity with room, and a common has none ---
@@ -556,7 +556,7 @@ func _test_orb_saving() -> bool:
 	# A hand-edited file naming an orb this build has retired loses that line and keeps the rest.
 	var edited := {
 		"version": Inventory.VERSION, "first_elite_taken": false, "gold": 0,
-		"items": [{"type": "Wooden Armor", "rarity": "common", "level": 1},
+		"items": [{"type": "Iron Greaves", "rarity": "common", "level": 1},
 				{"type": "Leather Boot", "rarity": "common", "level": 1}], "equipped": {}, "autodiscard": [],
 		"orbs": {"Orb of Chaos": 2, "Orb of Scouring": 9, "Orb of Divinity": -4, "Orb of Alteration": 3,
 				"Orb of Transmutation": 1, "Orb of Exalted": 2},
@@ -569,7 +569,7 @@ func _test_orb_saving() -> bool:
 	_check(pruned.orb_count("Orb of Transmutation") == 4, "a retired Alteration reads as Transmutation")
 	_check(pruned.orb_count("Orb of Exaltation") == 2, "an Orb of Exalted reads as the Orb of Exaltation")
 	_check(pruned.total_orbs() == 8, "an unknown orb is dropped and a negative one reads as none")
-	_check(pruned.items.map(func(item: Item) -> String: return item.type) == ["Wooden Armour", "Leather Boots"],
+	_check(pruned.items.map(func(item: Item) -> String: return item.type) == ["Iron Greaves", "Leather Boots"],
 			"a piece saved under its old name comes back under its new one")
 	_clear_save()
 	return true

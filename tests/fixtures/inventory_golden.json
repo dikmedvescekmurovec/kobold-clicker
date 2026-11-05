@@ -54,22 +54,6 @@
 			},
 			"type": "Ruby Amulet"
 		},
-		"body": {
-			"broken": false,
-			"level": 6,
-			"mods": [
-				{
-					"id": "added_thorns",
-					"under": 2,
-					"value": 20
-				}
-			],
-			"rarity": "uncommon",
-			"stats": {
-				"armor": 28.0
-			},
-			"type": "Iron Armour"
-		},
 		"boots": {
 			"broken": false,
 			"level": 6,
@@ -96,30 +80,6 @@
 				"move_speed": 18.0
 			},
 			"type": "Iron Greaves"
-		},
-		"helmet": {
-			"broken": false,
-			"level": 5,
-			"mods": [
-				{
-					"id": "added_elite_ward",
-					"under": 1,
-					"value": 19
-				},
-				{
-					"id": "added_intelligence",
-					"value": 22
-				},
-				{
-					"id": "increased_dodge",
-					"value": 31
-				}
-			],
-			"rarity": "rare",
-			"stats": {
-				"dodge": 19.0
-			},
-			"type": "Leather Hood"
 		},
 		"ring_left": {
 			"broken": false,
@@ -214,6 +174,30 @@
 				"damage": 17.0
 			},
 			"type": "Iron Claymore"
+		},
+		"bag": {
+			"broken": false,
+			"level": 5,
+			"mods": [
+				{
+					"id": "added_elite_ward",
+					"under": 1,
+					"value": 19
+				},
+				{
+					"id": "added_intelligence",
+					"value": 22
+				},
+				{
+					"id": "increased_dodge",
+					"value": 31
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"bag_slots": 20.0
+			},
+			"type": "Travel Satchel"
 		}
 	},
 	"farthest_land": 47,
@@ -340,27 +324,6 @@
 		},
 		{
 			"broken": false,
-			"level": 4,
-			"mods": [
-				{
-					"id": "added_time_on_hit",
-					"under": 3,
-					"value": 1
-				},
-				{
-					"id": "added_armor",
-					"under": 1,
-					"value": 12
-				}
-			],
-			"rarity": "uncommon",
-			"stats": {
-				"armor": 15.0
-			},
-			"type": "Iron Helmet"
-		},
-		{
-			"broken": false,
 			"level": 6,
 			"mods": [
 				{
@@ -425,35 +388,6 @@
 				"block": 26.0
 			},
 			"type": "Steel Kite Shield"
-		},
-		{
-			"broken": true,
-			"level": 7,
-			"mods": [
-				{
-					"id": "added_time_on_hit",
-					"value": 13
-				},
-				{
-					"id": "added_camp_earnings",
-					"value": 29
-				},
-				{
-					"id": "added_dexterity",
-					"under": 5,
-					"value": 5
-				},
-				{
-					"id": "added_armor",
-					"under": 2,
-					"value": 18
-				}
-			],
-			"rarity": "rare",
-			"stats": {
-				"dodge": 44.0
-			},
-			"type": "Studded Jerkin"
 		},
 		{
 			"broken": false,
@@ -1001,7 +935,7 @@
 		"knucklebone_ring",
 		"worry_stone"
 	],
-	"version": 35,
+	"version": 36,
 	"walls_credited": 3,
 	"xp": 41
 }

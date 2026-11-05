@@ -31,6 +31,8 @@ extends RefCounted
 ##     and every point its level earned free
 ## 34  `runes`, `runed`
 ## 35  `characters` (the heroes bought) and `character` (the one in use): an older save is the kobold alone
+## 36  the bag's socket for the helmet's and the body's: a unique worn in either is carried now, under its new
+##     base (`_retired_sockets`), and every other helmet or body piece is named in `lost`
 
 
 ## Writes `inventory` to `path`, whole or not at all (`SafeFile`), stamped `stamp` (unix time). Whether
@@ -161,6 +163,7 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 	var lost := inventory.lost
 	inventory.items = _pieces(data.get("items"), lost)
 	inventory.equipment = Equipment.from_dict(data.get("equipped", {}), lost)
+	inventory.items.append_array(_retired_sockets(data.get("equipped"), lost))
 	for level: Variant in _list(data.get("autodiscard")):
 		if typeof(level) in [TYPE_INT, TYPE_FLOAT]:
 			inventory.set_autodiscard(int(level), true)
@@ -221,6 +224,7 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 	var heir := _dict(data.get("heirlooms"))
 	inventory.stash().items = _pieces(heir.get("items"), lost)
 	inventory.stash().equipment = Equipment.from_dict(heir.get("equipped", {}), lost)
+	inventory.stash().items.append_array(_retired_sockets(heir.get("equipped"), lost))
 	inventory.walls_credited = _whole_of(data, "walls_credited")
 	var cursed := _list(data.get("curses"))
 	inventory.curses = Curses.known(cursed)
@@ -263,6 +267,22 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 	var being: Variant = data.get("character")
 	if typeof(being) == TYPE_STRING:
 		inventory.use_character(being)
+
+
+## The uniques a save wore in a socket this build has not got, which it keeps by taking them off. Anything
+## else saved in one is named in `lost`.
+static func _retired_sockets(saved: Variant, lost: Array) -> Array[Item]:
+	var out: Array[Item] = []
+	var worn := _dict(saved)
+	for socket: String in Equipment.RETIRED:
+		if not worn.has(socket):
+			continue
+		var item := Item.from_dict(worn[socket], lost)
+		if item != null and not item.unique.is_empty():
+			out.append(item)
+		elif item != null:
+			lost.append(item.type)
+	return out
 
 
 ## The pieces of a saved list this build can keep; the rest are named in `lost` (`Item.from_dict`).

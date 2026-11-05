@@ -20,7 +20,10 @@ func _run() -> void:
 	_check(_test_modifier_tables() == true, "modifier table tests ran to the end")
 	_check(_test_modifier_rolls() == true, "modifier roll tests ran to the end")
 	_check(_test_deeper_pools() == true, "deeper pool tests ran to the end")
-	_check(_test_defence_pools() == true, "helmet, body and offhand pool tests ran to the end")
+	_check(_test_defence_pools() == true, "bag, book and offhand pool tests ran to the end")
+	_check(_test_bag_room() == true, "bag room tests ran to the end")
+	_check(_test_parrying_dagger() == true, "parrying dagger tests ran to the end")
+	_check(_test_node_power() == true, "node power tests ran to the end")
 	_check(_test_rolls() == true, "drop tests ran to the end")
 	_check(_test_a_fight_drops() == true, "fight drop tests ran to the end")
 	_check(_test_drops_cascade() == true, "cascading drop tests ran to the end")
@@ -39,13 +42,13 @@ func _test_items() -> bool:
 	# The dev tick puts a replaced base's old picture back and leaves a base that never had another alone.
 	Settings.old_icons = true
 	if Settings.show_old_icons():
-		_check(LootTable.icon_path("Iron Helmet") == LootTable.OLD_ROOT + "Iron Helmet.png",
-				"the old-icons tick shows the Iron Helmet it replaced")
-		_check(LootTable.icon_path("Masterwork Helm") == LootTable.ROOT + "Masterwork Helm.png",
+		_check(LootTable.icon_path("Iron Sword") == LootTable.OLD_ROOT + "Iron Sword.png",
+				"the old-icons tick shows the Iron Sword it replaced")
+		_check(LootTable.icon_path("Belt Pouch") == LootTable.ROOT + "Belt Pouch.png",
 				"a base never replaced keeps its own icon under the tick")
 	Settings.old_icons = false
-	_check(LootTable.icon_path("Iron Helmet") == LootTable.ROOT + "Iron Helmet.png",
-			"without the tick the Iron Helmet is the new one")
+	_check(LootTable.icon_path("Iron Sword") == LootTable.ROOT + "Iron Sword.png",
+			"without the tick the Iron Sword is the new one")
 	for item in items:
 		var path := LootTable.icon_path(item)
 		_check(ResourceLoader.exists(path), "missing icon " + path)
@@ -98,7 +101,7 @@ func _test_sockets() -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED
 	var sockets := Equipment.sockets()
-	_check(sockets.size() == 8, "there are eight sockets, not %d" % sockets.size())
+	_check(sockets.size() == 7, "there are seven sockets, not %d" % sockets.size())
 	for socket: Equipment.Socket in sockets:
 		_check(Equipment.NAMES.has(socket) and Equipment.LABELS.has(socket)
 				and Equipment.TAKES.has(socket), "socket %d is named, labelled and takes something" % socket)
@@ -119,8 +122,8 @@ func _test_sockets() -> bool:
 	_check(Equipment.fits(Equipment.Socket.RING_LEFT, ring), "and either of them")
 	_check(not Equipment.fits(Equipment.Socket.WEAPON, ring), "but not the weapon hand")
 	var boot := Item.rolled("Leather Boots", ItemRarity.Rarity.COMMON, rng)
-	_check(gear.equip(Equipment.Socket.HELMET, boot).is_empty()
-			and gear.item_at(Equipment.Socket.HELMET) == null, "a boot will not go on the head")
+	_check(gear.equip(Equipment.Socket.BAG, boot).is_empty()
+			and gear.item_at(Equipment.Socket.BAG) == null, "a boot will not go in the bag's socket")
 
 	# The shared offhand: a shield and a torch both fit it, and the second one in displaces the first.
 	var shield := Item.rolled("Wooden Shield", ItemRarity.Rarity.COMMON, rng)
@@ -589,9 +592,21 @@ func _test_deeper_pools() -> bool:
 		# A skill stone's pool is its base's (`_test_stones`), whichever socket's lines those are.
 		if slot == SkillTree.SLOT:
 			continue
+		# The two who share a line with a slot not their own (the user's, 2026-11-05): the parrying dagger the
+		# weapons', the bag and the shovel a ring's gold find.
+		var kind := LootTable.kind_of(item)
+		var shared_lines: Array = []
+		if kind == "parrier":
+			shared_lines = weapon_lines
+		elif kind in ["bag", "shovel"]:
+			shared_lines = ["added_gold_find"]
+		for id: String in shared_lines:
+			_check(id in pool, "%s rolls %s" % [item, id])
 		for lines: Array in [[weapon_lines, "weapon"], [ring_lines, "ring"], [amulet_lines, "amulet"]]:
 			for id: String in lines[0]:
-				_check((id in pool) == (slot == lines[1]), "%s %s %s" % [item, "rolls" if slot == lines[1] else "never rolls", id])
+				if not id in shared_lines:
+					_check((id in pool) == (slot == lines[1]),
+							"%s %s %s" % [item, "rolls" if slot == lines[1] else "never rolls", id])
 		# Lines they share with other pieces: every ring rolls time on hit, orbs and experience (a helmet
 		# and a torch do too, `_test_defence_pools`), every amulet the set's defence.
 		var shared := {"ring": ["added_time_on_hit", "added_orb_find", "added_experience"],
@@ -627,15 +642,19 @@ func _test_deeper_pools() -> bool:
 	return true
 
 
-## The lines the helmets, the body armour and the offhands gained (2026-10-07): who may roll each, each
+## The lines the helmets and the body armour left to the bags and the books (2026-11-05), and the offhands':
+## who may roll each, each
 ## written as what it does and never as a name, the count of enemies either side of nothing, and a tree's
 ## ranks reaching the skills.
 func _test_defence_pools() -> bool:
 	var own := {
-		"helmet": ["added_blow_delay", "added_elite_ward", "added_tile_ward", "added_less_health",
-			"added_strength_stones", "added_dexterity_stones", "added_intelligence_stones"],
-		"body": ["added_camp_earnings", "added_enemies", "added_thorns", "added_recoup"],
+		"book": ["added_strength_stones", "added_dexterity_stones", "added_intelligence_stones",
+			"added_strength_power", "added_dexterity_power", "added_intelligence_power"],
+		"bag": ["added_camp_earnings", "increased_bag_slots", "added_bag_slots", "added_salvage_share"],
+		"shovel": ["increased_chest_chance", "added_chest_chance"],
 	}
+	var base := ["added_blow_delay", "added_elite_ward", "added_tile_ward", "added_less_health",
+		"added_enemies", "added_thorns", "added_recoup"]
 	var held := {"buckler": ["added_parry"], "shield": ["added_time_on_block"],
 		"torch": ["added_burn"], "broken_torch": ["added_burn"]}
 	for item in LootTable.items():
@@ -644,15 +663,18 @@ func _test_defence_pools() -> bool:
 		var kind := LootTable.kind_of(item)
 		if slot == SkillTree.SLOT:
 			continue
-		for lines_slot: String in own:
-			for id: String in own[lines_slot]:
-				_check((id in pool) == (slot == lines_slot),
-						"%s %s %s" % [item, "rolls" if slot == lines_slot else "never rolls", id])
+		for owner: String in own:
+			for id: String in own[owner]:
+				_check((id in pool) == (kind == owner),
+						"%s %s %s" % [item, "rolls" if kind == owner else "never rolls", id])
+		for id: String in base:
+			var based: bool = kind in ["bag", "book", "shovel"]
+			_check((id in pool) == based, "%s %s %s" % [item, "rolls" if based else "never rolls", id])
 		for id: String in ["added_parry", "added_time_on_block", "added_burn"]:
 			var mine: bool = id in held.get(kind, [])
 			_check((id in pool) == mine, "%s %s %s" % [item, "rolls" if mine else "never rolls", id])
-		# Experience on a helmet and a torch beside the rings; a torch's move speed and orbs.
-		if slot == "helmet" or kind in ["torch", "broken_torch"]:
+		# Experience on a book and a torch beside the rings; a torch's move speed and orbs.
+		if kind in ["book", "torch", "broken_torch"]:
 			_check("added_experience" in pool, "%s rolls experience" % item)
 		if kind in ["torch", "broken_torch"]:
 			_check("added_move_speed" in pool and "added_orb_find" in pool, "%s rolls move speed and orbs" % item)
@@ -708,7 +730,7 @@ func _test_defence_pools() -> bool:
 			and ModifierTable.rescaled("added_enemies", -far, wide, 1) == -near,
 			"the wide band either way is the narrow one either way back at the first level")
 	var body := Item.new()
-	body.type = "Steel Plate"
+	body.type = "Masterwork Rucksack"
 	body.level = wide
 	body.stats = Item.scaled_stats(body.type, wide)
 	body.mods = [{"id": "added_enemies", "value": -far}, {"id": "added_blow_delay", "value": 30}]
@@ -725,20 +747,126 @@ func _test_defence_pools() -> bool:
 		var tree := player._tree()
 		return float(player.skills.flat(tree[0], tree[1]).get("damage", 0.0))
 	var before: float = damage.call()
-	var helm := Item.new()
-	helm.type = "Leather Helmet"
-	helm.stats = Item.scaled_stats(helm.type, 1)
-	helm.mods = [{"id": "added_intelligence_stones", "value": 1}]
-	player.equipment.equip(Equipment.Socket.HELMET, helm)
+	var book := Item.new()
+	book.type = "Tattered Book of Magic"
+	book.stats = Item.scaled_stats(book.type, 1)
+	book.mods = [{"id": "added_intelligence_stones", "value": 1}]
+	player.equipment.equip(Equipment.Socket.OFFHAND, book)
 	_check(before > 0.0 and damage.call() == before, "another base's rank adds nothing to the strength stone")
-	helm.mods = [{"id": "added_strength_stones", "value": 1}]
+	book.mods = [{"id": "added_strength_stones", "value": 1}]
 	_check(damage.call() == before * 2.0, "a strength rank doubles its one rank (%s, %s)" % [before, damage.call()])
-	player.stash().equipment.equip(Equipment.Socket.HELMET, Item.from_dict(helm.to_dict()))
-	_check(damage.call() == before * 3.0, "and the heirlooms' helmet's rank as well")
-	# A helmet saved with a rank on one of the old trees reads as the base that took the tree's place.
-	var old := helm.to_dict()
+	player.stash().equipment.equip(Equipment.Socket.OFFHAND, Item.from_dict(book.to_dict()))
+	_check(damage.call() == before * 3.0, "and the heirlooms' book's rank as well")
+	# A piece saved with a rank on one of the old trees reads as the base that took the tree's place.
+	var old := book.to_dict()
 	old["mods"] = [{"id": "added_power_skills", "value": 1}]
 	_check(Item.from_dict(old).mods[0]["id"] == "added_strength_stones", "a Power rank saved is a strength stone's")
+	return true
+
+
+## A worn bag's squares, on either doll, a percent line on them whole, and the heirlooms' stash none of it. A
+## bag comes off whatever it holds and leaves the player encumbered; every other socket still asks for room.
+func _test_bag_room() -> bool:
+	var player := Inventory.new()
+	var room := Inventory.CAPACITY
+	_check(player.capacity() == room, "no bag, no squares more")
+	var pouch := Item.new()
+	pouch.type = "Belt Pouch"
+	pouch.stats = Item.scaled_stats(pouch.type, 50)
+	_check(pouch.stats == {"bag_slots": 10.0}, "a pouch's squares do not grow with its level (%s)" % [pouch.stats])
+	player.equipment.equip(Equipment.Socket.BAG, pouch)
+	_check(player.capacity() == room + 10, "a pouch is ten squares (%d)" % player.capacity())
+	pouch.mods = [{"id": "increased_bag_slots", "value": 15}]
+	_check(player.capacity() == room + 11, "and a percent line rounds down (%d)" % player.capacity())
+	pouch.mods = [{"id": "added_bag_slots", "value": 4}, {"id": "increased_bag_slots", "value": 50}]
+	_check(player.capacity() == room + 21, "a flat line goes in before the percent scales it (%d)" % player.capacity())
+	_check(ModifierTable.line({"id": "added_bag_slots", "value": 4}) == "+4 Bag Slots",
+			"and says so (%s)" % ModifierTable.line({"id": "added_bag_slots", "value": 4}))
+	_check(ModifierTable.line({"id": "added_chest_chance", "value": 2}) == "+2% to Chest Chance",
+			"a shovel's flat line says what it adds (%s)" % ModifierTable.line({"id": "added_chest_chance", "value": 2}))
+	_check(ModifierTable.band_for("added_chest_chance", 50) == ModifierTable.band_for("added_chest_chance", 1),
+			"and no level moves its band")
+	pouch.mods = []
+	var sack := Item.new()
+	sack.type = "Masterwork Rucksack"
+	sack.stats = Item.scaled_stats(sack.type, 1)
+	_check(sack.stats == {"bag_slots": 40.0}, "the best material is forty (%s)" % [sack.stats])
+	player.stash().equipment.equip(Equipment.Socket.BAG, sack)
+	_check(player.capacity() == room + 50, "a bag on the heirlooms' doll counts too (%d)" % player.capacity())
+	_check(player.stash().capacity() == room, "and the stash keeps to its own")
+
+	# Full to the new cap: off comes the bag all the same, and only the bag.
+	player.stash().equipment.unequip(Equipment.Socket.BAG)
+	var boots := Item.new()
+	boots.type = "Leather Boots"
+	boots.stats = Item.scaled_stats(boots.type, 1)
+	player.equipment.equip(Equipment.Socket.BOOTS, boots)
+	for i in player.capacity():
+		player.items.append(_piece(ItemRarity.Rarity.COMMON, 1))
+	_check(player.is_full() and not player.encumbered(), "a bag full to the pouch's squares")
+	_check(not player.unequip(Equipment.Socket.BOOTS), "boots wait for room")
+	_check(player.unequip(Equipment.Socket.BAG) and pouch in player.items, "the pouch does not")
+	_check(player.encumbered() and player.capacity() == room, "and the player is over the cap (%d)" % player.total())
+
+	# Swapped for a smaller one the same.
+	var big := Inventory.new()
+	var satchel := Item.new()
+	satchel.type = "Travel Satchel"
+	satchel.stats = Item.scaled_stats(satchel.type, 1)
+	big.equipment.equip(Equipment.Socket.BAG, satchel)
+	for i in big.capacity():
+		big.items.append(_piece(ItemRarity.Rarity.COMMON, 1))
+	var small := big.items[0]
+	small.type = "Belt Pouch"
+	small.stats = Item.scaled_stats(small.type, 1)
+	_check(big.can_equip(small, Equipment.Socket.BAG) and big.equip(small, Equipment.Socket.BAG)
+			and big.encumbered() and big.capacity() == room + 10, "a smaller bag goes on and leaves too much (%d)" % big.total())
+	return true
+
+
+## The dagger's Swing Damage is a swing's alone: the fight's `gear_more` hears of it, and a click does not.
+func _test_parrying_dagger() -> bool:
+	var dagger := Item.new()
+	dagger.type = "Bone Parrier"
+	dagger.stats = Item.scaled_stats(dagger.type, 1)
+	_check(dagger.stats == {"swing_damage": 10.0}, "a first dagger is 10%% swing damage (%s)" % [dagger.stats])
+	_check(Item.scaled_stats(dagger.type, 11)["swing_damage"] > 10.0, "and it grows with the level")
+	var player := Inventory.new()
+	player.equipment.equip(Equipment.Socket.OFFHAND, dagger)
+	var fight := Encounter.new()
+	fight.arm(player.stats())
+	var swing := fight.gear_more(true, false, false)
+	var click := fight.gear_more(false, false, false)
+	_check(is_equal_approx(swing, 0.1) and is_zero_approx(click),
+			"the fight's swings count it and its clicks do not (%s, %s)" % [swing, click])
+	return true
+
+
+## A book's power line scales the lines of its own base's stones and nothing else: not another base's, not
+## the attribute a stone carries, not the root.
+func _test_node_power() -> bool:
+	var skills := Skills.new()
+	skills.stones["0"] = _node("Strength Node", "added_damage")
+	skills.ranks["0"] = 2
+	var plain: float = skills.flat().get("damage", 0.0)
+	var strength: float = skills.attributes()["strength"]
+	_check(plain > 0.0 and strength > 0.0, "a strength stone adds damage and strength")
+	_check(is_equal_approx(skills.flat(0, {}, {"strength": 50.0})["damage"], plain * 1.5),
+			"half as much again from its own base's line")
+	_check(is_equal_approx(skills.flat(0, {}, {"dexterity": 50.0})["damage"], plain),
+			"and nothing from another base's")
+	_check(skills.attributes()["strength"] == strength, "and its attribute is left alone")
+	skills.ranks[""] = 3
+	var rooted: float = skills.flat().get("damage", 0.0)
+	_check(is_equal_approx(skills.flat(0, {}, {"strength": 100.0})["damage"], rooted + plain),
+			"and so is the root")
+	var player := Inventory.new()
+	player.skills = skills
+	var book := Item.new()
+	book.type = "Tattered Book of Magic"
+	book.mods = [{"id": "added_strength_power", "value": 40}]
+	player.equipment.equip(Equipment.Socket.OFFHAND, book)
+	_check(is_equal_approx(player._tree()[2]["strength"], 40.0), "a worn book's line reaches the tree")
 	return true
 
 
@@ -830,7 +958,7 @@ func _test_rolls() -> bool:
 		weight_of[dealt] = int(weight_of.get(dealt, 0)) + weight
 	_check(LootTable.tier_at("greaves", 2, rng) == "Leather Boots"
 			and LootTable.tier_at("greaves", 3, rng) == "Iron Greaves"
-			and int(LootTable.ITEMS["Iron Greaves"]["material"]) == int(LootTable.ITEMS["Iron Helmet"]["material"]),
+			and int(LootTable.ITEMS["Iron Greaves"]["material"]) == int(LootTable.ITEMS["Iron Sword"]["material"]),
 			"the greaves begin at iron, worth iron's step, and under it are dealt as a Leather Boots")
 	for kind: String in LootTable.KINDS:
 		var share := float(mix.get(kind, 0)) / SHAPE_ROLLS

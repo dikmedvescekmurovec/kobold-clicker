@@ -24,8 +24,8 @@ func _run() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED
 	# A lived-in bag around the sword.
-	for spec in [["Steel Zweihander", ItemRarity.Rarity.RARE, 12], ["Golden Helm", ItemRarity.Rarity.UNCOMMON, 14],
-			["Shadow Boots", ItemRarity.Rarity.COMMON, 15], ["Golden Plate", ItemRarity.Rarity.RARE, 16],
+	for spec in [["Steel Zweihander", ItemRarity.Rarity.RARE, 12], ["Golden Aegis", ItemRarity.Rarity.UNCOMMON, 14],
+			["Shadow Boots", ItemRarity.Rarity.COMMON, 15], ["Golden Greaves", ItemRarity.Rarity.RARE, 16],
 			["Opal Ring", ItemRarity.Rarity.UNCOMMON, 17]]:
 		inventory.add(Item.rolled(spec[0], spec[1], rng, spec[2]))
 	sword = Item.rolled(SWORD, ItemRarity.Rarity.COMMON, rng, SWORD_LEVEL)

@@ -6,7 +6,7 @@ extends RefCounted
 
 const SAVE_PATH := "user://inventory.json"
 ## The save's shape. `InventorySave` lists what each step changed and reads every older one.
-const VERSION := 35
+const VERSION := 36
 
 ## Loose items the bag holds (`capacity()` is what it holds now). Worn gear is outside it, so putting a
 ## piece on frees a square.
@@ -28,7 +28,7 @@ const FIRST_NODE := "had_node"
 ## The first tile fight lost, the main scene's tip: Farm stands only from then on (the user's, 2026-10-29).
 const FIRST_DEATH := "first_death"
 
-## The starter uniques' numbers; the Novice's Cap stops paying at level `NOVICE_UNTIL`.
+## The starter uniques' numbers; the Novice's Primer stops paying at level `NOVICE_UNTIL`.
 const SQUIRE_DAMAGE := 3.0
 const COURIER_SPAWN := 30.0
 const NOVICE_XP := 100.0
@@ -41,20 +41,22 @@ const ATTRIBUTE_GIVES := {"strength": "damage", "dexterity": "attack_speed", "in
 ## An amulet's line of all three (`ModifierTable`'s `added_all_attributes`): read only in `_points`,
 ## counted as an attribute line, and erased from `stats()`.
 const ALL_ATTRIBUTES := "all_attributes"
-## What an attribute is followed by in the stat a helmet's line rolls for it: `strength_stones`, ranks
+## What an attribute is followed by in the stat a book's line rolls for it: `strength_stones`, ranks
 ## more on every strength stone holding a point (`_tree`).
 const SKILL_RANKS := "_stones"
+## And in the stat a book's line rolls for how much more each of that base's stones is worth, in percent.
+const SKILL_POWER := "_power"
 
 ## Rings a charted tile shows round it with no torch held; the Thick Fog takes all of it (`sight`).
 const BASE_SIGHT := 2
 
-## How close the Crown of Accord asks the three to be: the lowest against the highest. Every other
+## How close the Pendant of Accord asks the three to be: the lowest against the highest. Every other
 ## number a unique reads here is its rank's (`_dial`, `UniqueTable`), so the card and the rule agree.
 const ACCORD_WITHIN := 0.9
 ## What the lines a unique gains at rank IV are tuned by (`UniqueTable`'s `peak` says each in words).
-const ACCORD_WITHIN_PEAK := 0.8   ## a fifth instead of a tenth, Crown of Accord
+const ACCORD_WITHIN_PEAK := 0.8   ## a fifth instead of a tenth, Pendant of Accord
 const ZEALOT_GIFT := 1.25         ## what each attribute's gift is multiplied by, Zealot's Brand
-const SCHOLAR_CRIT := 10.0        ## intelligence a point of crit damage, Scholar's Circlet
+const SCHOLAR_CRIT := 10.0        ## intelligence a point of crit damage, Scholar's Grimoire
 const PACKMULE_ROOM := 20         ## pieces more the bag holds, Packmule's Harness
 const SALVAGE_ORB := 0.05         ## of the pieces thrown away that leave an orb, Rag and Bone Sack
 const PURIST_MODS := 1.25         ## what a pure piece's modifiers count for, Purist's Seal
@@ -221,12 +223,14 @@ func total() -> int:
 	return items.size()
 
 
-## `CAPACITY`, the walls' squares (`WallUnlocks.bag_slots` of `walls_ever()`), and `PACKMULE_ROOM` more
-## while a rank IV Packmule's Harness is worn on either doll. The heirlooms' stash keeps to `CAPACITY`.
+## `CAPACITY`, the walls' squares (`WallUnlocks.bag_slots` of `walls_ever()`), the bags worn on both dolls
+## (the user's, 2026-11-05), and `PACKMULE_ROOM` more while a rank IV Packmule's Harness is worn on either.
+## The heirlooms' stash keeps to `CAPACITY`.
 func capacity() -> int:
 	if keeper != null:
 		return CAPACITY
-	var room := CAPACITY + WallUnlocks.bag_slots(walls_ever())
+	var worn: float = equipment.totals({}, {}, stash().equipment).get("bag_slots", 0.0)
+	var room := CAPACITY + WallUnlocks.bag_slots(walls_ever()) + int(worn)
 	if "packmule" in effects() and _peak("packmule"):
 		room += PACKMULE_ROOM
 	return room
@@ -412,7 +416,7 @@ func why_not_equip(item: Item, socket: Equipment.Socket) -> String:
 	return ""
 
 
-## The Giant's Leafwrap, and the Patchwork Coat at rank IV: while one stays worn, on either doll, through
+## The Giant's Leafwrap, and the Patchwork Satchel at rank IV: while one stays worn, on either doll, through
 ## the swap (it is not in `off`), any piece may be worn whatever attribute it asks for.
 func _needs_waived(off: Array[Item]) -> bool:
 	var coat := _peak("patchwork_coat")
@@ -436,7 +440,7 @@ func gold_digits() -> int:
 
 ## `attributes()` as they would be with `off` taken off whichever doll wears them: what a piece's
 ## requirement is met by, since what the swap takes off cannot hold it up (the user's ruling,
-## 2026-09-28). Both dolls' sockets are swapped for trimmed copies, `attributes()` read -- so the Crown,
+## 2026-09-28). Both dolls' sockets are swapped for trimmed copies, `attributes()` read -- so the Pendant,
 ## the Brand and the Echo count as they would -- and put back before anything else can run.
 func points_without(off: Array[Item]) -> Dictionary:
 	var dolls: Array[Equipment] = [equipment, stash().equipment]
@@ -461,10 +465,16 @@ func equip(item: Item, socket: Equipment.Socket) -> bool:
 	return true
 
 
-## Takes the socket's piece off and puts it back in the bag. False if the socket was empty, or the bag
-## is full: taking a piece off grows it, and a bag over the cap stops the player fighting.
+## Whether the socket's piece may come off: there must be room for it, but for a bag, which always comes
+## off and may leave the player encumbered (the user's, 2026-11-05).
+func can_unequip(socket: Equipment.Socket) -> bool:
+	return socket == Equipment.Socket.BAG or not is_full()
+
+
+## Takes the socket's piece off and puts it back in the bag. False if the socket was empty, or
+## `can_unequip` says no: taking a piece off grows the bag, and one over the cap stops the player fighting.
 func unequip(socket: Equipment.Socket) -> bool:
-	if is_full():
+	if not can_unequip(socket):
 		return false
 	var removed := equipment.unequip(socket)
 	if removed == null:
@@ -552,21 +562,21 @@ func add_xp(amount: int) -> int:
 ## What the player is worth in a fight: both dolls' gear (`Equipment.totals`' `also`) with the skills
 ## folded in, and what the uniques and the curses ask on top.
 ##
-## **A stat is the player's, so whatever reads one reads all sixteen pieces. A count is its own
+## **A stat is the player's, so whatever reads one reads all fourteen pieces. A count is its own
 ## side's** (`_side_count`) -- **but the attributes** (the user's ruling, 2026-09-27), which are added
-## over both dolls (`attributes`), and with them the attribute lines the Patchwork Coat counts and the
+## over both dolls (`attributes`), and with them the attribute lines the Patchwork Satchel counts and the
 ## pieces without one the Purist's Seal does. The attributes written into the result are the counted
-## ones, Crown, Brand and Echo done, so the fight and the character page read those.
+## ones, Pendant, Brand and Echo done, so the fight and the character page read those.
 func stats() -> Dictionary:
 	var worn := effects()
 	var dolls := _counted_dolls(worn)
 	var tree := _tree(worn, dolls)
 	var points := attributes(worn, dolls, tree)
 	var worth := skill_worth(worn, points)
-	var flat := _skills_worth(skills.flat(tree[0], tree[1]), worth)
-	var percent := _skills_worth(skills.percent(tree[0], tree[1]), worth)
+	var flat := _skills_worth(skills.flat(tree[0], tree[1], tree[2]), worth)
+	var percent := _skills_worth(skills.percent(tree[0], tree[1], tree[2]), worth)
 	# What a unique turns into a flat goes in with the skills', so the percents scale it like any other
-	# point. The Spiked Helm's is a share of the set's armour, which takes adding the set up once to read.
+	# point. The Spiked Shield's is a share of the set's armour, which takes adding the set up once to read.
 	if "spikes" in worn:
 		var armour := float(dolls[0].totals(flat, percent, dolls[1]).get("armor", 0.0))
 		_add(flat, "damage", armour * _dial("spiked_helm", "share") / 100.0)
@@ -579,7 +589,7 @@ func stats() -> Dictionary:
 		"spawn_speed": points["dexterity"] * _dial("quickdraw_boots", "times") * worn.count("quickdraw")
 				+ COURIER_SPAWN * worn.count("courier"),
 	}
-	# At IV the Fencer's Signet adds the dexterity to dodge and the Scholar's Circlet the intelligence
+	# At IV the Fencer's Signet adds the dexterity to dodge and the Scholar's Grimoire the intelligence
 	# to crit damage, the same way.
 	if "fencer" in worn and _peak("fencers_signet"):
 		turned["dodge"] = points["dexterity"] * worn.count("fencer")
@@ -594,7 +604,7 @@ func stats() -> Dictionary:
 	out["bare_sockets"] = _side_count("ascetic",
 			func(side: Inventory) -> int: return Equipment.NAMES.size() - side.equipment.worn.size())
 	out["bag_pieces"] = _side_count("packmule", func(side: Inventory) -> int: return side.items.size())
-	# The Patchwork Coat's count and the Purist's Seal's, over all sixteen pieces.
+	# The Patchwork Satchel's count and the Purist's Seal's, over all fourteen pieces.
 	out["attribute_lines"] = 0
 	out["pure_pieces"] = 0
 	for piece: Item in equipment.items() + stash().equipment.items():
@@ -623,7 +633,7 @@ func stats() -> Dictionary:
 		var past := float(out.get("spawn_speed", 0.0)) - 100.0
 		if past > 0.0:
 			_scale(out, "attack_speed", past)
-	# The Novice's Cap: experience, until the player has outgrown it.
+	# The Novice's Primer: experience, until the player has outgrown it.
 	if level < NOVICE_UNTIL and "novice" in worn:
 		_add(out, "xp_more", NOVICE_XP * worn.count("novice"))
 	# Pacifist Hands: the hands swing for themselves, and then everything that swings swings faster.
@@ -655,7 +665,7 @@ static func attribute_bonus(points: float) -> float:
 
 
 ## What `points` of `attribute` add, as [the stat, the percent]: `ATTRIBUTE_GIVES`' stat at
-## `attribute_bonus`, but intelligence gives damage at its rank's times under the Scholar's Circlet --
+## `attribute_bonus`, but intelligence gives damage at its rank's times under the Scholar's Grimoire --
 ## and all of it a quarter more under the Zealot's Brand at IV.
 func attribute_gift(attribute: String, points: float, worn := effects()) -> Array:
 	var gift := [ATTRIBUTE_GIVES[attribute], attribute_bonus(points)]
@@ -695,8 +705,8 @@ static func _points(totals: Dictionary, attribute: String) -> float:
 ## The three attributes as everything that reads one counts them, **in this order**: added up over both
 ## dolls like any stat (the user's ruling) with the skill tree's (`Skills.attributes`: here, never at
 ## `skill_worth`, which the Abacus reads them to work out); then the heirlooms' doll's again for every
-## Heirloom's Echo, to its rank's times over; then the Crown of Accord's test of those sums; and the
-## Zealot's Brand last, so it can take what the Crown gave. The dolls are the counted ones
+## Heirloom's Echo, to its rank's times over; then the Pendant of Accord's test of those sums; and the
+## Zealot's Brand last, so it can take what the Pendant gave. The dolls are the counted ones
 ## (`_counted_dolls`), so an heirloom the Echo at IV lifts a plus lifts its attribute lines with it.
 ## `stats` hands over what it has already worked out; anyone else asks with nothing.
 func attributes(worn := effects(), dolls := _counted_dolls(worn), tree := _tree(worn, dolls)) -> Dictionary:
@@ -710,7 +720,7 @@ func attributes(worn := effects(), dolls := _counted_dolls(worn), tree := _tree(
 		for attribute: String in out:
 			out[attribute] = maxf(0.0, out[attribute] + _points(echo, attribute) * again)
 	var high: float = out.values().max()
-	# The Crown of Accord at IV lets them stand further apart.
+	# The Pendant of Accord at IV lets them stand further apart.
 	var within := ACCORD_WITHIN_PEAK if _peak("crown_of_accord") else ACCORD_WITHIN
 	if "accord" in worn and high > 0.0 and out.values().min() >= high * within:
 		for attribute: String in out:
@@ -758,15 +768,18 @@ func rank_up_skill(path: String) -> bool:
 
 
 ## What the tree is told on top of its own ranks: [ranks more on every stone holding a point -- the
-## Sage's Abacus at IV -- and attribute -> ranks more on the stones of that base, a helmet's line on
-## either doll (`<attribute>_stones`)].
+## Sage's Abacus at IV -- attribute -> ranks more on the stones of that base, a book's line on either doll
+## (`<attribute>_stones`), and attribute -> how much more those stones' lines are worth, in percent, another
+## (`<attribute>_power`)].
 func _tree(worn := effects(), dolls := _counted_dolls(worn)) -> Array:
 	var extra := 1 if "abacus" in worn and _peak("sages_abacus") else 0
 	var gear := dolls[0].totals({}, {}, dolls[1])
 	var bases := {}
+	var power := {}
 	for attribute: String in ATTRIBUTE_GIVES:
 		bases[attribute] = roundi(float(gear.get(attribute + SKILL_RANKS, 0.0)))
-	return [extra, bases]
+		power[attribute] = float(gear.get(attribute + SKILL_POWER, 0.0))
+	return [extra, bases, power]
 
 
 ## Puts a stone from the bag into the tree at `path` (the black screen's, `TranscendPage`); what that
@@ -802,12 +815,14 @@ func _side_count(effect: String, count: Callable) -> int:
 	return total if asked else int(count.call(self))
 
 
-## What throwing `item` away pays: nothing, unless the Rag and Bone Sack is worn -- on either doll,
-## and for an heirloom thrown away as much as for a find -- and then its rank's share of a trader's.
+## What throwing `item` away pays: nothing, but for a share of a trader's price -- the Rag and Bone Sack's
+## rank's and a bag's line (`salvage_share`), each on either doll, and for an heirloom thrown away as much as
+## for a find.
 func salvage(item: Item) -> float:
-	if not "salvage" in effects():
-		return 0.0
-	return TownPrices.salvage_price(item, _dial("rag_and_bone_sack", "share") / 100.0)
+	var share := float(equipment.totals({}, {}, stash().equipment).get("salvage_share", 0.0))
+	if "salvage" in effects():
+		share += _dial("rag_and_bone_sack", "share")
+	return TownPrices.salvage_price(item, share / 100.0) if share > 0.0 else 0.0
 
 
 ## The Rag and Bone Sack at rank IV: now and then a piece thrown away leaves an orb as well -- "" when
@@ -830,7 +845,7 @@ func _peak(id: String) -> bool:
 	return Achievements.rank(self, id) >= UniqueTable.PEAK
 
 
-## How many of `piece`'s modifiers are attribute lines: the Patchwork Coat's count, and none makes it
+## How many of `piece`'s modifiers are attribute lines: the Patchwork Satchel's count, and none makes it
 ## the Purist's Seal's pure piece.
 static func _attribute_lines(piece: Item) -> int:
 	return piece.mods.filter(func(mod: Dictionary) -> bool:

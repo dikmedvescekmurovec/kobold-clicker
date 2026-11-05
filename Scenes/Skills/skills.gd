@@ -56,25 +56,27 @@ func reset() -> void:
 ## lines, each once a rank -- less the attributes, which `attributes` counts, and a stone's own ranks;
 ## and the root's damage, a point each (`SkillTree.ROOT_DAMAGE`).
 ## In all three sums `extra` is ranks more on every stone holding a point (the Sage's Abacus at IV) and
-## `bases` attribute -> ranks more on the stones of that base (a helmet's line): `_times`.
-func flat(extra := 0, bases := {}) -> Dictionary:
+## `bases` attribute -> ranks more on the stones of that base (a book's line): `_times`. In this and
+## `percent`, never `attributes`, `power` is attribute -> how much more that base's lines are worth, in
+## percent (a book's line, the user's, 2026-11-05).
+func flat(extra := 0, bases := {}, power := {}) -> Dictionary:
 	var out := _root_line(SkillTree.ROOT_DAMAGE)
 	for path: String in _stones_held():
 		var stats := (stones[path] as Item).effective_stats()
 		for stat: String in stats:
 			if stat != SkillTree.RANKS_STAT and not stat in SkillTree.ATTRIBUTES:
-				out[stat] = float(out.get(stat, 0.0)) + float(stats[stat]) * _times(path, extra, bases)
+				out[stat] = float(out.get(stat, 0.0)) + float(stats[stat]) * _worth(path, extra, bases, power)
 	return out
 
 
 ## Every stat they increase, in percent: their GLOBAL lines, a rank each, and the root's increased damage
 ## (`SkillTree.ROOT_PERCENT`). Summed, not compounded: two of 10% increased damage are 20%.
-func percent(extra := 0, bases := {}) -> Dictionary:
+func percent(extra := 0, bases := {}, power := {}) -> Dictionary:
 	var out := _root_line(SkillTree.ROOT_PERCENT)
 	for path: String in _stones_held():
 		var lines := (stones[path] as Item).global_percents()
 		for stat: String in lines:
-			out[stat] = float(out.get(stat, 0.0)) + float(lines[stat]) * _times(path, extra, bases)
+			out[stat] = float(out.get(stat, 0.0)) + float(lines[stat]) * _worth(path, extra, bases, power)
 	return out
 
 
@@ -117,6 +119,12 @@ func _root_line(per: float) -> Dictionary:
 ## How many times a stone's lines count: its ranks, and the ranks more `extra` and `bases` hand it.
 func _times(path: String, extra: int, bases: Dictionary) -> int:
 	return rank_of(path) + extra + int(bases.get(SkillTree.base_of(stones[path]), 0))
+
+
+## `_times`, at what `power` says that stone's base is worth.
+func _worth(path: String, extra: int, bases: Dictionary, power: Dictionary) -> float:
+	var more := float(power.get(SkillTree.base_of(stones[path]), 0.0))
+	return _times(path, extra, bases) * (1.0 + more / 100.0)
 
 
 ## Puts `stone` in `path` (`SkillTree.can_place` first; refused, it is handed straight back) and returns

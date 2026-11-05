@@ -13,6 +13,7 @@ func _run() -> void:
 	_check(_test_golden_save() == true, "golden save tests ran to the end")
 	_check(_test_wrong_types() == true, "wrong type tests ran to the end")
 	_check(_test_lost_on_load() == true, "lost on load tests ran to the end")
+	_check(_test_retired_sockets() == true, "retired socket tests ran to the end")
 	_check(_test_failed_write() == true, "failed write tests ran to the end")
 	_check(_test_renames() == true, "rename tests ran to the end")
 	_check(_test_achievement_keys() == true, "achievement key tests ran to the end")
@@ -244,6 +245,54 @@ func _test_lost_on_load() -> bool:
 	back = Item.from_dict(stone, named)
 	_check(back != null and back.type == SkillTree.CAPSTONES["titan"]["base"] and back.is_stone() and named.is_empty(),
 			"and a capstone likewise")
+	_clear_save()
+	return true
+
+
+## A save from before the helmets and the body armour went (version 35): wherever one is held it is dropped and
+## named, but a unique built on one, worn or carried, is kept, new off its row on the base it stands on now,
+## with what it was saved with besides its lines; and anything else in those sockets is named too.
+func _test_retired_sockets() -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED
+	var helm := {"type": "Iron Helmet", "rarity": "rare", "level": 4, "stats": {"armor": 12.0},
+			"mods": [{"id": "added_armor", "value": 5}]}
+	var jerkin := {"type": "Hide Jerkin", "rarity": "common", "level": 2, "stats": {"dodge": 7.0}}
+	var spikes := {"type": "Leather Helmet", "unique": "spiked_helm", "rarity": "unique", "level": 9, "plus": 1,
+			"safe_level": 12, "locked": true, "nickname": "Pricks", "stats": {"armor": 99.0},
+			"mods": [{"id": "retired_line", "value": 3}]}
+	var mule := {"type": "Wooden Armour", "unique": "packmule", "rarity": "unique", "level": 3, "stats": {"armor": 9.0},
+			"mods": [{"id": "increased_armor", "value": 9}]}
+	var cowl := {"type": "Leather Helmet", "unique": "sunscorched_cowl", "rarity": "unique", "level": 2,
+			"stats": {"armor": 3.0}, "mods": []}
+	var file := FileAccess.open(TEST_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"version": 35, "items": [helm, cowl],
+		"equipped": {"helmet": spikes, "body": jerkin, "weapon": Item.rolled("Wooden Sword",
+				ItemRarity.Rarity.COMMON, rng, 1).to_dict()},
+		"heirlooms": {"items": [jerkin], "equipped": {"body": mule, "helmet": helm}}}))
+	file.close()
+	var problem: Array = []
+	var loaded := Inventory.load_from(TEST_PATH, problem)
+	var lost: Array = Array(loaded.lost)
+	lost.sort()
+	_check(problem.is_empty() and lost == ["Hide Jerkin", "Hide Jerkin", "Iron Helmet", "Iron Helmet"],
+			"the plain pieces are named, each once (%s)" % [lost])
+	_check(loaded.equipment.item_at(Equipment.Socket.WEAPON) != null, "and what still has a socket stays in it")
+	var carried := loaded.items.map(func(item: Item) -> String: return item.unique)
+	_check(carried == ["sunscorched_cowl", "spiked_helm"], "a worn unique is carried now (%s)" % [carried])
+	var worn: Item = loaded.items[1]
+	var row: Dictionary = UniqueTable.UNIQUES["spiked_helm"]
+	_check(worn.type == row["base"] and worn.level == 9 and worn.plus == 1 and worn.safe_level == 12 and worn.locked
+			and worn.nickname == "Pricks", "on its new base, with what it was saved with")
+	_check(worn.stats == Item.scaled_stats(worn.type, 9) and worn.mods.map(
+			func(mod: Dictionary) -> String: return mod["id"]) == row["mods"], "and its row's numbers and lines")
+	var heir := loaded.stash()
+	var kept := heir.items.map(func(item: Item) -> String: return item.unique)
+	_check(heir.equipment.worn.is_empty() and kept == ["packmule"], "the heirlooms' doll the same (%s)" % [kept])
+	_check(loaded.save(TEST_PATH), "it saves")
+	var again := Inventory.load_from(TEST_PATH, problem)
+	_check(problem.is_empty() and again.lost.is_empty() and again.items[1].to_dict() == worn.to_dict(),
+			"and reads back as it now is, no longer moved")
 	_clear_save()
 	return true
 

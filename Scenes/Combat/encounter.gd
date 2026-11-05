@@ -158,12 +158,12 @@ const TWO_ORBS_CHANCE := 0.25    ## of orbs that fall as two, the Alchemist's `t
 const MAGPIE_CHANCE := 0.05
 ## The lines a unique gains at rank IV (`UniqueTable`'s `peak` says each in words).
 const SERPENT_KEPT := 0.5        ## of the built chance a crit leaves, Serpent's Eye
-const SPIKES_BACK := 0.1         ## of the armour a blow dodged or blocked whole sends back, Spiked Helm
+const SPIKES_BACK := 0.1         ## of the armour a blow dodged or blocked whole sends back, Spiked Shield
 const OGRE_EXECUTE_STRENGTH := 100.0  ## strength a percent of Execute, Ogre's Knuckle
 const OGRE_EXECUTE_MOST := 25.0  ## and the most percent it comes to
 const HOME_XP := 100.0           ## more experience on grass, Meadowstriders
-const HOME_PURSE := 2.0          ## what a desert purse is multiplied by, Sunscorched Cowl
-const HOME_CLOCK := 0.5          ## how fast the clock runs on ice, Rimeplate
+const HOME_PURSE := 2.0          ## what a desert purse is multiplied by, Sunscorched Sandals
+const HOME_CLOCK := 0.5          ## how fast the clock runs on ice, Rimetreads
 const HOME_ORBS := 2.0           ## what the orb chance on dirt is multiplied by, Gravedigger's Charm
 const ASCETIC_DODGE := 0.05      ## dodge chance a bare place, Ascetic's Cord
 const DODGE_MOST := 0.9          ## and the most it may lift the chance to
@@ -259,7 +259,7 @@ var elite_damage := 0.0
 var first_blow := 0.0
 var double_strike := 0.0  ## the chance a blow lands twice
 var elite_chance := 0.0   ## how often a common comes on as an elite instead (`_promote`)
-## The helmet's, the body's and the offhand's lines.
+## The base lines and the offhands'.
 var blow_delay := 0.0     ## how much later an enemy's first blow comes
 var elite_ward := 0.0     ## less of an elite's or a boss's blow
 var tile_ward := 0.0      ## less of a tile modifier's bite
@@ -377,7 +377,7 @@ var _hand_blows := 0      ## clicks that have landed, for the Berserker's Band a
 var _attack := 0.0        ## how far it is towards its next blow
 var _blows := 0           ## how many blows it has taken
 var _crit_kill := false   ## whether the last blow was a crit: once it is down, whether a crit felled it
-var _walled := false      ## its first blow has been blocked (Heartwood Plate at IV)
+var _walled := false      ## its first blow has been blocked (Heartwood Shield at IV)
 var _bled_out := false    ## it died of its wound (Butcher's Cleaver at IV)
 var _bleed := 0.0         ## damage a second from the deepest wound it has taken, never a sum of them
 var _burn := 0.0          ## damage a second from the deepest burn, lit again by every blow
@@ -516,7 +516,7 @@ func _take_mods(carried: Array) -> void:
 	phase_left = walk_in
 
 
-## The health `enemy` starts this fight with: `_raw_health_of` less the helmet's `less_health`, which
+## The health `enemy` starts this fight with: `_raw_health_of` less a base line's `less_health`, which
 ## is on every body, the wall's and the dungeon's too. `position` is its place in the lineup; with
 ## none, as a body joins, it is the end.
 func _health_of(enemy: String, position := -1) -> float:
@@ -615,7 +615,7 @@ func wear(worn: Array, unique_ranks := {}) -> void:
 	_take_curses()
 
 
-## The Dreadmask, once: its rank's number of commons fewer, less one for every ice wall inside the tile.
+## The Book of Dread, once: its rank's number of commons fewer, less one for every ice wall inside the tile.
 func _take_dread() -> void:
 	if _dreaded or endless or dungeon or not "dread" in effects:
 		return
@@ -890,7 +890,7 @@ func arm(stats: Dictionary) -> void:
 	_dexterity = maxf(0.0, float(stats.get("dexterity", 0.0)))
 	_attribute_lines = maxi(0, int(stats.get("attribute_lines", 0)))
 	_pure_pieces = maxi(0, int(stats.get("pure_pieces", 0)))
-	# The gear's seconds on the clock, none of them on a run: Heartwood Plate's (armour buys clock, to
+	# The gear's seconds on the clock, none of them on a run: Heartwood Shield's (armour buys clock, to
 	# its rank's most, or a clock that grew with armour would be no clock), the Fight Clock's, and what
 	# `tile_ward` gives back of a Dusk. Moved by the difference, so arming again never refills the clock.
 	var more := 0.0
@@ -1357,7 +1357,7 @@ func _drop_purse(no_gear: bool) -> void:
 			* (1.0 + (gold_find + drop_rate) / 100.0) * pow(GOLD_GROWTH, MapBuilder.LEVEL_TILES * deeper)))
 	# Two Tithes add (at rank I five times, not nine), the way two global modifiers do.
 	purse *= 1.0 + (_dial("the_tithe", "times") - 1.0) * effects.count("tithe")
-	# The Sunscorched Cowl at IV.
+	# The Sunscorched Sandals at IV.
 	if env == "desert" and _home_peak():
 		purse *= HOME_PURSE
 	# Drawn only while Jackpot is learned, so a player without it rolls loot exactly as before.
@@ -1473,7 +1473,7 @@ func advance(delta: float) -> void:
 			_recoup(delta)
 		# The Glass Edge's price, and the Glass World's: each is a third faster, and both are both.
 		var spent := delta * pow(GLASS_CLOCK, _glass())
-		# Rimeplate at IV: on ice the clock runs slower.
+		# Rimetreads at IV: on ice the clock runs slower.
 		if env == "ice" and _home_peak():
 			spent *= HOME_CLOCK
 		# Past nothing for the rest of this step, so whatever is won back inside it pays the whole of
@@ -1512,7 +1512,7 @@ func advance(delta: float) -> void:
 
 
 ## The one path for damage nobody dealt, at `a_second` a second: a wound (`bleeding`), a burn, thorns,
-## the Spiked Helm. Only while the body is standing, and a death this way was nobody's blow, so no
+## the Spiked Shield. Only while the body is standing, and a death this way was nobody's blow, so no
 ## crit, no unique's more and no Dominoes come of it.
 func _wear_down(a_second: float, delta: float, bleeding := false) -> void:
 	if a_second <= 0.0 or finished or phase != Phase.WAITING or delta <= 0.0:
@@ -1554,7 +1554,7 @@ func _attack_every() -> float:
 ## One blow at the clock: dodged whole, or cut by armour and then block and taken off `time_left`.
 ## Apart from `_be_struck` so a test can land one blow of a size it chose.
 func _struck_by(hit: float) -> void:
-	# The Heartwood Plate at IV: every enemy's first blow is blocked whole, before any dodge is rolled
+	# The Heartwood Shield at IV: every enemy's first blow is blocked whole, before any dodge is rolled
 	# -- a block like any other, so the Bulwark answers it and it is counted.
 	var walled := not _walled and "heartwood" in effects and _peak("heartwood_plate")
 	if walled:
@@ -1616,7 +1616,7 @@ func _recoup(delta: float) -> void:
 	_recouping = _recouping.filter(func(owed: Array) -> bool: return float(owed[0]) > 0.0)
 
 
-## The Spiked Helm at IV: a blow dodged or blocked whole sends a share of the armour back into the body.
+## The Spiked Shield at IV: a blow dodged or blocked whole sends a share of the armour back into the body.
 func _spikes_back() -> void:
 	if "spikes" in effects and _peak("spiked_helm"):
 		_wear_down(armor * SPIKES_BACK, 1.0)
@@ -1695,7 +1695,7 @@ func _winning() -> bool:
 func _advance_phase() -> void:
 	if phase == Phase.WALKING_IN:
 		phase = Phase.WAITING
-		# The helmet's `blow_delay`: the first blow waits its share of an interval longer.
+		# A base line's `blow_delay`: the first blow waits its share of an interval longer.
 		_attack = -_attack_every() * blow_delay / 100.0
 		enemy_spawned.emit(index, lineup[index], hp)
 		_take_carried()

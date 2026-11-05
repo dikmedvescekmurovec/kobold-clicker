@@ -6,6 +6,17 @@ a player has not seen yet once, together, newest first (`main_scene.gd` `_show_c
 written for players. A section may hold a two-column table instead (`| left | right |`, a header row, then
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
 
+## v0.9.0 (2026-11-05)
+
+### Gear
+- Helmets and body armour are gone. Any you had are gone too, but the uniques among them survive in new forms.
+- New: bags. Wear one for more bag slots, up to +40, with rolls for camps, gold, orbs and salvage.
+- New off-hands: the Book of Magic (intelligence and stronger skill nodes), the Parrying Dagger (more swing damage) and the Shovel (some tiles you chart turn out to be chests).
+- The equipment screen is laid out around the new bag slot.
+
+### Beta testers
+- Everyone signed in when this update went live gets a beta tester badge on the leaderboards. Thank you.
+
 ## v0.8.3 (2026-10-30)
 
 ### Cloud saves

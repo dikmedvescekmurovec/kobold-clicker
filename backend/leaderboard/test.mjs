@@ -446,6 +446,25 @@ test("the boards read the fields the game's own save has (tests/fixtures/invento
   }
 });
 
+test("the badge goes to every account the migration finds, and none made after", async () => {
+  const before = await signIn("google-beta-before");
+  await read("/me/name", { method: "PUT", token: before, body: { name: "Before" } });
+  assert.equal((await upload(before, 0, save({ floors: 20 }))).status, 200);
+  assert.equal((await read("/me", { token: before })).data.beta, 0, "nothing until the migration has run");
+  const sql = readFileSync(new URL("migrations/0007_beta.sql", import.meta.url), "utf8");
+  const marks = sql.match(/^UPDATE players SET beta = 1[^;]*;/m)?.[0];
+  assert.ok(marks, "the migration marks the accounts it finds");
+  execSync(`npx wrangler d1 execute DB --local --persist-to ${STATE} --command "${marks}"`, { stdio: "ignore" });
+  const after = await signIn("google-beta-after");
+  await read("/me/name", { method: "PUT", token: after, body: { name: "After" } });
+  assert.equal((await upload(after, 0, save({ floors: 19 }))).status, 200);
+  const { top, me } = (await read("/leaderboard?board=gollux", { token: before })).data;
+  assert.equal(top.find((row) => row.name === "Before")?.beta, 1, "an account from before has the badge on the board");
+  assert.equal(top.find((row) => row.name === "After")?.beta, 0, "one from after has not");
+  assert.equal(me.beta, 1, "and the player's own row says so");
+  assert.match(marks, /WHERE linked = 1;/, "and an anonymous player from before accounts is not one of them");
+});
+
 test("signing out and deleting the account end the session", async () => {
   const token = await signIn("google-leaver");
   assert.equal((await read("/sessions/me", { method: "DELETE", token })).status, 200);

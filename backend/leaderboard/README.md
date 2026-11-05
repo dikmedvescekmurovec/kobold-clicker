@@ -274,7 +274,7 @@ Gollux's score is a number of dungeon floors, shown as a depth and a floor. 44 i
 **A player's score is the best any of their saves reached:** an upload's own number. It only ever
 rises, so a restored backup or a reset never takes it down.
 
-**Who is on one:** signed-in players with a board name and a score above 0, not `hidden`.
+**Who is on one:** signed-in players with a board name and a score above 0, not `hidden`. A row's `beta` is 1 for a beta tester, whom the game marks beside the name.
 
 **Order:** score highest first, then `reached_at` (or the board's `_at`) earliest first, then `id`. It is the
 **server's** clock, and it moves only when the score rises, so the same score sent again changes
@@ -351,6 +351,7 @@ erDiagram
         INTEGER created_at
         INTEGER hidden "1 is off the board, silently"
         INTEGER linked "1 once signed in"
+        INTEGER beta "1 is the beta tester badge: linked when 0007 ran"
         INTEGER last_revision "the highest revision its saves ever had"
         TEXT flag "unused: the last refusal, from when saves were checked"
     }
@@ -395,6 +396,7 @@ erDiagram
 - **`migrations/0002_accounts.sql`**: accounts and saves. It rebuilds `players` (a name may be NULL,
   the token moved to `sessions`) and keeps every old row.
 - **`migrations/0003_boards.sql`**: the walls and deepest boards' columns on `players`.
+- **`migrations/0007_beta.sql`**: `beta` on `players`, set for every account signed in as it ran: the one deploy that takes it decides who has the badge, and an account made after never does.
 - **`migrations/0004_waitlist.sql`**: the waiting list, apart from everything else.
 - **`migrations/0005_login_pages.sql`**: a login's page id and its `done`; empties `logins` (§12).
 - **`migrations/0006_revisions.sql`**: `players.last_revision`, filled from each player's newest save.

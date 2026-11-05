@@ -231,7 +231,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `accordion.gd` (`Accordion`) | A section that folds: a heading with a drawn triangle over a `body` the caller fills. |
 | `palette.gd` (`Palette`) | The colours drawn in code, every one in ENDESGA 64. |
 | `bag_page.gd` (`BagPage`) | The bag, the doll beside it and the orb and rune trays at its foot; also the heirlooms' page, a transcension's bag and its stones page. |
-| `doll.gd` (`Doll`) | The figure on the bag's sheet under its eight socket squares: where each sits, and which is under a point. |
+| `doll.gd` (`Doll`) | The figure on the bag's sheet under its seven socket squares: where each sits, and which is under a point. |
 | `skills_page.gd` (`SkillsPage`) | The skill tree page: the free points and the zoom over a `SkillTreeView`, and one Reset. |
 | `town_page.gd` (`TownPage`) | The settlement on the right edge, a tab a counter: shelves, smith, bounty board, fortuneteller and her banishing. |
 | `smith_swing.gd` (`SmithSwing`) | The smith at `TownPage`'s bench: his portrait, his hammer strike's clock and its sound. |

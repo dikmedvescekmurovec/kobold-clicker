@@ -423,6 +423,16 @@ func has_chest(cell: Vector2i) -> bool:
 	return _seeded([env_seed, "chest", cell]).randf() < CHEST_CHANCE
 
 
+## Whether a shovel of `chance` percent (`chest_chance`) turns `cell`'s Chart fight into a chest (the user's,
+## 2026-11-05): a per-cell roll that holds until the tile is charted, so a Retry cannot draw again, where a
+## chest could stand. The caller asks `is_wall` and `boss_at` first, as it does before `has_chest`.
+func dug_chest(cell: Vector2i, chance: float) -> bool:
+	if chance <= 0.0 or not _is_open(cell) or charted(cell) or on_wall_ring(cell) \
+			or HexGrid.distance(CENTER, cell) < CHEST_MIN_DISTANCE:
+		return false
+	return _seeded([env_seed, "dug", cell]).randf() * 100.0 < chance
+
+
 ## The boss whose lair is on `cell` (`EnemyRoster.LAIRS`, its land's), or "": a per-cell roll on open land
 ## that holds until the tile is charted, as `has_chest`'s does, and never on a chest or a fallen wall's ring.
 ## Of two rolled within LAIR_SPACING only the one nearer CENTER (then the lower roll) stands, whether or not

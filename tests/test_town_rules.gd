@@ -375,7 +375,7 @@ func _test_smith() -> bool:
 			"the hammer breaks about one in twenty (%d of %d)" % [breaks, BLOWS])
 
 	# The lock: one to a piece, drawn by the smith, and nothing at all on a piece with no modifiers.
-	var bare := Item.rolled("Wooden Armour", ItemRarity.Rarity.COMMON, rng, 3)
+	var bare := Item.rolled("Iron Greaves", ItemRarity.Rarity.COMMON, rng, 3)
 	_check(not Blacksmith.can_lock(bare), "a bare common has nothing to lock")
 	_check(not Blacksmith.why_not_lock(bare).is_empty(), "and says so")
 	_check(not Blacksmith.lock(bare, rng) and bare.mods.is_empty(), "and stays bare")

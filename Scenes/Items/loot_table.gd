@@ -7,6 +7,10 @@ const ROOT := "res://Assets/Gear/"
 ## The icons `tools/ui_kit.py` replaced (`BASE_OLD`), shown under `Settings.show_old_icons()`.
 const OLD_ROOT := ROOT + "Old/"
 
+## What the bag, the book and the shovel roll past `ANY_AFFIXES` (the user's "base modifiers", 2026-11-05):
+## the lines the helmets and the body armour left behind when they went.
+const BASE_AFFIXES := ["blow_delay", "elite_ward", "tile_ward", "less_health", "thorns", "recoup", "extra_enemies"]
+
 ## kind -> its row. Which kind drops is one weighted draw, and which of its materials another
 ## (`weighted`). Rarity changes none of it: an epic sword hits like a common one.
 ##   slot         where it is worn (`Equipment.TAKES`); "stone" is never worn.
@@ -20,27 +24,12 @@ const OLD_ROOT := ROOT + "Old/"
 ##   power        stat -> factor, applied after the level (`power_of`), never written into `stats`.
 ##   two_handed   closes the offhand while worn.
 ##   tier_levels  the tile levels its materials unlock at, where not `TIER_MIN_LEVEL`'s.
-##   tier_stats   each material's stats stated outright, in place of `stats` (the torch's alone).
+##   tier_stats   each material's stats stated outright, in place of `stats`.
 ##   icons        a skill stone's picture by tier (`icon_path`).
 ## Every stat named needs a modifier that reaches it (`test_inventory`'s `_test_items`), and
 ## `_test_slot_locks` pins which kinds may carry, and which show, damage, move speed, block, bleed and
 ## sight. The why: DESIGN.md.
 const KINDS := {
-	# --- Helmets
-	"helm": {
-		"slot": "helmet", "weight": 18, "needs": "strength",
-		"stats": {"armor": 3},
-		"affixes": ["time_on_hit", "strength", "intelligence", "xp_more", "blow_delay", "elite_ward",
-			"tile_ward", "less_health", "strength_stones", "intelligence_stones", "dexterity_stones"],
-		"tiers": ["Leather Helmet", "Iron Helmet", "Steel Helm", "Golden Helm", "Masterwork Helm"],
-	},
-	"hood": {
-		"slot": "helmet", "weight": 18, "needs": "dexterity",
-		"stats": {"dodge": 3},
-		"affixes": ["armor", "dexterity", "intelligence", "xp_more", "blow_delay", "elite_ward",
-			"tile_ward", "less_health", "strength_stones", "intelligence_stones", "dexterity_stones"],
-		"tiers": ["Hide Hood", "Leather Hood", "Studded Hood", "Shadow Hood", "Masterwork Hood"],
-	},
 	# --- Boots
 	"boot": {
 		"slot": "boots", "weight": 24, "needs": "dexterity",
@@ -130,18 +119,38 @@ const KINDS := {
 			"xp_more", "orb_find"],
 		"tiers": ["Broken Torch"],
 	},
-	# --- Body
-	"plate": {
-		"slot": "body", "weight": 12, "needs": "strength",
-		"stats": {"armor": 5},
-		"affixes": ["time_on_hit", "dodge", "strength", "camp_earnings", "extra_enemies", "thorns", "recoup"],
-		"tiers": ["Wooden Armour", "Iron Armour", "Steel Plate", "Golden Plate", "Masterwork Plate"],
+	# The three off-hands that came with the bags (the user's, 2026-11-05). The book's and the dagger's implicit
+	# grows as any stat does; the shovel's is stated a material, as Sight is: the chance a Chart fight is a chest
+	# (`MapBuilder.dug_chest`).
+	"book": {
+		"slot": "offhand", "weight": 12, "needs": "intelligence",
+		"tier_levels": [1, 5, 9],
+		"stats": {"intelligence": 3},
+		"affixes": BASE_AFFIXES + ["xp_more", "strength_stones", "intelligence_stones", "dexterity_stones",
+			"strength_power", "intelligence_power", "dexterity_power"],
+		"tiers": ["Tattered Book of Magic", "Bound Book of Magic", "Masterwork Book of Magic"],
 	},
-	"jerkin": {
-		"slot": "body", "weight": 12, "needs": "dexterity",
-		"stats": {"dodge": 5},
-		"affixes": ["armor", "time_on_hit", "dexterity", "camp_earnings", "extra_enemies", "thorns", "recoup"],
-		"tiers": ["Hide Jerkin", "Leather Jerkin", "Studded Jerkin", "Shadow Leathers", "Masterwork Jerkin"],
+	"parrier": {
+		"slot": "offhand", "weight": 12, "needs": "dexterity",
+		"tier_levels": [1, 5, 9],
+		"stats": {"swing_damage": 10},
+		"affixes": ["time_on_hit", "dexterity", "click_damage", "elite_damage", "first_blow", "double_strike"],
+		"tiers": ["Bone Parrier", "Steel Main-Gauche", "Masterwork Parrying Dagger"],
+	},
+	"shovel": {
+		"slot": "offhand", "weight": 12, "needs": "strength",
+		"tier_levels": [1, 5, 9],
+		"tier_stats": [{"chest_chance": 1}, {"chest_chance": 2}, {"chest_chance": 3}],
+		"affixes": BASE_AFFIXES + ["item_rarity", "gold_find", "orb_find"],
+		"tiers": ["Wooden Spade", "Iron Shovel", "Masterwork Shovel"],
+	},
+	# --- Bags: squares in the bag (`Inventory.capacity`), stated a material as Sight is, on no attribute.
+	"bag": {
+		"slot": "bag", "weight": 24,
+		"tier_levels": [1, 5, 9],
+		"tier_stats": [{"bag_slots": 10}, {"bag_slots": 20}, {"bag_slots": 40}],
+		"affixes": BASE_AFFIXES + ["camp_earnings", "gold_find", "orb_find", "salvage_share"],
+		"tiers": ["Belt Pouch", "Travel Satchel", "Masterwork Rucksack"],
 	},
 	# --- Jewellery: one material apiece, no `needs`, and the only `globals`. Offence is all modifiers
 	# here. A global on a stat the piece shows takes the place of its own percent
@@ -256,8 +265,6 @@ const FIRST_DROP := "Broken Sword"
 const BROKEN_TORCH := "Broken Torch"
 ## A piece's name in an older save -> its name now (`current`, which `Item.from_dict` asks).
 const RENAMED := {
-	"Wooden Armor": "Wooden Armour",
-	"Iron Armor": "Iron Armour",
 	"Leather Boot": "Leather Boots",
 	"Studded Boot": "Studded Boots",
 	"Ranger's Boot": "Ranger's Boots",
@@ -333,7 +340,7 @@ const STAT_LABELS := {
 	"xp_more": "Experience",
 	# How often a common comes on as an elite instead (`Encounter.arm`).
 	"elite_chance": "Elite Chance",
-	# The helmet's lines (`Encounter.arm`; the stone ranks, `Inventory._tree`).
+	# The base lines (`Encounter.arm`) and the book's (the stone ranks and power, `Inventory._tree`).
 	"blow_delay": "Enemy First Blow Delay",
 	"elite_ward": "Elite Blow Reduction",
 	"tile_ward": "Tile Modifier Reduction",
@@ -341,9 +348,12 @@ const STAT_LABELS := {
 	"strength_stones": "Strength Node Ranks",
 	"intelligence_stones": "Intelligence Node Ranks",
 	"dexterity_stones": "Dexterity Node Ranks",
+	"strength_power": "Strength Node Power",
+	"intelligence_power": "Intelligence Node Power",
+	"dexterity_power": "Dexterity Node Power",
 	# A skill stone's own: the points it takes past its tier's base (`SkillTree.most_ranks`).
 	"stone_ranks": "Skill Points",
-	# The body's (`Camp.make`, the fight).
+	# More base lines, and the bag's camp earnings (`Camp.make`, the fight).
 	"camp_earnings": "Camp Earnings",
 	"extra_enemies": "Enemies per Fight",
 	"thorns": "Thorns",
@@ -352,11 +362,17 @@ const STAT_LABELS := {
 	"parry": "Crit after a Dodge",
 	"burn": "Burn",
 	"time_on_block": "Time on Block",
+	# The bag's and the shovel's: squares (`Inventory.capacity`), a share of a trader's price
+	# (`Inventory.salvage`) and the chance a Chart fight is a chest (`MapBuilder.dug_chest`).
+	"bag_slots": "Bag Slots",
+	"salvage_share": "Salvage",
+	"chest_chance": "Chest Chance",
 }
 const PERCENT_STATS := ["crit_chance", "crit_damage", "move_speed", "drop_rate", "bleed",
 	"item_rarity", "gold_find", "orb_find", "spawn_speed", "click_damage", "swing_damage",
 	"elite_damage", "first_blow", "double_strike", "xp_more", "elite_chance", "blow_delay",
-	"elite_ward", "tile_ward", "less_health", "camp_earnings", "thorns", "recoup", "parry", "burn"]
+	"elite_ward", "tile_ward", "less_health", "camp_earnings", "thorns", "recoup", "parry", "burn",
+	"salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power"]
 ## The stats a level adds a step to and never multiplies (`scale`): chances, shares, finders and whole
 ## counts, each of which a compounding level would walk through a ceiling. Crit damage is not one. The
 ## material's share of `power_of` skips them too. Why each is here: DESIGN.md, "Let only
@@ -365,7 +381,8 @@ const PERCENT_STATS := ["crit_chance", "crit_damage", "move_speed", "drop_rate",
 const CHANCE_STATS := ["crit_chance", "drop_rate", "gold_find", "item_rarity", "orb_find", "bleed",
 	"sight", "spawn_speed", "fight_clock", "double_strike", "xp_more", "elite_chance", "blow_delay",
 	"elite_ward", "tile_ward", "less_health", "strength_stones", "intelligence_stones", "dexterity_stones",
-	"stone_ranks", "camp_earnings", "extra_enemies", "thorns", "recoup", "parry", "burn"]
+	"stone_ranks", "camp_earnings", "extra_enemies", "thorns", "recoup", "parry", "burn",
+	"bag_slots", "salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power"]
 ## The stats every piece may roll a FLAT modifier for (`can_roll`).
 const ANY_AFFIXES := ["spawn_speed", "fight_clock"]
 ## Per second, and kept to one decimal: the one stat neither whole nor a percentage.
@@ -396,6 +413,8 @@ const LEVEL_FLAT := {
 	"camp_earnings": 1.0, "thorns": 1.0, "recoup": 1.0, "parry": 1.0, "burn": 1.0, "time_on_block": 1.0,
 	"extra_enemies": 0.0, "strength_stones": 0.0, "intelligence_stones": 0.0, "dexterity_stones": 0.0,
 	"stone_ranks": 0.0,
+	"bag_slots": 0.0, "salvage_share": 0.0, "chest_chance": 0.0,
+	"strength_power": 1.0, "intelligence_power": 1.0, "dexterity_power": 1.0,
 	"item_rarity": 1.0, "gold_find": 1.0, "orb_find": 1.0,
 	"sight": 0.0,
 	"spawn_speed": 0.0,

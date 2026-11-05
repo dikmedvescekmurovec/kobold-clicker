@@ -9,7 +9,7 @@ Every kill rolls for gear (about one body in thirty), always hands over gold, an
 | `loot_table.gd` (`LootTable`) | The kinds of gear and the pieces built from them, the gear roll, what a level does to a number, and how every stat is spelled. |
 | `item_rarity.gd` (`ItemRarity`) | The five rarity steps: saved names and shown labels, weights, modifier counts, colours, frames, and the level a drop rolls. |
 | `modifier_table.gd` (`ModifierTable`) | The modifier pool and its three kinds (PERCENT, FLAT, GLOBAL), each line's tiers and bands, and how a line is rolled and written. |
-| `equipment.gd` (`Equipment`) | What is worn: the eight sockets, what a swap takes off, and the set's totals over one doll or two. |
+| `equipment.gd` (`Equipment`) | What is worn: the seven sockets, what a swap takes off, and the set's totals over one doll or two. |
 | `item.gd` (`Item`) | One dropped piece: type, rarity, level, stats, modifiers, what the smith, the orbs and a transcension leave on it, its lines and its save. |
 | `orb_table.gd` (`OrbTable`) | The six orbs, one job each: the one rule for applying one, which exist behind which wall, and their drop and shelf rolls. |
 | `unique_table.gd` (`UniqueTable`) | The unique items: each one's row, its ranked dials and card text, and the uniques' own drop roll. |
@@ -24,6 +24,7 @@ Every kill rolls for gear (about one body in thirty), always hands over gold, an
 Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.md on 2026-10-10)". `(DESIGN.md)` is the `####` heading there that is the rule's own title, `(DESIGN.md: "x")` the heading x (a file's name is its heading under "Files in full"), and an indented rule is under its parent's heading.
 
 ### Saves, versions and renames
+- **Read a save's helmet and body sockets (`Equipment.RETIRED`) through `InventorySave._retired_sockets`:** a unique goes to the bag or the stash, anything else into `lost`. A unique whose saved `type` is not its row's base is rolled again off the row (`Item._roll_row_again`), keeping its level, plus, `safe_level`, flags and nickname. (DESIGN.md: "Bags and the new off-hands (2026-11-05)")
 - **Put names on disk, never enum positions** (rarities, sockets, orbs). (DESIGN.md)
   - **Drop what a load cannot honour, never guess at it:** a retired item, mod, orb or ill-fitting socket.
 - **Never let `Inventory` save itself:** the path is always a parameter, so tests never touch the player's save. (DESIGN.md)
@@ -45,7 +46,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Let a version 24 save learn `farthest_land`** (version 25) in the main scene's `_credit_walls`; ignore the `seeing_stone` saved beside it until 2026-10-03. (DESIGN.md: "Only ever raise `farthest_land`")
 - **Read a version 25 save's `dungeon_floors` as `dungeon_depth * Encounter.DUNGEON.enemies`** (the field is version 26). (DESIGN.md: "Only ever raise `dungeon_floors`")
 - **Read a version 28 `achievements` list as rank I** (id -> rank since version 29; `achievements_new` and `tally` are version 28 too). (DESIGN.md: "Drop a unique only once it is unlocked")
-- **Mind the other versions** (the whole list heads `inventory_save.gd`): 20 the second batch of curses (`homeland`, `uniques_doubled`), 31 `hero_name`, 33 `skill_tree` and `skill_ranks`, 34 `runed` (only tiles still worked), 35 the heroes bought and the one in use (`characters`, `character`). (DESIGN.md: "Spend a skill point through the inventory, never `skills`", "inventory.gd", "Treat skill nodes as items you cannot wear")
+- **Mind the other versions** (the whole list heads `inventory_save.gd`): 36 the bag's socket (below), 20 the second batch of curses (`homeland`, `uniques_doubled`), 31 `hero_name`, 33 `skill_tree` and `skill_ranks`, 34 `runed` (only tiles still worked), 35 the heroes bought and the one in use (`characters`, `character`). (DESIGN.md: "Spend a skill point through the inventory, never `skills`", "inventory.gd", "Treat skill nodes as items you cannot wear")
 - **Set `SkillTree.root_slots` before the tree is read:** `load_from` sets the root's one at the top and the save's own after `farthest_land` and before the tree, which keeps a stone only in a slot the root has. (DESIGN.md: "Only ever raise `farthest_land`")
 - **Add a saved field in `InventorySave`, in `write` and in `_read_fields`, whose order is a rule:** the level before the tree, and the uniques found before the curses, or `note_unique` doubles every find of a Forgotten world. (DESIGN.md: "inventory_save.gd")
 - **Never save `most_worn`:** `stash()` sets it on the heirlooms. (DESIGN.md: "Spend a skill point through the inventory, never `skills`")
@@ -69,6 +70,8 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Roll `spawn_speed` on every piece** (`LootTable.ANY_AFFIXES`, read by `can_roll`): no flat step and one band at every level, so the cap is a set's worth of top rolls, not a level's. (DESIGN.md)
 
 ### Kinds, materials and drops
+- **Give the bag, the book and the shovel `LootTable.BASE_AFFIXES`,** the user's "base modifiers". (DESIGN.md: "Bags and the new off-hands (2026-11-05)")
+- **Write a PERCENT line on a chance or a count by the tier** (`per_tier`, `increased_chest_chance`, `increased_bag_slots`): a PERCENT band grows by a multiplier a level. (DESIGN.md: "Bags and the new off-hands (2026-11-05)")
 - **Walk every weighted pick with `LootTable.weighted_index`,** so no table's draw moves what a seed gives. (DESIGN.md: "loot_table.gd")
 - **Settle rarity and level before the type** in `LootTable.roll`; `ITEMS` is read-only rows. (DESIGN.md: "loot_table.gd")
 - **Gate a material by the tile's level, never the piece's own** (the user's, 2026-09-28): `roll` hands `tile_level` to `weighted`; `tier_at` draws evenly among the materials unlocked (`TIER_MIN_LEVEL`), and not at all while only one is. (DESIGN.md)
@@ -76,7 +79,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
   - **Keep the kind weights' sum:** it keeps each slot's share of drops what it was.
 - **Read a piece's strength step from its `material`, never its `tier`:** a kind can begin past the plainest material (`tier_levels`). (DESIGN.md)
   - **Under `first_level`, deal a roll as the slot's plainest piece;** a bounty promising the kind lifts the piece to `first_level`.
-- **Keep the eight shipped pieces tier 0 of their kind, the kind written first for its slot,** with the numbers they always had: "a plain piece for this socket", old saves, the uniques' bases and `icon_path`'s fallback rely on it. (DESIGN.md)
+- **Keep the shipped pieces still in the game tier 0 of their kind, the kind written first for its slot,** with the numbers they always had: "a plain piece for this socket", old saves, the uniques' bases and `icon_path`'s fallback rely on it. (DESIGN.md)
 - **Treat a tile's level as a ceiling, not a payout:** `LootTable.drop_level` is the one place (`TIER_LEVEL`, `COMMON_REACH`), which `UniqueTable.roll` asks too. Balance numbers describe a piece at the ceiling. (DESIGN.md)
 - **Hand out the Broken Torch only in `Inventory.transcended()`,** under the Thick Fog: `LootTable.BROKEN_TORCH` has weight 0, like the Broken Sword. (DESIGN.md)
 - **Never let `affixes` overlap `stats`,** and give every affix a FLAT mod and every global a GLOBAL one, or it is unreachable (`test_inventory._test_items`; `_test_slot_locks` pins which stats are locked to which piece). (DESIGN.md)
@@ -135,8 +138,8 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Keep the starters' numbers in `Inventory` or the fight** (`SQUIRE_DAMAGE`, `COURIER_SPAWN`, `NOVICE_XP`; `Encounter.BEGINNERS_LUCK`). (DESIGN.md)
   - **Leave the Stat Stick (`wayfarers_torch`) the one unique with no rule** (the user's stat stick); `test_inventory` allows it for that id alone.
 - **Tell the fight one `UniqueTable.effect_of` a worn unique** (`Equipment.effects()`), a home piece as `"home:<env>"`. The Pilgrim's set went on 2026-09-29 (the user's, "for now"). (DESIGN.md)
-- **Carry what a unique asks of the player in `Inventory.stats()`:** the Spiked Helm's share goes in with the skill tree's flat damage, so the percents scale it. (DESIGN.md)
-  - **Put the attributes through `attributes()` first** (both dolls, the Echo, the Crown, then the Brand); everything reads those counted points.
+- **Carry what a unique asks of the player in `Inventory.stats()`:** the Spiked Shield's share goes in with the skill tree's flat damage, so the percents scale it. (DESIGN.md)
+  - **Put the attributes through `attributes()` first** (both dolls, the Echo, the Pendant, then the Brand); everything reads those counted points.
 - **Only ever grow `uniques_found`** (`Inventory.note_unique`, beside each `add`: `FightLedger.add_loot`, `TownPage`). (DESIGN.md)
   - **Apply the collection bonus in `Inventory.stats()`, never in `Equipment.totals`:** its own multiplier after gear and skills.
 
@@ -176,10 +179,11 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Read every wall unlock off `Inventory.walls_ever()`** through `WallUnlocks` (the user's ladder, 2026-10-09), a camp's hours and the bag's room too (`camp_hours`, `bag_slots`, 2026-10-11); `walls_credited` is this world's walls alone (achievements, the curses' pay per wall). (DESIGN.md: "wall_unlocks.gd", "inventory.gd")
 
 ### The bag
+- **Count a worn bag's `bag_slots` over both dolls in `capacity()`,** never for the heirlooms' stash, and state them a material: no level moves them. (DESIGN.md: "Bags and the new off-hands (2026-11-05)")
 - **Never destroy gear to fit the bag:** anything over `capacity()` stays whole and makes the player `encumbered()`. (DESIGN.md)
   - **Read the bag level-major** (`order()`, pinned by `_test_bag_order`).
 - **Hold a piece's place in the bag after an orb's lift** until the bag is shut or a town tab changes (`order(held)`). (DESIGN.md: "inventory.gd")
-- **Move a piece only through `Inventory.equip` / `unequip`:** in the bag or a socket, never both. Both refuse on a full bag (`can_equip`); worn gear is outside `CAPACITY`. (DESIGN.md)
+- **Move a piece only through `Inventory.equip` / `unequip`:** in the bag or a socket, never both. Both refuse on a full bag (`can_equip`, `can_unequip`), but a bag, which always comes off and may encumber (the user's, 2026-11-05); worn gear is outside `CAPACITY`. (DESIGN.md)
 - **Ask `Equipment.displaced_by` what a swap costs:** the one answer for the tooltip, the comparison and `equip`, which returns exactly it. A two-hander closes the offhand. (DESIGN.md)
 - **Keep gold and orbs out of `items`:** never capped, sorted or autodiscarded; a spent-out orb is erased, not left at zero. (DESIGN.md)
 - **Ask `Inventory.sight()` for sight:** the map's and the character page's one answer. (DESIGN.md: "inventory.gd")

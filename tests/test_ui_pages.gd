@@ -857,6 +857,14 @@ func _test_leaderboard() -> bool:
 	var said := page.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 	_check("Walls" in said and "7" in said and not "Depth" in said,
 			"the Walls tab opens its board under its own heading (%s)" % [said])
+	# A beta tester's row wears the mark, and only theirs.
+	cloud.boards["walls"] = {"top": [{"rank": 1, "name": "Ada", "score": 7, "reached_at": 0, "beta": 1},
+			{"rank": 2, "name": "Bo", "score": 6, "reached_at": 0, "beta": 0}, {"rank": 3, "name": "Cy", "score": 5,
+			"reached_at": 0}], "me": {"score": 7, "rank": 1, "beta": 1}}
+	cloud.changed.emit()
+	var marks := page.find_children(LeaderboardPage.BETA_NAME, "", true, false)
+	_check(marks.size() == 2 and marks.all(func(mark: Control) -> bool: return mark.tooltip_text == "Beta tester"),
+			"the badge is on the beta tester's two rows and no other (%d)" % marks.size())
 	# The call the tab made is still out: the cloud outlives it.
 	await _frames(3)
 	page.queue_free()

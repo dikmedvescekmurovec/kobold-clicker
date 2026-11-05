@@ -79,7 +79,7 @@ const BASES := ["Strength Node", "Dexterity Node", "Intelligence Node"]
 ## Every line a stone of each base can roll, and the tier that unlocks it (the user's rule, 2026-10-09:
 ## the good lines are saved for the deep stones); the tiers are dials. `ModifierTable.pool_for` reads
 ## this in place of the stone's `LootTable` row. A line is on one base only, the ranks line on all three
-## (`RANKS_WEIGHTS`). Never a PERCENT line, all attributes, a helmet's ranks on a base or a count of
+## (`RANKS_WEIGHTS`). Never a PERCENT line, all attributes, a book's ranks on a base or a count of
 ## enemies: the tree would not count them, or ranks would multiply them past sense (DESIGN.md, "The
 ## pools are a list, not a gate").
 const LINES := {

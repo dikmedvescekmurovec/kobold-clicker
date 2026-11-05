@@ -406,7 +406,7 @@ async function board(request, env, url) {
   }
   const { score, at } = which;
   const { results } = await env.DB.prepare(
-    `SELECT name, floors, ${score} AS score, ${at} AS reached_at FROM players
+    `SELECT name, floors, ${score} AS score, ${at} AS reached_at, beta FROM players
      WHERE hidden = 0 AND linked = 1 AND ${score} > 0 AND name IS NOT NULL
      ORDER BY ${score} DESC, ${at}, id LIMIT ?`,
   ).bind(limit).all();
@@ -420,7 +420,7 @@ async function board(request, env, url) {
 async function standing(env, id, which = BOARDS.gollux) {
   const { score, at } = which;
   return env.DB.prepare(
-    `SELECT p.name, p.floors, p.${score} AS score, p.${at} AS reached_at,
+    `SELECT p.name, p.floors, p.${score} AS score, p.${at} AS reached_at, p.beta,
        CASE WHEN p.${score} = 0 OR p.name IS NULL OR p.linked = 0 THEN NULL ELSE 1 + (
          SELECT COUNT(*) FROM players q
          WHERE q.hidden = 0 AND q.linked = 1 AND q.${score} > 0 AND q.name IS NOT NULL

@@ -469,6 +469,8 @@ static func _read(data: Variant, lost: Array) -> Item:
 	# Asked last: a unique's or a capstone's piece is its row's, not the one the save wrote.
 	if not LootTable.ITEMS.has(item_type):
 		return null
+	# Saved on a base its row has since left: its numbers and lines were that base's.
+	var moved := not unique_id.is_empty() and LootTable.current(str(saved.get("type", ""))) != item_type
 	var item := Item.new()
 	item.unique = unique_id
 	item.capstone = capstone_id
@@ -488,6 +490,9 @@ static func _read(data: Variant, lost: Array) -> Item:
 		item.nickname = saved["nickname"]
 	# A save from before pieces carried their own numbers has none: such a piece was worth the table's,
 	# unscaled.
+	if moved:
+		item._roll_row_again(UniqueTable.UNIQUES[unique_id])
+		return item
 	var saved_stats: Variant = saved.get("stats", null)
 	if typeof(saved_stats) == TYPE_DICTIONARY:
 		for stat: Variant in saved_stats:
@@ -533,3 +538,12 @@ static func _read(data: Variant, lost: Array) -> Item:
 				mod["under"] = under
 			item.mods.append(mod)
 	return item
+
+
+## A moved unique's numbers and lines, new off its row at the level, plus and so on it was saved with.
+func _roll_row_again(row: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	stats = scaled_stats(type, level)
+	for mod_id: String in row["mods"]:
+		mods.append(ModifierTable.rolled_mod(mod_id, rng, mod_level()))

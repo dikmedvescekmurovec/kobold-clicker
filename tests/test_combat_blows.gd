@@ -1337,7 +1337,7 @@ func _test_sounds() -> bool:
 	for type: String in LootTable.items():
 		if not first.has(LootTable.kind_of(type)):
 			first[LootTable.kind_of(type)] = type
-	for kind: String in ["sword", "gold_ring", "boot", "plate", "torch"]:
+	for kind: String in ["sword", "gold_ring", "boot", "bag", "torch"]:
 		var piece := _thrown_piece(ItemRarity.Rarity.RARE)
 		piece.type = first[kind]
 		_check(FightSounds.drop_sound_of(piece) == "gear", "a %s lands as gear" % kind)

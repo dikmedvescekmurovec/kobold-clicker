@@ -29,9 +29,10 @@ const GROUPS := {
 		"swing_damage", "elite_damage", "first_blow", "double_strike", "parry", "thorns", "less_health"],
 	"Defence": ["armor", "dodge", "block", "time_on_hit", "time_on_block", "recoup", "blow_delay",
 		"elite_ward", "tile_ward", "fight_clock"],
-	"Rewards": ["drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more", "elite_chance", "camp_earnings"],
-	"Utility": ["spawn_speed", "move_speed", "sight", "extra_enemies", "strength_stones", "dexterity_stones",
-		"intelligence_stones"],
+	"Rewards": ["drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more", "elite_chance", "camp_earnings",
+		"chest_chance", "salvage_share"],
+	"Utility": ["bag_slots", "spawn_speed", "move_speed", "sight", "extra_enemies", "strength_stones",
+		"dexterity_stones", "intelligence_stones", "strength_power", "dexterity_power", "intelligence_power"],
 	"Misc": ["kills", "depth", "time"],
 }
 ## What a row is called where `LootTable.STAT_LABELS` does not say.
@@ -43,7 +44,8 @@ const ALWAYS := ["damage", "fight_clock", "sight", "kills", "time"]
 ## lift, a faster walk. A chance or a share of something is written bare.
 const SIGNED := ["crit_damage", "move_speed", "drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more",
 	"click_damage", "swing_damage", "elite_damage", "first_blow", "camp_earnings", "extra_enemies",
-	"strength_stones", "intelligence_stones", "dexterity_stones", "parry"]
+	"strength_stones", "intelligence_stones", "dexterity_stones", "parry", "bag_slots",
+	"strength_power", "dexterity_power", "intelligence_power"]
 ## The rows the fight holds to a most (`Encounter.WARD_MOST`, certainty for the recoup), read off the
 ## fight (its fields of the same names) rather than the gear.
 const HELD := ["elite_ward", "tile_ward", "less_health", "recoup"]
@@ -146,7 +148,7 @@ func _on_visibility_changed() -> void:
 ## character panel's numbers off a fight, too (`main_scene._show_damage`).
 static func armed(owner: Inventory, totals: Dictionary) -> Encounter:
 	var fight := Encounter.new()
-	# Not `wear`, which takes the Dreadmask and the curses on over a lineup this fight has not got.
+	# Not `wear`, which takes the Book of Dread and the curses on over a lineup this fight has not got.
 	fight.effects = owner.effects()
 	fight.ranks = Achievements.ranks(owner)
 	fight.arm(totals)
@@ -364,7 +366,7 @@ func _effects() -> void:
 
 ## One heading's stats as a table, each that is something -- or that every hero has (`ALWAYS`) -- a row
 ## named for its stat, where it comes from as its tooltip. A heading with none of its stats is left out.
-## Something is anything but nothing: the body armour's count of enemies can be fewer.
+## Something is anything but nothing: a line's count of enemies can be fewer.
 func _table(heading: String, totals: Dictionary, fight: Encounter) -> void:
 	var shown: Array = GROUPS[heading].filter(func(stat: String) -> bool:
 			return stat in ALWAYS or float(_now[stat]) != 0.0)

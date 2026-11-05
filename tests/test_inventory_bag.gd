@@ -163,7 +163,7 @@ func _test_heirlooms() -> bool:
 	helm.mods.clear()
 	wear.call(spiked.stash(), helm)
 	var plate := Item.new()
-	plate.type = "Wooden Armour"
+	plate.type = "Iron Greaves"
 	plate.stats = {"armor": 1000.0}
 	wear.call(spiked, plate)
 	_check(is_equal_approx(spiked.stats()["damage"],
@@ -726,7 +726,7 @@ func _test_bag_filter() -> bool:
 		item.type = type
 		return item
 	var bag := Inventory.new()
-	for row: Array in [["Iron Sword", 3], ["Gold Ring", 3], ["Gold Ring", 7], ["Iron Helmet", 5]]:
+	for row: Array in [["Iron Sword", 3], ["Gold Ring", 3], ["Gold Ring", 7], ["Iron Greaves", 5]]:
 		bag.add(piece.call(row[0], row[1]))
 	var gone := bag.discard_level(3, true, "ring")
 	_check(gone.size() == 1 and gone[0].type == "Gold Ring" and bag.count_at(3) == 1,
@@ -750,7 +750,7 @@ func _test_bag_filter() -> bool:
 	tabs.filter(func(b: Button) -> bool: return b.tooltip_text == "Rings")[0].pressed.emit()
 	await process_frame
 	_check(shown.call() == ["Gold Ring", "Gold Ring"], "Rings shows the rings alone (%s)" % [shown.call()])
-	# Levels 7 and 3 hold one; 5 holds only a helmet and goes; 9 holds nothing but a rule and stays.
+	# Levels 7 and 3 hold one; 5 holds only boots and goes; 9 holds nothing but a rule and stays.
 	_check(headings.call() == 3, "and the levels holding one, and a rule's empty level")
 	page._drop_level(3, false)
 	_check(bag.count_at(3) == 1 and bag.items.any(func(i: Item) -> bool: return i.type == "Iron Sword"),
@@ -875,9 +875,9 @@ func _test_item_levels() -> bool:
 	# A probability may not be multiplied by a level. Every chance stat grows by its flat step alone,
 	# so a deep set of gear cannot add up past certainty and make every hit a crit.
 	for stat: String in LootTable.CHANCE_STATS:
-		# Sight, the fight clock, the count of enemies and a tree's ranks are the ones in the list that
-		# are not probabilities: tiles, seconds, bodies and ranks, there so that a level cannot multiply them.
-		_check(stat in LootTable.PERCENT_STATS or stat in ["sight", "fight_clock", "extra_enemies",
+		# Sight, the fight clock, the count of enemies, a bag's squares and a tree's ranks are the ones in the list
+		# that are not probabilities: tiles, seconds, bodies, squares and ranks, there so that a level cannot multiply them.
+		_check(stat in LootTable.PERCENT_STATS or stat in ["sight", "fight_clock", "extra_enemies", "bag_slots",
 				"strength_stones", "intelligence_stones", "dexterity_stones", "stone_ranks"],
 				"%s is written as a percentage" % stat)
 		for level in [1, 10, 40]:
@@ -946,7 +946,7 @@ func _test_item_levels() -> bool:
 	_check(not LootTable.stats_of("Gold Ring").has("time_on_hit"), "though a ring found today has none")
 	# A stat the game no longer has at all is dropped on the way in, and a kind it no longer has
 	# drops the whole piece: that is the migration for the health and the mage's gear that went.
-	var gone := Item.from_dict({"type": "Wooden Armour", "rarity": "common", "level": 1,
+	var gone := Item.from_dict({"type": "Iron Greaves", "rarity": "common", "level": 1,
 			"stats": {"armor": 5.0, "health": 10.0}, "mods": [{"id": "added_health", "value": 8}]})
 	_check(gone != null and gone.base_stats() == {"armor": 5.0} and gone.mods.is_empty(),
 			"a retired stat and a retired modifier are dropped")
@@ -961,7 +961,8 @@ func _test_item_levels() -> bool:
 func _test_kinds() -> bool:
 	# What each slot was worth before there were kinds. Widening the table must not quietly change
 	# which socket the player is filling -- only which of that socket's pieces turns up.
-	var was := {"helmet": 3, "boots": 4, "weapon": 3, "offhand": 6, "body": 2, "ring": 2, "amulet": 1}
+	# The bags and the three new offhands took what the helmets and the body armour left (2026-11-05).
+	var was := {"bag": 2, "boots": 4, "weapon": 3, "offhand": 9, "ring": 2, "amulet": 1}
 	var weights := {}
 	var total := 0
 	var was_total := 0
@@ -975,7 +976,7 @@ func _test_kinds() -> bool:
 		_check(weight > 0 or kind in ["broken_sword", "broken_torch"], "%s can come up at all" % kind)
 		weights[slot] = int(weights.get(slot, 0)) + weight
 		total += weight
-	_check(weights.size() == was.size(), "there are still seven slots (%s)" % [weights.keys()])
+	_check(weights.size() == was.size(), "there are six slots (%s)" % [weights.keys()])
 	for slot: String in was:
 		var share := float(weights.get(slot, 0)) / total
 		var want := float(was[slot]) / was_total
@@ -996,7 +997,9 @@ func _test_kinds() -> bool:
 	# one with none would be the one piece of its level that goes on for nothing.
 	for kind: String in LootTable.KINDS:
 		if (LootTable.KINDS[kind]["tiers"] as Array).size() > 1:
-			_check(LootTable.KINDS[kind].get("needs", "") in SkillTree.ATTRIBUTES, "%s asks for an attribute" % kind)
+			# A bag alone is free (the user's, 2026-11-05).
+			_check(kind == "bag" or LootTable.KINDS[kind].get("needs", "") in SkillTree.ATTRIBUTES,
+					"%s asks for an attribute" % kind)
 
 	# A piece's material is the one its own unlock level names, whichever place it has in its kind's
 	# list: what its power and the loot filter read.
@@ -1039,8 +1042,7 @@ func _test_kinds() -> bool:
 	# so every one of them is worth exactly what it was before any of this. The torch is not among
 	# them: it gave up what it showed before (energy shield and regen, both since retired, and crit damage) for Sight.
 	for level in [1, 10, 30]:
-		for type: String in ["Leather Helmet", "Leather Boots", "Wooden Sword", "Wooden Shield",
-				"Wooden Armour", "Gold Ring", "Ruby Amulet"]:
+		for type: String in ["Leather Boots", "Wooden Sword", "Wooden Shield", "Gold Ring", "Ruby Amulet"]:
 			var stats := Item.scaled_stats(type, level)
 			for stat: String in stats:
 				var raw := LootTable.scale(stat, float(LootTable.stats_of(type)[stat]), level)
@@ -1049,10 +1051,12 @@ func _test_kinds() -> bool:
 						"a level-%d %s has %s %s, not the %s the curve alone gives it"
 								% [level, type, stats[stat], stat, want])
 
-	# Item rarity is the jewellery's line and nobody else's, and gold find's band is written flat so
+	# Item rarity is the jewellery's line and the shovel's (the user's, 2026-11-05), and gold find's band is written
+	# flat so
 	# that The Tithe reads the same at level 30 as at level 1.
 	for type in LootTable.items():
-		var jewel: bool = LootTable.slot_of(type) in ["ring", "amulet"] or type == "Intelligence Node"
+		var jewel: bool = LootTable.slot_of(type) in ["ring", "amulet"] or type == "Intelligence Node" \
+				or LootTable.kind_of(type) == "shovel"
 		_check(("added_item_rarity" in ModifierTable.pool_for(type)) == jewel,
 				"%s %s roll item rarity" % [type, "should" if jewel else "should not"])
 	_check(ModifierTable.band_for("added_gold_find", 30) == ModifierTable.band_for("added_gold_find", 1),

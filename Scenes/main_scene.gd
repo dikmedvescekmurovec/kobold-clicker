@@ -51,7 +51,7 @@ const PODIUM_ICON := "res://Assets/UI/ui_icon_podium.png"
 ## The items' chest with a gleam on its corner; the chest stands pixel for pixel where `CHEST_ICON`'s
 ## does (the user's rule, 2026-10-11).
 const HEIRLOOM_ICON := "res://Assets/UI/ui_icon_heirloom.png"
-## A stand-in too: the bag's helmet tab's mark, until the heroes have one.
+## A stand-in too: the helmet tab's mark the bag once had, until the heroes have one.
 const ROSTER_ICON := "res://Assets/UI/ui_icon_slot_helmet.png"
 ## The red pip over a corner button's top-right corner while its page has something new (`_mark_new`).
 const NEW_PIP := "res://Assets/UI/ui_pip_new.png"
@@ -1138,7 +1138,7 @@ func _on_chart_pressed() -> void:
 		print("%s waits in its lair on %s" % [boss, cell])
 		_open_fight(Encounter.for_lair(cell, env, boss), cell, false)
 		return
-	var chest := view.has_chest(cell)
+	var chest := view.has_chest(cell) or view.dug_chest(cell, float(inventory.stats().get("chest_chance", 0.0)))
 	if chest:
 		print("A treasure chest waits on %s" % cell)
 	_open_fight(Encounter.for_tile(cell, env, variant, chest, _mods_of(cell)), cell, false)
@@ -1404,7 +1404,7 @@ func _let_bag_over() -> void:
 
 
 ## A piece put on, taken off or crafted in the bag mid-fight counts from the next blow. Effects and
-## ranks are set rather than worn: `wear` would take the Dreadmask and the curses on again, and both
+## ranks are set rather than worn: `wear` would take the Book of Dread and the curses on again, and both
 ## shape a lineup that is already being fought. `arm` moves the clock by what changed, never refills it.
 func _rearm() -> void:
 	if _combat == null or _combat.fight == null or _combat.fight.finished:

@@ -1338,3 +1338,206 @@ LAIR_PROMPTS = [
   "A single chisel on its own and nothing else: no hammer, no hand."),
 ]
 write_uniques("the lair uniques", LAIR_PROMPTS, "tools/qa/pixellab_lair_prompts.md")
+
+
+# The bags and the three new off-hands (the user's, 2026-11-05), each kind three materials as the torch has: a
+# plain
+# piece, the steel step and the masterwork, in the palettes those steps already wear, on `prompt`'s plain block and
+# one Shape line a kind, as every base is. Until they come back the icons in Assets/Gear under these names are
+# stand-ins copied from the RPG pack and the daggers.
+POSE["BAG"] = "Front view, turned slightly to the left, standing upright on its base."
+POSE["BOOK"] = "Front view, turned slightly to the left, standing upright and closed: the spine on the left."
+POSE["SHOVEL"] = POSE["MACE"].replace("the grip at the bottom-left, the head",
+                                      "the handle at the bottom-left, the blade").replace("the mace", "the shovel")
+ONE.update({"BAG": "A single bag on its own and nothing else: no person, no shoulder, no coins.",
+            "BOOK": "A single closed book on its own and nothing else: no hand, no stand, no glow.",
+            "SHOVEL": "A single shovel on its own and nothing else: no hand, no pile of earth."})
+BAG_SHAPE = ("Shape: one plump bag, wider at the bottom than the top, its body rounded and full; a flap folded over its "
+             "top third, and a short carrying strap arching over the top in a loop.")
+BOOK_SHAPE = ("Shape: one thick upright book, a little taller than wide, its front cover filling most of the view, a "
+              "rounded spine down the left side and a thin strip of page edges down the right.")
+# A parrying dagger is its guard: without the arms it would be the dagger the weapon socket already has.
+PARRY_SHAPE = ("Shape: one short dagger: a straight narrow blade tapering to the point, a wide crossguard whose two long "
+               "arms curve forward along the blade, one each side, a thick grip about as long as the blade's lower "
+               "half, and a flat round cap at the end of the grip.")
+SHOVEL_SHAPE = ("Shape: one digging shovel: a straight handle about three pixels wide running from the bottom-left "
+                "corner to about the middle of the canvas, a short crosspiece at its lower end, and at its upper end a "
+                "broad flat blade about a third of the canvas long, far wider than the handle, with square shoulders, "
+                "tapering to a blunt point at the top-right.")
+PAGES = ", sand #cca67b on the page edges"
+PAL.update({"book1": PAL["d1"] + PAGES, "book3": PAL["d3"] + PAGES, "book5": PAL["d5"] + PAGES})
+SHINE_LEATHER["book5"] = SHINE_LEATHER["d5"]
+PLAIN_LEATHER = ("Look: warm leather, apricot along the upper-left of every rounded part, tan orange and bronze in the "
+                 "middle tones and dark brown in the shadows; stitched seams drawn as short dark dashes.")
+STUDDED_LEATHER = ("Look: bronze leather, warm brown in the middle tones and dark brown in the shadows, with neutral "
+                   "grey steel fittings that catch pale steel on their upper-left edges.")
+FINE_LEATHER = ("Look: dark navy leather, slate on the folds the light reaches, navy in the shadows, a thin light grey "
+                "stitched highlight along every edge, and no other colour")
+
+
+def _rework(name, pose, pal, subject, look, shape):
+    return (name, pose, pal, "\n".join([subject, look, shape, ONE[pose]]))
+
+
+REWORK_BASES = [
+ ("Bags -- room in the bag", [
+  _rework("Belt Pouch", "BAG", "d1",
+          "A small soft bag of tan orange leather, its flap held by a short leather tie, a stitched seam down its front.",
+          PLAIN_LEATHER, BAG_SHAPE),
+  _rework("Travel Satchel", "BAG", "d3",
+          "A sturdy square-cornered bag of bronze leather, its flap held shut by one big neutral grey steel buckle, "
+          "with steel studs along the flap's edge.", STUDDED_LEATHER, BAG_SHAPE),
+  _rework("Masterwork Rucksack", "BAG", "d5",
+          "A big heavy bag of navy leather stuffed full, two buckled straps across its flap, a smaller pocket on its "
+          "front and a thick rolled bundle tied along its top, every seam with a thin stitched edge.",
+          FINE_LEATHER + ".", BAG_SHAPE),
+ ]),
+ ("Books of Magic -- intelligence", [
+  _rework("Tattered Book of Magic", "BOOK", "book1",
+          "A worn old book in soft covers of tan orange leather, one corner torn away, its pages uneven at the edge, a "
+          "single plain ring scratched into the front cover.", PLAIN_LEATHER, BOOK_SHAPE),
+  _rework("Bound Book of Magic", "BOOK", "book3",
+          "A solid book in covers of bronze leather, neutral grey steel plates on all four corners and a steel clasp "
+          "across the front holding it shut, one round steel boss in the middle of the cover.",
+          STUDDED_LEATHER, BOOK_SHAPE),
+  _rework("Masterwork Book of Magic", "BOOK", "book5",
+          "A heavy grand book in covers of navy leather, angular slate plates on its corners, a thick slate clasp and "
+          "one large diamond-shaped slate plate raised in the middle of the cover, every edge thin and bevelled.",
+          FINE_LEATHER + "; only the page edges are warm.", BOOK_SHAPE),
+ ]),
+ ("Parrying daggers -- swing damage", [
+  _weapon("Bone Parrier", "DAGGER", "bone",
+          "A short off-hand dagger of carved bone: a pale bone blade with a chipped edge, a wide bone crossguard, a "
+          "thick wooden grip wrapped in light orange leather, and a flat wooden cap.", PARRY_SHAPE),
+  _weapon("Steel Main-Gauche", "DAGGER", "wp3",
+          "An off-hand dagger of lavender grey steel: a slim straight blade, a wide steel crossguard, a narrow curved "
+          "steel plate running from the guard round the grip, and a flat steel cap.", PARRY_SHAPE),
+  _weapon("Masterwork Parrying Dagger", "DAGGER", "wp5",
+          "An off-hand dagger of steel blue steel, sharp and angular: a long narrow blade with one square notch cut "
+          "near the guard, a broad faceted crossguard, a curved steel shell round the grip, every edge thin and "
+          "bevelled.", PARRY_SHAPE),
+ ]),
+ ("Shovels -- chest chance", [
+  _rework("Wooden Spade", "SHOVEL", "wp1",
+          "A digging tool made all of warm brown wood: the blade one flat wooden board with a chipped edge, bound to "
+          "the handle with a few turns of light orange leather.", WEAPON_LOOK["wp1"], SHOVEL_SHAPE),
+  _rework("Iron Shovel", "SHOVEL", "wp3",
+          "A digging tool with a blade of lavender grey steel, a raised rib down its middle and two rivets where it "
+          "meets the handle, the handle iron grey leather over steel.", WEAPON_LOOK["wp3"], SHOVEL_SHAPE),
+  _rework("Masterwork Shovel", "SHOVEL", "wp5",
+          "A digging tool all of steel blue steel, sharp and angular: a broad blade with a raised rib and a thin "
+          "bevelled edge, a faceted handle banded twice in dusty blue.", WEAPON_LOOK["wp5"], SHOVEL_SHAPE),
+ ]),
+]
+_rework_out = ["# Pixellab prompts: the bags and the new off-hands", "",
+ "Settings: 32x32, transparent background on, Direction and View None, Single color outline; the advanced model. "
+ "Make a kind's first piece first and pick one; the others are written to match it in words.",
+ "Save each as `Assets/Potential/Bases/<its heading>.png`, then follow tools/DESIGN.md, *To bring one in*.", ""]
+for group, pieces in REWORK_BASES:
+    _rework_out += [f"## {group}", ""]
+    for name, pose, pal, subject in pieces:
+        _rework_out += [f"### {name}", "", "```", prompt(pose, pal, subject), "```", ""]
+open("tools/qa/pixellab_rework_base_prompts.md", "w", encoding="utf-8").write("\n".join(_rework_out))
+print(sum(len(pieces) for _, pieces in REWORK_BASES), "the bags and the new off-hands")
+
+# The uniques moved off the helmets and the body armour. The last three's pictures still read as what is carried,
+# and
+# stay unless the user wants them redrawn: their prompts are here so that is a choice.
+UNIQUE_REWORK_PROMPTS = [
+ ("novices_cap", "Novice's Primer -- double experience under level 20", "BOOK",
+  "A small thin first schoolbook in soft covers, a simple five-pointed star on the front and a ribbon marker hanging "
+  "out of the bottom.\n" + BOOK_SHAPE,
+  "warm brown #a0542a covers, sand #cca67b on the page edges, brick red #ba3423 on the ribbon, dull gold #c49e48 on "
+  "the star, dark brown shadows #4e2d1f", "the star", ONE["BOOK"]),
+ ("scholars_circlet", "Scholar's Grimoire -- intelligence gives damage", "BOOK",
+  "A fat, over-stuffed book, loose sheets and page markers sticking out of its side, and a long thin clasp in the "
+  "shape of a small sword lying across its front.\n" + BOOK_SHAPE,
+  "steel blue #546783 covers, sand #cca67b on the page edges and sheets, light grey #d1d1d1 on the clasp, navy shadows "
+  "#1a2134", "the sword-shaped clasp", ONE["BOOK"]),
+ ("dreadmask", "Book of Dread -- fewer common enemies", "BOOK",
+  "A dark book whose whole front cover is a scowling horned face in raised relief, its two eyes glowing.\n" + BOOK_SHAPE,
+  "dark grey #2f3236 covers, navy #1a2134 in the relief's hollows, brick red #ba3423 eyes, dark crimson #5a1122 "
+  "shadows", "the two eyes", ONE["BOOK"]),
+ ("last_gasp", "Last Gasp -- triple damage as the clock runs out", "DAGGER",
+  "An off-hand dagger with a dark blade, and set into the middle of its crossguard a tiny hourglass whose top bulb is "
+  "all but empty.\n" + PARRY_SHAPE,
+  "dark grey #2f3236 and neutral grey #797e80 on the blade, dull gold #c49e48 on the guard and hourglass, sand #cca67b "
+  "on what is left inside it", "the hourglass", "A single dagger on its own and nothing else: no hand."),
+ ("snowball", "Snowball -- more damage for every kill this fight", "DAGGER",
+  "An off-hand dagger of pale ice, its crossguard swallowed by a big round ball of packed snow that the blade sticks "
+  "out of.\n" + PARRY_SHAPE,
+  "dusty blue #628ab9 and steel blue #546783 ice, muted white #F1F5E7 snow", "the ball of snow",
+  "A single dagger on its own and nothing else: no hand, no falling flakes."),
+ ("heartwood_plate", "Heartwood Shield -- armour adds time to the clock", "SHIELD",
+  "A round shield cut whole from one living tree: the rings of the wood show on its face around a bright heart, and a "
+  "few small green shoots grow from its rim.",
+  "warm brown #a0542a and burlap tan #a77a3e wood, moss green #69903e shoots, dark brown shadows #4e2d1f",
+  "the bright heart of the wood", ONE["SHIELD"]),
+ ("spiked_helm", "Spiked Shield -- part of your armour is added to your damage", "SHIELD",
+  "A heavy iron shield with five thick sharp spikes standing out of its face, one in the middle and four around it.",
+  "neutral grey #797e80 on the face, light grey #d1d1d1 on the spike tips, dark grey shadows #2f3236", "the spike tips",
+  ONE["SHIELD"]),
+ ("sunscorched_cowl", "Sunscorched Sandals -- much more damage in desert", "BOOT",
+  "A pair of open sandals of pale sun-bleached straps on thick soles, a small dull gold sun on the strap of each.\n"
+  + BOOT_SHAPE,
+  "sand #cca67b and burlap tan #a77a3e straps, dull gold #c49e48 suns, dark brown shadows #4e2d1f", "the two suns",
+  "A pair of matching sandals: no legs, no feet, no person inside them."),
+ ("rimeplate", "Rimetreads -- much more damage on ice", "BOOT",
+  "A pair of heavy iron boots rimed thick with frost, sharp ice crystals growing from their toes and heels.\n"
+  + BOOT_SHAPE,
+  "neutral grey #797e80 iron, dusty blue #628ab9 frost and crystals, muted white #F1F5E7 glints, steel blue shadows "
+  "#546783", "the crystals", "A pair of matching boots: no legs, no feet, no person inside them."),
+ ("crown_of_accord", "Pendant of Accord -- even attributes count many times over", "PENDANT",
+  "A necklace whose pendant is three small round gems of one size set side by side in one gold mount, perfectly "
+  "level.\n" + PENDANT_SHAPE,
+  "dull gold #c49e48 and #9b7227 on the chain and mount, gems of brick red #ba3423, moss green #69903e and dusty blue "
+  "#628ab9, bright gold highlights #e9bc3d", "the three gems"),
+ ("patchwork_coat", "Patchwork Satchel -- more damage for every attribute line", "BAG",
+  "A bag sewn from many mismatched square patches, thick stitches between them, one big button on its flap.\n"
+  + BAG_SHAPE,
+  "patches of brick red #ba3423, moss green #69903e, dusty blue #628ab9 and burlap tan #a77a3e, dark brown stitches "
+  "and shadows #4e2d1f", "the big button", ONE["BAG"]),
+ ("packmule", "Packmule's Harness (optional: its picture still reads) -- more damage for every item in your bag", "BAG",
+  "A broad leather pack harness hung with bulging little bags on both sides, thick straps crossing at its middle.",
+  "warm brown #a0542a and burlap tan #a77a3e leather, neutral grey #797e80 buckles, dark brown shadows #4e2d1f",
+  "the buckles", "One harness on its own and nothing else: no animal, no person."),
+ ("rag_and_bone_sack", "Rag and Bone Sack (optional: its picture still reads) -- discarded gear pays gold", "BAG",
+  "A shapeless patched sack tied at the neck with rope, one long bone and a torn rag poking out of the top.",
+  "burlap tan #a77a3e and sand #cca67b sacking, muted white #F1F5E7 bone, dark brown shadows #4e2d1f", "the bone",
+  "A single sack on its own and nothing else: no person, no coins."),
+ ("giants_leafwrap", "Giant's Leafwrap (optional: its picture still reads) -- you meet every attribute requirement",
+  "BAG",
+  "A big round bundle wrapped in broad overlapping green leaves, their tips ragged, tied shut with a thick twisted "
+  "rope.\n" + BAG_SHAPE,
+  "moss green #69903e leaves with pine green #226723 shadows, burlap tan #a77a3e and sand #cca67b on the rope, dark "
+  "brown shadows #4e2d1f", "the leaf tips", "A single bundle on its own and nothing else: no person, no legs."),
+]
+write_uniques("the uniques moved in the gear rework", UNIQUE_REWORK_PROMPTS,
+              "tools/qa/pixellab_rework_unique_prompts.md")
+
+# The doll's figure (`ui_kit.doll`, DOLL_SOURCE), the user's pick over a bareheaded knight: the player's own kobold
+# (Assets/Player/idle.png: a long pointed snout, huge swept-back ears, a long thin tail), drawn face on, as the
+# knight was: carved wood, low detail, and told which edge each end touches, without which the knight came back small.
+# It goes
+# on to the doll's browns by lightness, so only its shape and relief carry. The word "kobold" is left out: a named
+# thing gets drawn, and what pixellab knows by it is not this one.
+with open("tools/qa/pixellab_doll_prompt.md", "w", encoding="utf-8") as doll_file:
+    doll_file.write("""# Pixellab prompt: the doll's kobold
+
+Settings: 128x128, transparent background on, Direction and View None, Low detail, as the knight was.
+Save as `Assets/Potential/doll-pixellab.png`, then run `python tools/ui_kit.py`.
+
+```
+A small carved wooden statue of a slim upright lizard creature, standing face on and symmetrical: a long narrow pointed
+snout, two huge pointed ears swept up and out on either side of the head, a slim neck, a large square travelling bag
+strapped high on the middle of its chest, thin arms held out wide to either side, a round wooden shield in the hand on
+the left and a short straight sword held upright in the hand on the right, short bent legs and big clawed feet set
+apart, and a long thin tail curling out low to one side.
+Front view. The figure fills the whole 128x128 canvas: the tips of the ears touch the top edge, the feet the bottom
+edge, the shield the left edge, and the sword's hand and blade the right edge.
+The bag sits exactly in the middle of the canvas.
+Bold, simple carved shapes and a clean readable silhouette, no engraving, no face details.
+Palette: warm brown #a0542a and burlap tan #a77a3e, dark brown #4e2d1f in the shadows.
+Soft light from the top-left. No text, no background, no ground, no shadow, no frame.
+```
+""")

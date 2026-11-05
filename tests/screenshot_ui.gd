@@ -167,13 +167,13 @@ func _shoot_inventory() -> void:
 	# sitting next to the four that came with the game -- and spread over four levels, because the
 	# bag is sectioned by level now and one section would photograph none of that.
 	for spec in [["Leather Boots", ItemRarity.Rarity.COMMON, 1],
-			["Wooden Armour", ItemRarity.Rarity.COMMON, 1],
+			["Belt Pouch", ItemRarity.Rarity.COMMON, 1],
 			["Wooden Sword", ItemRarity.Rarity.UNCOMMON, 1],
 			["Wooden Shield", ItemRarity.Rarity.COMMON, 3],
 			["Wooden Torch", ItemRarity.Rarity.COMMON, 3],
 			["Gold Ring", ItemRarity.Rarity.RARE, 3],
 			["Leather Boots", ItemRarity.Rarity.RARE, 3],
-			["Wooden Armour", ItemRarity.Rarity.COMMON, 7],
+			["Iron Shovel", ItemRarity.Rarity.COMMON, 7],
 			["Ruby Amulet", ItemRarity.Rarity.ELITE, 7],
 			["Wooden Sword", ItemRarity.Rarity.ELITE, 12]]:
 		main.inventory.add(Item.rolled(spec[0], spec[1], rng, spec[2]))
@@ -193,8 +193,7 @@ func _shoot_inventory() -> void:
 	# The offhand and one ring are left bare on purpose: the empty squares and their marks are half
 	# of what this panel has to get right.
 	for pair in [["Wooden Sword", Equipment.Socket.WEAPON],
-			["Leather Helmet", Equipment.Socket.HELMET],
-			["Wooden Armour", Equipment.Socket.BODY],
+			["Travel Satchel", Equipment.Socket.BAG],
 			["Leather Boots", Equipment.Socket.BOOTS],
 			["Ruby Amulet", Equipment.Socket.AMULET],
 			["Gold Ring", Equipment.Socket.RING_LEFT]]:
@@ -416,7 +415,7 @@ func _shoot_town() -> void:
 	rng.seed = WORLD_SEED
 	for spec in [["Wooden Sword", ItemRarity.Rarity.ELITE, 6], ["Leather Boots", ItemRarity.Rarity.RARE, 6],
 			["Gold Ring", ItemRarity.Rarity.UNCOMMON, 6], ["Wooden Shield", ItemRarity.Rarity.COMMON, 6],
-			["Wooden Armour", ItemRarity.Rarity.COMMON, 3], ["Wooden Torch", ItemRarity.Rarity.COMMON, 3],
+			["Iron Greaves", ItemRarity.Rarity.COMMON, 3], ["Wooden Torch", ItemRarity.Rarity.COMMON, 3],
 			["Ruby Amulet", ItemRarity.Rarity.RARE, 3]]:
 		main.inventory.add(Item.rolled(spec[0], spec[1], rng, spec[2]))
 	# A purse that can actually afford the shelf, so the Buy button is photographed live rather than
@@ -1104,10 +1103,10 @@ func _shoot_town() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://%s.png" % screen[0])
 		print("Saved ", ProjectSettings.globalize_path("user://%s.png" % screen[0]))
-	# The dev generator in the developer screen's place, a golden helm some orbs in.
+	# The dev generator in the developer screen's place, a golden aegis some orbs in.
 	main.settings_page._open_generator()
 	var forge: ItemGenerator = main.settings_page._rows.get_child(-1)
-	forge.pick("helm", 3, 12)
+	forge.pick("shield", 3, 12)
 	for i in 3:
 		forge.spend("Orb of Alchemy")
 	for i in 3:

@@ -166,7 +166,7 @@ static func text(id: String, at := 1) -> String:
 
 ## The figures read off the player as they are, by `key`. Asked once a check and handed to `progress`.
 ## The attributes are what the gear adds up to over both dolls (`Inventory.gear_attributes`), before
-## the Echo, the Crown and the Brand count them (the user's ruling, 2026-09-29): the Brand brings the
+## the Echo, the Pendant and the Brand count them (the user's ruling, 2026-09-29): the Brand brings the
 ## two lower up to the highest, and would otherwise earn Balance on its own.
 static func state(inventory: Inventory) -> Dictionary:
 	var points := inventory.gear_attributes()

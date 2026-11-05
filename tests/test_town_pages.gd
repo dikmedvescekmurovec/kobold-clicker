@@ -454,9 +454,9 @@ func _test_smithing() -> bool:
 
 	# Carried or worn is all one to him: a piece is locked without being stripped off first -- one
 	# modifier pinned, and a second lock refused.
-	var worn := Item.rolled("Leather Helmet", ItemRarity.Rarity.RARE, rng, 2)
+	var worn := Item.rolled("Leather Boots", ItemRarity.Rarity.RARE, rng, 2)
 	inventory.add(worn)
-	inventory.equip(worn, Equipment.Socket.HELMET)
+	inventory.equip(worn, Equipment.Socket.BOOTS)
 	inventory.gold = TownPrices.lock_price(worn) * 2
 	page.bag_changed(worn)
 	_check(page._smith_note.is_empty(), "a new piece clears what the hammer did to the last one")
@@ -469,7 +469,7 @@ func _test_smithing() -> bool:
 	_check(inventory.gold == purse - lock_price, "the purse paid the lock (%d, want %d)"
 			% [inventory.gold, purse - lock_price])
 	_check(_deep_button(page._rows, "Lock").disabled, "and the button is dead for a second one")
-	var saved: Item = Inventory.load_from(TEST_PATH).equipment.item_at(Equipment.Socket.HELMET)
+	var saved: Item = Inventory.load_from(TEST_PATH).equipment.item_at(Equipment.Socket.BOOTS)
 	_check(saved != null and not saved.locked_mod().is_empty(),
 			"the lock was saved with the worn piece")
 	# And the hammer reaches one on the doll too.

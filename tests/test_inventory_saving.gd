@@ -27,7 +27,7 @@ func _test_saving() -> bool:
 	rng.seed = WORLD_SEED
 	var inventory := Inventory.new()
 	inventory.add(Item.rolled("Wooden Shield", ItemRarity.Rarity.ELITE, rng))
-	inventory.add(Item.rolled("Wooden Armour", ItemRarity.Rarity.UNCOMMON, rng))
+	inventory.add(Item.rolled("Iron Greaves", ItemRarity.Rarity.UNCOMMON, rng))
 	inventory.add(Item.rolled("Leather Boots", ItemRarity.Rarity.COMMON, rng))
 	inventory.gold = 1234
 	_check(inventory.save(TEST_PATH), "the inventory saved")
@@ -105,11 +105,11 @@ func _test_saving() -> bool:
 	# The shape this game kept before items had rarities.
 	file = FileAccess.open(TEST_PATH, FileAccess.WRITE)
 	file.store_string('{"version": 1, "first_elite_taken": true, "counts": '
-			+ '{"Rusty Spoon": 5, "Leather Boot": 2, "Wooden Armor": 1, "Wooden Sword": "lots"}}')
+			+ '{"Rusty Spoon": 5, "Leather Boot": 2, "Wooden Shield": 1, "Wooden Sword": "lots"}}')
 	file.close()
 	var migrated := Inventory.load_from(TEST_PATH)
 	_check(migrated.total() == 3, "an old save's items came across, %d of them" % migrated.total())
-	_check(migrated.count("Leather Boots") == 2 and migrated.count("Wooden Armour") == 1,
+	_check(migrated.count("Leather Boots") == 2 and migrated.count("Wooden Shield") == 1,
 			"as what they are called now, under the names it knew them by")
 	_check(migrated.items[0].stats == LootTable.stats_of(migrated.items[0].type), "each worth what the table says")
 	_check(migrated.lost.count("Rusty Spoon") == 5, "and the pieces there no longer are, each said")
@@ -922,7 +922,7 @@ func _test_key_clicks() -> bool:
 	_check(worn.size() == 1 and worn[0].get_meta(ItemCard.KEYS, {}) == {"shift": "unequip"},
 			"the worn square answers to Shift for Unequip")
 	var bare: Array = sockets.filter(func(s: Control) -> bool:
-			return s.get_meta("socket") == Equipment.Socket.HELMET)
+			return s.get_meta("socket") == Equipment.Socket.BAG)
 	_check(bare.size() == 1 and not bare[0].has_meta(ItemCard.KEYS), "and a bare socket to nothing")
 	_click_doll(page, worn[0].position + worn[0].size / 2.0, true)
 	await process_frame
@@ -998,18 +998,18 @@ func _test_drag_and_drop() -> bool:
 	var dimmed := func(socket: Equipment.Socket) -> bool:
 		return _socket_squares(main).any(func(slot: Control) -> bool:
 				return slot.get_meta("socket") == socket and slot.modulate == OrbSlot.DIM)
-	await _mouse_drag(_middle(_bag_squares(main)[0]), socket_spot.call(Equipment.Socket.HELMET),
+	await _mouse_drag(_middle(_bag_squares(main)[0]), socket_spot.call(Equipment.Socket.BAG),
 			func() -> void:
 				_check(page._selected == -1 and not page._actions.visible,
 						"a piece being dragged is not opened, and no buttons stand beside it")
-				_check(dimmed.call(Equipment.Socket.HELMET) and not dimmed.call(Equipment.Socket.WEAPON),
+				_check(dimmed.call(Equipment.Socket.BAG) and not dimmed.call(Equipment.Socket.WEAPON),
 						"the sockets it cannot go in are dimmed, the one it can is not")
-				_check(marks.call(page).is_empty(), "and the helmet it is over, which will not take it, is not outlined"))
+				_check(marks.call(page).is_empty(), "and the bag's socket it is over, which will not take it, is not outlined"))
 	await process_frame
 	_check(sword in inventory.items and inventory.equipment.worn.is_empty(),
-			"a sword let go over the helmet stays in the bag")
+			"a sword let go over the bag's socket stays in the bag")
 	_check(not root.gui_is_dragging(), "and the drag is over")
-	_check(not dimmed.call(Equipment.Socket.HELMET), "and nothing is dimmed after it")
+	_check(not dimmed.call(Equipment.Socket.BAG), "and nothing is dimmed after it")
 	await _mouse_drag(_middle(_bag_squares(main)[0]), socket_spot.call(Equipment.Socket.WEAPON),
 			func() -> void:
 				var outlined: Array = marks.call(page)

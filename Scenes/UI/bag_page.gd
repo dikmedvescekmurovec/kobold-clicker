@@ -30,14 +30,13 @@ const SHOW_ICON := "res://Assets/UI/ui_icon_caret_right.png"
 ## The meta on the Equip button of `sockets_for(item)`'s first socket, which Shift-click presses.
 const EMPTIEST := "emptiest"
 ## Filter tab -> [mark, tooltip], in tab order: "" shows everything, the rest are `LootTable.slot_of`
-## values, the stones' last (the user's, 2026-10-09). Nine tabs `FILTER_TAB` wide and `FILTER_GAP`
+## values, the stones' last (the user's, 2026-10-09). Eight tabs `FILTER_TAB` wide and `FILTER_GAP`
 ## apart fit `WIDTH`.
 const FILTERS := {
 	"": ["slot_all", "All items"],
 	"weapon": ["sword", "Weapons"],
 	"offhand": ["slot_offhand", "Offhands"],
-	"helmet": ["slot_helmet", "Helmets"],
-	"body": ["slot_body", "Body armour"],
+	"bag": ["slot_body", "Bags"],
 	"boots": ["slot_boots", "Boots"],
 	"ring": ["slot_ring", "Rings"],
 	"amulet": ["slot_amulet", "Amulets"],
@@ -1030,7 +1029,8 @@ func _drop_on_doll(at: Vector2, data: Variant) -> void:
 
 
 func _can_drop_in_bag(_at: Vector2, data: Variant) -> bool:
-	return data is Item and inventory.equipment.worn.find_key(data) != null and not inventory.is_full()
+	var socket: Variant = inventory.equipment.worn.find_key(data) if data is Item else null
+	return socket != null and inventory.can_unequip(socket)
 
 
 func _drop_in_bag(_at: Vector2, data: Variant) -> void:
@@ -1172,7 +1172,7 @@ func _on_lock_toggled(on: bool, item: Item) -> void:
 func _show_worn(socket: Equipment.Socket) -> void:
 	if _buttonless():
 		return
-	var full := inventory.is_full()
+	var full := not inventory.can_unequip(socket)
 	var unequip := UITheme.button("Unequip", "LightButton",
 			"The bag is full" if full else "Take this off and put it back in the bag")
 	unequip.disabled = full

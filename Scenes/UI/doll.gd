@@ -1,6 +1,6 @@
 class_name Doll
 extends Control
-## The figure on the bag's sheet under its eight socket squares. It lays them out and says which is
+## The figure on the bag's sheet under its seven socket squares. It lays them out and says which is
 ## under a point; what a press, a drop or a held orb does to one is `BagPage`'s, which also dresses
 ## the squares for what is selected, held or on the cursor.
 
@@ -11,14 +11,13 @@ const SCALE := 1.0
 ## drawn to sit under these places, so moving one means redrawing it; `test_inventory` holds the
 ## squares apart and on the page.
 const SOCKETS := {
-	Equipment.Socket.HELMET: Vector2(63, 24),
+	Equipment.Socket.AMULET: Vector2(63, 24),
 	Equipment.Socket.OFFHAND: Vector2(12, 75),
-	Equipment.Socket.BODY: Vector2(63, 75),
+	Equipment.Socket.BAG: Vector2(63, 75),
 	Equipment.Socket.WEAPON: Vector2(114, 75),
+	Equipment.Socket.RING_LEFT: Vector2(12, 126),
 	Equipment.Socket.BOOTS: Vector2(63, 126),
-	Equipment.Socket.RING_LEFT: Vector2(12, 177),
-	Equipment.Socket.AMULET: Vector2(63, 177),
-	Equipment.Socket.RING_RIGHT: Vector2(114, 177),
+	Equipment.Socket.RING_RIGHT: Vector2(114, 126),
 }
 ## The faint mark an empty jewellery socket wears; the figure explains the other sockets.
 const MARKS := {

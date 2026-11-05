@@ -63,8 +63,8 @@ const UNIQUES := {
 		"effect_text": "",
 	},
 	"novices_cap": {
-		"name": "Novice's Cap", "base": "Leather Helmet",
-		"mods": ["added_intelligence", "increased_armor"],
+		"name": "Novice's Primer", "base": "Tattered Book of Magic",
+		"mods": ["added_intelligence", "added_experience"],
 		"effect": "novice",
 		"effect_text": "Double experience while you are under level 20.",
 	},
@@ -154,16 +154,16 @@ const UNIQUES := {
 		"peak": "Elites in forest always drop an item.",
 	},
 	"sunscorched_cowl": {
-		"name": "Sunscorched Cowl", "base": "Leather Helmet",
+		"name": "Sunscorched Sandals", "base": "Leather Boots",
 		"hint": "Deals more damage in desert.",
-		"mods": ["added_crit", "increased_armor"],
+		"mods": ["added_crit", "increased_dodge"],
 		"effect": "home", "home": "desert",
 		"effect_text": "Deals {times} times the damage in desert.",
 		"ranks": {"times": [2, 2.5, 3, 4]},
 		"peak": "Enemies in desert drop twice as much gold.",
 	},
 	"rimeplate": {
-		"name": "Rimeplate", "base": "Wooden Armour",
+		"name": "Rimetreads", "base": "Iron Greaves",
 		"hint": "Deals more damage on ice.",
 		"mods": ["added_damage", "increased_armor"],
 		"effect": "home", "home": "ice",
@@ -229,9 +229,9 @@ const UNIQUES := {
 	},
 	# --- The clock ---
 	"last_gasp": {
-		"name": "Last Gasp", "base": "Leather Helmet",
+		"name": "Last Gasp", "base": "Bone Parrier",
 		"hint": "Deals much more damage when the clock is nearly out.",
-		"mods": ["added_crit", "increased_armor"],
+		"mods": ["added_crit", "added_swing_damage"],
 		"effect": "last_gasp",
 		"effect_text": "Triple damage while {seconds} seconds or fewer remain.",
 		"ranks": {"seconds": [5, 6, 8, 10]},
@@ -281,15 +281,15 @@ const UNIQUES := {
 		"peak": "The carry-over reaches elites and bosses too, at half.",
 	},
 	"snowball": {
-		"name": "Snowball", "base": "Wooden Armour",
-		"mods": ["increased_armor", "added_damage"],
+		"name": "Snowball", "base": "Bone Parrier",
+		"mods": ["added_swing_damage", "added_damage"],
 		"effect": "momentum",
 		"effect_text": "2% more damage for every kill this fight, up to double.",
 	},
 	"packmule": {
-		"name": "Packmule's Harness", "base": "Wooden Armour",
+		"name": "Packmule's Harness", "base": "Belt Pouch",
 		"hint": "More damage for every item in your bag.",
-		"mods": ["increased_armor", "added_drop_rate"],
+		"mods": ["increased_bag_slots", "added_drop_rate"],
 		"effect": "packmule",
 		"effect_text": "{more}% more damage for every item in your bag.",
 		"ranks": {"more": [1, 1.5, 2, 3]},
@@ -306,7 +306,7 @@ const UNIQUES := {
 		"peak": "The answering swing is always a crit.",
 	},
 	"heartwood_plate": {
-		"name": "Heartwood Plate", "base": "Wooden Armour",
+		"name": "Heartwood Shield", "base": "Wooden Shield",
 		"hint": "Your armour adds time to the clock.",
 		"mods": ["increased_armor", "added_armor"],
 		"effect": "heartwood",
@@ -315,7 +315,7 @@ const UNIQUES := {
 		"peak": "The first blow of every enemy is blocked entirely.",
 	},
 	"spiked_helm": {
-		"name": "Spiked Helm", "base": "Leather Helmet",
+		"name": "Spiked Shield", "base": "Wooden Shield",
 		"hint": "Part of your armour is added to your damage.",
 		"mods": ["increased_armor", "added_armor"],
 		"effect": "spikes",
@@ -340,16 +340,16 @@ const UNIQUES := {
 		"peak": "A crit kill rolls its unique chance twice as well.",
 	},
 	"rag_and_bone_sack": {
-		"name": "Rag and Bone Sack", "base": "Wooden Armour",
+		"name": "Rag and Bone Sack", "base": "Belt Pouch",
 		"hint": "Gear you discard pays some gold.",
-		"mods": ["added_gold_find", "increased_armor"],
+		"mods": ["added_gold_find", "increased_bag_slots"],
 		"effect": "salvage",
 		"effect_text": "Gear you discard pays {share}% of what a trader would give.",
 		"ranks": {"share": [20, 30, 40, 50]},
 		"peak": "One item in twenty discarded leaves an orb.",
 	},
 	# --- The attributes, made worth building for: every point is counted over both dolls
-	# (`Inventory.attributes`), and the Crown, the Brand and the Echo change what every other one reads.
+	# (`Inventory.attributes`), and the Pendant, the Brand and the Echo change what every other one reads.
 	"ogres_knuckle": {
 		"name": "Ogre's Knuckle", "base": "Iron Band",
 		"hint": "Part of your strength is added to your damage.",
@@ -369,9 +369,9 @@ const UNIQUES := {
 		"peak": "Your dexterity is added to your dodge.",
 	},
 	"scholars_circlet": {
-		"name": "Scholar's Circlet", "base": "Leather Helmet",
+		"name": "Scholar's Grimoire", "base": "Tattered Book of Magic",
 		"hint": "Intelligence gives damage instead of experience.",
-		"mods": ["added_intelligence", "increased_armor"],
+		"mods": ["added_intelligence", "increased_intelligence"],
 		"effect": "scholar",
 		"effect_text": "Your intelligence gives damage instead of experience, at {times} times the rate.",
 		"ranks": {"times": [5, 6, 8, 10]},
@@ -387,7 +387,7 @@ const UNIQUES := {
 		"peak": "Every node holding a point counts one rank higher.",
 	},
 	"crown_of_accord": {
-		"name": "Crown of Accord", "base": "Hide Hood",
+		"name": "Pendant of Accord", "base": "Gold Amulet",
 		"hint": "While your three attributes are nearly even, each counts many times over.",
 		"mods": ["added_strength", "added_dexterity", "added_intelligence"],
 		"effect": "accord",
@@ -409,7 +409,7 @@ const UNIQUES := {
 		"peak": "What each attribute gives counts a quarter more.",
 	},
 	"patchwork_coat": {
-		"name": "Patchwork Coat", "base": "Hide Jerkin",
+		"name": "Patchwork Satchel", "base": "Belt Pouch",
 		"hint": "More damage for every attribute modifier you wear.",
 		"mods": ["added_strength", "added_dexterity", "added_intelligence"],
 		"effect": "patchwork",
@@ -475,9 +475,9 @@ const UNIQUES := {
 		"ranks": {"tiles": [5, 10, 20, 40]},
 	},
 	"dreadmask": {
-		"name": "Dreadmask", "base": "Leather Helmet",
+		"name": "Book of Dread", "base": "Tattered Book of Magic",
 		"hint": "Fights have fewer common enemies, and fewer still past each ice wall.",
-		"mods": ["increased_armor", "added_strength"],
+		"mods": ["added_intelligence", "added_strength"],
 		"effect": "dread",
 		"effect_text": "Fights on the land have {fewer} fewer common enemies, one fewer for every ice wall inside the tile.",
 		"ranks": {"fewer": [2, 4, 6, 10]},
@@ -504,7 +504,7 @@ const UNIQUES := {
 		"effect_text": "Every wound bleeds, and the wounds add up.",
 	},
 	"giants_leafwrap": {
-		"name": "Giant's Leafwrap", "base": "Hide Jerkin", "lair": "Cyclops",
+		"name": "Giant's Leafwrap", "base": "Belt Pouch", "lair": "Cyclops",
 		"mods": ["added_strength", "added_dexterity"],
 		"effect": "leafwrap",
 		"effect_text": "You meet every attribute requirement.",

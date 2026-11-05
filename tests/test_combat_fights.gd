@@ -26,6 +26,7 @@ func _run() -> void:
 	_check(_test_a_chest_is_a_mimic() == true, "chest fight tests ran to the end")
 	_check(_test_a_lair_is_its_boss() == true, "lair fight tests ran to the end")
 	_check(_test_lair_uniques() == true, "lair unique tests ran to the end")
+	_check(await _test_a_shovel_digs_up_a_chest() == true, "shovel chest tests ran to the end")
 	_check(await _test_the_map_hands_over_and_takes_back() == true,
 			"the map hands over and takes back tests ran to the end")
 	_check(await _test_the_nightwalkers_fight_their_way() == true, "the nightwalkers fight their way tests ran to the end")
@@ -351,6 +352,56 @@ func _test_hits_only_land_on_a_waiting_enemy() -> bool:
 
 	fight.give_up()
 	_check(fight.finished and not fight.victory, "leaving counts as a loss")
+	return true
+
+
+## A shovel worn: Chart opens on the mimic alone where the tile would have fielded its lineup, and with the
+## shovel off the same tile fights as it always did.
+func _test_a_shovel_digs_up_a_chest() -> bool:
+	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
+	main.world_seed = WORLD_SEED
+	main.map_seed = 1
+	main.inventory_path = SCRATCH_INVENTORY
+	main.map_path = SCRATCH_MAP
+	root.add_child(main)
+	for i in 3:
+		await process_frame
+	# Chart outward, ring by ring, until a tile that could be charted next is one a shovel digs.
+	var dug := HexMap.NO_CELL
+	var cells: Array = main.view.to_save().envs.keys()
+	var can_dig := func(cell: Vector2i) -> bool:
+		return main.view.dug_chest(cell, 100.0) and not main.view.has_chest(cell) and main.view.boss_at(cell).is_empty()
+	for ring in 6:
+		var next: Array = cells.filter(func(cell: Vector2i) -> bool: return main.view.can_chart(cell))
+		var digs: Array = next.filter(can_dig)
+		if not digs.is_empty():
+			dug = digs[0]
+			break
+		for cell: Vector2i in next:
+			main.view.chart(cell)
+			main.map.player.finish_walk()
+	_check(dug != HexMap.NO_CELL, "a tile a shovel could dig is found")
+	var shovel := Item.new()
+	shovel.type = "Masterwork Shovel"
+	shovel.stats = {"chest_chance": 100.0}
+	main.inventory.equipment.equip(Equipment.Socket.OFFHAND, shovel)
+	main.map.select_cell(dug)
+	# Stood on it already, as a Retry is: the walk there is no part of this.
+	main.view.player_cell = dug
+	main._on_chart_pressed()
+	_check(main._combat != null and main._combat.fight.lineup == PackedStringArray([Encounter.MIMIC]),
+			"a shovel's Chart is the mimic alone")
+	main._combat.hud.terminate()
+	main.inventory.equipment.unequip(Equipment.Socket.OFFHAND)
+	var first: CombatScene = main._combat
+	first.retry.emit()
+	await process_frame
+	_check(main._combat != null and not Encounter.MIMIC in main._combat.fight.lineup,
+			"and with the shovel off the same tile fields its own lineup")
+	main.queue_free()
+	await process_frame
+	await process_frame
+	_clear_saves()
 	return true
 
 

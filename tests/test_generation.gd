@@ -587,6 +587,22 @@ func _test_chests(map: HexMap, view: MapBuilder) -> bool:
 		_check(not view.towns.has_town(view.origin + cell), "no chest on a town")
 		_check(HexGrid.distance(MapBuilder.CENTER, cell) >= MapBuilder.CHEST_MIN_DISTANCE, "no chest by the start")
 	_check(chests > 0, "the map has chests (%d)" % chests)
+	# A shovel's chest: the same tile answers the same, more of them to a better shovel, and only where a chest
+	# could stand.
+	var cells: Array = view.to_save().envs.keys()
+	var dug := func(chance: float) -> Array:
+		return cells.filter(func(cell: Vector2i) -> bool: return view.dug_chest(cell, chance))
+	var some: Array = dug.call(30.0)
+	_check(not some.is_empty() and some == dug.call(30.0),
+			"a shovel finds the same tiles each time it asks (%d)" % some.size())
+	_check(dug.call(0.0).is_empty(), "and none without one")
+	var every: Array = dug.call(100.0)
+	_check(some.size() < every.size() and some.all(func(cell: Vector2i) -> bool: return cell in every),
+			"a better one finds those and more")
+	var can_stand := func(cell: Vector2i) -> bool:
+		return view._is_open(cell) and not view.charted(cell) and not view.on_wall_ring(cell) \
+				and HexGrid.distance(MapBuilder.CENTER, cell) >= MapBuilder.CHEST_MIN_DISTANCE
+	_check(not every.is_empty() and every.all(can_stand), "never on charted land, a town, the wall's ring or by the start")
 	var nearest := view.nearest_chest()
 	_check(nearest != HexMap.NO_CELL and view.has_chest(nearest), "the nearest chest is a chest")
 	for chest in map.chests.get_children():

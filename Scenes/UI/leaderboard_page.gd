@@ -14,6 +14,10 @@ const ME_COLOUR := Palette.ICE_DK
 const TROPHIES: Array[String] = ["res://Assets/UI/ui_icon_trophy_gold.png",
 		"res://Assets/UI/ui_icon_trophy_silver.png", "res://Assets/UI/ui_icon_trophy_bronze.png"]
 const PLACE_WIDTH := 14
+## The beta tester's mark beside a name (the user's, 2026-11-05), and how far it pushes the name in. A stand-in.
+const BETA_MARK := "res://Assets/UI/ui_icon_star.png"
+const BETA_NAME := "BetaMark"
+const BETA_WIDTH := 14
 ## A score's columns (Gollux's depth and floor), each wide enough for its heading.
 const NUMBER_WIDTH := 28
 ## Each of `Cloud.BOARDS`: its tab, the tab's tooltip, and its columns' heads.
@@ -176,7 +180,7 @@ func _draw_me() -> void:
 	var mine: Dictionary = _read().get("me", {})
 	var rank: Variant = mine.get("rank")
 	_table().add_child(_place_row(int(rank) if rank != null else 0, _board.player_name,
-			int(mine.get("score", 0)), false, true))
+			int(mine.get("score", 0)), false, true, _is_beta(mine)))
 
 
 func _draw_board() -> void:
@@ -191,7 +195,7 @@ func _draw_board() -> void:
 	for at in top.size():
 		var row: Dictionary = top[at]
 		var line := _place_row(int(row.get("rank", at + 1)), str(row.get("name", "")),
-				int(row.get("score", 0)), at % 2 == 1, str(row.get("name")) == _board.player_name)
+				int(row.get("score", 0)), at % 2 == 1, str(row.get("name")) == _board.player_name, _is_beta(row))
 		line.tooltip_text = "Reached %s" % Time.get_datetime_string_from_unix_time(
 				int(row.get("reached_at", 0)) / 1000, true)
 		table.add_child(line)
@@ -208,7 +212,8 @@ func _table() -> VBoxContainer:
 ## number (nothing while the server has not placed the player) -- then the score in the open board's
 ## columns. Gollux's is the depth and the floor of it in two: one figure, "3.14", read as a decimal: is
 ## 3.9 more or less?
-func _place_row(place: int, player: String, score: int, striped: bool, mine: bool) -> PanelContainer:
+func _place_row(place: int, player: String, score: int, striped: bool, mine: bool,
+		beta := false) -> PanelContainer:
 	var colour: Variant = ME_COLOUR if mine else null
 	var cell: Control
 	if place >= 1 and place <= TROPHIES.size():
@@ -221,9 +226,15 @@ func _place_row(place: int, player: String, score: int, striped: bool, mine: boo
 		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cell = number
 	if _open != "gollux":
-		return _columns(cell, player, [str(score)], striped, colour)
+		return _columns(cell, player, [str(score)], striped, colour, beta)
 	var at := Cloud.depth_and_floor(score)
-	return _columns(cell, player, [str(at.x), str(at.y)], striped, colour)
+	return _columns(cell, player, [str(at.x), str(at.y)], striped, colour, beta)
+
+
+## Whether a board's row says its player has the badge; a build of the server before it says nothing.
+static func _is_beta(row: Dictionary) -> bool:
+	var beta: Variant = row.get("beta", 0)
+	return typeof(beta) in [TYPE_INT, TYPE_FLOAT] and beta == 1
 
 
 ## The open board's column heads, over its first line.
@@ -234,7 +245,7 @@ func _heads() -> PanelContainer:
 ## `UITheme.table_row` laid out as the board's columns: `place` first, the name taking what is left, and
 ## each of `numbers` right-aligned at `NUMBER_WIDTH`, so they stand in columns down the board.
 func _columns(place: Control, player: String, numbers: Array, striped: bool,
-		colour: Variant) -> PanelContainer:
+		colour: Variant, beta := false) -> PanelContainer:
 	var row := UITheme.table_row(player, numbers[0], striped, WIDTH - 2, colour, colour)
 	var cells := row.get_child(0)
 	place.custom_minimum_size.x = PLACE_WIDTH
@@ -251,7 +262,18 @@ func _columns(place: Control, player: String, numbers: Array, striped: bool,
 		number.custom_minimum_size.x = NUMBER_WIDTH
 	# The name wraps in what the columns leave it.
 	(cells.get_child(1) as Label).custom_minimum_size.x = maxf(WIDTH - 2 - 2 * UITheme.TABLE_PAD.x
-			- PLACE_WIDTH - numbers.size() * NUMBER_WIDTH - (numbers.size() + 1) * UITheme.TABLE_GAP, 0.0)
+			- PLACE_WIDTH - numbers.size() * NUMBER_WIDTH - (numbers.size() + 1) * UITheme.TABLE_GAP
+			- (BETA_WIDTH + UITheme.TABLE_GAP if beta else 0), 0.0)
+	if beta:
+		var mark := TextureRect.new()
+		mark.name = BETA_NAME
+		mark.texture = load(BETA_MARK)
+		mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		mark.custom_minimum_size.x = BETA_WIDTH
+		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mark.tooltip_text = "Beta tester"
+		cells.add_child(mark)
+		cells.move_child(mark, 2)
 	return row
 
 

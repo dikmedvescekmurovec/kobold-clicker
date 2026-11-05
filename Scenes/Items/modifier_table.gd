@@ -68,8 +68,8 @@ const MODS := {
 	# The rings' two lines. Elite chance is one band at every level, as spawn speed is.
 	"added_experience": {"kind": Kind.FLAT, "stat": "xp_more", "range": [5, 15], "weight": 4},
 	"added_elite_chance": {"kind": Kind.FLAT, "stat": "elite_chance", "range": [3, 8], "weight": 4},
-	# The helmet's, the body's and the offhand's lines (2026-10-07), each saying what it does (`text`).
-	# The helmet's:
+	# The lines the helmets and the body armour left behind (2026-11-05) and the offhands' (2026-10-07), each
+	# saying what it does (`text`). The base lines, which the bag, the book and the shovel roll:
 	"added_blow_delay": {"kind": Kind.FLAT, "stat": "blow_delay", "range": [10, 25], "weight": 6,
 		"text": "Enemies' first blows come {n}% later"},
 	"added_elite_ward": {"kind": Kind.FLAT, "stat": "elite_ward", "range": [10, 25], "weight": 6,
@@ -89,7 +89,8 @@ const MODS := {
 	# and each tier lifts the top by two. Drawn at `SkillTree.ranks_weight(tier)`, never at this weight.
 	"added_stone_ranks": {"kind": Kind.FLAT, "stat": "stone_ranks", "range": [1, 2], "weight": 4,
 		"per_tier": [0, 2], "text": "Takes +{n} skill points", "text_one": "Takes +{n} skill point"},
-	# The body's. `added_enemies` is one more or fewer, up to two from tier `wide_from`, never none.
+	# More base lines, and the bag's camp earnings. `added_enemies` is one more or fewer, up to two from tier
+	# `wide_from`, never none.
 	"added_camp_earnings": {"kind": Kind.FLAT, "stat": "camp_earnings", "range": [10, 25], "weight": 4,
 		"text": "Camps earn {n}% more"},
 	"added_enemies": {"kind": Kind.FLAT, "stat": "extra_enemies", "range": [-1, 1], "weight": 4,
@@ -106,6 +107,24 @@ const MODS := {
 		"text": "Blows burn for {n}% of their damage over 3 seconds"},
 	"added_time_on_block": {"kind": Kind.FLAT, "stat": "time_on_block", "range": [2, 5], "weight": 6,
 		"text": "A blow your block stops entirely wins back {n}"},
+	# The bag's, the shovel's and the book's (the user's, 2026-11-05). A PERCENT band grows by a multiplier a level,
+	# which would walk a chance or a count of squares past all sense: these two are written by the tier.
+	"increased_bag_slots": {"kind": Kind.PERCENT, "stat": "bag_slots", "range": [5, 10], "weight": 8,
+		"per_tier": [1, 2]},
+	"increased_chest_chance": {"kind": Kind.PERCENT, "stat": "chest_chance", "range": [5, 10], "weight": 8,
+		"per_tier": [0, 1]},
+	"added_bag_slots": {"kind": Kind.FLAT, "stat": "bag_slots", "range": [2, 5], "weight": 8, "per_tier": [0, 1]},
+	# One band at every level: a chance a level must not walk past certainty.
+	"added_chest_chance": {"kind": Kind.FLAT, "stat": "chest_chance", "range": [1, 2], "weight": 6},
+	"added_salvage_share": {"kind": Kind.FLAT, "stat": "salvage_share", "range": [10, 20], "weight": 4,
+		"level_flat": 0.0, "text": "Gear you discard pays {n}% of what a trader would give"},
+	"increased_intelligence": {"kind": Kind.PERCENT, "stat": "intelligence", "range": [8, 20], "weight": 10},
+	"added_strength_power": {"kind": Kind.FLAT, "stat": "strength_power", "range": [5, 10], "weight": 4,
+		"text": "Strength Nodes are {n}% more powerful"},
+	"added_intelligence_power": {"kind": Kind.FLAT, "stat": "intelligence_power", "range": [5, 10], "weight": 4,
+		"text": "Intelligence Nodes are {n}% more powerful"},
+	"added_dexterity_power": {"kind": Kind.FLAT, "stat": "dexterity_power", "range": [5, 10], "weight": 4,
+		"text": "Dexterity Nodes are {n}% more powerful"},
 	# On any piece (`LootTable.ANY_AFFIXES`), and the same band at every level: the cap is a set's worth.
 	"added_spawn_speed": {"kind": Kind.FLAT, "stat": "spawn_speed", "range": [5, 15], "weight": 4,
 		"level_flat": 0.0},
@@ -131,7 +150,7 @@ const RENAMED := {
 	"walk_speed": ["added_move_speed", 1],
 	"item_rarity": ["added_item_rarity", 1],
 	"fight_clock": ["added_fight_clock", 10],
-	# A helmet's rank on one of the old skill trees became one on a base of stone (2026-10-08).
+	# A rank on one of the old skill trees became one on a base of stone (2026-10-08).
 	"added_power_skills": ["added_strength_stones", 1],
 	"added_fortune_skills": ["added_intelligence_stones", 1],
 	"added_guard_skills": ["added_dexterity_stones", 1],

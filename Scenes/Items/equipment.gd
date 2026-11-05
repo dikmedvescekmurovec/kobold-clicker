@@ -3,41 +3,40 @@ extends RefCounted
 ## What is worn, and what it adds up to: `totals` is the one answer to what a set is worth. A worn
 ## piece is here and not in the bag; `Inventory.equip` / `unequip` move it between the two.
 
-## In the order the panel draws them down the two columns beside the doll.
-enum Socket { HELMET, AMULET, WEAPON, OFFHAND, BODY, RING_LEFT, RING_RIGHT, BOOTS }
+enum Socket { AMULET, WEAPON, OFFHAND, BAG, RING_LEFT, RING_RIGHT, BOOTS }
 
 ## What a save holds: names, never enum positions.
 const NAMES := {
-	Socket.HELMET: "helmet",
 	Socket.AMULET: "amulet",
 	Socket.WEAPON: "weapon",
 	Socket.OFFHAND: "offhand",
-	Socket.BODY: "body",
+	Socket.BAG: "bag",
 	Socket.RING_LEFT: "ring_left",
 	Socket.RING_RIGHT: "ring_right",
 	Socket.BOOTS: "boots",
 }
 
+## Sockets a save from before version 36 may hold (`InventorySave._retired_sockets`).
+const RETIRED := ["helmet", "body"]
+
 ## What the screen says. The rings are named by hand only so Equip can say which finger it fills.
 const LABELS := {
-	Socket.HELMET: "Helmet",
 	Socket.AMULET: "Amulet",
 	Socket.WEAPON: "Weapon",
 	Socket.OFFHAND: "Offhand",
-	Socket.BODY: "Body",
+	Socket.BAG: "Bag",
 	Socket.RING_LEFT: "Left ring",
 	Socket.RING_RIGHT: "Right ring",
 	Socket.BOOTS: "Boots",
 }
 
 ## Socket -> the `LootTable.slot_of` it accepts: the one place that knows a ring fits either hand and
-## that a shield and a torch compete for the one offhand.
+## that every offhand kind competes for the one offhand.
 const TAKES := {
-	Socket.HELMET: "helmet",
 	Socket.AMULET: "amulet",
 	Socket.WEAPON: "weapon",
 	Socket.OFFHAND: "offhand",
-	Socket.BODY: "body",
+	Socket.BAG: "bag",
 	Socket.RING_LEFT: "ring",
 	Socket.RING_RIGHT: "ring",
 	Socket.BOOTS: "boots",
