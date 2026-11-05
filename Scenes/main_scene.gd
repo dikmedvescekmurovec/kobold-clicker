@@ -182,6 +182,15 @@ const ORB_TAPS := [
 	"2. Tap the item to craft",
 	"3. Tap it again to apply, once or more",
 ]
+## In `inventory.tips` once her warning has been opened: the first Transcend's forced press (the user's ask,
+## 2026-11-05), worked out from state (`_way_out_owed`) rather than owed as `SPOTLIGHTS` are, and outside
+## `_tutored`, so it cannot take the doll's Hide away from anyone.
+const WAY_OUT_ASKED := "way_out_asked"
+## Her mark takes two taps under a finger (`Cursors.applies`), the first only reading it.
+const WAY_OUT_TAPS := [
+	"1. Tap it to read",
+	"2. Tap it again to ask",
+]
 
 var towns: TownWorld
 var view: MapBuilder
@@ -925,6 +934,10 @@ func _build_pages(layer: CanvasLayer) -> void:
 	town_page.spell_aimed.connect(_on_spell_aimed)
 	town_page.towns_revealed.connect(_save_map)
 	town_page.transcend_pressed.connect(_on_transcend_pressed)
+	town_page.way_out_asked.connect(func() -> void:
+		if WAY_OUT_ASKED not in inventory.tips:
+			inventory.tips.append(WAY_OUT_ASKED)
+			_save_inventory())
 	town_page.xp_claimed.connect(_on_xp_absorbed)
 	town_page.bounty_accepted.connect(_check_tips)
 	# A bounty's piece is announced as a body's would be: only a unique the log has never held.
@@ -2084,7 +2097,9 @@ func _tip_due(id: String) -> bool:
 		"first_heirloom":
 			return inventory.walls_credited > 0
 		"first_fortune":
-			return town_page.visible and town_page.open_tab() == TownServices.FORTUNE
+			# Not across the first Transcend's walk, nor over her warning, which a save can bring this up under.
+			return (town_page.visible and town_page.open_tab() == TownServices.FORTUNE
+					and not _way_out_owed() and not town_page.telling())
 		"first_smith":
 			return town_page.visible and town_page.open_tab() == TownServices.SMITH
 		"first_board_cleared":
@@ -2215,13 +2230,17 @@ func _on_tip_closed() -> void:
 
 ## Every frame: puts up, moves on or takes down the shade over all but the next press of the first owed
 ## step (`SPOTLIGHTS`) that has one, and strikes off a step taken. Never over a tip, a pop-up, a fight,
-## a camp, a town or the black screen, so a question or a tip that comes up is never shaded.
+## a camp or the black screen, so a question or a tip that comes up is never shaded. In a town the one
+## step is the first Transcend's; the rest wait for the map.
 func _spotlight() -> void:
 	var lit: Control = null
 	var lit_step := ""
 	if (_tip_panel == null and _tip_queue.is_empty() and _combat == null and _camp == null
-			and _transcend_page == null and not town_page.visible and not _popup_up()):
-		for step: String in SPOTLIGHTS.values() + [AUGMENT_STEP]:
+			and _transcend_page == null and not _popup_up()):
+		if town_page.visible and _way_out_owed():
+			lit = town_page.way_out_target()
+			lit_step = WAY_OUT_ASKED
+		for step: String in [] if town_page.visible else SPOTLIGHTS.values() + [AUGMENT_STEP]:
 			if step not in inventory.tips:
 				continue
 			if _step_taken(step):
@@ -2246,11 +2265,22 @@ func _spotlight() -> void:
 		top.move_child(_spot, _item_card.get_index())
 	else:
 		_spot.target = lit
-	if _spot != null:
+	if _spot != null and lit_step == WAY_OUT_ASKED:
+		var on_mark := Cursors.touched and town_page.open_tab() == TownServices.FORTUNE
+		# `str`: the last tap may have read anything, and unlike types cannot be compared.
+		var read := str(Cursors.selected()) == "spell:" + FortuneTeller.TRANSCEND
+		_spot.say(WAY_OUT_TAPS if on_mark else [], 1 if read else 0, bag_page.held_card_bottom())
+	elif _spot != null:
 		var orb_taps := lit_step in ["step_orb", AUGMENT_STEP] and Cursors.touched and bag_page.visible
 		# The orb, then the piece, then the piece again: the last tap on the piece only selected it.
 		var at := 0 if bag_page.orb_in_hand().is_empty() else 2 if Cursors.selected() is Item else 1
 		_spot.say(ORB_TAPS if orb_taps else [], at, bag_page.held_card_bottom())
+
+
+## Whether a town still makes the player open her warning: a wall down, never transcended, never opened.
+func _way_out_owed() -> bool:
+	return (WAY_OUT_ASKED not in inventory.tips and int(inventory.tally.get("transcended", 0)) == 0
+			and view.walls_fallen() > 0)
 
 
 ## Whether every first step has been owed and taken: each tip in `SPOTLIGHTS` seen, the first Augmentation

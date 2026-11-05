@@ -150,6 +150,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Show no square, no smith and no counter name at the smith with a piece open** (the user's, 2026-10-07): the piece's whole `ItemDetails` block, then Upgrade over Lock pinned at the foot.
 - **Give a fortuneteller's spell no name, over it or in its tooltip, and never say how often it was asked;** grey the mark alone when she refuses. A great spell emits `spell_aimed` and charges nothing.
 - **Make the way out a square among the great spells, never a button of its own, and never grey it** (`TRANSCEND`, once a wall has fallen; `_ask_way_out`: a short purse greys only its Transcend).
+  - **Name a tab for its service and leave her mark named for its reading:** `way_out_target` finds both for the first Transcend's shade, her mark scrolled whole into sight. (`Scenes/DESIGN.md`: "Tips")
 - **Open the banishing as a screen in her list's place** (`_fill_banish`; the user's, 2026-10-10), its square never greyed; the deed saves and redraws in place, and a press on its grid counts as it lets go, not one that travelled.
   - **Give its back arrow and Restore no tooltip, and Banish none but her floor's** (the user's, 2026-10-10 -- the one button whose other refusals say nothing).
 

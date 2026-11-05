@@ -61,6 +61,7 @@ func _stage_main(map_seed: int) -> void:
 	for tip: Array in _main.get_script().get_script_constant_map()["TIPS"]:
 		if not str(tip[0]) in _main.inventory.tips:
 			_main.inventory.tips.append(tip[0])
+	_main.inventory.tips.append(_main.WAY_OUT_ASKED)
 	_main._hero_pointer.process_mode = Node.PROCESS_MODE_DISABLED
 	_main._hero_pointer.hide()
 	_main._stop_button.queue_free()

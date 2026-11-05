@@ -435,6 +435,7 @@ func _shoot_town() -> void:
 	# pages behind them.
 	for tip: Array in main.TIPS:
 		main.inventory.tips.append(str(tip[0]))
+	main.inventory.tips.append(main.WAY_OUT_ASKED)
 
 	# Standing on the village the map guarantees five tiles out, which is the first town any player
 	# reaches. Uncharted land cannot be clicked, so the window is charted first.

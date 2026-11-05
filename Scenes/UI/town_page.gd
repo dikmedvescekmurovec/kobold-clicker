@@ -34,6 +34,8 @@ signal towns_revealed
 signal spell_aimed(reading: String, price: float, spot: Vector2i)
 ## The way out's question was answered yes. Nothing is charged: the purse is left behind anyway.
 signal transcend_pressed
+## Her warning has come up, whatever the purse: the first Transcend's step is taken (`main_scene._spotlight`).
+signal way_out_asked
 
 ## The shelf is three squares across, and that sets `BODY_WIDTH`, the page's width: a budget shared
 ## with the bag and the doll, not taste (`Scenes/Town/DESIGN.md`, "Making the counter obvious").
@@ -357,6 +359,7 @@ func _tab_row() -> HBoxContainer:
 			tabs.add_child(tab_line(TAB_GAP))
 		var lit := service == _open_tab
 		var tab := UITheme.button("", UITheme.BARE_BUTTON, TownServices.label(service))
+		tab.name = service
 		tab.icon = tab_mark(service, lit)
 		tab_faces(tab, lit)
 		tab.toggle_mode = true
@@ -1245,6 +1248,7 @@ func _tell(reading: String) -> void:
 ## the square that brought the player here; the button carries the coin and no figure, as Claim does.
 ## A short purse greys the deed, never the asking.
 func _ask_way_out() -> void:
+	way_out_asked.emit()
 	var body := _open_told(FortuneTeller.LABELS[FortuneTeller.TRANSCEND])
 	var lines: VBoxContainer = _told_scroll.get_child(0)
 	for line: String in TRANSCEND_LINES:
@@ -1270,6 +1274,22 @@ func _ask_way_out() -> void:
 	answers.add_child(leave)
 	# A warning, not a reward: no wash.
 	_show_told(false)
+
+
+## What the first Transcend's step lights: her tab, then her mark's cell with the price under it, scrolled
+## into sight, since a press on what the scroll clips would reach nothing behind the shade. Null when
+## neither stands, which puts up no shade. Not `ensure_control_visible`: it mixes scaled pixels with the
+## scroll's own, and the page stands at `ui_scale`.
+func way_out_target() -> Control:
+	if _open_tab != TownServices.FORTUNE:
+		return _rows.find_child(TownServices.FORTUNE, true, false)
+	var mark := _scroll_lines.find_child(FortuneTeller.TRANSCEND, true, false)
+	if mark == null:
+		return null
+	var cell: Control = mark.get_parent()
+	var top := (_scroll.get_global_transform().affine_inverse() * cell.get_global_position()).y
+	_scroll.scroll_vertical += int(minf(top, maxf(0.0, top + cell.size.y - _scroll.size.y)))
+	return cell
 
 
 ## One of her popups, empty: a holder for the whole window, a titled panel with no X -- like a

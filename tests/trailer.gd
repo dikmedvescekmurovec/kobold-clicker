@@ -66,6 +66,7 @@ func _run() -> void:
 	# Every tip already read: a first visit's dialogue would stop the film to talk.
 	for tip: Array in _main.get_script().get_script_constant_map()["TIPS"]:
 		_main.inventory.tips.append(tip[0])
+	_main.inventory.tips.append(_main.WAY_OUT_ASKED)
 	_main.inventory.level = 42
 	_main._sync_character()
 	# The film moves the camera off the hero on purpose: no badge calling it back.

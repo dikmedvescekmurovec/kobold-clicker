@@ -14,6 +14,7 @@ func _run() -> void:
 	_check(await _test_board() == true, "board tests ran to the end")
 	_check(await _test_entering() == true, "entering tests ran to the end")
 	_check(await _test_fortune_page() == true, "fortune page tests ran to the end")
+	_check(await _test_first_way_out() == true, "first way out tests ran to the end")
 	_check(await _test_curses_the_world_feels() == true, "curses the world feels tests ran to the end")
 	_check(await _test_tree_builder() == true, "tree builder tests ran to the end")
 	for scratch in [TEST_PATH, TEST_MAP_PATH]:
@@ -1354,6 +1355,144 @@ func _test_fortune_page() -> bool:
 	_check(after.total() == 1 and after.items[0].type == LootTable.BROKEN_TORCH, "and the fog's torch is in its bag")
 	# The scene would have been loaded again; here it is only told it may not write the old world back.
 	main.queue_free()
+	await process_frame
+	return true
+
+
+## A scene with every tip read but her chest line, standing on the start village, broke and at `window`.
+func _way_out_scene(window: Vector2i) -> Node:
+	root.size = window
+	await process_frame
+	for scratch in [TEST_PATH, TEST_MAP_PATH]:
+		if FileAccess.file_exists(scratch):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
+	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
+	main.world_seed = WORLD_SEED
+	main.map_seed = 1
+	main.inventory_path = TEST_PATH
+	main.map_path = TEST_MAP_PATH
+	root.add_child(main)
+	for i in 3:
+		await process_frame
+	for tip: Array in main.TIPS:
+		if tip[0] != "first_fortune" and not str(tip[0]) in main.inventory.tips:
+			main.inventory.tips.append(str(tip[0]))
+	while main._tip_panel != null:
+		main._on_tip_closed()
+	var town: Vector2i = main.view.start_town - main.view.origin
+	main.view._show(town, MapBuilder.State.CHARTED)
+	main.view.player_cell = town
+	main.map.set_player_cell(town)
+	main.map.select_cell(town)
+	main.inventory.gold = 0.0
+	return main
+
+
+## The first Transcend's forced press (the user's ask, 2026-11-05): her tab and her mark, however short the
+## purse; her warning ends it, and nothing is paid or left behind.
+func _test_first_way_out() -> bool:
+	var was_size := root.size
+	var was_mode := root.content_scale_mode
+	var was_animations := Settings.animations
+	# As `test_ui_pages` lays out: a 324 px window is 324 px, and pages stand where they settle.
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	Settings.animations = Settings.Anim.NONE
+	var main: Node = await _way_out_scene(Vector2i(1152, 648))
+	var lit := func() -> Control:
+		main._spotlight()
+		return null if main._spot == null else main._spot.target
+	main._on_town_pressed()
+	_check(lit.call() == null, "no wall down: no shade in a town")
+	main._close_town()
+	main.view.land_radius += MapBuilder.WALL_STEP
+	main._credit_walls()
+	main._check_tips()
+	while main._tip_panel != null:
+		main._on_tip_closed()
+	_check(lit.call() == null, "a wall down: nothing forced out on the map")
+	main.inventory.tick("transcended")
+	main.map.select_cell(main.view.player_cell)
+	main._on_town_pressed()
+	_check(lit.call() == null, "a save that has transcended is never walked through it")
+	main.inventory.tally.erase("transcended")
+
+	var tab: Control = main.town_page._rows.find_child(TownServices.FORTUNE, true, false)
+	_check(lit.call() == tab, "never transcended: her tab is lit as the town opens")
+	var spot: Spotlight = main._spot
+	_check(not spot._has_point(tab.get_global_rect().get_center())
+			and spot._has_point(main.get_viewport().get_visible_rect().end - Vector2.ONE),
+			"a press on her tab falls through, one anywhere else is eaten")
+	main._close_town()
+	_check(lit.call() == null, "the shade goes with the town, and the step waits for the next")
+	main.map.select_cell(main.view.player_cell)
+	main._on_town_pressed()
+	_check(lit.call() == main.town_page._rows.find_child(TownServices.FORTUNE, true, false), "and it is back")
+
+	main.town_page._on_tab_pressed(TownServices.FORTUNE)
+	await process_frame
+	_check("first_fortune" not in main.inventory.tips and main._tip_panel == null,
+			"her chest line is held back across the walk")
+	var mark := _spell(main, FortuneTeller.TRANSCEND)
+	var cell: Control = mark.get_parent()
+	_check(lit.call() == cell and cell.get_child_count() == 2, "then her mark, with its price under it")
+	_check(main._spot._note == null, "under a mouse no taps are written")
+	var tapped := func() -> Array:
+		lit.call()
+		if main._spot._note == null:
+			return []
+		var rows: Array = main._spot._note.get_child(0).get_children()
+		return rows.map(func(row: Label) -> bool: return row.get_theme_color("font_color") == Palette.TEXT)
+	Cursors.touched = true
+	Cursors.taps += 1
+	_check(tapped.call() == [true, false], "under a finger the taps are written, the first in ink")
+	_ask(main, FortuneTeller.TRANSCEND)
+	_check(main.town_page._told == null and tapped.call() == [false, true], "the first tap only reads it")
+	Cursors.taps += 1
+	_ask(main, FortuneTeller.TRANSCEND)
+	Cursors.touched = false
+	await process_frame
+
+	_check(main.town_page._told != null and lit.call() == null, "the next opens her warning, and the shade goes")
+	_check(_deep_button(main.town_page._told, "Transcend").disabled
+			and not _deep_button(main.town_page._told, "Cancel").disabled,
+			"with too little gold she still asks: the deed is grey, Cancel is not")
+	_check(Inventory.load_from(TEST_PATH).tips.has(main.WAY_OUT_ASKED), "the step is saved taken")
+	main._check_tips()
+	_check("first_fortune" not in main.inventory.tips, "her chest line does not come up over her warning")
+	_deep_button(main.town_page._told, "Cancel").pressed.emit()
+	_check(main.town_page._told == null and lit.call() == null, "Cancel stays in this world, unshaded")
+	_check(main.inventory.gold == 0.0 and int(main.inventory.tally.get("transcended", 0)) == 0,
+			"nothing is paid and nothing has transcended")
+	main._check_tips()
+	_check(main._tip_panel is DialogueBox and "first_fortune" in main.inventory.tips, "and then her chest line is due")
+	while main._tip_panel != null:
+		main._on_tip_closed()
+	main._close_town()
+	main.map.select_cell(main.view.player_cell)
+	main._on_town_pressed()
+	_check(lit.call() == null, "the next town forces nothing")
+	main.queue_free()
+	await process_frame
+
+	# Every press behind the shade has to reach the mark, so it may not stand clipped in her scroll.
+	for window: Vector2i in [Vector2i(360, 780), Vector2i(324, 576), Vector2i(780, 360)]:
+		main = await _way_out_scene(window)
+		main.view.land_radius += MapBuilder.WALL_STEP
+		main._credit_walls()
+		main.inventory.tips.append("first_heirloom")
+		main.map.select_cell(main.view.player_cell)
+		main._on_town_pressed()
+		main.town_page._on_tab_pressed(TownServices.FORTUNE)
+		for i in 4:
+			await process_frame
+		var shown: Rect2 = main.town_page._scroll.get_global_rect().grow(0.5)
+		_check(main._spot != null and shown.encloses(_spell(main, FortuneTeller.TRANSCEND).get_global_rect()),
+				"her mark stands whole in her scroll at %dx%d" % [window.x, window.y])
+		main.queue_free()
+		await process_frame
+	root.content_scale_mode = was_mode
+	root.size = was_size
+	Settings.animations = was_animations
 	await process_frame
 	return true
 

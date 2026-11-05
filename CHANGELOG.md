@@ -6,6 +6,11 @@ a player has not seen yet once, together, newest first (`main_scene.gd` `_show_c
 written for players. A section may hold a two-column table instead (`| left | right |`, a header row, then
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
 
+## v0.9.1 (2026-11-05)
+
+### Transcending
+- The first time you stand in a town with a wall down, the Fortuneteller shows you the way out. Looking costs nothing, and you can still say no.
+
 ## v0.9.0 (2026-11-05)
 
 ### Gear
