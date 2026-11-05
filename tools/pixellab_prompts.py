@@ -1458,8 +1458,8 @@ UNIQUE_REWORK_PROMPTS = [
   "steel blue #546783 covers, sand #cca67b on the page edges and sheets, light grey #d1d1d1 on the clasp, navy shadows "
   "#1a2134", "the sword-shaped clasp", ONE["BOOK"]),
  ("dreadmask", "Book of Dread -- fewer common enemies", "BOOK",
-  "A dark book whose whole front cover is a scowling horned face in raised relief, its two eyes glowing.\n" + "
-  "BOOK_SHAPE,
+  "A dark book whose whole front cover is a scowling horned face in raised relief, its two eyes glowing.\n"
+  + BOOK_SHAPE,
   "dark grey #2f3236 covers, navy #1a2134 in the relief's hollows, brick red #ba3423 eyes, dark crimson #5a1122 "
   "shadows", "the two eyes", ONE["BOOK"]),
  ("last_gasp", "Last Gasp -- triple damage as the clock runs out", "DAGGER",
