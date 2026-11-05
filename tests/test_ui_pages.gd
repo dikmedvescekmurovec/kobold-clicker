@@ -125,6 +125,8 @@ func _hero() -> Inventory:
 		hero.add_rune(rune, 3)
 	for path: String in ["0", "0.0", "0.1", "0.2", "0.0.0", "0.0.1", "0.1.0"]:
 		hero.skills.stones[path] = Item.rolled("Strength Node", ItemRarity.Rarity.COMMON, rng, 1, 3, 3)
+	hero.skills.stones["0.1.0"].inert = true
+	hero.add(Item.rolled("Dexterity Node", ItemRarity.Rarity.RARE, rng, 1, 3, 3))
 	var heirloom := Item.rolled("Wooden Sword", ItemRarity.Rarity.ELITE, rng, 3)
 	heirloom.plus = 1
 	hero.stash().add(heirloom)
@@ -278,6 +280,21 @@ func _pages(hero: Inventory) -> Dictionary:
 			page.shop(PackedStringArray([TownServices.GEAR]))
 			page._open_side_tab(true)
 			page._select_socket(hero.equipment.worn.keys()[0])
+			return page,
+		"bag_tree_tab": func(scale: float) -> Control:
+			var page := BagPage.new(hero, "", scale)
+			root.add_child(page)
+			page._open_filter(SkillTree.SLOT)
+			return page,
+		"bag_tree_points": func(scale: float) -> Control:
+			var page := BagPage.new(hero, "", scale)
+			root.add_child(page)
+			page._open_sheet(true)
+			return page,
+		"bag_tree_node_open": func(scale: float) -> Control:
+			var page := BagPage.new(hero, "", scale)
+			root.add_child(page)
+			page._select_item(hero.items.find(hero.items.filter(func(item: Item) -> bool: return item.is_stone())[0]))
 			return page,
 		"heirlooms": func(scale: float) -> Control:
 			var page := BagPage.new(hero, "", scale, true)

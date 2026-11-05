@@ -27,6 +27,8 @@ const FAINT := Color(1, 1, 1, 0.45)
 ## A stone on the skills page holding no point: back, but less than an empty slot, so its base's colour
 ## still tells it from one at the smallest the tree is drawn.
 const UNLEARNED := Color(1, 1, 1, 0.7)
+## An inert node's corner, where its points of its most would stand (the user's, 2026-11-05).
+const INERT_MARK := "-/-"
 ## The black screen's ring round a slot the stone in the hand can go into, `RING_GAP` clear of it. Not
 ## the skills page's: the user took it off there for the light alone (2026-10-10).
 const RING := Palette.GOLD
@@ -66,6 +68,10 @@ var squares := {}
 ## Whether the root's light is the tutorial's: the skills page's, until the player's first point ever
 ## is spent (`Inventory.FIRST_POINT`). Set before `fill`.
 var teaching := false
+## The ordinary bag's tree only, set before `fill`: `func(stone, path) -> bool`, where a stone may go during
+## a run (`Inventory.can_place_stone`). Unset on the black screen, where inert nodes are about to wake and
+## draw as any other, and on the skills page, which places nothing.
+var run_fits := Callable()
 ## The skills page's lights, path -> Polygon2D, one behind the root and each stone, shown by `fill`.
 var _lights := {}
 var _canvas: Control
@@ -95,6 +101,8 @@ var _hold_left := INF
 var _hold_every := HOLD_DELAY
 ## Whether the press held down has pressed already, so letting go presses nothing more.
 var repeating := false
+## The inert node a press asked about (`tell`), whose words `_get_tooltip` says until the mouse leaves it.
+var _told := ""
 
 
 func _init() -> void:
@@ -106,6 +114,7 @@ func _init() -> void:
 	_marks = Control.new()
 	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_marks)
+	mouse_exited.connect(_forget_told)
 	# The whole of whatever box it stands in, the tree centred in it (`_centre`).
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -176,8 +185,9 @@ func _square(path: String) -> Control:
 	var square: Control
 	if stone != null or path.is_empty():
 		square = ItemSlot.bare(stone, mark, Callable() if stone != null else _write_root)
-		# A press here is a point, read on the card it is under.
-		if _ranked:
+		# A press here is a point, read on the card it is under; an inert node's is `tell`'s tooltip, which
+		# would stand where the card does, so that card goes.
+		if _ranked and (stone == null or not stone.inert):
 			square.set_meta(ItemCard.STAYS, true)
 	else:
 		square = TextureRect.new()
@@ -192,8 +202,16 @@ func _square(path: String) -> Control:
 ## one point (the fade says a 1/1), the root's once it holds any.
 func _dress(square: Control, path: String, stone: Item, held: Item) -> void:
 	var empty := stone == null and not path.is_empty()
+	# Grey at full strength, not faded: faded it nears an empty slot (the user's pick, 2026-11-05).
+	var asleep := stone != null and stone.inert and (_ranked or run_fits.is_valid())
+	if stone != null:
+		(square as ItemSlot).grey(asleep)
+	if asleep:
+		_mark_corner(path, INERT_MARK)
 	if not _ranked:
-		if held != null and SkillTree.can_place(held, path, _skills.stones):
+		var fits: bool = held != null and (run_fits.call(held, path) if run_fits.is_valid()
+				else SkillTree.can_place(held, path, _skills.stones))
+		if fits:
 			_rings.append(path)
 		elif held != null or empty:
 			square.modulate = FAINT
@@ -204,6 +222,8 @@ func _dress(square: Control, path: String, stone: Item, held: Item) -> void:
 		return
 	if empty:
 		square.modulate = FAINT
+		return
+	if asleep:
 		return
 	var rank := _skills.rank_of(path)
 	if SkillTree.can_rank(path, _skills.stones, _skills.ranks, _points):
@@ -467,6 +487,8 @@ func _centre() -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	Cursors.over_squares(self, event, Cursors.holding())
+	if event is InputEventMouseMotion and not _told.is_empty() and slot_at(event.position) != _told:
+		_forget_told()
 	if event is InputEventMagnifyGesture:
 		_magnified *= event.factor
 		if absf(log(_magnified)) >= log(PINCH_STEP):
@@ -538,9 +560,23 @@ func _press(at: Vector2) -> void:
 		slot_pressed.emit(path)
 
 
-## An empty slot's words for `TipCard`: its square takes no mouse, so the view answers for it.
+## An inert node was pressed: says why nothing happened, at once, until the mouse leaves it.
+func tell(path: String) -> void:
+	_told = path
+	set_meta(TipCard.NOW, true)
+
+
+func _forget_told() -> void:
+	_told = ""
+	remove_meta(TipCard.NOW)
+
+
+## An empty slot's words for `TipCard`, and those of an inert node just pressed: a square takes no mouse, so
+## the view answers for it.
 func _get_tooltip(at: Vector2) -> String:
 	var path: Variant = slot_at(at)
+	if path != null and path == _told:
+		return SkillTree.INERT
 	if path == null or path.is_empty() or _skills.stones.has(path):
 		return ""
 	return "You can socket an activated skill gem here"

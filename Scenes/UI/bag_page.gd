@@ -10,6 +10,8 @@ signal closed
 signal selection_changed(item: Item)
 ## An orb went into a piece.
 signal crafted(orb: String)
+## A point went into a node on the tree's tab, whose light is `glow`, as `SkillsPage.learned`.
+signal learned(glow: Color)
 ## The page measured itself again: `column_origin` may have moved.
 signal laid_out
 ## The orb in hand changed, "" for none.
@@ -107,12 +109,16 @@ const DROP_MARK_NAME := "DropMark"
 const WORN_GAP := 6.0
 ## How much of the room's height the bag takes on a transcension's black screen.
 const TRANSCEND_HEIGHT := 0.7
+## Panel pixels kept clear for the character panel across the window's top-right beside the ordinary bag.
+const CHARACTER_ROOM := 170.0
 ## How many rows of the grid a room held upright has to leave showing (`least_height`).
 const LEAST_ROWS := 2
 ## Held upright at a counter, the tabs down the panel's right edge (`tabbed`; the user's sketch, 2026-10-29):
 ## [mark, tooltip] each, the grid's and the doll's. The open one is cream, breaking the frame `FRAME`
 ## columns deep and standing `TAB_OUT` past it; a shut one is tan against the frame, `TAB_SHUT_OUT` past it.
 const SIDE_TABS := [["chest", "Items"], ["slot_body", "Equipment"]]
+## What the sheet beside the ordinary bag holds, a tab each on its right edge (the user's, 2026-11-05).
+const SHEET_TABS := [["chest", "Items"], ["tree", SkillsPage.TITLE]]
 ## As deep as the frame's wobble patches (`ui_notch_right_*`), which reach that far in.
 const FRAME := 7
 const TAB_OUT := 20
@@ -196,6 +202,13 @@ var foldable := true:
 var _equipment_tab := false
 ## Items and Equipment (`SIDE_TABS`), shown only while `tabbed`.
 var _side_tabs: Array[Button] = []
+## The doll and the tree (`SHEET_TABS`) on the sheet's edge, the ordinary bag's alone (`_sheet_tabbed`).
+var _sheet_tabs: Array[Button] = []
+## Whether the tree's tab is open: for the session, as the filter is. A node open or lifted shows the tree anyway.
+var _tree_tab := false
+## On the tree's tab: the free points over it and the Reset under it.
+var _tree_points: Label
+var _tree_reset: Button
 ## The press being followed, the grid's or the doll's: where it began, the grid's scroll then, and how
 ## far it has travelled.
 var _drag_from := Vector2.ZERO
@@ -298,6 +311,14 @@ func _ready() -> void:
 		button.pressed.connect(_open_side_tab.bind(tab == SIDE_TABS[1]))
 		add_child(button)
 		_side_tabs.append(button)
+	if not _heirlooms and not _transcending:
+		for tab: Array in SHEET_TABS:
+			var button := UITheme.button("", UITheme.BARE_BUTTON, tab[1])
+			button.scale = Vector2(_ui_scale, _ui_scale)
+			button.pressed.connect(_open_sheet.bind(tab == SHEET_TABS[1]))
+			add_child(button)
+			_sheet_tabs.append(button)
+		_sheet_tabs[1].set_meta(TipCard.KEY, "k")
 
 	# Tree order is draw order: the buttons over whichever panel holds the selected square, then the
 	# orb card, which overhangs the sheet.
@@ -435,6 +456,7 @@ func layout() -> void:
 	else:
 		_side_by_side(room)
 	_place_side_tabs()
+	_place_sheet_tabs()
 	_place_actions()
 	laid_out.emit()
 
@@ -468,6 +490,9 @@ func _side_by_side(room: Rect2) -> void:
 		# The tree's panel is the bag's twin: level with it and as tall.
 		_worn_panel.position.y = _panel.position.y
 		_worn_panel.size.y = maxf(_worn_panel.size.y, _panel.size.y)
+	# One top for the doll and the taller tree, so a tab pressed stays under the mouse (`_place_sheet_tabs`).
+	elif _sheet_tabbed():
+		_worn_panel.position.y = room.position.y + floorf((room.size.y - _transcend_height(room) * _ui_scale) / 2.0)
 	# The caret heads the column of corner buttons that stands beside the page, so it sits at the top.
 	_show_button.position = Vector2(_worn_panel.position.x, _panel.position.y + WORN_GAP * _ui_scale)
 
@@ -495,6 +520,22 @@ func _place_side_tabs() -> void:
 			(_panel.get_child(0) as Control).size.y + TAB_DROP) * _ui_scale
 	for tab: Button in _side_tabs:
 		var lit := (tab == _side_tabs[1]) == _equipment_tab
+		tab.reset_size()
+		tab.position = at + Vector2(0.0 if lit else FRAME - 1.0, 0.0) * _ui_scale
+		at.y += (tab.size.y + TAB_GAP) * _ui_scale
+
+
+## The sheet's tabs down its right edge, the open one over the frame, as `_place_side_tabs` stands the bag's.
+## A tab pressed must stay under the finger as the sheet changes height: across a window that keeps its top
+## (`_side_by_side`), held upright its foot, on the bag, so there they hang from the foot.
+func _place_sheet_tabs() -> void:
+	var tree := _shows_tree()
+	var down := TAB_DROP as float
+	if _narrow():
+		down = _worn_panel.size.y - TAB_DROP - _sheet_tabs.size() * (TownPage.TAB_SIDE + TAB_GAP)
+	var at := _worn_panel.position + Vector2(_worn_panel.size.x - FRAME, down) * _ui_scale
+	for tab: Button in _sheet_tabs:
+		var lit := (tab == _sheet_tabs[1]) == tree
 		tab.reset_size()
 		tab.position = at + Vector2(0.0 if lit else FRAME - 1.0, 0.0) * _ui_scale
 		at.y += (tab.size.y + TAB_GAP) * _ui_scale
@@ -618,13 +659,21 @@ func _fill_tabs() -> void:
 		var tab := UITheme.button("", UITheme.BARE_BUTTON, FILTERS[slot][1])
 		tab.icon = load(FILTER_MARK % [FILTERS[slot][0], "green" if slot == _filter else "brown"])
 		TownPage.tab_faces(tab, slot == _filter, FILTER_TAB)
-		tab.pressed.connect(func() -> void:
-			_filter = slot
-			refresh())
+		tab.pressed.connect(_open_filter.bind(slot))
 		_filter_tabs.add_child(tab)
 	var rest := TownPage.tab_line(0)
 	rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_filter_tabs.add_child(rest)
+
+
+## The nodes' filter opens the tree's tab beside them, and leaving it the doll's.
+func _open_filter(slot: String) -> void:
+	if slot == SkillTree.SLOT:
+		_tree_tab = true
+	elif _filter == SkillTree.SLOT:
+		_tree_tab = false
+	_filter = slot
+	refresh()
 
 
 ## A level's heading on one line: its name, a rule, then Auto and the bin (DESIGN.md: "Give a level's
@@ -1039,8 +1088,7 @@ func _drop_in_bag(_at: Vector2, data: Variant) -> void:
 
 func _can_drop_on_tree(at: Vector2, data: Variant) -> bool:
 	var path: Variant = _tree.slot_at(at)
-	return data is Item and path is String and inventory.items.has(data) \
-			and SkillTree.can_place(data, path, _purse.skills.stones)
+	return data is Item and path is String and _purse.can_place_stone(data, path, not _stones)
 
 
 func _drop_on_tree(at: Vector2, data: Variant) -> void:
@@ -1196,6 +1244,9 @@ func _place_actions() -> void:
 	var window := get_viewport_rect().size
 	if square.has_meta("socket") and not tabbed:
 		window.x = _worn_panel.position.x + _worn_panel.size.x * _ui_scale
+	# Across a window a node's keep to the bag: over the tree beside it they would hide the slots it is open for.
+	elif _tree != null and not _narrow():
+		window.x = _panel.position.x + _panel.size.x * _ui_scale
 	_actions.position = ItemCard.beside(square.get_global_rect(),
 			_actions.get_combined_minimum_size() * _ui_scale, window, ItemCard.GAP * _ui_scale)
 
@@ -1283,19 +1334,58 @@ func _refresh_worn() -> void:
 	_doll = null
 	_tree = null
 	UITheme.clear(_worn_body)
-	_worn_panel.visible = not _doll_hidden and not tabbed
-	_show_button.visible = _doll_hidden and not tabbed
+	var tree := _shows_tree()
+	# Hide folds the doll away, never the only place a node can go.
+	_worn_panel.visible = (tree or not _doll_hidden) and not tabbed
+	_show_button.visible = _doll_hidden and not tree and not tabbed
+	_worn_body.custom_minimum_size.x = _sheet_width() if _sheet_tabbed() else 0.0
 	if _wearing():
 		UITheme.clear(_sections)
 		_show_doll(_sections)
 	elif _worn_panel.visible:
-		if _stones:
+		if tree:
 			_show_tree()
 		else:
 			_show_doll(_worn_body)
+	for i in _sheet_tabs.size():
+		_sheet_tabs[i].visible = _worn_panel.visible and _sheet_tabbed()
+		_dress_tab(_sheet_tabs[i], SHEET_TABS[i][0], (i == 1) == tree, true)
 	# Measured again deferred: a container's minimum is only right once it has laid out its new children.
 	layout()
 	layout.call_deferred()
+
+
+## Whether the sheet wears its tabs: the ordinary bag's, never at a counter, which keeps its doll (the user's,
+## 2026-11-05).
+func _sheet_tabbed() -> bool:
+	return not _sheet_tabs.is_empty() and not tabbed and _services.is_empty()
+
+
+## Whether the tree stands in the doll's place: always on the stones page; where the sheet wears its tabs under
+## the tree's, or with a node open or lifted.
+func _shows_tree() -> bool:
+	if _stones:
+		return true
+	if not _sheet_tabbed():
+		return false
+	var piece := _lifted if _lifted != null else _open_piece()
+	return _tree_tab or (piece != null and piece.is_stone())
+
+
+## The doll's tab or the tree's: what was open shuts, as at any other change of selection.
+func _open_sheet(tree: bool) -> void:
+	_tree_tab = tree
+	_select(-1, -1)
+
+
+## K with the bag up, its button gone (`main_scene._bag_alone`): the other tab.
+func toggle_tree() -> void:
+	_open_sheet(not _shows_tree())
+
+
+## What a first point lights with the bag up: the tree's root, or the tab that brings it.
+func point_target() -> Control:
+	return _tree.squares.get("") if _tree != null else _sheet_tabs[1]
 
 
 ## The doll into `holder`, its squares dressed for what is selected, held or on the cursor, and Hide in its
@@ -1330,25 +1420,66 @@ func _show_doll(holder: VBoxContainer) -> void:
 	_doll.add_child(fold)
 
 
-## The skill tree in the doll's place, on the stones page: under a bar of its own, and scaled into the
-## room `_tree_height` leaves it. What its presses and drops do: `_on_tree_pressed`, `_place`.
-func _show_tree() -> void:
-	# The stone on the cursor, else the one open in the bag, rings the slots it may go in.
+## The tree drawn for what a press on it does now: placing the stone on the cursor, else the one open in the
+## bag, ringing the slots it may go in, or an orb's work; with neither, during a run, spending a point.
+func _dress_tree() -> void:
 	var held := _lifted if _lifted != null else _open_piece()
+	var stone: Item = held if held != null and held.is_stone() else null
+	if _stones or stone != null or _armed != "":
+		_tree.fill(_purse.skills, false, stone)
+	else:
+		SkillsPage.fill_view(_purse, _tree)
+	if not _stones:
+		SkillsPage.show_points(_purse, _tree_points, _tree_reset)
+		# The cream's inks cannot be read on the wood: outlined instead, as the tree's corner words are.
+		_tree_points.add_theme_color_override("font_color",
+				Palette.LEAF_LT if _purse.skills.points(_purse.level) > 0 else Palette.BONE)
+	for path: String in _tree.squares:
+		if _purse.skills.stones.has(path):
+			var placed: Item = _purse.skills.stones[path]
+			_dim_for_orb(_tree.squares[path], placed)
+			if _armed != "" and not _takes_orb(placed):
+				_tree.squares[path].modulate = OrbSlot.DIM
+
+
+func _on_tree_reset_pressed() -> void:
+	if _purse.respec():
+		_save()
+		refresh_gold()
+		_dress_tree()
+
+
+## The skill tree in the doll's place: under a bar of its own, and scaled into the room `_tree_height` leaves
+## it; during a run with the free points over it and the Reset under it. What its presses and drops do:
+## `_on_tree_pressed`, `_place`.
+func _show_tree() -> void:
 	var view := SkillTreeView.new()
 	_tree = view
 	view.zoom = _tree_zoom
 	view.slot_pressed.connect(_on_tree_pressed)
+	view.hold_ended.connect(_save)
 	view.set_drag_forwarding(Callable(), _can_drop_on_tree, _drop_on_tree)
-	view.fill(_purse.skills, false, held if held != null and held.is_stone() else null)
-	for path: String in view.squares:
-		if _purse.skills.stones.has(path):
-			_dim_for_orb(view.squares[path], _purse.skills.stones[path])
-	var framed := UITheme.titled_panel(SkillsPage.TITLE, "", Callable())
-	framed.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# No X, but as tall a bar as the bag's beside it, which has one.
-	(UITheme.title_of(framed).get_parent() as Control).custom_minimum_size.y = UITheme.icon_size("CloseButton").y
-	_worn_body.add_child(framed)
+	if not _stones:
+		view.run_fits = _purse.can_place_stone.bind(true)
+		_tree_points = UITheme.label()
+		_tree_points.add_theme_color_override("font_outline_color", Palette.INK)
+		_tree_points.add_theme_constant_override("outline_size", 4)
+		_tree_reset = UITheme.priced_button("Reset", 0.0, "SmallButton", "Take back every point, for gold")
+		_tree_reset.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_tree_reset.pressed.connect(_on_tree_reset_pressed)
+	_dress_tree()
+	# On the black screen a titled panel of its own, the bag's twin; during a run bare on the sheet's wood (the
+	# user's, 2026-11-05).
+	var outer: Control = _worn_body
+	var body := _worn_body
+	if _stones:
+		var framed := UITheme.titled_panel(SkillsPage.TITLE, "", Callable())
+		framed.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		# No X, but as tall a bar as the bag's beside it, which has one.
+		(UITheme.title_of(framed).get_parent() as Control).custom_minimum_size.y = UITheme.icon_size("CloseButton").y
+		_worn_body.add_child(framed)
+		outer = framed
+		body = UITheme.body_of(framed)
 	# Thin bars once zoomed past its box, as on the skills page.
 	var scroll := UITheme.scroll()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -1358,7 +1489,11 @@ func _show_tree() -> void:
 	# needs, and often the whole step `fit` scales by.
 	var over := MarginContainer.new()
 	over.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	UITheme.body_of(framed).add_child(over)
+	if not _stones:
+		body.add_child(_tree_points)
+	body.add_child(over)
+	if not _stones:
+		body.add_child(_tree_reset)
 	over.add_child(scroll)
 	var zoom := SkillTreeView.zoom_buttons(view)
 	zoom.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -1366,14 +1501,31 @@ func _show_tree() -> void:
 	zoom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.add_child(zoom)
 	# The bar and the frame: the panel less what stands in the scroll's place, the − and + included.
-	var chrome := framed.get_combined_minimum_size() - over.get_combined_minimum_size()
+	var chrome := outer.get_combined_minimum_size() - over.get_combined_minimum_size()
 	var room := _room()
 	var most := Vector2(room.size.x / _ui_scale - 2 * UITheme.EDGE, _tree_height(room)) - chrome
 	if not _narrow():
 		most.x -= _panel.get_combined_minimum_size().x + WORN_GAP
-	scroll.custom_minimum_size = view.fit(most, _ui_scale).min(most)
+	# All the sheet's: `_worn_body` already stands that wide, so its chrome across says nothing.
+	if not _stones:
+		most.x = _sheet_width()
+	var box := view.fit(most, _ui_scale).min(most)
+	if not _stones:
+		box.x = most.x
+	scroll.custom_minimum_size = box
 	# Kept, so the next redraw draws the tree at the same zoom.
 	view.zoomed.connect(func() -> void: _tree_zoom = view.zoom)
+
+
+## Panel pixels across what the tabbed sheet holds, doll or tree alike, so a tab pressed stays under the mouse:
+## all the room leaves it past the tabs, and across a window the character panel in the top-right; held upright
+## it is centred, so as much again on its left as the tabs take on its right.
+func _sheet_width() -> float:
+	var frame := _worn_panel.get_combined_minimum_size().x - _worn_body.get_combined_minimum_size().x
+	var across := _room().size.x / _ui_scale - 2 * UITheme.EDGE - frame
+	if _narrow():
+		return across - 2 * TAB_OUT
+	return across - _panel.get_combined_minimum_size().x - WORN_GAP - TAB_OUT - CHARACTER_ROOM
 
 
 ## Panel pixels the tree's panel may stand: across a window the bag's height on the black screen; held
@@ -1392,21 +1544,34 @@ func _transcend_height(room: Rect2) -> float:
 
 
 ## A press on the tree's slot `path`: an orb in hand goes into the stone placed there; otherwise the
-## stone open in the bag goes in, if it may.
+## stone open in the bag goes in, if it may; with none open, during a run, a point goes in.
 func _on_tree_pressed(path: String) -> void:
 	var placed: Item = _purse.skills.stones.get(path)
 	if _armed != "":
-		if placed != null:
+		if placed != null and _takes_orb(placed):
 			_orb_on(placed)
 		return
-	_place(_open_piece(), path)
+	var piece := _open_piece()
+	if not _stones and (piece == null or not piece.is_stone()):
+		if SkillsPage.learn(_purse, path, _tree, _save):
+			_dress_tree()
+			learned.emit(SkillTreeView.glow_of(_purse.skills.stones.get(path)))
+		return
+	_place(piece, path)
+
+
+## Whether an orb may be pressed on this placed stone: any on the black screen, during a run an inert one
+## alone, so a working node gains nothing mid-world (the user's, 2026-11-05).
+func _takes_orb(placed: Item) -> bool:
+	return _stones or placed.inert
 
 
 ## `stone` into the tree at `path`, if it may stand there: pressed there while open, or dropped there.
 func _place(stone: Item, path: String) -> void:
-	if stone == null or not _purse.place_stone(stone, path):
+	if stone == null or not _purse.place_stone(stone, path, not _stones):
 		return
 	print("Placed %s at %s" % [stone.display_name(), path])
+	_save()
 	_select_item(-1)
 
 
@@ -1458,32 +1623,36 @@ func _open_side_tab(equipment: bool) -> void:
 	_select(-1, -1)
 
 
-## The tabs' faces and marks for which is open (`TAB_OPEN`, `TAB_SHUT`), a shut one lit cream under the mouse.
 func _dress_side_tabs() -> void:
 	for i in _side_tabs.size():
-		var tab := _side_tabs[i]
-		tab.visible = tabbed
-		var lit := (i == 1) == _equipment_tab
-		tab.icon = load(FILTER_MARK % [SIDE_TABS[i][0], "green" if lit else "brown"])
-		var wide := FRAME + TAB_OUT if lit else 1 + TAB_SHUT_OUT
-		# The mark in the middle of what stands past the frame, short of the right edge's two columns.
-		var left := (FRAME if lit else 1) + floorf((wide - (FRAME if lit else 1) - 2 - tab.icon.get_width()) / 2.0)
-		var top := floorf((TownPage.TAB_SIDE - tab.icon.get_height()) / 2.0)
-		for state: String in UITheme.STATES:
-			var rows := TAB_OPEN if lit else TAB_SHUT
-			var face := StyleBoxTexture.new()
-			face.texture = ImageTexture.create_from_image(UITheme.stamp(rows, {"a": Palette.TEXT,
-					"d": Palette.TEXT_SOFT, "c": Palette.PANEL_CREAM,
-					"f": Palette.PANEL_CREAM if state == "hover" else Palette.SLOT_TAN}))
-			face.texture_margin_left = rows[0].length() - 3
-			face.texture_margin_right = 2
-			face.texture_margin_top = 1
-			face.texture_margin_bottom = 2
-			face.content_margin_left = left
-			face.content_margin_right = wide - left - tab.icon.get_width()
-			face.content_margin_top = top
-			face.content_margin_bottom = TownPage.TAB_SIDE - top - tab.icon.get_height()
-			tab.add_theme_stylebox_override(state, face)
+		_side_tabs[i].visible = tabbed
+		_dress_tab(_side_tabs[i], SIDE_TABS[i][0], (i == 1) == _equipment_tab)
+
+
+## A tab's face and mark for whether it is open (`TAB_OPEN`, `TAB_SHUT`), a shut one lit cream under the mouse;
+## `wood` for one on the sheet's frame, the open one joining it as a bag's tab joins the bag's cream.
+func _dress_tab(tab: Button, mark: String, lit: bool, wood := false) -> void:
+	tab.icon = load(FILTER_MARK % [mark, "green" if lit else "brown"])
+	var wide := FRAME + TAB_OUT if lit else 1 + TAB_SHUT_OUT
+	# The mark in the middle of what stands past the frame, short of the right edge's two columns.
+	var left := (FRAME if lit else 1) + floorf((wide - (FRAME if lit else 1) - 2 - tab.icon.get_width()) / 2.0)
+	var top := floorf((TownPage.TAB_SIDE - tab.icon.get_height()) / 2.0)
+	for state: String in UITheme.STATES:
+		var rows := TAB_OPEN if lit else TAB_SHUT
+		var face := StyleBoxTexture.new()
+		face.texture = ImageTexture.create_from_image(UITheme.stamp(rows, {"a": Palette.TEXT,
+				"d": Palette.BUTTON_BROWN if wood else Palette.TEXT_SOFT,
+				"c": Palette.BUTTON_BROWN_LT if wood else Palette.PANEL_CREAM,
+				"f": Palette.PANEL_CREAM if state == "hover" else Palette.SLOT_TAN}))
+		face.texture_margin_left = rows[0].length() - 3
+		face.texture_margin_right = 2
+		face.texture_margin_top = 1
+		face.texture_margin_bottom = 2
+		face.content_margin_left = left
+		face.content_margin_right = wide - left - tab.icon.get_width()
+		face.content_margin_top = top
+		face.content_margin_bottom = TownPage.TAB_SIDE - top - tab.icon.get_height()
+		tab.add_theme_stylebox_override(state, face)
 
 
 ## The piece the bag has open, bag item or worn, or null.

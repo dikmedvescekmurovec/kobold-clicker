@@ -41,6 +41,8 @@ const ATTRIBUTES := ["strength", "dexterity", "intelligence"]
 const RANKS_STAT := "stone_ranks"
 ## What `why_not` says of a stone at its most.
 const FULL := "Fully learned"
+## And of an inert one, which is also what a press on it says (`SkillTreeView.tell`; the user's, 2026-11-05).
+const INERT := "Currently inert. Activates when you transcend."
 ## The capstones (the user's, 2026-10-08): stones that drop as themselves, a leaf each, carrying the
 ## effect a fight reads (`Encounter.effects`) and the lines their row names, rolled by tier. Keyed by
 ## the skill each once was, whose badge they wear (`icon`). `base` is the stone kind's item.
@@ -179,6 +181,12 @@ static func can_place(stone: Item, path: String, stones: Dictionary) -> bool:
 	return stone != null and stone.is_stone() and exists(path, stones) and depth_of(path) <= stone.stone_tier
 
 
+## `can_place` during a run: never over a node already working this world, so nothing placed can lower the
+## world's power and everything under an inert node is inert too (the user's, 2026-11-05).
+static func can_place_in_run(stone: Item, path: String, stones: Dictionary) -> bool:
+	return can_place(stone, path, stones) and (not stones.has(path) or (stones[path] as Item).inert)
+
+
 ## Whether a point can reach `path` at all: the root's children always, anything else once the stone
 ## above it holds a point.
 static func is_open(path: String, ranks: Dictionary) -> bool:
@@ -206,6 +214,8 @@ static func can_rank(path: String, stones: Dictionary, ranks: Dictionary, free_p
 static func why_not(path: String, stones: Dictionary, ranks: Dictionary, free_points: int) -> String:
 	if not path.is_empty() and not stones.has(path):
 		return "No node here"
+	if not path.is_empty() and (stones[path] as Item).inert:
+		return INERT
 	if not path.is_empty() and int(ranks.get(path, 0)) >= most_ranks(stones[path]):
 		return FULL
 	if not is_open(path, ranks):

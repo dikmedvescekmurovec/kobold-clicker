@@ -38,7 +38,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Load a retired `PLAYER` modifier as the FLAT line it became:** `ModifierTable.RENAMED` (the line and a factor for its number), read by `Item.from_dict` alone. (DESIGN.md: "modifier_table.gd")
 - **Keep the old skill trees' lines `RENAMED` to the stone-rank lines** (Power strength, Fortune intelligence, Guard dexterity). (DESIGN.md: "Never open a modifier's line on a name")
 - **Load a retired unique id, piece or kind as null,** and drop a stat `STAT_LABELS` has not got (`Item.from_dict`). (DESIGN.md: "Make a unique an `Item` with `unique` set", "Spend all four defence stats on the fight clock")
-- **Save an optional field only where it is set:** `safe_level`, `plus`, `ascension`, `extra_slot`, `nickname`, a line's `"under"`, a stone's `stone_tier`, `connectors` and `capstone` (read before the lines). (DESIGN.md: "item.gd", "modifier_table.gd", "Treat skill nodes as items you cannot wear")
+- **Save an optional field only where it is set:** `safe_level`, `plus`, `ascension`, `extra_slot`, `nickname`, a line's `"under"`, a stone's `stone_tier`, `connectors`, `capstone` (read before the lines) and `inert`. (DESIGN.md: "item.gd", "modifier_table.gd", "Treat skill nodes as items you cannot wear")
 - **Tier a line saved before tiers with `ModifierTable.fit_under`;** read a line locked before `"at"` existed at the piece's level. (DESIGN.md: "modifier_table.gd", "Change nothing on a broken piece")
 - **Drop an offhand saved beside a two-hander** (`Equipment.from_dict`). (DESIGN.md: "equipment.gd")
 - **Save curses by name** (version 18; an older save is a world under none). (DESIGN.md: "Keep `Inventory.curses` apart from `pending_curses`")

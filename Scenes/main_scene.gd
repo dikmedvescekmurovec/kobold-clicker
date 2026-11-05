@@ -68,6 +68,8 @@ const HOTKEYS := {
 }
 ## The air between one corner button and the next, in panel pixels.
 const CORNER_GAP := 4.0
+## What the column adds to `CORNER_GAP` between two of `_corner_groups()`, in panel pixels.
+const CORNER_GROUP_GAP := 8.0
 ## How tall the corner buttons' navigation bar is held upright, in panel pixels (`_place_corner_row`), and
 ## how far the open page's tab stands up out of it.
 const NAV_HEIGHT := 36.0
@@ -723,6 +725,8 @@ func _build_ui() -> void:
 	_wear_character()
 
 	get_viewport().size_changed.connect(_layout_ui)
+	# Turned on its side or back, the bag's corner buttons go or come (`_bag_alone`).
+	get_viewport().size_changed.connect(func() -> void: _show_corner(_combat == null))
 	_layout_ui.call_deferred()
 	# A new player has nothing for either corner button to open yet.
 	_show_corner(true)
@@ -995,6 +999,8 @@ func _build_pages(layer: CanvasLayer) -> void:
 			_check_tips())
 	# A skill point lights the card as an orb does, in its node's colour.
 	skills_page.learned.connect(_item_card.flash)
+	bag_page.learned.connect(_item_card.flash)
+	bag_page.learned.connect(func(_glow: Color) -> void: _pulse(_skills_button, "skill_point", _skill_point_free()))
 	# A rune in the bag's hand goes on a tile: the map is aimed at while one is held (`_rune_on`).
 	bag_page.held_changed.connect(func(orb: String) -> void:
 		if _aiming.is_empty():
@@ -1751,11 +1757,11 @@ func _narrow() -> bool:
 	return UITheme.narrow(UITheme.safe_rect(get_viewport()).size, ui_scale)
 
 
-## Where the pages stand, in window pixels: the safe part of the window, less the corner buttons' bar
-## along its foot while the window is narrow and any corner button is up.
+## Where the pages stand, in window pixels: the safe part of the window, less the navigation bar along
+## its foot while the window is narrow and any of the bar's buttons is up.
 func _pages_room() -> Rect2:
 	var room := UITheme.safe_rect(get_viewport())
-	var shown := _bag_button != null and _corner_buttons().any(
+	var shown := _bag_button != null and _corner_groups()[0].any(
 			func(button: Button) -> bool: return button.visible)
 	if shown and _narrow():
 		room.size.y -= NAV_HEIGHT * ui_scale
@@ -1883,15 +1889,20 @@ func _place_corner() -> void:
 	# The bag measures itself as it is built (`laid_out`), before the pages after it exist.
 	if not is_instance_valid(character_page) or not character_page.is_inside_tree():
 		return
-	if _narrow():
-		_place_corner_row()
-		return
-	_nav_bar.hide()
-	for button in _corner_buttons():
-		_fit_cell(button, 0.0)
+	var narrow := _narrow()
+	var groups := _corner_groups()
+	if narrow:
+		_place_corner_row(groups[0])
+		groups = groups.slice(1)
+	else:
+		_nav_bar.hide()
+	for group: Array in groups:
+		for button: Button in group:
+			_fit_cell(button, 0.0)
 	var at := Vector2(_character.position.x, _character.position.y + (_character.size.y + 4) * ui_scale)
 	var page := _left_page()
-	if page != null:
+	# Held upright a page is a sheet along the foot, and the column stays where it is, over it.
+	if page != null and not narrow:
 		# Every page's own panel is its first child, against the left edge; the bag runs on past its.
 		# The bag's sheet is centred down the window, and a column at the window's top beside it
 		# belonged to nothing: it starts where the sheet does, or under the caret that brings it back.
@@ -1901,18 +1912,26 @@ func _place_corner() -> void:
 		var bag := page as BagPage
 		at = (bag.column_origin(CORNER_GAP, top) if bag != null
 				else Vector2(panel.position.x + (panel.size.x + CORNER_GAP) * ui_scale, top))
-	var step := (_bag_button.get_combined_minimum_size().y + CORNER_GAP) * ui_scale
-	for button in _corner_buttons():
-		if button.visible:
+	# The settings' button, always in the column: held upright the bag's is a cell of the bar.
+	var step := (_settings_button.get_combined_minimum_size().y + CORNER_GAP) * ui_scale
+	var started := false
+	for group: Array in groups:
+		var shown := group.filter(func(button: Button) -> bool: return button.visible)
+		if shown.is_empty():
+			continue
+		if started:
+			at.y += CORNER_GROUP_GAP * ui_scale
+		started = true
+		for button: Button in shown:
 			_move_corner(button, at)
 			at.y += step
 
 
-## Held upright, the corner buttons are a navigation bar along the window's foot, where a thumb is, and
-## every page stands over it (`_pages_room`): dark brown across the window, the buttons sharing out the
-## width of the left pages' panel over it, the open page's share light brown (the user's, 2026-10-29).
-func _place_corner_row() -> void:
-	var shown := _corner_buttons().filter(func(button: Button) -> bool: return button.visible)
+## Held upright, the first of the corner's groups is a navigation bar along the window's foot, where a thumb
+## is, and every page stands over it (`_pages_room`): dark brown across the window, the buttons sharing out
+## the width of the left pages' panel over it, the open page's share light brown (the user's, 2026-10-29).
+func _place_corner_row(buttons: Array) -> void:
+	var shown := buttons.filter(func(button: Button) -> bool: return button.visible)
 	var safe := UITheme.safe_rect(get_viewport())
 	var window := get_viewport().get_visible_rect()
 	var top := floorf(safe.end.y - NAV_HEIGHT * ui_scale)
@@ -1923,9 +1942,7 @@ func _place_corner_row() -> void:
 	var across := minf(BagPage.WIDTH + 2 * UITheme.PANEL_MARGIN, floorf(safe.size.x / ui_scale))
 	var left := floorf(safe.position.x + (safe.size.x - across * ui_scale) / 2.0)
 	var pages := {_bag_button: bag_page, _heirloom_button: heirloom_page, _skills_button: skills_page,
-			_roster_button: roster_page, _bounty_button: bounty_page, _collection_button: collection_page,
-			_achievements_button: achievements_page, _leaderboard_button: leaderboard_page,
-			_settings_button: settings_page}
+			_bounty_button: bounty_page}
 	var open := shown.any(func(button: Button) -> bool: return (pages[button] as Control).visible)
 	for i in shown.size():
 		var button: Button = shown[i]
@@ -1981,12 +1998,19 @@ func _fit_cell(button: Button, width: float, here := false, dim := false) -> voi
 			+ Vector2(mark.x + UITheme.ICON_FACE_MARGIN, -UITheme.ICON_FACE_MARGIN))
 
 
-## The corner buttons in the order they stand: what you carry (the bag, then the heirlooms), what you
-## are (the tree, then the hero), what you have promised to do, the logs, and the settings last (the
-## user's, 2026-10-11).
+## The corner buttons in the order they stand, by group (the user's, 2026-11-05): a gap between groups in the
+## column (`CORNER_GROUP_GAP`), and held upright the first alone is the navigation bar, the rest that column.
+func _corner_groups() -> Array[Array]:
+	return [[_bag_button, _heirloom_button, _skills_button, _bounty_button],
+			[_roster_button, _collection_button, _achievements_button, _leaderboard_button],
+			[_settings_button]]
+
+
 func _corner_buttons() -> Array[Button]:
-	return [_bag_button, _heirloom_button, _skills_button, _roster_button, _bounty_button, _collection_button,
-			_achievements_button, _leaderboard_button, _settings_button]
+	var buttons: Array[Button] = []
+	for group: Array in _corner_groups():
+		buttons.assign(buttons + group)
+	return buttons
 
 
 ## One corner button put `at`, gliding there after a page that comes or goes rather than jumping --
@@ -2047,6 +2071,11 @@ func _show_corner(shown: bool) -> void:
 			or inventory.dungeon_floors > 0)
 	if _bag_button.visible:
 		_flash(_bag_button, "opened_bag")
+	# Across a window the bag's own tabs are all that stands by it, and the rest wait for it to be closed; a
+	# town's button stays, and the navigation bar held upright (the user's, 2026-11-05).
+	if _bag_alone():
+		for button in _corner_buttons():
+			button.visible = false
 	_pulse(_skills_button, "skill_point", _skill_point_free())
 	_mark_new()
 	# Held upright the row takes its height from the pages' room, so they are laid out again with it.
@@ -2059,6 +2088,11 @@ func _show_corner(shown: bool) -> void:
 ## Whether a fight is on and not yet over: the bag can be opened over it until its verdict.
 func _fight_up() -> bool:
 	return _combat != null and _combat.fight != null and not _combat.fight.finished
+
+
+## Whether the bag stands with its tabs in place of every corner button (`_show_corner`).
+func _bag_alone() -> bool:
+	return bag_page.visible and not town_page.visible and not _narrow()
 
 
 ## Whether the thing a tip is about has happened yet.
@@ -2351,6 +2385,8 @@ func _step_target(step: String) -> Control:
 			# "I feel stronger": the skill tree, its root.
 			if inventory.skills.points(inventory.level) <= 0:
 				return null
+			if _bag_alone():
+				return bag_page.point_target()
 			return skills_page.square("") if skills_page.visible else _skills_button
 	return null
 
@@ -2863,6 +2899,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if (event is InputEventKey and event.pressed and not event.echo and HOTKEYS.has(event.keycode)
 			and not (event.shift_pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed)
 			and _tip_panel == null and _transcend_page == null and _camp == null and not _popup_up()):
+		# Their buttons are gone with the bag up (`_bag_alone`), but I still shuts it and K is the tree's tab.
+		if _bag_alone() and event.keycode in [KEY_I, KEY_K]:
+			get_viewport().set_input_as_handled()
+			if event.keycode == KEY_I:
+				_on_bag_pressed()
+			else:
+				bag_page.toggle_tree()
+			return
 		var button: Button = get(HOTKEYS[event.keycode])
 		if button.is_visible_in_tree() and not button.disabled:
 			get_viewport().set_input_as_handled()

@@ -75,6 +75,9 @@ static func fill(rows: VBoxContainer, item: Item, width: float, against: Array[I
 	if item.is_stone():
 		rows.add_child(line(SkillTree.shape_text(item), Palette.TEXT_SOFT, width, true))
 		rows.add_child(line("Takes %d SP" % SkillTree.base_ranks(item), Palette.TEXT_SOFT, width, true))
+		# In a loss's colour, as Broken is below: it is no line the piece rolled.
+		if item.inert:
+			rows.add_child(line("Inert", Palette.RUST, width, true))
 	# Not coloured by whether it is met: this block knows no player, and a greyed Equip says it.
 	var needs := LootTable.requirement(item.type, item.level)
 	if not needs.is_empty():

@@ -200,14 +200,19 @@ static func shadow(item: Item, says: Callable, known := false) -> ItemSlot:
 		# square from an unfound one, and darker still was the user's "way too dark".
 		slot.self_modulate = KNOWN_SOCKET
 		icon.modulate = SHADOW
-		if _grey == null:
-			_grey = ShaderMaterial.new()
-			_grey.shader = GREY
-		icon.material = _grey
+		slot.grey(true)
 		return slot
 	slot.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	icon.modulate = Color.BLACK
 	return slot
+
+
+## Drains the icon of its colour (`GREY`), or gives it back: a log's piece not found, an inert node.
+func grey(on: bool) -> void:
+	if _grey == null:
+		_grey = ShaderMaterial.new()
+		_grey.shader = GREY
+	(get_child(0) as CanvasItem).material = _grey if on else null
 
 
 ## A piece drawn as `mark` alone at the mark's own size, with no socket, ring or corner marks: the skill

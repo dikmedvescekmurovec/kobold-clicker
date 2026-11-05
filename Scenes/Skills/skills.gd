@@ -3,9 +3,10 @@ extends RefCounted
 ## The player's skill tree: what stands where and what it adds up to. The rules, and what a path is,
 ## are `SkillTree`'s.
 ##
-## The stones are kept from world to world and changed only on the black screen of a transcension
-## (`place`); the ranks are a world's. The points to spend are not stored: they are the level's
-## (`earned`) less what is spent, so a save can never disagree with itself about how many there are.
+## The stones are kept from world to world; one placed during a run is inert until the next, and one already
+## working is changed only on the black screen of a transcension (`place`). The ranks are a world's. The points
+## to spend are not stored: they are the level's (`earned`) less what is spent, so a save can never disagree
+## with itself about how many there are.
 
 ## The placed stones, path -> Item. The root is no stone and is not here. A new hero has none: the root
 ## alone, its one slot empty (the user's, 2026-10-10; a dexterity stone stood in it until then, and a save
@@ -186,7 +187,7 @@ static func from_dict(tree: Variant, saved_ranks: Variant, level: int, lost: Arr
 			continue
 		if path.is_empty():
 			skills.ranks[path] = int(value)
-		elif skills.stones.has(path):
+		elif skills.stones.has(path) and not (skills.stones[path] as Item).inert:
 			skills.ranks[path] = mini(int(value), SkillTree.most_ranks(skills.stones[path]))
 	if skills.spent() > earned(level) or skills.ranks.keys().any(
 			func(path: String) -> bool: return not SkillTree.is_open(path, skills.ranks)):

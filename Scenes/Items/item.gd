@@ -54,6 +54,9 @@ var connectors := 0
 ## Which of `SkillTree.CAPSTONES` this stone is, or "" for every other piece. A capstone's lines are
 ## its row's, and no orb touches it.
 var capstone := ""
+## A node placed during this run (the user's, 2026-11-05): takes no point, so counts for nothing, until the
+## next world (`Inventory.place_stone`, `Inventory.transcended`). On no piece in the bag.
+var inert := false
 
 ## What one `plus` is worth to a piece's modifiers, in item levels. A dial, unplayed.
 const PLUS_LEVELS := 3
@@ -429,6 +432,8 @@ func to_dict() -> Dictionary:
 		out["connectors"] = connectors
 	if not capstone.is_empty():
 		out["capstone"] = capstone
+	if inert:
+		out["inert"] = true
 	return out
 
 
@@ -477,6 +482,7 @@ static func _read(data: Variant, lost: Array) -> Item:
 	if LootTable.slot_of(item_type) == SkillTree.SLOT:
 		item.stone_tier = maxi(1, Inventory._whole(saved.get("stone_tier")))
 		item.connectors = clampi(Inventory._whole(saved.get("connectors")), 0, SkillTree.MOST_CONNECTORS)
+		item.inert = Inventory._flag(saved.get("inert"))
 	item.type = item_type
 	item.rarity = step
 	item.level = maxi(1, Inventory._whole(saved.get("level")))

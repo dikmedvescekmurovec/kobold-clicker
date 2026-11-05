@@ -782,14 +782,32 @@ func _tree(worn := effects(), dolls := _counted_dolls(worn)) -> Array:
 	return [extra, bases, power]
 
 
-## Puts a stone from the bag into the tree at `path` (the black screen's, `TranscendPage`); what that
-## takes out of the tree goes into the bag, where the new world will not keep it. Refused, and nothing
-## moves, when the stone is not in the bag or may not stand there.
-func place_stone(stone: Item, path: String) -> bool:
-	if not items.has(stone) or not SkillTree.can_place(stone, path, skills.stones):
+## Whether a stone from the bag may go in `path`. On the black screen, anywhere it may stand: what comes out
+## is lost with the bag. During a run (`in_run`), never over a working node, and only where the bag has room
+## for what comes out, as `why_not_equip` asks; a bag already over the cap may still swap one for one.
+func can_place_stone(stone: Item, path: String, in_run := false) -> bool:
+	if not items.has(stone):
+		return false
+	if not in_run:
+		return SkillTree.can_place(stone, path, skills.stones)
+	if not SkillTree.can_place_in_run(stone, path, skills.stones):
+		return false
+	var trial := Skills.new()
+	trial.stones = skills.stones.duplicate()
+	return items.size() - 1 + trial.place(stone, path).size() <= maxi(capacity(), items.size())
+
+
+## Puts a stone from the bag into the tree at `path`: inert until the next world if `in_run`. What that takes
+## out of the tree goes into the bag, awake. Refused, and nothing moves, unless `can_place_stone`.
+func place_stone(stone: Item, path: String, in_run := false) -> bool:
+	if not can_place_stone(stone, path, in_run):
 		return false
 	items.erase(stone)
-	items.append_array(skills.place(stone, path))
+	var out := skills.place(stone, path)
+	for pushed: Item in out:
+		pushed.inert = false
+	items.append_array(out)
+	stone.inert = in_run
 	return true
 
 
@@ -1009,8 +1027,10 @@ func transcended() -> Inventory:
 	next.deepest_level = deepest_level
 	next.first_sword_taken = true
 	next.first_orb_taken = true
-	# The skill tree, as it was built on the black screen; its points were this world's.
+	# The skill tree, as it was built; its points were this world's, and what was placed in it wakes here.
 	next.skills = Skills.from_dict(skills.tree_dict(), {}, 1)
+	for stone: Item in next.skills.stones.values():
+		stone.inert = false
 	# What was chosen on the black screen is the new world's, and the old world's curses end with it.
 	next.curses = Curses.known(pending_curses)
 	if Curses.THICK_FOG in next.curses:

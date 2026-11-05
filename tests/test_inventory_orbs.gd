@@ -1001,14 +1001,15 @@ func _test_first_steps() -> bool:
 	var equip: Button = main.bag_page.action("Equip")
 	_check(equip != null and lit.call() == equip, "then its Equip")
 	equip.pressed.emit()
-	_check(lit.call() == main._skills_button and "step_equip" not in main.inventory.tips
-			and main._spot == spot, "worn, the shade moves on to the level's point")
-	main._on_skills_pressed()
-	_check(lit.call() == main.skills_page.square(""), "then the tree's root")
-	main.skills_page._on_stone_pressed("")
+	_check(lit.call() == main.bag_page._sheet_tabs[1] and "step_equip" not in main.inventory.tips
+			and main._spot == spot, "worn, the shade moves on to the level's point: the bag's tree tab")
+	main.bag_page._sheet_tabs[1].pressed.emit()
+	_check(lit.call() == main.bag_page._tree.squares[""], "then the tree's root")
+	main.bag_page._on_tree_pressed("")
 	_check(lit.call() == null and "step_point" not in main.inventory.tips, "and the point spent, the shade goes")
 
-	main._on_skills_pressed()
+	main.bag_page._open_sheet(false)
+	main._on_bag_pressed()
 	main.inventory.add_orb(OrbTable.FIRST_ORB)
 	main._check_tips()
 	main._on_tip_closed()

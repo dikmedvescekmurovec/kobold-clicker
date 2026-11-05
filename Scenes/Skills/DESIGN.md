@@ -6,7 +6,7 @@ The rules are in `CLAUDE.md`; this is why they are the way they are.
 Until 2026-10-08 there were three fixed trees -- Power, Fortune and Guard, ten skills each in one sketched shape -- and, once all three were full, bursting: the trees popped black, kept their stats and started again a point dearer. The user replaced the lot with a tree the player builds out of loot, from their own sketches: a root in the middle, three branches (red strength up-left, blue intelligence up-right, green dexterity down), and stones of any base hanging off any branch.
 
 ## The user's rulings (2026-10-08)
-- **Stones are items.** They drop, take orbs anywhere like gear (they are not inert; they just cannot be worn), sell and bin like gear, and are placed only on the black screen of a transcension.
+- **Stones are items.** They drop, take orbs anywhere like gear (they are not inert; they just cannot be worn), sell and bin like gear, and are placed only on the black screen of a transcension (until 2026-11-05: see "Building the tree during a run").
 - **Base**: strength, dexterity or intelligence, each with its own modifier pool.
 - **Lines unlock by tier** (2026-10-09): every modifier in the game sorted onto the stone it belongs to, the good ones saved for the deep tiers, and the ranks line common on a shallow stone and rare on a deep one.
 - **Connectors** 0 to 3, counting children only; 0 is a leaf.
@@ -23,6 +23,18 @@ Until 2026-10-08 there were three fixed trees -- Power, Fortune and Guard, ten s
 - The art is the user's: carved discs with the tier in Roman numerals (`tools/skill_stones.py`, `Assets/Skills/Stones/`), so a stone's tier reads off its face in the bag; the nine capstones keep the old skills' badges.
 - **The tree draws small** (2026-10-09, the user's pick A of `tools/qa/skill_nodes_m1.png`): a stone is its base's disc at 16 px with no numeral (the bag keeps the carved 32 px disc, tier and all), with no square or rarity frame, round the user's grey pixellab stone as the root at its whole 32 px; an open slot is the grey stone small. The root was the gem sheet's agate slice until then.
 - The skills page shows the slots nobody has filled yet (faint, not pressable), and the root's points on its corner with no most, and the black screen's builder stands the stones beside the tree, the tree in the doll's place.
+
+## Building the tree during a run (2026-11-05)
+The user's ask: the tree can be built during a run, and what is placed stays inert until the player transcends. Until then a found node sat in the bag until the black screen, taking a square and open to Sell all and the bin. All of it was put to the user question by question:
+- **Placing is real and free:** the node leaves the bag and is saved in the tree; a plan laid over the tree was turned down. It opens from the first node, with no gate.
+- **Inert means it takes no point,** so it adds no stat, attribute or capstone effect this world. Points carried over to the next world were turned down: they would break "points are a world's".
+- **Never over a working node:** the black screen keeps its builder for that, so the world's power cannot drop mid-run. Letting the old node work on under a waiting one would have needed a second layer in the tree, the save and the view.
+- **Undo is a swap:** a node placed over an inert one sends it and its branch to the bag, awake, and is refused where the bag cannot take them, as Equip is. There is no remove.
+- **Orbs:** on an inert placed node only, during a run; on any placed node on the black screen, as before. A working node gains nothing mid-world.
+- **Mastery counts an inert node as it is placed**, so the Abacus can unlock up to a world sooner.
+- **The word is "transcend"** on its tooltip, the user's pick over "ascension": the game's button says Transcend, and Ascended already means a stronger +n piece.
+
+Why it is `Item.inert` and not a set of paths on `Skills`: no new save key or version, the golden save untouched, the card can read it, and `SkillTree`'s pure rules already hold the stones. Why nothing in the sums changes: they walk `_stones_held`, so a stone refused a point is already nothing. `from_dict` still drops a rank saved on an inert stone, for a hand-edited file. How it is drawn and pressed: `Scenes/UI/DESIGN.md`, "The skill tree during a run (2026-11-05)".
 
 ## Why it is built this way
 - **A slot is a path, not a stone.** "1.2.0" names a place: the third connector's first, under the root's second branch. A swap replaces what stands at a path and renames nothing, so ranks, the save and the view all key on the same string, and "what falls off a swap" is every key under the path whose next step is past the new stone's connectors.

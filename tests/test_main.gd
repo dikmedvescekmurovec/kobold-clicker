@@ -30,6 +30,7 @@ func _run() -> void:
 	_check(await _test_a_retry_refused_runs_the_hero_back() == true, "refused retry tests ran to the end")
 	_check(_test_every_tip_has_its_rule() == true, "tip rule tests ran to the end")
 	_check(await _test_every_page_has_its_button_and_key() == true, "page list tests ran to the end")
+	_check(await _test_the_corner_stands_in_groups() == true, "corner group tests ran to the end")
 	_check(_test_every_setting_is_saved() == true, "settings tests ran to the end")
 	_check(_test_the_web_ships_two_tracks() == true, "web music tests ran to the end")
 	_clear()
@@ -474,6 +475,76 @@ func _test_every_page_has_its_button_and_key() -> bool:
 		_check(main.get(main.HOTKEYS[key]) in buttons,
 				"%s presses a corner button (%s)" % [OS.get_keycode_string(key), main.HOTKEYS[key]])
 	main.free()
+	await process_frame
+	return true
+
+
+## The column parts its three groups by a gap, and only between groups with a button up. Held upright the
+## first group is the navigation bar and the other two stay a column under the character panel, a page or none.
+func _test_the_corner_stands_in_groups() -> bool:
+	var was_size := root.size
+	var was_mode := root.content_scale_mode
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.size = Vector2i(1152, 648)
+	await process_frame
+	_clear()
+	var main := await _launch()
+	var scale: float = main.ui_scale
+	var all: Array = main._corner_buttons()
+	for button: Button in all:
+		button.visible = true
+	main._place_corner()
+	var step: float = (main._settings_button.get_combined_minimum_size().y + MAIN.CORNER_GAP) * scale
+	var gap: float = MAIN.CORNER_GROUP_GAP * scale
+	_check(all.slice(0, 4) == main._corner_groups()[0] and all[8] == main._settings_button, "the groups in order")
+	for i in range(1, all.size()):
+		var apart: float = all[i].position.y - all[i - 1].position.y
+		_check(is_equal_approx(apart, step + (gap if i == 4 or i == 8 else 0.0)),
+				"%s stands %s under the last" % [all[i].tooltip_text, apart])
+	for button: Button in main._corner_groups()[1]:
+		button.visible = false
+	main._place_corner()
+	_check(is_equal_approx(main._settings_button.position.y - main._bounty_button.position.y, step + gap),
+			"an empty group leaves one gap, not two")
+	main.free()
+	await process_frame
+
+	root.size = Vector2i(324, 576)
+	await process_frame
+	_clear()
+	main = await _launch()
+	_check(main._narrow(), "a window held upright is narrow")
+	var groups: Array = main._corner_groups()
+	all = main._corner_buttons()
+	for button: Button in all:
+		button.visible = true
+	main._place_corner()
+	var bar_top: float = main._nav_bar.position.y
+	_check(main._nav_bar.visible and main._pages_room().end.y <= bar_top + 1.0, "the bar is up, the pages over it")
+	for i in 4:
+		var button: Button = groups[0][i]
+		_check(is_equal_approx(button.position.y, bar_top) and button.size.y == MAIN.NAV_HEIGHT,
+				"%s is a cell of the bar" % button.tooltip_text)
+		_check(i == 0 or button.position.x > groups[0][i - 1].position.x, "and the cells run across")
+	for group: Array in groups.slice(1):
+		for button: Button in group:
+			_check(button.position.x == main._character.position.x and button.position.y >= main._fight_top()
+					and button.position.y + button.size.y * main.ui_scale < bar_top
+					and button.size.y < MAIN.NAV_HEIGHT,
+					"%s stands in the column with its own face" % button.tooltip_text)
+	var column_y: float = main._settings_button.position.y
+	for button: Button in groups[0]:
+		button.visible = false
+	main._place_corner()
+	_check(not main._nav_bar.visible and main._pages_room().end.y > bar_top, "no first group, no bar and no room for it")
+	_check(main._settings_button.position.y == column_y, "and the column has not moved")
+	main._settings_button.pressed.emit()
+	_check(main.settings_page.visible and main._settings_button.position.x == main._character.position.x,
+			"a page leaves the column where it was")
+	main.free()
+	await process_frame
+	root.size = was_size
+	root.content_scale_mode = was_mode
 	await process_frame
 	return true
 

@@ -17,9 +17,11 @@ func _run() -> void:
 	_check(_test_stacking() == true, "stacking tests ran to the end")
 	_check(_test_respec() == true, "reset tests ran to the end")
 	_check(_test_placing() == true, "placing tests ran to the end")
+	_check(_test_placing_in_run() == true, "placing in a run tests ran to the end")
 	_check(_test_save() == true, "save tests ran to the end")
 	_check(_test_effects() == true, "effect tests ran to the end")
 	_check(await _test_page() == true, "page tests ran to the end")
+	_check(await _test_inert_on_page() == true, "inert node page tests ran to the end")
 	_check(_test_layout() == true, "layout tests ran to the end")
 	_check(_test_rarity() == true, "rarity tests ran to the end")
 	_check(_test_gold_and_orbs() == true, "gold and orb find tests ran to the end")
@@ -247,6 +249,82 @@ func _test_placing() -> bool:
 	return true
 
 
+## During a run: a node goes into an empty slot or over an inert one, never over one already working, and
+## stays inert, taking no point and adding nothing, until the next world wakes it.
+func _test_placing_in_run() -> bool:
+	var inventory := Inventory.new()
+	inventory.level = 20
+	var awake := _stone("Strength Node", 1, 3, [["added_damage", 3]])
+	inventory.skills.stones["0"] = awake
+	inventory.rank_up_skill("0")
+	var before := inventory.stats().duplicate()
+
+	var capstone := Item.rolled_capstone("titan", 2, RandomNumberGenerator.new())
+	var wide := _stone("Dexterity Node", 2, 2, [["added_damage", 50]])
+	var over := _stone("Intelligence Node", 1, 1)
+	inventory.add(capstone)
+	inventory.add(wide)
+	inventory.add(over)
+	_check(not inventory.place_stone(over, "0", true) and inventory.skills.stones["0"] == awake
+			and inventory.items.has(over), "never over a node already working")
+	_check(inventory.can_place_stone(over, "0"), "which the black screen still allows")
+	_check(inventory.place_stone(wide, "0.0", true) and wide.inert and not inventory.items.has(wide),
+			"an empty slot takes a node, out of the bag and inert")
+	_check(inventory.place_stone(capstone, "0.1", true), "a capstone too")
+
+	_check(inventory.why_not_skill("0.0") == SkillTree.INERT and not inventory.rank_up_skill("0.0"),
+			"an inert node takes no point")
+	_check(not inventory.rank_up_skill("0.1") and not "giant_slayer" in inventory.effects(),
+			"so an inert capstone is no effect")
+	# `bag_pieces` is the count the bag's own uniques read, which a node leaving the bag does move.
+	var after := inventory.stats().duplicate()
+	before.erase("bag_pieces")
+	after.erase("bag_pieces")
+	_check(after == before, "and nothing placed changes what the hero is (%s)" % after)
+	_check(Achievements.state(inventory)["mastery"] == 3.0, "but the tree has grown, for Mastery")
+
+	# Over an inert node: it and its branch come back awake, the new one inert.
+	var leaf := _stone("Intelligence Node", 2)
+	inventory.add(leaf)
+	_check(not inventory.place_stone(leaf, "0.0.1", true), "tier 2 stands no deeper than depth 2")
+	var under := _stone("Intelligence Node", 3)
+	inventory.add(under)
+	_check(inventory.place_stone(under, "0.0.1", true) and under.inert, "a node under an inert one is inert too")
+	_check(inventory.place_stone(leaf, "0.0", true), "a leaf goes over the inert node")
+	_check(inventory.items.has(wide) and inventory.items.has(under) and not wide.inert and not under.inert,
+			"which comes back to the bag awake, with its branch")
+	_check(inventory.skills.stones["0.0"] == leaf and leaf.inert and not inventory.skills.stones.has("0.0.1"),
+			"and the leaf stands there, inert")
+
+	# A swap the bag cannot take back is refused, whole.
+	var bare_leaf := _stone("Strength Node", 1)
+	var one_connector := _stone("Strength Node", 1, 1)
+	var full := Inventory.new()
+	full.skills.stones["0"] = _stone("Strength Node", 1, 1)
+	full.skills.stones["0"].inert = true
+	full.skills.stones["0.0"] = _stone("Strength Node", 2)
+	full.skills.stones["0.0"].inert = true
+	full.add(bare_leaf)
+	full.add(one_connector)
+	while not full.is_full():
+		full.add(_stone("Strength Node", 1))
+	var tree_before := full.skills.stones.duplicate()
+	var bag_before := full.items.size()
+	_check(not full.place_stone(bare_leaf, "0", true) and full.skills.stones == tree_before
+			and full.items.size() == bag_before, "two coming back for one going in overfill a full bag: refused")
+	_check(full.place_stone(one_connector, "0", true) and full.skills.stones.has("0.0")
+			and full.items.size() == bag_before, "one for one is no more than it held")
+
+	# The next world wakes all of it; the old world's stones stay as they were, for a write that fails.
+	var next := inventory.transcended()
+	_check(next.skills.stones.values().all(func(stone: Item) -> bool: return not stone.inert),
+			"the next world wakes every node")
+	_check(next.skills.ranks.is_empty() and next.skills.why_not("0", 5).is_empty(), "and they take points there")
+	_check(inventory.skills.stones["0.1"].inert and inventory.skills.stones["0.0"].inert,
+			"while the world left behind is untouched")
+	return true
+
+
 ## The tree and its points go into the save and come back; a save from before the tree starts from the
 ## starter with every point free, and points that overspend or that nothing leads to are handed back.
 func _test_save() -> bool:
@@ -281,6 +359,17 @@ func _test_save() -> bool:
 	var tree := inventory.skills.tree_dict()
 	tree.erase("0")
 	_check(not Skills.from_dict(tree, {}, 5).stones.has("0.0"), "a stone whose parent is gone goes with it")
+
+	# Inert survives the save, and is written only where it is set.
+	var plain := _stone("Strength Node", 1)
+	_check(not plain.to_dict().has("inert"), "an awake node writes no such field")
+	inventory.skills.stones["0.0"].inert = true
+	inventory.skills.ranks = {"0": 3}
+	_check(inventory.save(TEST_PATH), "saved with an inert node")
+	back = Inventory.load_from(TEST_PATH)
+	_check(back.skills.stones["0.0"].inert and not back.skills.stones["0"].inert, "and it comes back inert")
+	var hand_edited := Skills.from_dict(inventory.skills.tree_dict(), {"0": 3, "0.0": 1}, 5)
+	_check(hand_edited.ranks == {"0": 3}, "a point saved in an inert node is dropped (%s)" % hand_edited.ranks)
 	return true
 
 
@@ -465,6 +554,50 @@ func _test_page() -> bool:
 	_check(inventory.skills.rank_of("") == before + 2,
 			"the next tap learns it, and held goes on learning (%d)" % inventory.skills.rank_of(""))
 	Cursors.touched = false
+	page.queue_free()
+	await process_frame
+	return true
+
+
+## An inert node on the skills page: grey at full strength, -/- on its corner, no light; a press spends nothing
+## and says why until the mouse leaves it, its card put away for that; and the black screen draws it as any.
+func _test_inert_on_page() -> bool:
+	var inventory := Inventory.new()
+	inventory.level = 5
+	var stone := _stone("Strength Node", 1)
+	stone.inert = true
+	inventory.skills.stones["0"] = stone
+	var page := SkillsPage.new(inventory, TEST_PATH, 1.0)
+	root.add_child(page)
+	await process_frame
+	var view: SkillTreeView = page._view
+	var square: ItemSlot = view.squares["0"]
+	_check(square.get_child(0).material != null and square.modulate == Color.WHITE, "grey, and not faded")
+	_check(view._marks.get_children().any(func(holder: Control) -> bool:
+			return (holder.get_child(0) as Label).text == SkillTreeView.INERT_MARK), "with -/- on its corner")
+	_check(not view._rings.has("0") and not view._lights["0"].visible, "and no light: a point cannot go in")
+	_check(not square.has_meta(ItemCard.STAYS), "the card goes at a press, for the tooltip's sake")
+	var on := view._canvas.position + (square.position + square.get_combined_minimum_size() / 2.0) * view._canvas.scale
+	_check(view._get_tooltip(on).is_empty(), "nothing said before it is pressed")
+	view.slot_pressed.emit("0")
+	_check(inventory.skills.rank_of("0") == 0 and view._get_tooltip(on) == SkillTree.INERT,
+			"a press spends nothing and says why (%s)" % view._get_tooltip(on))
+	_check(view.has_meta(TipCard.NOW), "at once")
+	var away := InputEventMouseMotion.new()
+	away.position = Vector2.ZERO
+	view._gui_input(away)
+	_check(view._get_tooltip(on).is_empty() and not view.has_meta(TipCard.NOW), "until the mouse leaves it")
+	var card := VBoxContainer.new()
+	root.add_child(card)
+	ItemDetails.fill(card, stone, ItemCard.WIDTH)
+	_check(card.get_children().any(func(row: Control) -> bool: return row is Label and row.text == "Inert"),
+			"its card says so")
+	card.queue_free()
+	var black := SkillTreeView.new()
+	black.fill(inventory.skills, false)
+	_check((black.squares["0"] as ItemSlot).get_child(0).material == null and black._marks.get_child_count() == 0,
+			"the black screen draws it as any other: it is about to wake")
+	black.free()
 	page.queue_free()
 	await process_frame
 	return true
