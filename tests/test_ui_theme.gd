@@ -64,6 +64,7 @@ func _test_palette() -> bool:
 ## one no longer in the code is taken out (`_test_colours_in_code` fails on either).
 const OFF_PALETTE := [
 	["character_page.gd", ".darkened(0.4)", "an attribute chip's edge: its own colour, darker"],
+	["bag_page.gd", "Color(1.6, 1.6, 1.6)", "a multiplier pulsing a loadout button not yet pressed"],
 	["character_panel.gd", "Color(1.8, 1.8, 1.8)", "a flash: a multiplier past white, not a paint"],
 	["item_slot.gd", "Color(0.65, 0.65, 0.65)", "a multiplier darkening a piece not yet found"],
 	["item_slot.gd", "Color.BLACK", "a multiplier: a locked piece's outline in black"],
@@ -884,6 +885,16 @@ func _test_tip_card() -> bool:
 	_check(TipCard.text_of(null, Vector2.ZERO) == "", "as does bare map")
 	_check(float(ProjectSettings.get_setting("gui/timers/tooltip_delay_sec")) > 1000.0,
 			"Godot's own tooltip is out of reach, so nothing is said twice")
+	# A press on a greyed button, or a square marked refused, says why at once.
+	_check(not TipCard.tells(named, Vector2.ZERO), "a live button is pressed, not told")
+	named.disabled = true
+	_check(TipCard.tells(named, Vector2.ZERO), "a dead one with a reason tells it")
+	silent.disabled = true
+	_check(not TipCard.tells(silent, Vector2.ZERO), "a dead one with no words says nothing")
+	_check(not TipCard.tells(plain, Vector2.ZERO), "nor does a Control that is no button")
+	plain.set_meta(TipCard.REFUSED, true)
+	_check(TipCard.tells(plain, Vector2.ZERO), "unless it is marked refused")
+	_check(not TipCard.tells(null, Vector2.ZERO), "and bare map tells nothing")
 	row.queue_free()
 
 	# The character page's attribute chips say what a point does, under the cursor on the chip itself.

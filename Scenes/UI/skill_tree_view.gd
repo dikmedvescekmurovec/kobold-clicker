@@ -28,7 +28,7 @@ const FAINT := Color(1, 1, 1, 0.45)
 ## still tells it from one at the smallest the tree is drawn.
 const UNLEARNED := Color(1, 1, 1, 0.7)
 ## An inert node's corner, where its points of its most would stand (the user's, 2026-11-05).
-const INERT_MARK := "-/-"
+const INERT_MARK := "-"
 ## The black screen's ring round a slot the stone in the hand can go into, `RING_GAP` clear of it. Not
 ## the skills page's: the user took it off there for the light alone (2026-10-10).
 const RING := Palette.GOLD
@@ -81,6 +81,8 @@ var _skills: Skills
 var _ranked := true
 ## The skill points to spend.
 var _points := 0
+## Attribute -> points more each node of that base takes (`Inventory.node_points`).
+var _more := {}
 ## The paths something can go into: lit on the skills page (`_lights`), ringed on the black screen (`RING`).
 var _rings: Array[String] = []
 ## Path -> the centre of its square, the root's at the origin.
@@ -122,11 +124,13 @@ func _init() -> void:
 
 
 ## Draws `skills`' tree: `ranked` the skills page's look, with `points` to spend, otherwise the black
-## screen's, where `held` (a stone in the hand, or null) rings the slots it may go in.
-func fill(skills: Skills, ranked := true, held: Item = null, points := 0) -> void:
+## screen's, where `held` (a stone in the hand, or null) rings the slots it may go in. `more` is
+## `SkillTree.most_ranks`'.
+func fill(skills: Skills, ranked := true, held: Item = null, points := 0, more := {}) -> void:
 	_skills = skills
 	_ranked = ranked
 	_points = points
+	_more = more
 	UITheme.clear(_marks)
 	_rings = []
 	# Built only when the root's slots or the stones change; a point spent only re-dresses the squares.
@@ -226,7 +230,7 @@ func _dress(square: Control, path: String, stone: Item, held: Item) -> void:
 	if asleep:
 		return
 	var rank := _skills.rank_of(path)
-	if SkillTree.can_rank(path, _skills.stones, _skills.ranks, _points):
+	if SkillTree.can_rank(path, _skills.stones, _skills.ranks, _points, _more):
 		_rings.append(path)
 	if path.is_empty():
 		if rank > 0:
@@ -234,7 +238,7 @@ func _dress(square: Control, path: String, stone: Item, held: Item) -> void:
 		return
 	if rank == 0:
 		square.modulate = UNLEARNED
-	var most := SkillTree.most_ranks(stone)
+	var most := SkillTree.most_ranks(stone, _more)
 	if most > 1:
 		_mark_corner(path, "%d/%d" % [rank, most])
 

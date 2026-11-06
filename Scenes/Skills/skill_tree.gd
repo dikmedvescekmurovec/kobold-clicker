@@ -184,9 +184,11 @@ static func is_open(path: String, ranks: Dictionary) -> bool:
 	return parent.is_empty() or int(ranks.get(parent, 0)) > 0
 
 
-## How many points a stone takes: its `base_ranks`, and its "Takes +N skill points" line.
-static func most_ranks(stone: Item) -> int:
-	return base_ranks(stone) + roundi(float(stone.effective_stats().get(RANKS_STAT, 0.0)))
+## How many points a stone takes: its `base_ranks`, its "Takes +N skill points" line, and `more`, attribute ->
+## points more on every node of that base (a book's line, `Inventory._tree`).
+static func most_ranks(stone: Item, more := {}) -> int:
+	return base_ranks(stone) + roundi(float(stone.effective_stats().get(RANKS_STAT, 0.0))) \
+			+ int(more.get(base_of(stone), 0))
 
 
 ## The points a stone takes before its line: its tier and two (the user's, 2026-10-30; one until then).
@@ -195,18 +197,18 @@ static func base_ranks(stone: Item) -> int:
 	return stone.stone_tier + 2
 
 
-static func can_rank(path: String, stones: Dictionary, ranks: Dictionary, free_points: int) -> bool:
-	return why_not(path, stones, ranks, free_points).is_empty()
+static func can_rank(path: String, stones: Dictionary, ranks: Dictionary, free_points: int, more := {}) -> bool:
+	return why_not(path, stones, ranks, free_points, more).is_empty()
 
 
 ## Why a point cannot go into `path`, or "" when it can. The root has no most and is always open, so
-## only the points can stop it.
-static func why_not(path: String, stones: Dictionary, ranks: Dictionary, free_points: int) -> String:
+## only the points can stop it. `more` is `most_ranks`'.
+static func why_not(path: String, stones: Dictionary, ranks: Dictionary, free_points: int, more := {}) -> String:
 	if not path.is_empty() and not stones.has(path):
 		return "No node here"
 	if not path.is_empty() and (stones[path] as Item).inert:
 		return INERT
-	if not path.is_empty() and int(ranks.get(path, 0)) >= most_ranks(stones[path]):
+	if not path.is_empty() and int(ranks.get(path, 0)) >= most_ranks(stones[path], more):
 		return FULL
 	if not is_open(path, ranks):
 		return "Needs a point in the node before it"

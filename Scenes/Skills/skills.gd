@@ -37,12 +37,13 @@ func points(level: int) -> int:
 	return maxi(earned(level) - spent(), 0)
 
 
-func why_not(path: String, level: int) -> String:
-	return SkillTree.why_not(path, stones, ranks, points(level))
+## `more` is attribute -> points more each node of that base takes (`SkillTree.most_ranks`).
+func why_not(path: String, level: int, more := {}) -> String:
+	return SkillTree.why_not(path, stones, ranks, points(level), more)
 
 
-func rank_up(path: String, level: int) -> bool:
-	if not why_not(path, level).is_empty():
+func rank_up(path: String, level: int, more := {}) -> bool:
+	if not why_not(path, level, more).is_empty():
 		return false
 	ranks[path] = rank_of(path) + 1
 	return true
@@ -57,7 +58,7 @@ func reset() -> void:
 ## lines, each once a rank -- less the attributes, which `attributes` counts, and a stone's own ranks;
 ## and the root's damage, a point each (`SkillTree.ROOT_DAMAGE`).
 ## In all three sums `extra` is ranks more on every stone holding a point (the Sage's Abacus at IV) and
-## `bases` attribute -> ranks more on the stones of that base (a book's line): `_times`. In this and
+## `bases` attribute -> points more the stones of that base take (a book's line): `_times`. In this and
 ## `percent`, never `attributes`, `power` is attribute -> how much more that base's lines are worth, in
 ## percent (a book's line, the user's, 2026-11-05).
 func flat(extra := 0, bases := {}, power := {}) -> Dictionary:
@@ -117,9 +118,10 @@ func _root_line(per: float) -> Dictionary:
 	return {"damage": per * rank_of("")} if rank_of("") > 0 else {}
 
 
-## How many times a stone's lines count: its ranks, and the ranks more `extra` and `bases` hand it.
+## How many times a stone's lines count: its ranks up to its most at `bases` (points spent while a book was
+## worn count only while it is; the user's, 2026-11-06), and the `extra` rank.
 func _times(path: String, extra: int, bases: Dictionary) -> int:
-	return rank_of(path) + extra + int(bases.get(SkillTree.base_of(stones[path]), 0))
+	return mini(rank_of(path), SkillTree.most_ranks(stones[path], bases)) + extra
 
 
 ## `_times`, at what `power` says that stone's base is worth.
@@ -160,8 +162,9 @@ func tree_dict() -> Dictionary:
 
 ## Read back for a player at `level`. A save with no tree (from before there was one, or a new game)
 ## starts with the root alone. Stones are taken shallowest first and only where they may stand, so a
-## stone whose parent is gone goes with it. A rank past a stone's most is cut to it; then, if what is
-## left is more than the level has earned, or holds a point nothing leads to, every point is handed
+## stone whose parent is gone goes with it. A rank past a stone's own most is kept, since a worn book may
+## allow it, and counts only up to the most (`_times`); then, if the points are more than the level has
+## earned, or hold a point nothing leads to, every point is handed
 ## back: after a change there is no honest way to guess which the player would have kept. A stone the
 ## tree does not keep is named in `lost` (`Item.from_dict`).
 static func from_dict(tree: Variant, saved_ranks: Variant, level: int, lost: Array = []) -> Skills:
@@ -188,7 +191,7 @@ static func from_dict(tree: Variant, saved_ranks: Variant, level: int, lost: Arr
 		if path.is_empty():
 			skills.ranks[path] = int(value)
 		elif skills.stones.has(path) and not (skills.stones[path] as Item).inert:
-			skills.ranks[path] = mini(int(value), SkillTree.most_ranks(skills.stones[path]))
+			skills.ranks[path] = int(value)
 	if skills.spent() > earned(level) or skills.ranks.keys().any(
 			func(path: String) -> bool: return not SkillTree.is_open(path, skills.ranks)):
 		skills.ranks = {}

@@ -500,7 +500,7 @@ func _test_the_corner_stands_in_groups() -> bool:
 	main._place_corner()
 	var step: float = (main._settings_button.get_combined_minimum_size().y + MAIN.CORNER_GAP) * scale
 	var gap: float = MAIN.CORNER_GROUP_GAP * scale
-	_check(all.slice(0, 4) == main._corner_groups()[0] and all[8] == main._settings_button, "the groups in order")
+	_check(all.slice(0, 4) == main._corner_groups()[0] and all[8] == main._corner_groups()[2][0], "the groups in order")
 	for i in range(1, all.size()):
 		var apart: float = all[i].position.y - all[i - 1].position.y
 		_check(is_equal_approx(apart, step + (gap if i == 4 or i == 8 else 0.0)),
@@ -508,7 +508,7 @@ func _test_the_corner_stands_in_groups() -> bool:
 	for button: Button in main._corner_groups()[1]:
 		button.visible = false
 	main._place_corner()
-	_check(is_equal_approx(main._settings_button.position.y - main._bounty_button.position.y, step + gap),
+	_check(is_equal_approx(main._corner_groups()[2][0].position.y - main._bounty_button.position.y, step + gap),
 			"an empty group leaves one gap, not two")
 	main.free()
 	await process_frame

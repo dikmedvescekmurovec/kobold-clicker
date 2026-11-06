@@ -15,11 +15,17 @@ const NOW := "tip_now"
 ## "k")`), whose picture, cut from the keyboard pack by `tools/ui_kit.py`, the card shows after its words.
 const KEY := "tip_key"
 const KEY_PICTURE := "res://Assets/UI/ui_key_%s.png"
+## A meta on a greyed Control that is no `BaseButton` (her refused spell squares): a press on it, as on a
+## disabled button, puts its tooltip, the reason, up at once (`tells`).
+const REFUSED := "tip_refused"
 
 var _ui_scale: float
 var _line: Label
 var _key: TextureRect
 var _over: Control
+## The greyed Control just pressed: its card is up at once and through the held press, until the cursor
+## leaves it (the user's, 2026-11-06).
+var _told: Control
 var _text := ""
 var _held := 0.0
 
@@ -46,10 +52,30 @@ func _init(ui_scale: float) -> void:
 	hide()
 
 
+func _input(event: InputEvent) -> void:
+	var press := event as InputEventMouseButton
+	if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
+		var over := get_viewport().gui_get_hovered_control()
+		if tells(over, get_viewport().get_mouse_position()):
+			_told = over
+
+
+## Whether a press on `control` should say why it is dead: a disabled button, or a `REFUSED` square,
+## with words in its tooltip.
+static func tells(control: Control, at: Vector2) -> bool:
+	if control == null:
+		return false
+	var dead := (control is BaseButton and (control as BaseButton).disabled) or control.has_meta(REFUSED)
+	return dead and not text_of(control, at).is_empty()
+
+
 func _process(delta: float) -> void:
 	var over := get_viewport().gui_get_hovered_control()
+	if over != _told:
+		_told = null
+	var told := over != null and over == _told
 	var text := text_of(over, get_viewport().get_mouse_position())
-	if text.is_empty() or not _asking(over):
+	if text.is_empty() or not (told or _asking(over)):
 		_over = null
 		hide()
 		return
@@ -63,7 +89,7 @@ func _process(delta: float) -> void:
 	if visible:
 		_place()
 		return
-	if _held < DELAY and not over.has_meta(NOW):
+	if _held < DELAY and not over.has_meta(NOW) and not told:
 		return
 	# As wide as its words up to the cards' width, and wrapped from there.
 	_line.autowrap_mode = TextServer.AUTOWRAP_OFF

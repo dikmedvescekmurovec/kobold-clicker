@@ -119,10 +119,11 @@ func _test_spending() -> bool:
 	_check(is_equal_approx(skills.percent()["damage"], 10.0), "a global line goes to the percents")
 	_check(is_equal_approx(skills.attributes()["strength"], 5.0 * 3),
 			"strength is every rank's of the stones' (%s)" % skills.attributes())
-	# The Abacus at IV and a helmet's line: ranks more, on every stone holding a point and on one base's.
+	# The Abacus at IV: a rank more on every stone holding a point. A book's line: points more one base's take.
 	_check(is_equal_approx(skills.flat(1)["damage"], 2.0 * 3), "a rank more on every stone holding one")
-	_check(is_equal_approx(skills.flat(0, {"strength": 2})["damage"], 2.0 * 4), "two more on the strength stones")
-	_check(skills.flat(0, {"dexterity": 2})["damage"] == flat["damage"], "and none from another base's")
+	_check(SkillTree.most_ranks(skills.stones["0"], {"strength": 2}) == 6
+			and SkillTree.most_ranks(skills.stones["0"], {"dexterity": 2}) == 4,
+			"a book's points raise its base's most, and no other's")
 	skills.ranks.erase("0.0")
 	_check(not skills.percent().has("damage"), "a stone with no point adds nothing, however many it is lent")
 
@@ -355,7 +356,9 @@ func _test_save() -> bool:
 	var greedy := Skills.from_dict(inventory.skills.tree_dict(), {"0": 3, "0.0": 1}, 3)
 	_check(greedy.ranks.is_empty(), "and so does more than the level earned")
 	var capped := Skills.from_dict(inventory.skills.tree_dict(), {"0": 9}, 20)
-	_check(capped.ranks == {"0": 6}, "a rank past a stone's most is cut to it")
+	var six := Skills.from_dict(inventory.skills.tree_dict(), {"0": 6}, 20)
+	_check(capped.ranks == {"0": 9} and capped.flat() == six.flat(),
+			"a rank past a stone's most is kept, a book may allow it, and counts only up to the most")
 	var tree := inventory.skills.tree_dict()
 	tree.erase("0")
 	_check(not Skills.from_dict(tree, {}, 5).stones.has("0.0"), "a stone whose parent is gone goes with it")
@@ -559,7 +562,7 @@ func _test_page() -> bool:
 	return true
 
 
-## An inert node on the skills page: grey at full strength, -/- on its corner, no light; a press spends nothing
+## An inert node on the skills page: grey at full strength, - on its corner, no light; a press spends nothing
 ## and says why until the mouse leaves it, its card put away for that; and the black screen draws it as any.
 func _test_inert_on_page() -> bool:
 	var inventory := Inventory.new()
@@ -574,7 +577,7 @@ func _test_inert_on_page() -> bool:
 	var square: ItemSlot = view.squares["0"]
 	_check(square.get_child(0).material != null and square.modulate == Color.WHITE, "grey, and not faded")
 	_check(view._marks.get_children().any(func(holder: Control) -> bool:
-			return (holder.get_child(0) as Label).text == SkillTreeView.INERT_MARK), "with -/- on its corner")
+			return (holder.get_child(0) as Label).text == SkillTreeView.INERT_MARK), "with - on its corner")
 	_check(not view._rings.has("0") and not view._lights["0"].visible, "and no light: a point cannot go in")
 	_check(not square.has_meta(ItemCard.STAYS), "the card goes at a press, for the tooltip's sake")
 	var on := view._canvas.position + (square.position + square.get_combined_minimum_size() / 2.0) * view._canvas.scale

@@ -677,7 +677,7 @@ func _test_defence_pools() -> bool:
 	var lines := {
 		"added_tile_ward": [25, "Tile modifiers are 25% weaker"],
 		"added_less_health": [8, "Enemies have 8% less health"],
-		"added_strength_stones": [1, "+1 rank to every Strength Node holding a point"],
+		"added_strength_stones": [1, "Strength Nodes can take +1 skill point"],
 		"added_camp_earnings": [20, "Camps earn 20% more"],
 		"added_enemies": [1, "+1 enemy in each fight"],
 		"added_burn": [20, "Blows burn for 20% of their damage over 3 seconds"],
@@ -726,25 +726,34 @@ func _test_defence_pools() -> bool:
 	_check(detailed[0].begins_with("%d(±%d) enemies in each fight T" % [-far, far]),
 			"a detailed count shows its reach (%s)" % detailed[0])
 
-	# A base's ranks: on every stone of that base holding a point, none of another's, both dolls.
+	# A base's points: every stone of that base takes more, none of another's, both dolls; a point spent past
+	# the stone's own most counts only while the book is worn.
 	var player := Inventory.new()
-	player.level = 2
-	player.skills.stones["0"] = _node("Strength Node", "added_damage")
-	player.rank_up_skill("0")
+	player.level = 20
+	var stone := _node("Strength Node", "added_damage")
+	player.skills.stones["0"] = stone
+	var most := SkillTree.most_ranks(stone)
+	for i in most:
+		player.rank_up_skill("0")
 	var damage := func() -> float:
 		var tree := player._tree()
 		return float(player.skills.flat(tree[0], tree[1]).get("damage", 0.0))
-	var before: float = damage.call()
+	var full: float = damage.call()
+	_check(player.skills.rank_of("0") == most and player.why_not_skill("0") == SkillTree.FULL, "the stone is full")
 	var book := Item.new()
 	book.type = "Tattered Book of Magic"
 	book.stats = Item.scaled_stats(book.type, 1)
 	book.mods = [{"id": "added_intelligence_stones", "value": 1}]
 	player.equipment.equip(Equipment.Socket.OFFHAND, book)
-	_check(before > 0.0 and damage.call() == before, "another base's rank adds nothing to the strength stone")
+	_check(player.why_not_skill("0") == SkillTree.FULL, "another base's book opens nothing on the strength stone")
 	book.mods = [{"id": "added_strength_stones", "value": 1}]
-	_check(damage.call() == before * 2.0, "a strength rank doubles its one rank (%s, %s)" % [before, damage.call()])
+	_check(player.rank_up_skill("0") and player.why_not_skill("0") == SkillTree.FULL, "a strength book takes one more")
+	_check(is_equal_approx(damage.call(), full * (most + 1) / most), "and that point counts (%s)" % damage.call())
 	player.stash().equipment.equip(Equipment.Socket.OFFHAND, Item.from_dict(book.to_dict()))
-	_check(damage.call() == before * 3.0, "and the heirlooms' book's rank as well")
+	_check(player.rank_up_skill("0"), "and the heirlooms' book one more again")
+	player.equipment.unequip(Equipment.Socket.OFFHAND)
+	player.stash().equipment.unequip(Equipment.Socket.OFFHAND)
+	_check(is_equal_approx(damage.call(), full), "with the books off the points past its most count for nothing")
 	# A piece saved with a rank on one of the old trees reads as the base that took the tree's place.
 	var old := book.to_dict()
 	old["mods"] = [{"id": "added_power_skills", "value": 1}]

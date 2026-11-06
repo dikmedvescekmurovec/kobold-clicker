@@ -14,7 +14,7 @@ Every kill rolls for gear (about one body in thirty), always hands over gold, an
 | `orb_table.gd` (`OrbTable`) | The six orbs, one job each: the one rule for applying one, which exist behind which wall, and their drop and shelf rolls. |
 | `unique_table.gd` (`UniqueTable`) | The unique items: each one's row, its ranked dials and card text, and the uniques' own drop roll. |
 | `achievements.gd` (`Achievements`) | What unlocks a unique into the drops and what ranks it: the starters, the achievements, their progress, and what a finished fight records. |
-| `wall_unlocks.gd` (`WallUnlocks`) | What each ice wall opens for good, read off `Inventory.walls_ever()`, the hours a camp holds and the squares a wall adds to the bag. |
+| `wall_unlocks.gd` (`WallUnlocks`) | What each ice wall opens for good (loadouts at the fifth), read off `Inventory.walls_ever()`, the hours a camp holds and the squares a wall adds to the bag. |
 | `rune_table.gd` (`RuneTable`) | The six runes, dropped only in Gollux's cave and spent on a charted tile, and a tile's rune work. |
 | `player_level.gd` (`PlayerLevel`) | What a level costs in experience, and banking it. |
 | `inventory.gd` (`Inventory`) | All the player holds (bag, worn gear, heirloom stash, gold, orbs, runes, skills, tallies), the stats a fight is armed with, and `save` / `load_from`. |
@@ -38,7 +38,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Load a retired `PLAYER` modifier as the FLAT line it became:** `ModifierTable.RENAMED` (the line and a factor for its number), read by `Item.from_dict` alone. (DESIGN.md: "modifier_table.gd")
 - **Keep the old skill trees' lines `RENAMED` to the stone-rank lines** (Power strength, Fortune intelligence, Guard dexterity). (DESIGN.md: "Never open a modifier's line on a name")
 - **Load a retired unique id, piece or kind as null,** and drop a stat `STAT_LABELS` has not got (`Item.from_dict`). (DESIGN.md: "Make a unique an `Item` with `unique` set", "Spend all four defence stats on the fight clock")
-- **Save an optional field only where it is set:** `safe_level`, `plus`, `ascension`, `extra_slot`, `nickname`, a line's `"under"`, a stone's `stone_tier`, `connectors`, `capstone` (read before the lines) and `inert`. (DESIGN.md: "item.gd", "modifier_table.gd", "Treat skill nodes as items you cannot wear")
+- **Save an optional field only where it is set:** `safe_level`, `plus`, `ascension`, `extra_slot`, `nickname`, a line's `"under"`, a stone's `stone_tier`, `connectors`, `capstone` (read before the lines), `inert` and `loadouts`. (DESIGN.md: "item.gd", "modifier_table.gd", "Treat skill nodes as items you cannot wear")
 - **Tier a line saved before tiers with `ModifierTable.fit_under`;** read a line locked before `"at"` existed at the piece's level. (DESIGN.md: "modifier_table.gd", "Change nothing on a broken piece")
 - **Drop an offhand saved beside a two-hander** (`Equipment.from_dict`). (DESIGN.md: "equipment.gd")
 - **Save curses by name** (version 18; an older save is a world under none). (DESIGN.md: "Keep `Inventory.curses` apart from `pending_curses`")
@@ -46,7 +46,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Let a version 24 save learn `farthest_land`** (version 25) in the main scene's `_credit_walls`; ignore the `seeing_stone` saved beside it until 2026-10-03. (DESIGN.md: "Only ever raise `farthest_land`")
 - **Read a version 25 save's `dungeon_floors` as `dungeon_depth * Encounter.DUNGEON.enemies`** (the field is version 26). (DESIGN.md: "Only ever raise `dungeon_floors`")
 - **Read a version 28 `achievements` list as rank I** (id -> rank since version 29; `achievements_new` and `tally` are version 28 too). (DESIGN.md: "Drop a unique only once it is unlocked")
-- **Mind the other versions** (the whole list heads `inventory_save.gd`): 36 the bag's socket (below), 20 the second batch of curses (`homeland`, `uniques_doubled`), 31 `hero_name`, 33 `skill_tree` and `skill_ranks`, 34 `runed` (only tiles still worked), 35 the heroes bought and the one in use (`characters`, `character`). (DESIGN.md: "Spend a skill point through the inventory, never `skills`", "inventory.gd", "Treat skill nodes as items you cannot wear")
+- **Mind the other versions** (the whole list heads `inventory_save.gd`): 36 the bag's socket (below), 37 `loadout` and an item's `loadouts`, 20 the second batch of curses (`homeland`, `uniques_doubled`), 31 `hero_name`, 33 `skill_tree` and `skill_ranks`, 34 `runed` (only tiles still worked), 35 the heroes bought and the one in use (`characters`, `character`). (DESIGN.md: "Spend a skill point through the inventory, never `skills`", "inventory.gd", "Treat skill nodes as items you cannot wear")
 - **Set `SkillTree.root_slots` before the tree is read:** `load_from` sets the root's one at the top and the save's own after `farthest_land` and before the tree, which keeps a stone only in a slot the root has. (DESIGN.md: "Only ever raise `farthest_land`")
 - **Add a saved field in `InventorySave`, in `write` and in `_read_fields`, whose order is a rule:** the level before the tree, and the uniques found before the curses, or `note_unique` doubles every find of a Forgotten world. (DESIGN.md: "inventory_save.gd")
 - **Never save `most_worn`:** `stash()` sets it on the heirlooms. (DESIGN.md: "Spend a skill point through the inventory, never `skills`")
@@ -183,6 +183,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Never destroy gear to fit the bag:** anything over `capacity()` stays whole and makes the player `encumbered()`. (DESIGN.md)
   - **Read the bag level-major** (`order()`, pinned by `_test_bag_order`).
 - **Hold a piece's place in the bag after an orb's lift** until the bag is shut or a town tab changes (`order(held)`). (DESIGN.md: "inventory.gd")
+- **Switch a loadout only through `Inventory.switch_loadout`:** a loadout not worn is tags on the pieces held (`Item.loadouts`), never the worn one's; Sell all and the bin spare a tagged piece, an heirloom made drops its tags. (DESIGN.md)
 - **Move a piece only through `Inventory.equip` / `unequip`:** in the bag or a socket, never both. Both refuse on a full bag (`can_equip`, `can_unequip`), but a bag, which always comes off and may encumber (the user's, 2026-11-05); worn gear is outside `CAPACITY`. (DESIGN.md)
 - **Ask `Equipment.displaced_by` what a swap costs:** the one answer for the tooltip, the comparison and `equip`, which returns exactly it. A two-hander closes the offhand. (DESIGN.md)
 - **Keep gold and orbs out of `items`:** never capped, sorted or autodiscarded; a spent-out orb is erased, not left at zero. (DESIGN.md)

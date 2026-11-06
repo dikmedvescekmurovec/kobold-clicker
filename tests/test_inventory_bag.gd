@@ -23,6 +23,7 @@ func _run() -> void:
 	_check(_test_attribute_requirements() == true, "attribute requirement tests ran to the end")
 	_check(await _test_heirlooms() == true, "heirloom tests ran to the end")
 	_check(_test_mod_tiers() == true, "modifier tier tests ran to the end")
+	_check(await _test_loadouts() == true, "loadout tests ran to the end")
 	_clear_save()
 	_report("inventory: bag")
 
@@ -1459,5 +1460,121 @@ func _test_more_curses() -> bool:
 	_check(older.homeland.is_empty() and older.uniques_doubled == [ids[0]],
 			"a version 19 save has no homeland, and junk is dropped")
 	_check(settler.transcended().homeland.is_empty(), "the next world chooses its own")
+	_clear_save()
+	return true
+
+
+## Loadouts (wall 5, the user's rulings, 2026-11-06): the worn doll is the loadout, a switch stores it and puts on
+## the other's pieces still held, leaving a gone or unwearable one off; Sell all and the bin spare what one
+## remembers; the player's reset with the world and the heirlooms' carry; the save holds it all.
+func _test_loadouts() -> bool:
+	_clear_save()
+	var bag := Inventory.new()
+	var sword := _plain("Wooden Sword")
+	var ring := _plain("Gold Ring")
+	var boots := _plain("Leather Boots")
+	for piece: Item in [sword, ring, boots]:
+		bag.add(piece)
+	_check(bag.equip(sword, Equipment.Socket.WEAPON) and bag.equip(ring, Equipment.Socket.RING_LEFT),
+			"loadout 1 is what is worn")
+	_check(not bag.switch_loadout(0) and not bag.switch_loadout(Inventory.LOADOUTS), "no switch to itself or past 3")
+	_check(bag.switch_loadout(1) and bag.loadout == 1, "loadout 2 goes on")
+	_check(bag.equipment.worn.is_empty() and bag.total() == 3, "a loadout never used wears nothing")
+	_check(sword.loadouts == {0: Equipment.Socket.WEAPON} and ring.loadouts == {0: Equipment.Socket.RING_LEFT},
+			"and loadout 1 is remembered on its pieces")
+	_check(bag.equip(boots, Equipment.Socket.BOOTS) and bag.equip(sword, Equipment.Socket.WEAPON),
+			"loadout 2 is dressed, one piece shared with loadout 1")
+	_check(bag.switch_loadout(0), "back to loadout 1")
+	_check(bag.equipment.item_at(Equipment.Socket.WEAPON) == sword
+			and bag.equipment.item_at(Equipment.Socket.RING_LEFT) == ring
+			and bag.equipment.worn.size() == 2 and bag.items == [boots], "loadout 1 is back as it was")
+	_check(sword.loadouts == {1: Equipment.Socket.WEAPON} and boots.loadouts == {1: Equipment.Socket.BOOTS}
+			and ring.loadouts.is_empty(), "the worn loadout carries no tag, the others do")
+
+	# Sell all and the bin pass a remembered piece by.
+	var loose := _plain("Wooden Sword")
+	bag.add(loose)
+	var gone := bag.discard_level(1)
+	_check(gone == [loose] and boots in bag.items, "a level's bin spares what a loadout remembers")
+
+	# Saved and read back: the loadout worn and every piece's place.
+	_check(bag.save(TEST_PATH), "loadouts save")
+	var read := Inventory.load_from(TEST_PATH)
+	_check(read.lost.is_empty() and read.loadout == 0 and read.items.size() == 1
+			and read.items[0].loadouts == {1: Equipment.Socket.BOOTS}
+			and read.equipment.item_at(Equipment.Socket.WEAPON).loadouts == {1: Equipment.Socket.WEAPON},
+			"and come back as they were")
+	var odd := Item.from_dict({"type": "Leather Boots", "rarity": "common", "loadouts": {"1": "weapon", "7": "boots",
+			"x": "boots", "2": "nowhere", "0": "boots"}})
+	_check(odd.loadouts == {0: Equipment.Socket.BOOTS}, "a hand-edited place that cannot be is forgotten")
+
+	# A piece gone is left off; so is one short of its attribute over the new set.
+	bag.items.erase(boots)
+	var heavy := _plain("Iron Sword", LootTable.NEEDS_FROM + 20)
+	bag.add(heavy)
+	bag.items.erase(heavy)
+	bag.items.append_array(bag.equipment.equip(Equipment.Socket.WEAPON, heavy))
+	_check(bag.switch_loadout(2) and bag.switch_loadout(0), "through loadout 3 and back")
+	_check(bag.equipment.item_at(Equipment.Socket.WEAPON) == null and heavy in bag.items and heavy.loadouts.is_empty(),
+			"a piece short of its attribute stays off, and is forgotten")
+	_check(bag.switch_loadout(1) and bag.equipment.item_at(Equipment.Socket.WEAPON) == sword
+			and bag.equipment.item_at(Equipment.Socket.BOOTS) == null, "a piece no longer held leaves its socket empty")
+
+	# A switch is never refused for room.
+	var full := Inventory.new()
+	for i in full.capacity():
+		full.add(_plain("Wooden Sword"))
+	full.items.append_array(full.equipment.equip(Equipment.Socket.BOOTS, _plain("Leather Boots")))
+	_check(full.switch_loadout(1) and full.encumbered(), "a switch may leave the bag over its cap")
+
+	# The heirlooms: their own loadouts, the Lone Heir's one piece, carried through a transcension.
+	var heir := Inventory.new()
+	var kept_sword := _plain("Wooden Sword")
+	var kept_boots := _plain("Leather Boots")
+	for piece: Item in [kept_sword, kept_boots]:
+		heir.stash().items.append(piece)
+		_check(heir.stash().equip(piece, heir.stash().equipment.sockets_for(piece)[0]), "an heirloom goes on")
+	_check(heir.stash().switch_loadout(2) and heir.loadout == 0, "the heirlooms switch apart from the player")
+	heir.curses = [Curses.LONE_HEIR]
+	_check(heir.stash().switch_loadout(0) and heir.stash().equipment.worn.size() == 1
+			and heir.stash().equipment.item_at(Equipment.Socket.WEAPON) == kept_sword,
+			"under the Lone Heir only the first in socket order goes on")
+	heir.curses = []
+	heir.stash().switch_loadout(1)
+	heir.stash().equip(kept_boots, Equipment.Socket.BOOTS)
+	heir.items.append(_plain("Gold Ring"))
+	heir.items[0].loadouts = {2: Equipment.Socket.RING_LEFT}
+	heir.loadout = 1
+	var next := heir.transcended()
+	_check(next.loadout == 0 and next.items.is_empty(), "the player's loadouts end with the world")
+	_check(next.stash().loadout == 1 and next.stash().items.size() == 1
+			and next.stash().items[0].loadouts == {0: Equipment.Socket.WEAPON}, "the heirlooms' carry on")
+	var made := _plain("Gold Ring")
+	made.loadouts = {2: Equipment.Socket.RING_LEFT}
+	heir.items.append(made)
+	_check(heir.make_heirloom(made) and made.loadouts.is_empty(), "an heirloom made forgets the player's loadouts")
+
+	# The page: no buttons before the fifth wall, 1 2 3 after, and the bookmark on a remembered square.
+	var page := BagPage.new(bag, TEST_PATH, 2.0)
+	root.add_child(page)
+	await process_frame
+	_check(page.loadout_button(0) == null, "no loadout buttons before the fifth wall")
+	Settings.loadouts_now = true
+	page.refresh()
+	await process_frame
+	_check(page.loadout_button(0) != null, "but the developer's tick stands them there")
+	Settings.loadouts_now = false
+	bag.farthest_land = MapBuilder.START_LAND_RADIUS + MapBuilder.WALL_STEP * WallUnlocks.WALL[WallUnlocks.LOADOUTS]
+	page.refresh()
+	await process_frame
+	_check(page.loadout_button(2) != null and page.loadout_button(1).theme_type_variation == UITheme.GO_BUTTON,
+			"1 2 3 over the doll once it is down, the one worn raised")
+	var marked := page._sections.find_children(BagPage.KEPT_NAME, "", true, false)
+	_check(marked.size() == bag.items.filter(func(i: Item) -> bool: return not i.loadouts.is_empty()).size()
+			and not marked.is_empty(), "a remembered square wears the bookmark")
+	page.loadout_button(0).pressed.emit()
+	await process_frame
+	_check(bag.loadout == 0 and BagPage.LOADOUT_SEEN in bag.tips, "a press switches, and the pulse is over")
+	page.queue_free()
 	_clear_save()
 	return true

@@ -196,6 +196,15 @@ func _test_the_page() -> bool:
 	await process_frame
 	var said: Array = []
 	page.changed.connect(func() -> void: said.append(true))
+	# A room narrower than the page (a window narrowed after `ui_scale` was picked) costs the grid columns.
+	page.area = Rect2(0, 0, 480, 800)
+	page.layout()
+	_check(page._grid.columns < BagPage.GRID_COLS
+			and page._panel.get_combined_minimum_size().x <= 480 / 2.0 - 2 * UITheme.EDGE,
+			"a narrow room narrows the grid (%d columns)" % page._grid.columns)
+	page.area = Rect2()
+	page.layout()
+	_check(page._grid.columns == BagPage.GRID_COLS, "and a wide one gives them back")
 	var squares := page._grid.get_children()
 	_check(squares.size() == Characters.ids().size(), "a square a hero (%d)" % squares.size())
 	_check(_square(page, Characters.FIRST).has_node(RosterPage.USING_NAME)

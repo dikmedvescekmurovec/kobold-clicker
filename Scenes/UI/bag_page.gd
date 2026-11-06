@@ -85,6 +85,24 @@ const UPGRADE: Array[String] = [
 ## The arrow's node name: how a test finds it.
 const UPGRADE_NAME := "Upgrade"
 static var _upgrade_texture: ImageTexture
+## A square's bookmark, top-left: a loadout remembers the piece (`Item.loadouts`), so Sell all and the bin pass it
+## by. Its node name is how a test finds it.
+const KEPT: Array[String] = [
+	"ooooo",
+	"o###o",
+	"o###o",
+	"o###o",
+	"o#o#o",
+	"oo.oo",
+]
+const KEPT_NAME := "Kept"
+static var _kept_texture: ImageTexture
+## The loadout buttons over the doll (wall 5, `WallUnlocks.LOADOUTS`), each named this and its number. Until one
+## is pressed (`LOADOUT_SEEN` in the save's tips) the others pulse, as a new corner button does.
+const LOADOUT_NAME := "Loadout"
+const LOADOUT_SEEN := "switched_loadout"
+const LOADOUT_PULSE := Color(1.6, 1.6, 1.6)
+const LOADOUT_PULSE_SECONDS := 0.5
 ## The trays' fold mark (`_fold_button`): as drawn while they stand under it, flipped while folded away.
 const CHEVRON: Array[String] = [
 	"#.....#",
@@ -115,6 +133,9 @@ const TRANSCEND_HEIGHT := 0.7
 ## stands mirrored in the window's top-right beside it.
 const TREE_COLUMN := 28.0
 const CHARACTER_ROOM := 170.0
+## The widest the star's tree panel stands, in panel pixels: a whole wide room was a cream field round a small
+## tree (the user's, 2026-11-06).
+const TREE_MOST := 2 * WIDTH
 ## How many rows of the grid a room held upright has to leave showing (`least_height`).
 const LEAST_ROWS := 2
 ## Held upright at a counter, the tabs down the panel's right edge (`tabbed`; the user's sketch, 2026-10-29):
@@ -292,6 +313,8 @@ func _ready() -> void:
 		rows.add_child(_make_button)
 
 	_worn_body = UITheme.vbox(SLOT_GAP)
+	# The doll stays centred in a sheet stretched to the corner column (`stretch_sheet`).
+	_worn_body.alignment = BoxContainer.ALIGNMENT_CENTER
 	_worn_panel = PanelContainer.new()
 	if _stones:
 		# The tree's own titled panel is the frame: the bag's twin, not the doll's wood.
@@ -549,6 +572,16 @@ func column_origin(gap: float, top: float) -> Vector2:
 	return Vector2(_panel.position.x + (_panel.size.x + gap) * _ui_scale, top)
 
 
+## Across a window, the doll's sheet grown down to `bottom` (window pixels: the foot of the corner column the
+## main scene stood beside it), so no button hangs past it (the user's, 2026-11-06). Emits no `laid_out`: the
+## main scene calls it from what that signal runs, and `layout` sets the sheet back to its least first.
+func stretch_sheet(bottom: float) -> void:
+	if not _worn_panel.visible or _narrow() or _shows_tree():
+		return
+	_worn_panel.size.y = maxf(_worn_panel.get_combined_minimum_size().y,
+			(bottom - _worn_panel.position.y) / _ui_scale)
+
+
 ## The bag panel's top-left corner in window pixels (`TranscendPage` stands its way back beside it).
 func panel_corner() -> Vector2:
 	return _panel.position
@@ -615,6 +648,8 @@ func _fill_grid() -> void:
 			# No arrow on the way out of a world: there the bag is only being chosen from.
 			if not _transcending and is_upgrade(item, inventory):
 				slot.add_child(_upgrade_mark())
+			if not item.loadouts.is_empty():
+				slot.add_child(_kept_mark())
 			grid.add_child(slot)
 
 
@@ -694,10 +729,12 @@ func _clear_button(level: int) -> Button:
 	return clear
 
 
-## What a level's bin or Sell all would take: a locked piece stays, and so does whatever the filter hides.
+## What a level's bin or Sell all would take: a locked piece stays, one a loadout remembers, and whatever the
+## filter hides.
 func _loose(level: int) -> Array:
 	return inventory.items.filter(
-			func(item: Item) -> bool: return item.level == level and not item.locked and _shows(item))
+			func(item: Item) -> bool:
+				return item.level == level and not item.locked and item.loadouts.is_empty() and _shows(item))
 
 
 ## Asks before `deed` is done, unless question `id` has been ticked away (`SKIP_CONFIRM`). `can_skip`
@@ -981,12 +1018,19 @@ func _lifts() -> bool:
 ## `item` onto the cursor, its square centred under it, for the doll, the bag or the stones page's tree
 ## to take. Whatever was open shuts: no buttons stand beside a piece being dragged (the user's,
 ## 2026-10-09). The square leaves `ItemSlot.GROUP`, or the hover card would read it rather than
-## whatever it is held over.
+## whatever it is held over. A skill stone, capstone or not, travels as its base's small disc, the tree's
+## node at its smallest (the user's, 2026-11-06).
 func _lift(item: Item) -> void:
-	var square := ItemSlot.make(item)
-	square.remove_from_group(ItemSlot.GROUP)
+	var square: Control
+	if item.is_stone():
+		square = TextureRect.new()
+		(square as TextureRect).texture = SkillTree.icon("Stones/%s_small" % SkillTree.base_of(item).left(3))
+	else:
+		square = ItemSlot.make(item)
+		square.remove_from_group(ItemSlot.GROUP)
 	square.scale = Vector2(_ui_scale, _ui_scale)
-	square.position = -Vector2.ONE * ItemSlot.SIDE * _ui_scale / 2.0
+	var side: float = square.texture.get_width() if square is TextureRect else float(ItemSlot.SIDE)
+	square.position = -Vector2.ONE * side * _ui_scale / 2.0
 	var preview := Control.new()
 	preview.theme = UITheme.theme()
 	preview.add_child(square)
@@ -1379,6 +1423,8 @@ func _show_doll(holder: VBoxContainer) -> void:
 		# A bag piece on the cursor dims every socket its Equip would refuse.
 		if _lifted != null and inventory.items.has(_lifted) and not inventory.can_equip(_lifted, socket):
 			slot.modulate = OrbSlot.DIM
+	if _has_loadouts():
+		holder.add_child(_loadout_row())
 	holder.add_child(_doll)
 	if holder != _worn_body or not foldable:
 		return
@@ -1391,6 +1437,44 @@ func _show_doll(holder: VBoxContainer) -> void:
 	fold.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	fold.pressed.connect(_on_fold_pressed)
 	_doll.add_child(fold)
+
+
+## Whether the doll stands under the loadout buttons: once the fifth wall is down or the dev tick says so, never on
+## the way out of a world.
+func _has_loadouts() -> bool:
+	var opened := WallUnlocks.has(_purse.walls_ever(), WallUnlocks.LOADOUTS) or Settings.loadouts_unlocked()
+	return opened and not _transcending
+
+
+## 1 2 3, the one worn raised in the go button's green.
+func _loadout_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for n in Inventory.LOADOUTS:
+		var worn := n == inventory.loadout
+		var button := UITheme.button(str(n + 1), UITheme.GO_BUTTON if worn else "LightButton", "")
+		button.name = LOADOUT_NAME + str(n + 1)
+		button.pressed.connect(_on_loadout_pressed.bind(n))
+		if not worn and LOADOUT_SEEN not in _purse.tips:
+			var tween := button.create_tween().set_loops()
+			tween.tween_property(button, "modulate", LOADOUT_PULSE, LOADOUT_PULSE_SECONDS)
+			tween.tween_property(button, "modulate", Color.WHITE, LOADOUT_PULSE_SECONDS)
+		row.add_child(button)
+	return row
+
+
+## Loadout `n`'s button where it stands, or null: what keys 1 to 3 press (`main_scene`).
+func loadout_button(n: int) -> Button:
+	return find_child(LOADOUT_NAME + str(n + 1), true, false) as Button
+
+
+func _on_loadout_pressed(n: int) -> void:
+	if LOADOUT_SEEN not in _purse.tips:
+		_purse.tips.append(LOADOUT_SEEN)
+	if inventory.switch_loadout(n):
+		Juice.sound(EQUIP_SOUND)
+	_save()
+	_select_item(-1)
 
 
 ## The tree drawn for what a press on it does now: placing the stone on the cursor, else the one open in the
@@ -1440,7 +1524,7 @@ func _show_tree() -> void:
 		if not tree_first():
 			_tree_points.add_theme_color_override("font_outline_color", Palette.INK)
 			_tree_points.add_theme_constant_override("outline_size", 4)
-		_tree_reset = UITheme.priced_button("Reset", 0.0, "SmallButton", "Take back every point, for gold")
+		_tree_reset = UITheme.priced_button("Reset", 0.0, "SmallButton", SkillsPage.RESET_TIP)
 		_tree_reset.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_tree_reset.pressed.connect(_on_tree_reset_pressed)
 	_dress_tree()
@@ -1493,7 +1577,7 @@ func _show_tree() -> void:
 	# The main panel takes all the room it is given; in the doll's place as wide as the doll at the least, so
 	# opening a node does not move the corner buttons.
 	if tree_first() and not _narrow():
-		box = most
+		box = Vector2(minf(most.x, TREE_MOST), most.y)
 	elif not _stones:
 		box.x = minf(maxf(box.x, Doll.extent().x), most.x)
 	scroll.custom_minimum_size = box
@@ -1834,6 +1918,18 @@ static func _upgrade_mark() -> TextureRect:
 	mark.texture = _upgrade_texture
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mark.position = Vector2(ItemSlot.SIDE - UPGRADE[0].length() - 1, 1)
+	return mark
+
+
+## The bookmark in a square's top-left corner that says a loadout remembers it.
+static func _kept_mark() -> TextureRect:
+	if _kept_texture == null:
+		_kept_texture = ImageTexture.create_from_image(UITheme.stamp(KEPT, {"#": Palette.ICE, "o": Palette.INK}))
+	var mark := TextureRect.new()
+	mark.name = KEPT_NAME
+	mark.texture = _kept_texture
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.position = Vector2(1, 1)
 	return mark
 
 

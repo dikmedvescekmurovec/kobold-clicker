@@ -301,7 +301,8 @@
 				},
 				"type": "Opal Ring"
 			}
-		]
+		],
+		"loadout": 0
 	},
 	"homeland": [
 		"grass",
@@ -311,6 +312,9 @@
 		{
 			"broken": false,
 			"level": 1,
+			"loadouts": {
+				"0": "weapon"
+			},
 			"mods": [],
 			"rarity": "common",
 			"stats": {
@@ -324,6 +328,10 @@
 		{
 			"broken": false,
 			"level": 6,
+			"loadouts": {
+				"0": "ring_right",
+				"2": "ring_left"
+			},
 			"mods": [
 				{
 					"id": "added_strength",
@@ -551,6 +559,7 @@
 	],
 	"kills": 4321,
 	"level": 14,
+	"loadout": 1,
 	"name": "Cobalt",
 	"orbs": {
 		"Orb of Alchemy": 8,

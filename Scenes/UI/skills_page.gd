@@ -7,6 +7,8 @@ extends Control
 ## The black screen's card's and its tree panel's too: the tree is "Skill tree" wherever it stands, and
 ## what is placed in it a node (the review of 2026-10-09).
 const TITLE := "Skill tree"
+## The Reset's tooltip while it can be pressed; greyed, it says why (`show_points`).
+const RESET_TIP := "Take back every point, for gold"
 
 signal closed
 ## Redrawn, and the points to spend may have moved with it.
@@ -57,7 +59,7 @@ func _ready() -> void:
 	_view.hold_ended.connect(func() -> void: inventory.save(_save_path))
 	_scroll.add_child(_view)
 	top.add_child(SkillTreeView.zoom_buttons(_view))
-	_reset = UITheme.priced_button("Reset", 0.0, "SmallButton", "Take back every point, for gold")
+	_reset = UITheme.priced_button("Reset", 0.0, "SmallButton", RESET_TIP)
 	_reset.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_reset.pressed.connect(_on_respec_pressed)
 	_body.add_child(_reset)
@@ -81,13 +83,15 @@ static func show_points(player: Inventory, points: Label, reset: Button) -> void
 	var cost := player.respec_cost()
 	UITheme.set_price(reset, cost if player.skills.spent() > 0 else 0.0)
 	reset.disabled = player.skills.spent() <= 0 or player.gold < cost
+	reset.tooltip_text = ("No points spent" if player.skills.spent() <= 0
+			else "Not enough gold" if player.gold < cost else RESET_TIP)
 
 
 ## `view` drawn for spending points.
 static func fill_view(player: Inventory, view: SkillTreeView) -> void:
 	# A new player's cue for where a point goes, over once one has ever been spent.
 	view.teaching = Inventory.FIRST_POINT not in player.tips and player.skills.spent() == 0
-	view.fill(player.skills, true, null, player.skills.points(player.level))
+	view.fill(player.skills, true, null, player.skills.points(player.level), player.node_points())
 
 
 ## A press on `path`, of a tree drawn for spending. Whether a point went in; `save` runs unless the press is
@@ -107,7 +111,7 @@ static func learn(player: Inventory, path: String, view: SkillTreeView, save: Ca
 		print("Learned the root (%d)" % player.skills.rank_of(path))
 	else:
 		print("Learned %s at %s (%d/%d)" % [player.skills.stones[path].display_name(), path,
-				player.skills.rank_of(path), SkillTree.most_ranks(player.skills.stones[path])])
+				player.skills.rank_of(path), SkillTree.most_ranks(player.skills.stones[path], player.node_points())])
 	return true
 
 

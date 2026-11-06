@@ -6,7 +6,10 @@ extends RefCounted
 
 const SAVE_PATH := "user://inventory.json"
 ## The save's shape. `InventorySave` lists what each step changed and reads every older one.
-const VERSION := 36
+const VERSION := 37
+
+## How many loadouts each doll has (`WallUnlocks.LOADOUTS`, the user's, 2026-11-06).
+const LOADOUTS := 3
 
 ## Loose items the bag holds (`capacity()` is what it holds now). Worn gear is outside it, so putting a
 ## piece on frees a square.
@@ -41,8 +44,8 @@ const ATTRIBUTE_GIVES := {"strength": "damage", "dexterity": "attack_speed", "in
 ## An amulet's line of all three (`ModifierTable`'s `added_all_attributes`): read only in `_points`,
 ## counted as an attribute line, and erased from `stats()`.
 const ALL_ATTRIBUTES := "all_attributes"
-## What an attribute is followed by in the stat a book's line rolls for it: `strength_stones`, ranks
-## more on every strength stone holding a point (`_tree`).
+## What an attribute is followed by in the stat a book's line rolls for it: `strength_stones`, skill
+## points more every strength stone takes (`_tree`).
 const SKILL_RANKS := "_stones"
 ## And in the stat a book's line rolls for how much more each of that base's stones is worth, in percent.
 const SKILL_POWER := "_power"
@@ -76,6 +79,9 @@ signal save_written
 ## sorted by (`order()`); what is worn is in `equipment`, never here.
 var items: Array[Item] = []
 var equipment := Equipment.new()
+## Which loadout is worn (`switch_loadout`): the others live as tags on the pieces (`Item.loadouts`), so a piece
+## that leaves takes its place in them with it. The heirlooms' stash has its own.
+var loadout := 0
 
 ## Whether the Broken Sword, the player's first piece, and the first orb (`OrbTable.FIRST_ORB`) have
 ## dropped. Until then each is promised (`promised`).
@@ -353,15 +359,16 @@ func set_autodiscard(level: int, on: bool) -> void:
 		autodiscard.erase(level)
 
 
-## Throws away everything held at one level but what the player has locked, and hands back what went,
-## oldest first. With `uniques` false a unique stays: the bag page asks about those on their own. Given
-## a `slot` (`LootTable.slot_of`) only that slot's pieces go: a bin takes only what the bag's filter shows.
+## Throws away everything held at one level but what the player has locked or a loadout remembers (the user's,
+## 2026-11-06), and hands back what went, oldest first. With `uniques` false a unique stays: the bag page asks
+## about those on their own. Given a `slot` (`LootTable.slot_of`) only that slot's pieces go: a bin takes only
+## what the bag's filter shows.
 func discard_level(level: int, uniques := true, slot := "") -> Array[Item]:
 	var gone: Array[Item] = []
 	for i in range(items.size() - 1, -1, -1):
 		var item := items[i]
 		# A capstone is spared with the uniques: the rarity says it, where `unique` would not.
-		if item.level == level and not item.locked \
+		if item.level == level and not item.locked and item.loadouts.is_empty() \
 				and (uniques or item.rarity != ItemRarity.Rarity.UNIQUE) \
 				and (slot.is_empty() or LootTable.slot_of(item.type) == slot):
 			gone.append(item)
@@ -416,14 +423,54 @@ func why_not_equip(item: Item, socket: Equipment.Socket) -> String:
 		return "The bag is full"
 	if most_worn >= 0 and equipment.worn.size() - off + 1 > most_worn:
 		return "Lone Heir: only one heirloom may be worn"
+	return _short_of(item, displaced)
+
+
+## "Needs n Strength" where the attribute `item` asks for is not there with `off` taken off, or "".
+func _short_of(item: Item, off: Array[Item]) -> String:
 	var needs := LootTable.requirement(item.type, item.level)
-	if not needs.is_empty():
-		var player: Inventory = self if keeper == null else keeper.get_ref()
-		if player == null:
-			player = self
-		if not player._needs_waived(displaced) and player.points_without(displaced)[needs[0]] < needs[1]:
-			return "Needs %d %s" % [needs[1], LootTable.STAT_LABELS[needs[0]]]
+	if needs.is_empty():
+		return ""
+	var player: Inventory = self if keeper == null else keeper.get_ref()
+	if player == null:
+		player = self
+	if not player._needs_waived(off) and player.points_without(off)[needs[0]] < needs[1]:
+		return "Needs %d %s" % [needs[1], LootTable.STAT_LABELS[needs[0]]]
 	return ""
+
+
+## Puts on loadout `n` (the user's rulings, 2026-11-06): what is worn is remembered as the loadout it was,
+## everything comes off into the bag, and every piece `n` remembers that is still held goes back on. A piece gone,
+## past the Lone Heir's one or short of its attribute over the new set is left off, and forgotten. Never refused
+## for room: a smaller set may leave the bag over its cap (`encumbered`). False for the loadout already worn.
+func switch_loadout(n: int) -> bool:
+	if n == loadout or n < 0 or n >= LOADOUTS:
+		return false
+	for socket: Equipment.Socket in equipment.worn.keys():
+		var piece := equipment.unequip(socket)
+		piece.loadouts[loadout] = socket
+		items.append(piece)
+	var wanted := {}
+	for piece: Item in items:
+		if piece.loadouts.has(n):
+			wanted[piece.loadouts[n]] = piece
+			piece.loadouts.erase(n)
+	for socket: Equipment.Socket in Equipment.sockets():
+		if wanted.has(socket) and (most_worn < 0 or equipment.worn.size() < most_worn):
+			items.erase(wanted[socket])
+			items.append_array(equipment.equip(socket, wanted[socket]))
+	# One at a time, since each piece taken off may leave another short.
+	var short := true
+	while short:
+		short = false
+		for socket: Equipment.Socket in equipment.worn.keys():
+			var piece: Item = equipment.worn[socket]
+			if not _short_of(piece, [piece]).is_empty():
+				items.append(equipment.unequip(socket))
+				short = true
+				break
+	loadout = n
+	return true
 
 
 ## The Giant's Leafwrap, and the Patchwork Satchel at rank IV: while one stays worn, on either doll, through
@@ -758,21 +805,26 @@ func why_not_skill(path: String) -> String:
 		for held: String in skills.ranks:
 			if not held.is_empty() and SkillTree.branch_of(held) != SkillTree.branch_of(path):
 				return "Specialist: only one branch may hold points"
-	return skills.why_not(path, level)
+	return skills.why_not(path, level, node_points())
 
 
 func rank_up_skill(path: String) -> bool:
-	if not why_not_skill(path).is_empty() or not skills.rank_up(path, level):
+	if not why_not_skill(path).is_empty() or not skills.rank_up(path, level, node_points()):
 		return false
 	if FIRST_POINT not in tips:
 		tips.append(FIRST_POINT)
 	return true
 
 
+## Attribute -> how many skill points more each node of that base takes, off the worn books.
+func node_points() -> Dictionary:
+	return _tree()[1]
+
+
 ## What the tree is told on top of its own ranks: [ranks more on every stone holding a point -- the
-## Sage's Abacus at IV -- attribute -> ranks more on the stones of that base, a book's line on either doll
-## (`<attribute>_stones`), and attribute -> how much more those stones' lines are worth, in percent, another
-## (`<attribute>_power`)].
+## Sage's Abacus at IV -- attribute -> points more each stone of that base takes, a book's line on either doll
+## (`<attribute>_stones`; a rank more until 2026-11-06), and attribute -> how much more those stones' lines
+## are worth, in percent, another (`<attribute>_power`)].
 func _tree(worn := effects(), dolls := _counted_dolls(worn)) -> Array:
 	var extra := 1 if "abacus" in worn and _peak("sages_abacus") else 0
 	var gear := dolls[0].totals({}, {}, dolls[1])
@@ -996,6 +1048,8 @@ func make_heirloom(item: Item) -> bool:
 		return false
 	if not remove(item):
 		equipment.unequip(equipment.worn.find_key(item))
+	# The player's loadouts are not the heirlooms'.
+	item.loadouts.clear()
 	# The Lone Heir's pay: the heirloom made at the end of a world played under it is made +1.
 	if Curses.LONE_HEIR in curses:
 		item.ascend()
@@ -1043,6 +1097,7 @@ func transcended() -> Inventory:
 	for item in stash().items:
 		next.stash().items.append(Item.from_dict(item.to_dict()))
 	next.stash().equipment = Equipment.from_dict(stash().equipment.to_dict())
+	next.stash().loadout = stash().loadout
 	# The Lone Heir's world begins with the heirlooms' doll bare, so which one is worn is chosen.
 	if Curses.LONE_HEIR in next.curses:
 		for socket: Equipment.Socket in next.stash().equipment.worn.keys():

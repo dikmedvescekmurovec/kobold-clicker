@@ -57,6 +57,9 @@ var capstone := ""
 ## A node placed during this run (the user's, 2026-11-05): takes no point, so counts for nothing, until the
 ## next world (`Inventory.place_stone`, `Inventory.transcended`). On no piece in the bag.
 var inert := false
+## The loadouts that remember this piece and where (`Inventory.switch_loadout`): loadout index -> the
+## `Equipment.Socket` it goes in. Never the active loadout's, which is what is worn.
+var loadouts := {}
 
 ## What one `plus` is worth to a piece's modifiers, in item levels. A dial, unplayed.
 const PLUS_LEVELS := 3
@@ -437,6 +440,11 @@ func to_dict() -> Dictionary:
 		out["capstone"] = capstone
 	if inert:
 		out["inert"] = true
+	if not loadouts.is_empty():
+		var kept := {}
+		for at: int in loadouts:
+			kept[str(at)] = Equipment.NAMES[loadouts[at]]
+		out["loadouts"] = kept
 	return out
 
 
@@ -497,6 +505,7 @@ static func _read(data: Variant, lost: Array) -> Item:
 	item.locked = Inventory._flag(saved.get("locked"))
 	if saved.get("nickname") is String:
 		item.nickname = saved["nickname"]
+	item._read_loadouts(saved.get("loadouts"))
 	# A save from before pieces carried their own numbers has none: such a piece was worth the table's,
 	# unscaled.
 	if moved:
@@ -547,6 +556,17 @@ static func _read(data: Variant, lost: Array) -> Item:
 				mod["under"] = under
 			item.mods.append(mod)
 	return item
+
+
+## A loadout no build has, or a socket this piece does not fit, is forgotten, never guessed at.
+func _read_loadouts(saved: Variant) -> void:
+	if typeof(saved) != TYPE_DICTIONARY:
+		return
+	for at: Variant in saved:
+		var socket: Variant = Equipment.NAMES.find_key(saved[at])
+		var index := int(str(at)) if str(at).is_valid_int() else -1
+		if index in range(Inventory.LOADOUTS) and socket != null and Equipment.fits(socket, self):
+			loadouts[index] = socket
 
 
 ## A moved unique's numbers and lines, new off its row at the level, plus and so on it was saved with.

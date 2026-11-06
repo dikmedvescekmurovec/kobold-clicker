@@ -33,6 +33,8 @@ extends RefCounted
 ## 35  `characters` (the heroes bought) and `character` (the one in use): an older save is the kobold alone
 ## 36  the bag's socket for the helmet's and the body's: a unique worn in either is carried now, under its new
 ##     base (`_retired_sockets`), and every other helmet or body piece is named in `lost`
+## 37  `loadout`, the player's and the heirlooms', and an item's `loadouts` (`Item._read_loadouts`): an older
+##     save wears loadout 1 and remembers no other
 
 
 ## Writes `inventory` to `path`, whole or not at all (`SafeFile`), stamped `stamp` (unix time). Whether
@@ -66,12 +68,14 @@ static func write(inventory: Inventory, path: String, stamp: float) -> bool:
 		"runed": _worked(inventory.runed),
 		"items": inventory.items.map(as_saved),
 		"equipped": inventory.equipment.to_dict(),
+		"loadout": inventory.loadout,
 		"autodiscard": inventory.autodiscard,
 		"uniques_found": inventory.uniques_found,
 		"uniques_new": inventory.uniques_new,
 		"fortunes": inventory.fortunes,
 		"saved_at": stamp,
-		"heirlooms": {"items": stash.items.map(as_saved), "equipped": stash.equipment.to_dict()},
+		"heirlooms": {"items": stash.items.map(as_saved), "equipped": stash.equipment.to_dict(),
+				"loadout": stash.loadout},
 		"walls_credited": inventory.walls_credited,
 		"curses": inventory.curses,
 		"homeland": inventory.homeland,
@@ -164,6 +168,7 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 	inventory.items = _pieces(data.get("items"), lost)
 	inventory.equipment = Equipment.from_dict(data.get("equipped", {}), lost)
 	inventory.items.append_array(_retired_sockets(data.get("equipped"), lost))
+	inventory.loadout = _loadout_of(data)
 	for level: Variant in _list(data.get("autodiscard")):
 		if typeof(level) in [TYPE_INT, TYPE_FLOAT]:
 			inventory.set_autodiscard(int(level), true)
@@ -225,6 +230,7 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 	inventory.stash().items = _pieces(heir.get("items"), lost)
 	inventory.stash().equipment = Equipment.from_dict(heir.get("equipped", {}), lost)
 	inventory.stash().items.append_array(_retired_sockets(heir.get("equipped"), lost))
+	inventory.stash().loadout = _loadout_of(heir)
 	inventory.walls_credited = _whole_of(data, "walls_credited")
 	var cursed := _list(data.get("curses"))
 	inventory.curses = Curses.known(cursed)
@@ -283,6 +289,12 @@ static func _retired_sockets(saved: Variant, lost: Array) -> Array[Item]:
 		elif item != null:
 			lost.append(item.type)
 	return out
+
+
+## The loadout saved as worn, the first where it is none this build has.
+static func _loadout_of(data: Dictionary) -> int:
+	var at := Inventory._whole(data.get("loadout"))
+	return at if at in range(Inventory.LOADOUTS) else 0
 
 
 ## The pieces of a saved list this build can keep; the rest are named in `lost` (`Item.from_dict`).

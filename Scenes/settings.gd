@@ -67,6 +67,8 @@ static var all_services := true
 static var even_loot := false
 ## The fortuneteller offers the banishing however few uniques are unlocked (`FortuneTeller.BANISH_FROM`).
 static var banish_now := false
+## The loadout buttons stand over both dolls whatever walls are down (`WallUnlocks.LOADOUTS`, `BagPage._has_loadouts`).
+static var loadouts_now := false
 ## The health an ordinary body has on the first ring of each circle of land, by how many walls stand
 ## inside it (`Encounter.walls_inside`): inside the first wall, between the first and second, between
 ## the second and third. 0 is the formula's own; every body in the circle scales with it
@@ -106,6 +108,7 @@ static func load_settings() -> void:
 	all_services = bool(file.get_value(SECTION, "all_services", all_services))
 	even_loot = bool(file.get_value(SECTION, "even_loot", even_loot))
 	banish_now = bool(file.get_value(SECTION, "banish_now", banish_now))
+	loadouts_now = bool(file.get_value(SECTION, "loadouts_now", loadouts_now))
 	changelog_seen = str(file.get_value(SECTION, "changelog_seen", changelog_seen))
 	door_open = bool(file.get_value(SECTION, "door_open", door_open))
 	var bases: Variant = file.get_value(SECTION, "wall_hp_base", wall_hp)
@@ -136,6 +139,7 @@ static func save() -> void:
 	file.set_value(SECTION, "all_services", all_services)
 	file.set_value(SECTION, "even_loot", even_loot)
 	file.set_value(SECTION, "banish_now", banish_now)
+	file.set_value(SECTION, "loadouts_now", loadouts_now)
 	file.set_value(SECTION, "changelog_seen", changelog_seen)
 	file.set_value(SECTION, "door_open", door_open)
 	file.set_value(SECTION, "wall_hp_base", wall_hp)
@@ -174,6 +178,10 @@ static func even_loot_on() -> bool:
 
 static func banish_unlocked() -> bool:
 	return banish_now and OS.is_debug_build()
+
+
+static func loadouts_unlocked() -> bool:
+	return loadouts_now and OS.is_debug_build()
 
 
 ## The balancing page's base health for the circle with `walls` walls inside it, or 0 for the

@@ -551,6 +551,16 @@ func redraw_lairs() -> void:
 		_draw_tracks(cell)
 
 
+## Whether a standing lair is out of the fog (the guide's Bosses).
+## ponytail: walks every trail tile; asked only until the first lair is seen.
+func lair_in_sight() -> bool:
+	for steps: Array in _tracks.values():
+		for step: Array in steps:
+			if seen(step[0]) and not boss_at(step[0]).is_empty():
+				return true
+	return false
+
+
 func state(cell: Vector2i) -> State:
 	return _states.get(cell, State.HIDDEN)
 

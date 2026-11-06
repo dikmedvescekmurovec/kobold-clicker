@@ -50,6 +50,13 @@ func toggle() -> void:
 	_show(not body.visible)
 
 
+## The shut caret, for a row that opens something in its place (the guide's list).
+static func caret() -> Texture2D:
+	if _caret_shut == null:
+		_caret_shut = _triangle(false)
+	return _caret_shut
+
+
 ## Has the section `id` start folded the next time it is built.
 static func fold(id: String) -> void:
 	_shut[id] = true

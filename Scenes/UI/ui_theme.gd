@@ -160,14 +160,15 @@ static func safe_rect(viewport: Viewport) -> Rect2:
 ## `again` is the caller's whole layout, run once more the next frame: a flow (a grid of squares, the
 ## trees) measures how tall it is only as it lays out, a frame after it was made wider. `hug` stands it
 ## as tall as it holds across a monitor too, at the top of the room (the tile panel's, 2026-10-29).
+## `whole` lets a sheet held upright take its whole room, not half the window: the guide, a page to read.
 static func dock(panel: Control, room: Rect2, ui_scale: float, side := Dock.LEFT,
-		again := Callable(), hug := false) -> void:
+		again := Callable(), hug := false, whole := false) -> void:
 	if not room.has_area():
 		room = panel.get_viewport_rect()
 	var window := panel.get_viewport_rect().size
 	var width := panel.get_combined_minimum_size().x
 	if narrow(window, ui_scale):
-		var most := minf(room.size.y, window.y / 2.0) / ui_scale - 2 * EDGE
+		var most := (room.size.y if whole else minf(room.size.y, window.y / 2.0)) / ui_scale - 2 * EDGE
 		panel.size = Vector2(width, minf(natural_height(panel), most))
 		panel.position = Vector2(floorf(room.position.x + (room.size.x - width * ui_scale) / 2.0),
 				room.end.y - (panel.size.y + EDGE) * ui_scale)
@@ -588,11 +589,12 @@ class FingerScroll extends ScrollContainer:
 
 
 ## A small heading under a bigger one: a word in the body font and a rule run out to the edge (a
-## counter's Trade up, her Readings and Great spells, the tile panel's Services).
-static func section(text: String) -> HBoxContainer:
+## counter's Trade up, her Readings and Great spells, the tile panel's Services). The guide's and the
+## changelog's are in full ink (`Changelog.markdown`): there the soft word ranked under a bold one in the body.
+static func section(text: String, color := Palette.TEXT_SOFT) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	row.add_child(label(text, Palette.TEXT_SOFT, true))
+	row.add_child(label(text, color, true))
 	var line := rule()
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -735,6 +737,9 @@ static func notched(panel: Control, bar := false) -> void:
 
 
 static func _draw_notches(panel: Control, bar: bool) -> void:
+	# The patches are the cream frame's: a body turned to wood (the bag beside the star's tree) wears none.
+	if panel.theme_type_variation == "WoodPanel":
+		return
 	# The bar's patch is cut off the green bar; a red bar wears its red twin.
 	var red := bar and panel.theme_type_variation == DANGER_BAR
 	for place: Array in notch_places(panel.size, bar):

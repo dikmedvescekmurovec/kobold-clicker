@@ -632,6 +632,7 @@ LETTER_SHEET = "Keyboard/Keyboard Letters and Symbols"
 LETTER_CELL = (16, 16)
 LETTERS = {
     "ui_key_c": (2, 2),
+    "ui_key_g": (6, 2),
     "ui_key_h": (7, 2),
     "ui_key_i": (0, 3),
     "ui_key_j": (1, 3),

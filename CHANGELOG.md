@@ -5,6 +5,14 @@ a player has not seen yet once, together, newest first (`main_scene.gd` `_show_c
 `## vX.Y.Z (YYYY-MM-DD)`, its sections `### Name`, and each change one line under them starting `- `,
 written for players. A section may hold a two-column table instead (`| left | right |`, a header row, then
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
+Words between `**` are drawn bold.
+
+## v0.9.4 (2026-11-06)
+
+### Loadouts
+- Break the fifth wall to unlock **loadouts**: three gear sets for you and three for your heirlooms, switched with the 1 2 3 buttons over the doll or keys 1 to 3.
+- Whatever you wear is the loadout you're on. A loadout you've never used starts empty.
+- Sell all and the bin leave alone anything a loadout remembers, and its square wears a blue bookmark.
 
 ## v0.9.3 (2026-11-05)
 

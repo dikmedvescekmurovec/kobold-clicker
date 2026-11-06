@@ -112,8 +112,13 @@ func pick(id: String) -> void:
 		layout()
 
 
-## Full window height against the left edge, where the other pages stand.
+## Full window height against the left edge, where the other pages stand. The grid gives up columns where the
+## room is narrower than the page: `ui_scale` is picked once, so a window narrowed later, or a phone's, can be.
 func layout() -> void:
+	var across := (area if area.has_area() else get_viewport_rect()).size.x / _ui_scale - 2 * UITheme.EDGE
+	_grid.columns = BagPage.GRID_COLS
+	while _grid.columns > 1 and _panel.get_combined_minimum_size().x > across:
+		_grid.columns -= 1
 	UITheme.dock(_panel, area, _ui_scale, UITheme.Dock.LEFT, layout)
 
 

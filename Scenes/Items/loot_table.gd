@@ -342,9 +342,9 @@ const STAT_LABELS := {
 	# The base lines (`Encounter.arm`) and the book's (the stone ranks and power, `Inventory._tree`).
 	"tile_ward": "Tile Modifier Reduction",
 	"less_health": "Enemy Health Reduction",
-	"strength_stones": "Strength Node Ranks",
-	"intelligence_stones": "Intelligence Node Ranks",
-	"dexterity_stones": "Dexterity Node Ranks",
+	"strength_stones": "Strength Node Skill Points",
+	"intelligence_stones": "Intelligence Node Skill Points",
+	"dexterity_stones": "Dexterity Node Skill Points",
 	"strength_power": "Strength Node Power",
 	"intelligence_power": "Intelligence Node Power",
 	"dexterity_power": "Dexterity Node Power",

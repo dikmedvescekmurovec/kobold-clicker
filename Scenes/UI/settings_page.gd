@@ -330,6 +330,8 @@ static func stepper(nudges: Array, now: Variant, shown: Label, write: Callable,
 	for nudge_of: Array in nudges:
 		var nudge := UITheme.button(nudge_of[0], variation, nudge_of[1])
 		nudge.disabled = nudge_of[2] == now
+		if nudge.disabled:
+			nudge.tooltip_text = "As far as it goes"
 		nudge.pressed.connect(write.bind(nudge_of[2]))
 		row.add_child(nudge)
 	shown.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -508,6 +510,9 @@ func _open_dev() -> void:
 	body.add_child(_tipped_tick("Unlock Banish", Settings.banish_now,
 			"The fortuneteller offers Banish however few uniques are unlocked, from the next time her tab is opened",
 			func(on: bool) -> void: Settings.banish_now = on))
+	body.add_child(_tipped_tick("Unlock loadouts", Settings.loadouts_now,
+			"The loadout buttons stand over both dolls before the fifth wall, from the next time the bag is opened",
+			func(on: bool) -> void: Settings.loadouts_now = on))
 	body.add_child(_button("Gold x10", "LightButton", "Multiply your gold by ten", cash_pressed.emit))
 	body.add_child(_button("Skill points +10", "LightButton", "Ten levels, and the ten skill points they earn",
 			points_pressed.emit))

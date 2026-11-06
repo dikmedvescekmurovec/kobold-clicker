@@ -166,7 +166,7 @@ func _show_choice() -> void:
 	var stars: Array[Vector2] = []
 	# No words under a star (the user's, 2026-10-30), and no Upgrade an heirloom: that card went with them.
 	_star("Create an heirloom", load(CROWN_ICON), not _made and not lost, _open.bind(_create_page, true),
-			chart["heirloom"], stars)
+			chart["heirloom"], stars, "One heirloom a world" if _made else "A lost world leaves no heirloom")
 	# Not there at all until Gollux has paid a skull (the user's, 2026-10-30).
 	if _budget > 0:
 		_star("Take on a curse", load(SKULL_ICON), true, _show_curses, chart["curse"], stars)
@@ -191,11 +191,13 @@ func _name_heirloom(item: Item) -> void:
 
 
 ## One choice as a star: its mark in a ringed disc with points round it and its title under it, the
-## button the whole of both. Its centre goes on `stars`, for the lines.
+## button the whole of both. Its centre goes on `stars`, for the lines. A dead one says `why` in its tooltip.
 func _star(title: String, mark: Texture2D, live: bool, pressed: Callable, centre: Vector2,
-		stars: Array[Vector2]) -> void:
+		stars: Array[Vector2], why := "") -> void:
 	var star := _chart_button(title, STAR_ART, Palette.BONE)
 	star.disabled = not live
+	if not live:
+		star.tooltip_text = why
 	star.pressed.connect(pressed)
 	star.draw.connect(_draw_star.bind(star))
 	# The 14 px marks at 2x, the root's 32 px disc as it is.
@@ -355,6 +357,8 @@ func _show_curses() -> void:
 		box.name = id
 		box.button_pressed = id in pending
 		box.disabled = full
+		if full:
+			box.tooltip_text = _why_not_curse(id, pending)
 		box.toggled.connect(_on_curse_toggled.bind(id))
 		if full:
 			# The name is the box's second handle, and a dead box must have none.
@@ -512,3 +516,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if _choice != null and not _choice.visible:
 		_show_choice()
+
+
+## Why the curse `id` cannot be ticked beside `taken`: the one it cannot stand with, or the skulls.
+func _why_not_curse(id: String, taken: Array) -> String:
+	for other: String in Curses.CURSES[id].get("not_with", []):
+		if other in taken:
+			return "Cannot be taken with %s" % Curses.CURSES[other]["name"]
+	return "Not enough skulls"

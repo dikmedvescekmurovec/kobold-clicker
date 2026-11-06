@@ -1114,6 +1114,7 @@ func _spell_square(reading: String) -> Control:
 	square.add_child(icon)
 	if not refused.is_empty():
 		square.modulate = OrbSlot.DIM
+		square.set_meta(TipCard.REFUSED, true)
 		return square
 	Cursors.wear(square, Cursors.HAND)
 	var glow := StyleBoxFlat.new()

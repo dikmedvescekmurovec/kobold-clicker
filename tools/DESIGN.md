@@ -293,7 +293,7 @@ The frame's wobbles (`NOTCHES`, `notches()`): eight patches cut whole off the co
 - Output: `Assets/UI/ui_notch_*.png`
 - Preview in `tools/qa/`: `ui_kit_notches.png` (a headed body bare beside one wobbled)
 
-The item card's keys and the corner's hotkey letters (`KEYS`, `LETTERS`, `keys()`: Shift, Ctrl, Alt off the keyboard pack's extras sheet, and C H I J K L O P Y off its letters sheet -- an 8 x 14 grid of 16 px keys, the top seven rows unpressed -- a 4 x 8 grid of 32 x 16 cells whose top half is the unpressed keys), cut at their own size and put into ENDESGA 64 like the rest -- they stand on cream beside body text, not on a button
+The item card's keys and the corner's hotkey letters (`KEYS`, `LETTERS`, `keys()`: Shift, Ctrl, Alt off the keyboard pack's extras sheet, and C G H I J K L O P Y off its letters sheet -- an 8 x 14 grid of 16 px keys, the top seven rows unpressed -- a 4 x 8 grid of 32 x 16 cells whose top half is the unpressed keys), cut at their own size and put into ENDESGA 64 like the rest -- they stand on cream beside body text, not on a button
 - Source: `Keyboard/Keyboard Extras.png`, `Keyboard Letters and Symbols.png`
 - Output: `Assets/UI/ui_key_<key>.png`
 - Preview in `tools/qa/`: `ui_kit_keys.png` (on cream and on wood, 1x and 3x)

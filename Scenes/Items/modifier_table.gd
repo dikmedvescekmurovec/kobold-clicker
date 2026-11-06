@@ -69,12 +69,14 @@ const MODS := {
 		"text": "Tile modifiers are {n}% weaker"},
 	"added_less_health": {"kind": Kind.FLAT, "stat": "less_health", "range": [5, 12], "weight": 6,
 		"text": "Enemies have {n}% less health"},
+	# Points more each node of the base takes (`SkillTree.most_ranks`; a free rank on each until the user's 2026-11-06).
 	"added_strength_stones": {"kind": Kind.FLAT, "stat": "strength_stones", "range": [1, 1], "weight": 2,
-		"text": "+{n} rank to every Strength Node holding a point"},
+		"text": "Strength Nodes can take +{n} skill points", "text_one": "Strength Nodes can take +{n} skill point"},
 	"added_intelligence_stones": {"kind": Kind.FLAT, "stat": "intelligence_stones", "range": [1, 1],
-		"weight": 2, "text": "+{n} rank to every Intelligence Node holding a point"},
+		"weight": 2, "text": "Intelligence Nodes can take +{n} skill points",
+		"text_one": "Intelligence Nodes can take +{n} skill point"},
 	"added_dexterity_stones": {"kind": Kind.FLAT, "stat": "dexterity_stones", "range": [1, 1], "weight": 2,
-		"text": "+{n} rank to every Dexterity Node holding a point"},
+		"text": "Dexterity Nodes can take +{n} skill points", "text_one": "Dexterity Nodes can take +{n} skill point"},
 	# A skill stone's (the user's, 2026-10-08): the points it takes past its tier's base
 	# (`SkillTree.most_ranks`). Its bands are written by the tier (`per_tier`, the user's, 2026-10-09): tier 1 is 1-2
 	# and each tier lifts the top by two. Drawn at `SkillTree.ranks_weight(tier)`, never at this weight.

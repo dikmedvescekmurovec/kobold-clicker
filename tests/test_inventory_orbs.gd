@@ -79,8 +79,8 @@ func _test_wall_unlocks() -> bool:
 	player.farthest_land = MapBuilder.START_LAND_RADIUS + 3 * MapBuilder.WALL_STEP
 	_check(player.walls_ever() == 3 and player.transcended().walls_ever() == 3,
 			"three walls ever, and a transcension keeps them")
-	var opens := {WallUnlocks.GOLLUX: 3, WallUnlocks.RUNES: 3, WallUnlocks.DISTANT: 4, WallUnlocks.FILTER: 6,
-			WallUnlocks.ABILITIES: 7}
+	var opens := {WallUnlocks.GOLLUX: 3, WallUnlocks.RUNES: 3, WallUnlocks.DISTANT: 4, WallUnlocks.LOADOUTS: 5,
+			WallUnlocks.FILTER: 6, WallUnlocks.ABILITIES: 7}
 	for id: String in opens:
 		_check(not WallUnlocks.has(opens[id] - 1, id) and WallUnlocks.has(opens[id], id)
 				and WallUnlocks.has(opens[id] + 5, id), "%s opens at wall %d and stays open" % [id, opens[id]])
@@ -104,7 +104,8 @@ func _test_wall_unlocks() -> bool:
 	_check(named.call(0).is_empty() and named.call(1) == ["Orb of Alchemy", "Orb of Divinity", hour, slots]
 			and named.call(2) == ["Orb of Chaos", "Orb of Exaltation", hour, slots]
 			and named.call(3) == ["Gollux", "Runes", "+1 skill branch", hour, slots]
-			and named.call(4) == ["Distant charting", hour, slots] and named.call(5) == ["+1 skill branch", hour, slots]
+			and named.call(4) == ["Distant charting", hour, slots]
+			and named.call(5) == ["Loadouts", "+1 skill branch", hour, slots]
 			and named.call(6) == ["Item filter", hour, slots] and named.call(7) == ["Abilities", hour, slots]
 			and named.call(9) == ["+1 skill branch", hour, slots],
 			"each wall's panel names what it opens (%s, %s)" % [named.call(3), named.call(9)])

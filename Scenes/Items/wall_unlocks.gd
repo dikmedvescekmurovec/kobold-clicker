@@ -9,10 +9,11 @@ const GOLLUX := "gollux"
 const RUNES := "runes"
 const DISTANT := "distant"
 const FILTER := "filter"
+const LOADOUTS := "loadouts"
 const ABILITIES := "abilities"
 
 ## The wall that opens each.
-const WALL := {GOLLUX: 3, RUNES: 3, DISTANT: 4, FILTER: 6, ABILITIES: 7}
+const WALL := {GOLLUX: 3, RUNES: 3, DISTANT: 4, LOADOUTS: 5, FILTER: 6, ABILITIES: 7}
 ## The walls short of `BRANCH_FROM` that each add a branch to the skill tree's root; from `BRANCH_FROM`
 ## on, every wall adds one.
 const BRANCH_WALLS := [3, 5]
@@ -27,6 +28,8 @@ const SHOWN := {
 			"tip": "Dropped in Gollux's cave, they give a charted tile modifiers"},
 	DISTANT: {"name": "Distant charting", "icon": "res://Assets/UI/ui_icon_flag.png",
 			"tip": "Chart any tile you can see, fighting for every tile on the way"},
+	LOADOUTS: {"name": "Loadouts", "icon": "res://Assets/UI/ui_icon_swap.png",
+			"tip": "Three sets of gear for each doll, switched in one press"},
 	FILTER: {"name": "Item filter", "icon": "res://Assets/UI/ui_icon_filter_brown.png",
 			"tip": "Leave behind the loot you do not want"},
 	ABILITIES: {"name": "Abilities", "icon": "res://Assets/UI/ui_icon_star.png",

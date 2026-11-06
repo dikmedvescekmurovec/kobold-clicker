@@ -53,6 +53,8 @@ const PODIUM_ICON := "res://Assets/UI/ui_icon_podium.png"
 const HEIRLOOM_ICON := "res://Assets/UI/ui_icon_heirloom.png"
 ## A stand-in too: the helmet tab's mark the bag once had, until the heroes have one.
 const ROSTER_ICON := "res://Assets/UI/ui_icon_slot_helmet.png"
+## A stand-in: the collection log's "i", until the guide has a mark of its own.
+const GUIDE_ICON := "res://Assets/UI/ui_icon_info.png"
 ## The red pip over a corner button's top-right corner while its page has something new (`_mark_new`).
 const NEW_PIP := "res://Assets/UI/ui_pip_new.png"
 ## What the chest's pip is for, and nothing else in the bag is: the first of each of these to reach it,
@@ -64,8 +66,10 @@ const SEEN := "seen_"
 const HOTKEYS := {
 	KEY_I: "_bag_button", KEY_K: "_skills_button", KEY_C: "_character_button", KEY_J: "_bounty_button",
 	KEY_L: "_collection_button", KEY_Y: "_achievements_button", KEY_H: "_heirloom_button",
-	KEY_P: "_leaderboard_button", KEY_O: "_settings_button", KEY_R: "_roster_button",
+	KEY_P: "_leaderboard_button", KEY_O: "_settings_button", KEY_R: "_roster_button", KEY_G: "_guide_button",
 }
+## The keys that press loadout 1, 2 and 3 on the bag page standing (`BagPage.loadout_button`).
+const LOADOUT_KEYS := [KEY_1, KEY_2, KEY_3]
 ## The air between one corner button and the next, in panel pixels.
 const CORNER_GAP := 4.0
 ## What the column adds to `CORNER_GAP` between two of `_corner_groups()`, in panel pixels.
@@ -251,6 +255,7 @@ var achievements_page: AchievementsPage
 var character_page: CharacterPage
 var leaderboard_page: LeaderboardPage
 var roster_page: RosterPage
+var guide_page: GuidePage
 ## The run's one `Cloud`: under the root on the player's own save (it outlives the reloads a download
 ## makes), a child that is off anywhere else.
 var cloud: Cloud
@@ -267,6 +272,7 @@ var _settings_button: Button
 var _collection_button: Button
 var _achievements_button: Button
 var _leaderboard_button: Button
+var _guide_button: Button
 var _roster_button: Button
 ## There while an heirloom is held, and the one corner button a town leaves standing: pressed there it
 ## swaps the bag and the heirlooms at the counter.
@@ -850,7 +856,8 @@ func _build_pages(layer: CanvasLayer) -> void:
 			["_achievements_button", ROSETTE_ICON, "Achievements", _on_achievements_pressed],
 			["_leaderboard_button", PODIUM_ICON, "Leaderboard",
 					func() -> void: _toggle_left_page(leaderboard_page)],
-			["_heirloom_button", HEIRLOOM_ICON, "Heirlooms", _on_heirlooms_pressed]]:
+			["_heirloom_button", HEIRLOOM_ICON, "Heirlooms", _on_heirlooms_pressed],
+			["_guide_button", GUIDE_ICON, GuidePage.TITLE, func() -> void: _toggle_left_page(guide_page)]]:
 		var button := UITheme.icon_button(load(made[1]), made[2], ui_scale)
 		button.pressed.connect(made[3])
 		layer.add_child(button)
@@ -888,6 +895,8 @@ func _build_pages(layer: CanvasLayer) -> void:
 	collection_page.seen.connect(_save_inventory)
 	achievements_page = AchievementsPage.new(inventory, ui_scale)
 	achievements_page.seen.connect(_save_inventory)
+	guide_page = GuidePage.new(inventory, ui_scale, view.map.tileset)
+	guide_page.seen.connect(_save_inventory)
 	# Everything that changes the player ends in a save, so a save is where an achievement is noticed,
 	# where a piece put on, taken off or crafted in the bag mid-fight reaches the fight, where the
 	# character panel's damage line moves (after the fight it may read is armed again) and where the
@@ -1060,9 +1069,26 @@ func _layout_ui() -> void:
 		page.call("layout")
 	town_page.layout()
 	_place_corner()
+	# Held upright the guide is read, not glanced at: it takes the whole room under the corner's column.
+	if _narrow():
+		guide_page.area = _under_column(left)
+		guide_page.layout()
 	if _combat != null:
 		_combat.hud.hud_top = _fight_top()
 		_combat.hud.hud_foot = _pages_room().end.y
+
+
+## `room` from under what the top-left corner holds held upright: the character panel or its strip, and
+## the groups that stay a column past the navigation bar (`_place_corner`, which this follows).
+func _under_column(room: Rect2) -> Rect2:
+	var foot := room.position.y
+	var held: Array[Control] = [_character, _strip]
+	for group: Array in _corner_groups().slice(1):
+		held.append_array(group)
+	for control: Control in held:
+		if control.visible:
+			foot = maxf(foot, (control.get_global_transform() * Rect2(Vector2.ZERO, control.size)).end.y)
+	return Rect2(room.position.x, foot, room.size.x, maxf(room.end.y - foot, 0.0))
 
 
 func _on_tile_clicked(cell: Vector2i, info: Dictionary) -> void:
@@ -1146,6 +1172,8 @@ func _on_chart_pressed() -> void:
 			CombatScene.layout_for(cell)])
 	if view.is_wall(cell):
 		print("The ice wall stands on %s" % cell)
+		if GuidePage.WALLS_MET not in inventory.tips:
+			inventory.tips.append(GuidePage.WALLS_MET)
 		_open_fight(Encounter.for_wall(cell), cell, false)
 		return
 	var boss := view.boss_at(cell)
@@ -1896,6 +1924,7 @@ func _place_corner() -> void:
 			_fit_cell(button, 0.0)
 	var at := Vector2(_character.position.x, _character.position.y + (_character.size.y + 4) * ui_scale)
 	var page := _left_page()
+	var bag := page as BagPage
 	# Held upright a page is a sheet along the foot, and the column stays where it is, over it.
 	if page != null and not narrow:
 		# Every page's own panel is its first child, against the left edge; the bag runs on past its.
@@ -1904,7 +1933,6 @@ func _place_corner() -> void:
 		# From the top-left corner, wherever the character panel has gone (`_place_character`).
 		var top := UITheme.safe_rect(get_viewport()).position.y + CHARACTER_EDGE.y
 		var panel: Control = page.get_child(0)
-		var bag := page as BagPage
 		at = (bag.column_origin(CORNER_GAP, top) if bag != null
 				else Vector2(panel.position.x + (panel.size.x + CORNER_GAP) * ui_scale, top))
 	# The settings' button, always in the column: held upright the bag's is a cell of the bar.
@@ -1920,6 +1948,8 @@ func _place_corner() -> void:
 		for button: Button in shown:
 			_move_corner(button, at)
 			at.y += step
+	if bag != null and not narrow:
+		bag.stretch_sheet(at.y - CORNER_GAP * ui_scale)
 
 
 ## Held upright, the first of the corner's groups is a navigation bar along the window's foot, where a thumb
@@ -2002,7 +2032,7 @@ func _fit_cell(button: Button, width: float, here := false, dim := false) -> voi
 func _corner_groups() -> Array[Array]:
 	return [[_bag_button, _heirloom_button, _skills_button, _bounty_button],
 			[_roster_button, _collection_button, _achievements_button, _leaderboard_button],
-			[_settings_button]]
+			[_guide_button, _settings_button]]
 
 
 func _corner_buttons() -> Array[Button]:
@@ -2048,6 +2078,7 @@ func _show_corner(shown: bool) -> void:
 	_bounty_button.visible = buttons and BountyBoard.any_seen(inventory.towns)
 	# Nothing earns the settings: they are there from the first step.
 	_settings_button.visible = buttons
+	_guide_button.visible = buttons
 	# Nor the heroes, but never over a fight: a fighter is dressed as it is staged, not mid-swing.
 	_roster_button.visible = shown
 	_character_button.visible = (shown or _combat != null) and _character.visible
@@ -2142,6 +2173,9 @@ func _tip_due(id: String) -> bool:
 ## Queues every tip that has come due and not been shown, and brings on the buttons they unlock.
 func _check_tips() -> void:
 	var added := false
+	if GuidePage.LAIR_MET not in inventory.tips and view != null and view.lair_in_sight():
+		inventory.tips.append(GuidePage.LAIR_MET)
+		added = true
 	for tip: Array in TIPS:
 		if tip[0] not in inventory.tips and _tip_due(tip[0]):
 			inventory.tips.append(tip[0])
@@ -2379,6 +2413,14 @@ func _step_target(step: String) -> Control:
 	return null
 
 
+## The loadout button `key` presses on the bag page standing, or null.
+func _loadout_key(key: int) -> Button:
+	for page: BagPage in [bag_page, heirloom_page]:
+		if page.visible:
+			return page.loadout_button(LOADOUT_KEYS.find(key))
+	return null
+
+
 ## Pulses a button until it has been pressed once.
 func _flash(button: Button, id: String) -> void:
 	_pulse(button, id, id not in inventory.tips)
@@ -2418,6 +2460,7 @@ func _mark_new() -> void:
 		_bounty_button: BountyBoard.ready(BountyBoard.active(inventory.towns)),
 		_collection_button: not inventory.uniques_new.is_empty(),
 		_achievements_button: not inventory.achievements_new.is_empty(),
+		_guide_button: GuidePage.has_new(inventory),
 	}
 	for button: Button in has_new:
 		(button.get_node(^"New") as CanvasItem).visible = has_new[button]
@@ -2446,7 +2489,7 @@ func _skill_point_free() -> bool:
 ## there is one place that knows which those are: what is wired, laid out and closed is this list.
 func _left_pages() -> Array[Control]:
 	return [bag_page, heirloom_page, skills_page, bounty_page, settings_page, collection_page,
-			achievements_page, character_page, leaderboard_page, roster_page]
+			achievements_page, character_page, leaderboard_page, roster_page, guide_page]
 
 
 ## The hero the player is (`inventory.character`) on everything that draws them outside a fight: the map's
@@ -2896,11 +2939,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# A corner key presses its button, and only while that button could be pressed by hand: never under
 	# a tip, a pop-up, a camp or the black screen, nor with a modifier held (those are the item card's).
-	if (event is InputEventKey and event.pressed and not event.echo and HOTKEYS.has(event.keycode)
+	# Keys 1 to 3 likewise press the loadout buttons of whichever bag page stands.
+	if (event is InputEventKey and event.pressed and not event.echo
+			and (HOTKEYS.has(event.keycode) or event.keycode in LOADOUT_KEYS)
 			and not (event.shift_pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed)
 			and _tip_panel == null and _transcend_page == null and _camp == null and not _popup_up()):
-		var button: Button = get(HOTKEYS[event.keycode])
-		if button.is_visible_in_tree() and not button.disabled:
+		var button: Button = get(HOTKEYS[event.keycode]) if HOTKEYS.has(event.keycode) else _loadout_key(event.keycode)
+		if button != null and button.is_visible_in_tree() and not button.disabled:
 			get_viewport().set_input_as_handled()
 			button.pressed.emit()
 		return
