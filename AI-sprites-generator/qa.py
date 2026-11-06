@@ -668,9 +668,16 @@ def RGBA_OF(c):
     from preview import RGBA
     return RGBA[c] if c else (0, 0, 0, 0)
 
+def chart(tag):
+    """The Delve chart's square ground, roads, wall, corridors and fog on a sample chart (chart.py)."""
+    import chart as chartlib
+    chartlib.preview(tag)
+
+
 PHASES = {"phase1": phase1, "phase2": phase2, "phase3": phase3, "showcase": showcase,
           "blends": blends, "slimes": slimes, "hpbar": hpbar, "gear": gear,
-          "icewall": icewall, "towns": towns, "caves": caves, "fallen": fallen}
+          "icewall": icewall, "towns": towns, "caves": caves, "fallen": fallen,
+          "chart": chart}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

@@ -20,7 +20,8 @@ A procedurally generated hex map, uncovered tile by tile: a hexagon of land ring
 | `cave_sense.gd` (`CaveSense`) / `cave_sense.gdshader` | The Gollux cave as the hero feels it: a red band on the map room's edge toward it |
 | `ice_overlay.gd` (`IceOverlay`) | The ice: snow on wall and seen wasteland cells, the wall's band, accents, the spill onto land |
 | `hex_highlight.gd` | Hover and selection outlines |
-| `environment_generator.gd` (`EnvironmentGenerator`) | Random-frontier growth of the environments under the sheet's `env_adjacency` |
+| `environment_generator.gd` (`EnvironmentGenerator`) | Random-frontier growth of the environments under the sheet's `env_adjacency`; `square` switches it to the chart's lattice |
+| `chart.gd` (`Chart`) | The Delve chart that will replace the hex map (read by nothing yet): stops, paths, land and towns made a block at a time, sight along the paths, its save |
 | `town_world.gd` (`TownWorld`) | 256x256 world of towns laid out ring by ring round the map's origin, and their links |
 | `road_network.gd` (`RoadNetwork`) | A* roads along town links |
 | `map_builder.gd` (`MapBuilder`) | Generates and draws the map: land, wall and wasteland, cell states, charting, walking, and what each cell is |
@@ -104,6 +105,10 @@ A procedurally generated hex map, uncovered tile by tile: a hexagon of land ring
 - **Treat a lair as a set piece too:** `mods_of` refuses it, the tile panel calls it "<boss>'s Lair", and the main scene fights it through `Encounter.for_lair` before it asks for a chest. (DESIGN.md: "Boss lairs on the map (2026-10-29)")
 - **Treat the cave as a set piece:** `road_at`, `has_chest`, `mods_of`, `can_farm` / `can_farm_ground` all refuse it, and `name_of` names it from `TileNames.CAVE_FEATURES`. (DESIGN.md: "Keep one Gollux cave a world, saved")
 - **Draw it through `HexMap.set_cave`** once seen and on land; a missing picture draws nothing. (DESIGN.md: "Keep one Gollux cave a world, saved")
+
+### The chart (`chart.gd`)
+- **Never make a block again, and make blocks only in the order asked:** a block's paths join those made before it, and `test_chart`'s `GOLDEN` pins two seeds. (DESIGN.md: "The chart (2026-11-06)")
+- **Turn `EnvironmentGenerator.square` on only round the chart's own `extend`,** and off again: the hex map reads the same static. (DESIGN.md: "The chart (2026-11-06)")
 
 ## Gotchas
 - **Find regions once in `_merge_small_regions`** and join them as they merge (`_join`): finding them all again after every merge was quadratic, 17 s of the third wall's fall and 80 s of the sixth's. (DESIGN.md: "Grow the map only when the wall falls")

@@ -16,6 +16,23 @@ static func allowed() -> Dictionary[String, PackedStringArray]:
 		_allowed = SheetMeta.env_adjacency()
 	return _allowed
 
+## Square cells (the Delve chart's lattice) instead of hexes: eight neighbours, the diagonals too, so two
+## environments that may not touch never meet at a corner. `Chart` sets it round its own calls only.
+## ponytail: a static switch, safe while one game runs one kind of map; it goes with the hex map (plan phase 5).
+static var square := false
+const _SQUARE: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0),
+		Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]
+
+
+static func _near(cell: Vector2i) -> Array[Vector2i]:
+	if not square:
+		return HexGrid.neighbors(cell)
+	var out: Array[Vector2i] = []
+	for step in _SQUARE:
+		out.append(cell + step)
+	return out
+
+
 ## Weight each generated neighbor adds to its own environment.
 const SAME_WEIGHT := 1.0
 ## Weight of every allowed environment that isn't around the cell yet. This is how new regions start.
@@ -59,7 +76,7 @@ static func extend(envs: Dictionary[Vector2i, String], cells: Rect2i, seed_value
 	var frontier: Array[Vector2i] = []
 	var queued: Dictionary[Vector2i, bool] = {}
 	for cell in envs:
-		for next in HexGrid.neighbors(cell):
+		for next in _near(cell):
 			if cells.has_point(next) and not envs.has(next) and not queued.has(next):
 				queued[next] = true
 				frontier.append(next)
@@ -82,7 +99,7 @@ static func extend(envs: Dictionary[Vector2i, String], cells: Rect2i, seed_value
 		envs[cell] = _pick(choice_weights(cell, envs, regions, counts), rng)
 		counts[envs[cell]] += 1
 		regions.add(cell, envs)
-		for next in HexGrid.neighbors(cell):
+		for next in _near(cell):
 			if cells.has_point(next) and not envs.has(next) and not queued.has(next):
 				queued[next] = true
 				frontier.append(next)
@@ -100,7 +117,7 @@ static func choice_weights(cell: Vector2i, envs: Dictionary[Vector2i, String], r
 		counts: Dictionary[String, int] = {}) -> Dictionary[String, float]:
 	var weights: Dictionary[String, float] = {}
 	var neighbor_envs: Array[String] = []
-	for next in HexGrid.neighbors(cell):
+	for next in _near(cell):
 		if envs.has(next):
 			neighbor_envs.append(envs[next])
 			weights[envs[next]] = (weights.get(envs[next], 0.0)
@@ -142,7 +159,7 @@ static func find_regions(envs: Dictionary[Vector2i, String]) -> Array[Array]:
 		var region: Array[Vector2i] = [start]
 		var i := 0
 		while i < region.size():
-			for next in HexGrid.neighbors(region[i]):
+			for next in _near(region[i]):
 				if envs.has(next) and not seen.has(next) and envs[next] == envs[start]:
 					seen[next] = true
 					region.append(next)
@@ -220,7 +237,7 @@ static func _join(regions: Array[Array], index: int, region_of: Dictionary[Vecto
 	var env := envs[regions[index][0]]
 	var parts: Dictionary[int, bool] = {index: true}
 	for cell: Vector2i in regions[index]:
-		for next in HexGrid.neighbors(cell):
+		for next in _near(cell):
 			if region_of.has(next) and envs[next] == env:
 				parts[region_of[next]] = true
 	var into := index
@@ -244,7 +261,7 @@ static func _absorb(regions: Array[Array], index: int, region_of: Dictionary[Vec
 		envs: Dictionary[Vector2i, String], counts: Dictionary[String, int]) -> bool:
 	var bordering: Dictionary[int, bool] = {}
 	for cell: Vector2i in regions[index]:
-		for next in HexGrid.neighbors(cell):
+		for next in _near(cell):
 			if region_of.has(next) and region_of[next] != index:
 				bordering[region_of[next]] = true
 	var candidates := bordering.keys()
@@ -272,7 +289,7 @@ class Regions:
 	func add(cell: Vector2i, envs: Dictionary[Vector2i, String]) -> void:
 		_parent[cell] = cell
 		_size[cell] = 1
-		for next in HexGrid.neighbors(cell):
+		for next in EnvironmentGenerator._near(cell):
 			if _parent.has(next) and envs[next] == envs[cell]:
 				_union(cell, next)
 

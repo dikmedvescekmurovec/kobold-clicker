@@ -66,6 +66,49 @@ The fight's side, and the user's rulings, are `Scenes/Combat/DESIGN.md`, "Boss l
 - **Drawing.** The boss is a `CombatActor` in its idle, `LAIR_TALL` map pixels tall, on `HexMap.chests` -- over the fog, as a chest is, so it reads on uncharted land. The prints (`tools/boss_tracks.py`) are `TRACK_PRINTS` a tile from its middle toward the next tile (the lair, for the last), feet in turn along the whole trail, a print a hex direction pre-drawn (the sheet's rule: no sprite is rotated in the engine). Both are drawn on seen tiles only, so a trail found at the fog's edge leads into it. Winning the lair takes the boss off and draws its trail again, which then shows nothing.
 - **What was tried:** the first prints were 7 px and alpha 0.6; at the map's zoom they read as the ground's own stones. They are drawn half again as large, at 0.85, with a light lip under each.
 
+## The chart (2026-11-06)
+The user is replacing the hex map with a chart like Path of Exile's Delve, its paths drawn like a Super Mario World map. Five rounds of questions and three rounds of mock-ups settled it on 2026-11-06. The plan, in phases with the user's approval after each, is the Claude plan file `i-want-to-create-humming-mango.md`. Phase 2, which this note covers, is the model alone (`chart.gd`), built beside the hex map: nothing in the game reads it yet.
+
+- **The user's rulings.**
+  - Shape:
+    - A half-plane: nothing behind the start, and endless forward and sideways.
+    - Depth runs right on a wide window and up on an upright one. The view swaps axes rather than turning the picture, so every sprite stays upright.
+  - Strength:
+    - Monsters grow with depth only. Depth is the lattice column, so a side branch is as hard as the main line at the same depth.
+    - Walls stand every 12 columns, and level bands are 4 columns wide, so the hex map's tuned numbers carry over.
+  - The lattice and its paths:
+    - Stops sit on a lattice every 3 terrain cells, and only about half the points the first mock-ups had are stops.
+    - Paths are a web, up to four from a stop, but as few as will do: a stop joins by the route that lays the least new path, and reuses a laid one first.
+    - A stop is a tile's fight, and there is no fuel.
+    - Sight counts node steps along the paths.
+    - A wall is a line across the chart, and breaking any of its nodes brings the line down.
+  - What stands on the chart:
+    - Every set piece is a stop.
+    - Towns keep the hex map's density, plus a fortress in every 12x12 block.
+    - Town roads are gone, since the paths lead to the towns.
+  - The look:
+    - The fog is the map's own shader.
+    - Paths are cream with a dark outline, and run in curves.
+    - An unseen path is dotted.
+    - Stops are round dots.
+- **Blocks.** Land is made `BAND` (12) columns deep and `BLOCK_WIDTH` (12) across at a time, the blocks within `REACH` of a point nearest first (`grow_around`).
+  - A block's stops join the paths of the blocks made before it, so a chart depends on the order its blocks were made in. Everything is saved and nothing is ever made again: the hex map's rule, for the same reason.
+  - A new step outside the block being made costs `OLD_LAND_COST` (5), so a later block lays paths in land the player may already see only where it has no other way.
+- **Paths: least new path, then shortcuts.**
+  - New stops join nearest first, each by the cheapest lattice route to the paths round its block: a laid step costs 0 and a new one 1. Two paths can meet mid-run, and that meeting is a point with no fight.
+  - A shortcut between two stops at most `SHORTCUT_REACH` (4) apart is laid only where the paths make the walk more than `DETOUR` (3) times their gap. Its route pays `SHORTCUT_COST` (0.3) a laid step, so it still bends onto laid paths where it can.
+  - A seeded hair's breadth on every step (`_jitter`) picks among equal routes.
+  - A path crosses a wall's column but never runs along it, so a wall node stands wherever a path crosses (`is_node`), and those are the only wall nodes.
+- **Stops.** `STOP_CHANCE` (0.24) of a block's points, never side by side, never on a wall's column.
+  - Every lattice point a path runs through that is not a stop or a wall crossing is a bend or a meeting of paths: walked through, never fought, and it costs no sight (`along`).
+- **Land: one environment a lattice point**, grown by `EnvironmentGenerator` with square neighbours (its `square` switch, which also counts the diagonals, so desert and ice never meet even at a corner).
+  - The generator's region sizes were tuned on hexes. A lattice point is about a hex of land (48 px against 56x48), so the numbers hold.
+  - The mock-ups grew land per 16 px terrain cell. Growing it per 16 px cell would have meant re-tuning the sizes ninefold, and the terrain shader frays the borders anyway.
+- **Towns.** `TIER_CHANCES` is four times the hex map's per-spot chances, because a stop stands for about four lattice points. Every block with room gets a fortress: the user's 12x12. None stands within `KEEP_OUT` (3) of the start but the start village, `START_TOWN_DEPTH` (2) deep, the stop nearest the start's line. These numbers are mine, unplayed.
+- **The save** (`to_dict`): land a block at a time as one letter a point against a sorted legend, and paths, stops and towns as flat number lists. Every list is sorted, so a chart writes the same file whatever order it was made or read in.
+  - `from_dict` checks every shape before it reads, and refuses with a reason, as `MapSave` does.
+  - `test_chart`'s `GOLDEN` pins what two seeds make.
+
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 The text `CLAUDE.md` carried until it was cut down to short rules, word for word. Its rules point here by heading.
 
