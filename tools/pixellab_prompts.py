@@ -1472,15 +1472,16 @@ UNIQUE_REWORK_PROMPTS = [
   "out of.\n" + PARRY_SHAPE,
   "dusty blue #628ab9 and steel blue #546783 ice, muted white #F1F5E7 snow", "the ball of snow",
   "A single dagger on its own and nothing else: no hand, no falling flakes."),
- ("heartwood_plate", "Heartwood Shield -- armour adds time to the clock", "SHIELD",
-  "A round shield cut whole from one living tree: the rings of the wood show on its face around a bright heart, and a "
-  "few small green shoots grow from its rim.",
-  "warm brown #a0542a and burlap tan #a77a3e wood, moss green #69903e shoots, dark brown shadows #4e2d1f",
-  "the bright heart of the wood", ONE["SHIELD"]),
- ("spiked_helm", "Spiked Shield -- part of your armour is added to your damage", "SHIELD",
-  "A heavy iron shield with five thick sharp spikes standing out of its face, one in the middle and four around it.",
-  "neutral grey #797e80 on the face, light grey #d1d1d1 on the spike tips, dark grey shadows #2f3236", "the spike tips",
-  ONE["SHIELD"]),
+ ("treasure_hunters_spade", "Treasure Hunter's Spade -- every chest drops more pieces", "SHOVEL",
+  "A digging spade whose broad blade is caked with dark earth, a few gold coins pressed into the earth on its "
+  "face, and a dull gold band round the top of its handle.\n" + SHOVEL_SHAPE,
+  "warm brown #a0542a handle, neutral grey #797e80 blade, dark brown #4e2d1f earth, dull gold #c49e48 coins and band "
+  "with bright gold highlights #e9bc3d", "the gold coins", ONE["SHOVEL"]),
+ ("riposte", "Riposte -- clicks share in swing damage", "DAGGER",
+  "An off-hand dagger whose blade forks near the tip into two points, one curving back toward the guard like a "
+  "hook, a thin red cord wound round the crossguard.\n" + PARRY_SHAPE,
+  "light grey #d1d1d1 and neutral grey #797e80 on the blade, dark grey #2f3236 shadows, brick red #ba3423 cord, warm "
+  "brown #a0542a grip", "the forked tip", "A single dagger on its own and nothing else: no hand."),
  ("sunscorched_cowl", "Sunscorched Sandals -- much more damage in desert", "BOOT",
   "A pair of open sandals of pale sun-bleached straps on thick soles, a small dull gold sun on the strap of each.\n"
   + BOOT_SHAPE,

@@ -16,7 +16,7 @@ const STARTERS := ["squires_blade", "wayfarers_torch", "novices_cap", "snowball"
 ## One fight's longest streaks (`Encounter.tally`), kept at their best and counted in a tile fight only.
 const STREAKS := ["dry_streak"]
 ## A fight's counts that add up over every tile fight and farm run.
-const COUNTS := ["clicks", "crits", "crit_kills", "bleed_kills"]
+const COUNTS := ["clicks", "crits", "crit_kills", "bleed_kills", "swings", "chests"]
 ## How the page heads each tier.
 const TIER_NAMES := ["", "First Steps", "The Walls", "Far Lands", "Legends"]
 const RANK_NAMES := ["", "I", "II", "III", "IV"]
@@ -48,9 +48,13 @@ const ACHIEVEMENTS := {
 			"tier": 1, "key": "carried", "need": [40, 50, 60, 80]},
 	"rag_and_bone_sack": {"name": "Scrapper", "text": "Discard {need} items.",
 			"tier": 1, "key": "discarded", "need": [100, 500, 2500, 10000]},
+	"riposte": {"name": "Swordplay", "text": "Land {need} swings.",
+			"tier": 1, "key": "swings", "need": [1000, 10000, 100000, 1000000]},
 	"butchers_cleaver": {"name": "Bloodletter", "text": "Kill {need} enemies with bleed.",
 			"tier": 1, "key": "bleed_kills", "need": [100, 1000, 10000, 100000]},
 	# --- II: the first walls.
+	"treasure_hunters_spade": {"name": "Treasure Hunter", "text": "Open {need} chests.",
+			"tier": 2, "key": "chests", "need": [5, 25, 100, 400]},
 	"meadowstriders": {"name": "Meadow Hunter", "text": "Kill {need} enemies in grassland.",
 			"tier": 2, "key": "kills:grass", "need": [1000, 5000, 25000, 100000]},
 	"hunters_lantern": {"name": "Woodland Hunter", "text": "Kill {need} enemies in forest.",

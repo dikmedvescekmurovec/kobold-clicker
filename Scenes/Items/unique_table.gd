@@ -284,6 +284,25 @@ const UNIQUES := {
 		"effect": "momentum",
 		"effect_text": "2% more damage for every kill this fight, up to double.",
 	},
+	# The two that took the shields' place when the armour went (the user's pick, 2026-11-06): one each for
+	# the shovel and the dagger.
+	"treasure_hunters_spade": {
+		"name": "Treasure Hunter's Spade", "base": "Wooden Spade",
+		"hint": "Chests you open drop more.",
+		"mods": ["added_chest_chance", "added_item_rarity"],
+		"effect": "spade",
+		"effect_text": ["Every chest you open drops 1 more piece.", "Every chest you open drops {pieces} more pieces.",
+				"Every chest you open drops {pieces} more pieces.", "Every chest you open drops {pieces} more pieces."],
+		"ranks": {"pieces": [1, 2, 3, 4]},
+	},
+	"riposte": {
+		"name": "Riposte", "base": "Bone Parrier",
+		"hint": "Your clicks share in your swing damage.",
+		"mods": ["added_swing_damage", "added_click_damage"],
+		"effect": "riposte",
+		"effect_text": "Your clicks also get {share}% of your Swing Damage.",
+		"ranks": {"share": [25, 50, 75, 100]},
+	},
 	"packmule": {
 		"name": "Packmule's Harness", "base": "Belt Pouch",
 		"hint": "More damage for every item in your bag.",

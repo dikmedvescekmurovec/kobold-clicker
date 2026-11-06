@@ -827,6 +827,19 @@ func _test_parrying_dagger() -> bool:
 	var click := fight.gear_more(false, false, false)
 	_check(is_equal_approx(swing, 0.1) and is_zero_approx(click),
 			"the fight's swings count it and its clicks do not (%s, %s)" % [swing, click])
+	# The Riposte: a click takes its rank's share of the swings' line, and a swing is counted for its achievement.
+	fight.wear(["riposte"], {"riposte": 2})
+	var share := UniqueTable.dial("riposte", "share", 2) / 100.0
+	_check(is_equal_approx(fight.gear_more(false, false, false), 0.1 * share)
+			and is_equal_approx(fight.gear_more(true, false, false), 0.1),
+			"under the Riposte a click gets %s of the swings' 10%%" % share)
+	var struck := Encounter.for_tile(Vector2i(4, 6), "grass", "plain")
+	struck.damage = 1.0
+	struck.start()
+	struck.advance(Encounter.WALK_IN)
+	struck._strike(true)
+	struck._strike(false)
+	_check(struck.tally.get("swings") == 1, "a swing is counted, and a click is not (%s)" % [struck.tally])
 
 	# Its Main Weapon Modifiers: every line of the weapon on its own doll, flat and percent and global, never
 	# the weapon's base, never another piece's line, never a piece on the other doll.

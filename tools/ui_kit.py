@@ -201,6 +201,8 @@ _PIXELLAB_IDS = [
     "nightwalkers", "dreadmask",
     # The lairs' (2026-10-29).
     "banner_of_challenge", "three_headed_torc", "labrys", "giants_leafwrap", "hoardheart", "masons_chisel",
+    # The gear rework's two (2026-11-06).
+    "treasure_hunters_spade", "riposte",
 ]
 UNIQUE_GEAR = {name: ((PIXELLAB + name, 0, 0, 32, 32, 1), []) for name in _PIXELLAB_IDS}
 UNIQUE_OUT = "Assets/Gear/Unique"
@@ -211,17 +213,16 @@ UNIQUE_OLD = {
     "headsman": ((_RPG + "Weapon & Tool/Axe", 0, 0, 32, 32, 1), []),
     "stonebreaker": ((_RPG + "Weapon & Tool/Hammer", 0, 0, 32, 32, 1), []),
     "glass_edge": ((_RPG + "Weapon & Tool/Iron Sword", 0, 0, 32, 32, 1), [], (0.55, 0.5)),
-    "sunscorched_cowl": ((_RPG + "Equipment/Helm", 0, 0, 32, 32, 1), []),
     # The nearest thing to a chalice running over.
     "overflowing_chalice": ((_RPG + "Food/Beer", 0, 0, 32, 32, 1), []),
-    # The pack calls this strapped pack its leather armour.
-    "rag_and_bone_sack": ((_RPG + "Equipment/Leather Armor", 0, 0, 32, 32, 1), []),
     "meadowstriders": ((_RPG + "Equipment/Iron Boot", 0, 0, 32, 32, 1), []),
-    "rimeplate": ((_RPG + "Equipment/Iron Armor", 0, 0, 32, 32, 1), []),
     "ascetics_cord": ((_RPG + "Material/Rope", 0, 0, 32, 32, 1), []),
-    "last_gasp": ((_RPG + "Monster Part/Skull", 0, 0, 32, 32, 1), []),
     "duelists_buckler": ((_RPG + "Weapon & Tool/Iron Shield", 0, 0, 32, 32, 1), []),
-    "packmule": ((_RPG + "Equipment/Bag", 0, 0, 32, 32, 1), []),
+    # The gear rework's redraws (2026-11-06) replaced the user's own pixellab pieces of the helmets and the
+    # body armour, kept in Unique/Retired.
+    **{name: ((PIXELLAB + "Retired/" + name, 0, 0, 32, 32, 1), []) for name in [
+        "novices_cap", "scholars_circlet", "dreadmask", "last_gasp", "snowball", "sunscorched_cowl", "rimeplate",
+        "crown_of_accord", "patchwork_coat", "packmule", "rag_and_bone_sack", "giants_leafwrap"]},
     # The base piece's own wood, stained to the red of the heart of the tree.
     "heartwood_plate": ((_RPG + "Equipment/Wooden Armor", 0, 0, 32, 32, 1), [(0.0, 0.2, -0.06, 1.35, 0.8)]),
     "spiked_helm": ((_RPG + "Equipment/Iron Helmet", 0, 0, 32, 32, 1), []),
@@ -231,7 +232,7 @@ UNIQUE_OLD = {
 # The old ones AI-sprites-generator/gear.py draws (its UNIQUES, by the same ids): what replaced the
 # doubled Icons.png art, until the pixellab pieces replaced them in turn.
 UNIQUE_OLD_DRAWN = ["knucklebone_ring", "the_tithe", "berserkers_band", "magpies_band", "hourglass_amulet",
-                    "gravediggers_charm", "gamblers_die", "dominoes", "snowball", "bulwark"]
+                    "gravediggers_charm", "gamblers_die", "dominoes", "bulwark"]
 UNIQUE_OLD_OUT = UNIQUE_OUT + "/Old"
 # Whether the icons are written into the game or only onto the preview. Off until the preview has been
 # looked at: `UniqueTable.icon` falls back to the base piece's picture while a file is missing.
@@ -311,7 +312,8 @@ BASE_HOLE_MOST = 4
 # Every dagger points its tip to the bottom-left, the other way from every sword, so the two read apart at a glance (the
 # user's call, 2026-09-24). A pixellab piece that came back tip up-right is mirrored across the top-left diagonal, which
 # keeps the light on its upper-left; the source file stays as drawn.
-BASE_TRANSPOSE = {"Bone Knife", "Masterwork Dagger"}
+BASE_TRANSPOSE = {"Bone Knife", "Masterwork Dagger", "Bone Parrier", "Steel Main-Gauche",
+                  "Masterwork Parrying Dagger"}
 # The torches' fire (2026-09-24). The user asked for a glow round every flame, which pixellab never drew, so the
 # flame is found (`_fire`) and `_glowed` adds it after the outline: apricot (the charts' #f5ac5d) at these two alphas
 # on the two pixels outside the flame.
@@ -378,6 +380,25 @@ BASE_KINDS = {
         ("Blazing Torch", (PIXELLAB_BASES + "Blazing Torch", 0, 0, 32, 32, 1)),
         ("Masterwork Torch", (PIXELLAB_BASES + "Masterwork Torch", 0, 0, 32, 32, 1))]),
     "broken_torch": ("Offhand", [("Broken Torch", (PIXELLAB_BASES + "Broken Torch", 0, 0, 32, 32, 1))]),
+    # The user's pixellab Steel Main-Gauche (2026-11-06); the bone and masterwork tiers are it recoloured part by part
+    # onto the Bone Knife's and Masterwork Dagger's ramps, with a chipped edge and a notch (the user approved them).
+    "parrier": ("Offhand", [
+        ("Bone Parrier", (PIXELLAB_BASES + "Bone Parrier", 0, 0, 32, 32, 1)),
+        ("Steel Main-Gauche", (PIXELLAB_BASES + "Steel Main-Gauche", 0, 0, 32, 32, 1)),
+        ("Masterwork Parrying Dagger", (PIXELLAB_BASES + "Masterwork Parrying Dagger", 0, 0, 32, 32, 1))]),
+    # The user's pixellab books, shovels and bags (2026-11-06), which replaced the RPG pack's stand-ins.
+    "book": ("Offhand", [
+        ("Tattered Book of Magic", (PIXELLAB_BASES + "Tattered Book of Magic", 0, 0, 32, 32, 1)),
+        ("Bound Book of Magic", (PIXELLAB_BASES + "Bound Book of Magic", 0, 0, 32, 32, 1)),
+        ("Masterwork Book of Magic", (PIXELLAB_BASES + "Masterwork Book of Magic", 0, 0, 32, 32, 1))]),
+    "shovel": ("Offhand", [
+        ("Wooden Spade", (PIXELLAB_BASES + "Wooden Spade", 0, 0, 32, 32, 1)),
+        ("Iron Shovel", (PIXELLAB_BASES + "Iron Shovel", 0, 0, 32, 32, 1)),
+        ("Masterwork Shovel", (PIXELLAB_BASES + "Masterwork Shovel", 0, 0, 32, 32, 1))]),
+    "bag": ("Bag", [
+        ("Belt Pouch", (PIXELLAB_BASES + "Belt Pouch", 0, 0, 32, 32, 1)),
+        ("Travel Satchel", (PIXELLAB_BASES + "Travel Satchel", 0, 0, 32, 32, 1)),
+        ("Masterwork Rucksack", (PIXELLAB_BASES + "Masterwork Rucksack", 0, 0, 32, 32, 1))]),
 
     # The user's own pixellab set (PIXELLAB_BASES): one helmet at four strengths, grown from the
     # leather cap. What it replaced is in BASE_OLD.
@@ -1837,7 +1858,10 @@ def _glowed(art, fire):
 
 def unique_old():
     """The icons the pixellab pieces replaced, made as they were: see UNIQUE_OLD."""
-    out = {name: _squared(name, _shift(_outlined(_cut(entry[0])), *entry[1:])) for name, entry in UNIQUE_OLD.items()}
+    # A retired pixellab piece (`PIXELLAB + "Retired/"`) is finished as it was while it was the icon, as `unique_gear`.
+    out = {name: _squared(name, _paletted(_shift(_outlined(_cut(entry[0]), own_edge=True), *entry[1:])))
+           if entry[0][0].startswith(PIXELLAB) else _squared(name, _shift(_outlined(_cut(entry[0])), *entry[1:]))
+           for name, entry in UNIQUE_OLD.items()}
     out.update(unique_drawn(UNIQUE_OLD_DRAWN))
     return out
 

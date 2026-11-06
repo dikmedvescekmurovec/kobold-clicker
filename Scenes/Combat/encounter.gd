@@ -981,6 +981,8 @@ func _strike(automatic: bool) -> bool:
 	var crit := chance > 0.0 and crit_rng.randf() * 100.0 < chance
 	var first := _blows == 0
 	_blows += 1
+	if automatic:
+		_count("swings")
 	var big := _tier() != EnemyRoster.Tier.COMMON
 	# The Duelist's Buckler: the first blows an enemy takes are crits, whoever swung them.
 	var opening := "opening_strike" in effects and _blows <= _dial("duelists_buckler", "blows")
@@ -1102,6 +1104,9 @@ func per_second() -> float:
 ## never inside it.
 func gear_more(automatic: bool, big: bool, first: bool, clicked := false) -> float:
 	var more := swing_damage if automatic else click_damage
+	# The Riposte: a click takes its rank's share of the swings' line too, one share a dagger.
+	if not automatic and "riposte" in effects:
+		more += swing_damage * _dial("riposte", "share") / 100.0 * effects.count("riposte")
 	if big:
 		more += elite_damage
 	if first:
@@ -1193,6 +1198,8 @@ func _pay() -> void:
 		_pay_lair()
 		return
 	var mimic := lineup[index] == MIMIC
+	if mimic:
+		_count("chests")
 	var big := _tier() != EnemyRoster.Tier.COMMON
 	var boss := _tier() == EnemyRoster.Tier.BOSS
 	# A chest holds a unique or its certain gear, never both. The unique ignores the kill count uniques
@@ -1206,7 +1213,11 @@ func _pay() -> void:
 			and lineup[index] != WALL_NAME
 	var tithe := "tithe" in effects and not (big and _peak("the_tithe"))
 	var no_gear := tithe or "gilded" in mods or abroad
-	_drop_gear(mimic, big, no_gear or chest_unique != null)
+	# The Treasure Hunter's Spade: certain pieces more out of every chest, its unique or its gear alike.
+	var dug := 0
+	if mimic and not no_gear:
+		dug = int(_dial("treasure_hunters_spade", "pieces")) * effects.count("spade")
+	_drop_gear(mimic, big, no_gear or chest_unique != null, dug)
 	_drop_purse(no_gear)
 	# Hard Lessons is a "less": what is left once every "more" has been added. A Depth rune's level
 	# counts the way the tile's own does: experience is so much a level.
@@ -1239,13 +1250,14 @@ func _pay_lair() -> void:
 	loot_dropped.emit(index, _lean(Item.rolled_unique(id, unique_rng, level)))
 
 
-## The body's gear: one roll, a chest's certain several, or `none`.
-func _drop_gear(mimic: bool, big: bool, none: bool) -> void:
+## The body's gear: one roll, a chest's certain several, or `none`; and `more` rolls on top of either.
+func _drop_gear(mimic: bool, big: bool, none: bool, more := 0) -> void:
 	var rolls := 1
 	if mimic:
 		rolls = HUNGRY_ROLLS if _cursed_with(Curses.HUNGRY_MIMICS) else MIMIC_ROLLS
 	if none:
 		rolls = 0
+	rolls += more
 	if even_loot and not mimic:
 		rolls = 0
 		if loot_rng.randf() < EVEN_LOOT_CHANCE:

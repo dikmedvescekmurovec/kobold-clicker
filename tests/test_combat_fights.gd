@@ -745,8 +745,13 @@ func _test_a_chest_is_a_mimic() -> bool:
 			var ordinary := Encounter.for_tile(Vector2i(4, 6), env, variant)
 			_check(not Encounter.MIMIC in ordinary.lineup, "no mimic on an ordinary %s %s" % [env, variant])
 	var outcomes := {"unique": 0, "gear": 0}
-	for attempt in 20:
+	for attempt in 40:
+		# Every other chest under a Treasure Hunter's Spade at rank III: its rank's pieces on top of either half.
+		var spade := attempt % 2 == 1
+		var more := int(UniqueTable.dial("treasure_hunters_spade", "pieces", 3)) if spade else 0
 		var fight := Encounter.for_tile(Vector2i(4, 6), "grass", "plain", true)
+		if spade:
+			fight.wear(["spade"], {"treasure_hunters_spade": 3})
 		_check(fight.lineup == PackedStringArray([Encounter.MIMIC]), "a chest fields the mimic alone")
 		_check(fight.tier_for(0) == EnemyRoster.Tier.BOSS, "and it is a boss")
 		fight.loot_rng.seed = attempt
@@ -761,13 +766,14 @@ func _test_a_chest_is_a_mimic() -> bool:
 		var uniques := found.filter(func(item: Item) -> bool: return not item.unique.is_empty()).size()
 		if uniques > 0:
 			outcomes["unique"] += 1
-			_check(found.size() == 1, "a chest's unique comes alone (%d finds)" % found.size())
+			_check(found.size() == 1 + more, "a chest's unique comes alone, but for a spade's (%d finds)" % found.size())
 		else:
 			outcomes["gear"] += 1
-			_check(found.size() == Encounter.MIMIC_ROLLS,
-					"otherwise it pays %d pieces (%d)" % [Encounter.MIMIC_ROLLS, found.size()])
+			_check(found.size() == Encounter.MIMIC_ROLLS + more,
+					"otherwise it pays %d pieces, and a spade's (%d)" % [Encounter.MIMIC_ROLLS + more, found.size()])
 		fight.advance(Encounter.DEATH)
 		_check(fight.finished and fight.victory, "beating it takes the tile")
+		_check(fight.tally.get("chests") == 1, "and counts one chest for the Treasure Hunter")
 	_check(outcomes["unique"] > 0 and outcomes["gear"] > 0, "both halves of the toss come up %s" % outcomes)
 	return true
 
