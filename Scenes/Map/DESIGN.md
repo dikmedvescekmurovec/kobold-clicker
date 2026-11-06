@@ -114,7 +114,10 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
     - finds the hidden hex of the atlas's lattice and that hex's variant (an accent only where it rolls lowest of its six neighbours)
     - takes the environment from the lattice point a few pixels off (noise and Bayer), so borders fray
     - discards anything not seen, so the backdrop's fog shows, and greys anything seen but not charted
-  - **Light** is one texel a lattice point, read between them. Read plainly it falls off over 48 px and the dithered edge came out three times EdgeFog's width, so it is steepened (`(l - 0.3) * 2.5`).
+  - **Light** is one texel a lattice point. Each lit point lights a round patch (`LIGHT_RADIUS` 30 px, so neighbouring points' patches join into a strip along a path), its edge pushed in and out by two octaves of noise (`LIGHT_WANDER`) and dithered over `LIGHT_SOFT`. The uncovered land is a blob, never a box.
+    - The user said "the fog reveal doesn't look natural" (2026-11-06). First the light was read between lattice points (bilinear), which made strips and squares.
+    - **The fog lifts:** each point's texel is how far its patch has opened (0 to 1, eased out over `ChartView.LIFT_TIME` 0.6 s from when it was first seen or charted). The patch grows out of the fog, and charted land turns from grey to colour. A load, a new chart and `Anim.NONE` show at once.
+    - While anything is opening, `_process` sends the light again every frame (`_lifting`).
   - **Past the standing wall** the shader draws the wasteland (`Assets/Chart/waste.png`, ice_wall's drifts, which tile on 336x192), and on its line the band: `band_down` or `band_across`, as the chart runs. The band is shaded in screen space and so is drawn twice, and it repeats every 16 peaks.
   - **The paths** are Line2Ds (ink, the shade a pixel down, the cream) in a SubViewport the size of what the camera sees, drawn a world pixel to a pixel and shown as a sprite. Drawn straight into the world at the camera's zoom they would be finer than the art.
     - The viewport follows the camera, its corner on a whole world pixel (`_follow_camera`).

@@ -28,6 +28,8 @@ const PATH_HALF := 4.0
 const BEND := 7.0
 ## Between the dots of a path seen but not charted.
 const DOT_STEP := 7.0
+## Seconds a newly seen or charted point's patch of land takes to open out of the fog (none at `Anim.NONE`).
+const LIFT_TIME := 0.6
 
 var chart: Chart
 var tall := false
@@ -44,6 +46,14 @@ var _paths_picture: Sprite2D
 var _marks: Node2D
 var _towns: Node2D
 var _legend: Array[String] = []
+## When each point was first seen and first charted (msec), so its patch opens; -1 for one shown at once (a
+## load, a new chart). Cleared with a new chart.
+var _seen_at: Dictionary[Vector2i, int] = {}
+var _charted_at: Dictionary[Vector2i, int] = {}
+var _lit_chart: Chart
+var _light_low := Vector2i.ZERO
+var _light_size := Vector2i.ZERO
+var _lifting := false
 var _town_boxes: Dictionary[String, Rect2] = {}
 
 
@@ -93,6 +103,8 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_follow_camera()
+	if _lifting:
+		_upload_light()
 
 
 ## Where a lattice point's middle is drawn.
@@ -146,16 +158,15 @@ func _draw_ground() -> void:
 		high = high.max(rect.end)
 	var size := high - low
 	var envs := Image.create(size.x, size.y, false, Image.FORMAT_R8)
-	var light := Image.create(size.x, size.y, false, Image.FORMAT_RG8)
 	for point in chart.envs:
 		envs.set_pixelv(point - low, Color((_legend.find(chart.envs[point]) + 1) / 255.0, 0, 0))
-	for point in chart.paths:
-		if seen.has(point):
-			light.set_pixelv(point - low, Color(1.0 if charted.has(point) else 0.0, 1.0, 0))
+	_light_low = low
+	_light_size = size
+	_note_shown()
 	var material := _ground.material as ShaderMaterial
 	material.set_shader_parameter("tiles", _tile_spots())
 	material.set_shader_parameter("env_map", ImageTexture.create_from_image(envs))
-	material.set_shader_parameter("light_map", ImageTexture.create_from_image(light))
+	_upload_light()
 	material.set_shader_parameter("origin", low)
 	material.set_shader_parameter("map_size", size)
 	material.set_shader_parameter("tall", tall)
@@ -164,6 +175,45 @@ func _draw_ground() -> void:
 	for block in chart.blocks:
 		made = made or Chart.block_rect(block).has_point(Vector2i(standing, Chart.block_rect(block).position.y))
 	material.set_shader_parameter("wall_at", standing * LATTICE + LATTICE / 2.0 if made else -1.0)
+
+
+## Stamps when each point was first seen and charted: a new chart's are all shown at once.
+func _note_shown() -> void:
+	var at_once := _lit_chart != chart
+	if at_once:
+		_seen_at.clear()
+		_charted_at.clear()
+		_lit_chart = chart
+	var now := -1 if at_once or Settings.animations == Settings.Anim.NONE else Time.get_ticks_msec()
+	for point in seen:
+		if not _seen_at.has(point):
+			_seen_at[point] = now
+	for point in charted:
+		if not _charted_at.has(point):
+			_charted_at[point] = now
+
+
+## The light the shader reads: how far each point's patch has opened, charted in r and seen in g, 0 to 1.
+func _upload_light() -> void:
+	var light := Image.create(_light_size.x, _light_size.y, false, Image.FORMAT_RG8)
+	var now := Time.get_ticks_msec()
+	_lifting = false
+	for point in seen:
+		var seen_open := _opened(_seen_at.get(point, -1), now)
+		var charted_open := _opened(_charted_at.get(point, -1), now) if charted.has(point) else 0.0
+		_lifting = _lifting or seen_open < 1.0 or (charted.has(point) and charted_open < 1.0)
+		var at := point - _light_low
+		if at.x >= 0 and at.y >= 0 and at.x < _light_size.x and at.y < _light_size.y:
+			light.set_pixelv(at, Color(charted_open, seen_open, 0))
+	(_ground.material as ShaderMaterial).set_shader_parameter("light_map", ImageTexture.create_from_image(light))
+
+
+## 0 to 1 over LIFT_TIME from `since`, eased out so the fog gives way fast and settles.
+static func _opened(since: int, now: int) -> float:
+	if since < 0:
+		return 1.0
+	var t := clampf((now - since) / 1000.0 / LIFT_TIME, 0.0, 1.0)
+	return 1.0 - (1.0 - t) * (1.0 - t)
 
 
 ## Each environment tile's top-left in the atlas, in the shader's order: legend index * 6 + variant.
