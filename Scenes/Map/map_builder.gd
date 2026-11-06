@@ -131,7 +131,7 @@ static func create(map: HexMap, towns: TownWorld, origin: Vector2i, env_seed: in
 ## they may already be gone. A game closed mid-walk so resumes on the point the walk set off from.
 func to_save() -> MapSave:
 	var save := MapSave.new()
-	save.sheet = MapSave.fingerprint(map.tileset)
+	save.sheet = MapSave.fingerprint()
 	save.world_seed = towns.seed_value
 	save.map_seed = env_seed
 	save.origin = origin

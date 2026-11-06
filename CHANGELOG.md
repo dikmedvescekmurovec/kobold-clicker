@@ -7,6 +7,19 @@ written for players. A section may hold a two-column table instead (`| left | ri
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
 Words between `**` are drawn bold.
 
+## v0.10.0 (2026-11-06)
+
+### A new map
+- The hex map is gone. The world is now a chart of winding paths that branch, loop and dead-end, and you push deeper with every stop you take.
+- Monsters get stronger the deeper you go, and only the deeper: a side path is as safe as the main one at the same depth.
+- Ice walls are lines across the whole chart. Break through anywhere and the whole wall comes down.
+- Held upright on a phone, the chart runs up the screen.
+- Paths lead straight into towns. There are no roads any more.
+
+### Your save
+- Your old map can't come along: you start on a fresh chart. Your hero, gear, gold and every wall you ever broke stay with you.
+- Town boards, runes on tiles and the fortuneteller's chest belonged to the old map's spots, so they start over too.
+
 ## v0.9.6 (2026-11-06)
 
 ### Modifiers

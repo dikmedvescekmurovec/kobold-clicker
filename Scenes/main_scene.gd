@@ -440,7 +440,7 @@ func _ready() -> void:
 	# Before anything below saves over it: the hour the player left is what the camp pays from.
 	var left_at := inventory.saved_at
 	ledger = FightLedger.new(inventory, inventory_path)
-	var save := MapSave.load_from(map_path, problem, MapSave.fingerprint(map.tileset))
+	var save := MapSave.load_from(map_path, problem, MapSave.fingerprint())
 	_unread(map_path, save, problem)
 	if not problem.is_empty():
 		_refuse_save("map", map_path, str(problem[0]))

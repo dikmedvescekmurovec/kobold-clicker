@@ -17,13 +17,6 @@ const FIRST_CHART := 5
 ## MapBuilder.State by name, lowest value first. Written into every save as the legend its states index,
 ## so reordering the enum can never quietly reinterpret a file already on disk.
 const STATE_NAMES := ["hidden", "uncharted", "charted"]
-## Sheets a save may have been drawn with, each against the one sheet that still reads it: an entry
-## stops matching as soon as the sheet changes again, which brings the refusal back.
-const WIDENED_SHEETS := {
-	"68ae2d02da88d387f09c030963a2938907542675f6f4d407f189209359d20018":
-			"82b7069bb4bdaef41496c6c17e76f44817cbb211f6aba52cf5def990a1ad4675",
-}
-
 var sheet: String
 var world_seed: int
 var map_seed: int
@@ -45,10 +38,11 @@ var states: Dictionary[Vector2i, int] = {}
 var old_hex := false
 
 
-## What a saved map is *read through*: the sheet's adjacency (which land may border which) and the other
-## tables of the atlas whose tiles the chart's ground draws. A rebuilt sheet that retouches a pixel changes
-## nothing a save depends on and must not cost the player their map.
-static func fingerprint(tileset: HexTileset) -> String:
+## What a saved chart is *read through*: the sheet's `env_adjacency`, which decides which land may border
+## which (`Chart` grew its land under it). A rebuilt sheet that retouches a pixel changes nothing a save
+## depends on and must not cost the player their map. SHA-256 of a canonical spelling rather than hash(),
+## whose value is Godot's business and could change under a player between one build and the next.
+static func fingerprint() -> String:
 	var parts := PackedStringArray()
 	var adjacency := SheetMeta.env_adjacency()
 	var envs_sorted := adjacency.keys()
@@ -57,10 +51,6 @@ static func fingerprint(tileset: HexTileset) -> String:
 		var allowed := Array(adjacency[env])
 		allowed.sort()
 		parts.append("%s>%s" % [env, ",".join(allowed)])
-	parts.append("priority=%s" % ",".join(tileset.blend_priority))
-	var masks := tileset.legal_road_masks().keys()
-	masks.sort()
-	parts.append("roads=%s" % ",".join(masks.map(func(mask: int) -> String: return str(mask))))
 	return "|".join(parts).sha256_text()
 
 
@@ -130,7 +120,7 @@ static func load_from(path := SAVE_PATH, problem: Array = [], expect_sheet := ""
 		if not _is_cell(data.get(key)):
 			return _refuse(problem, "its %s is not a place" % key.replace("_", " "))
 	read.sheet = str(data.get("sheet", ""))
-	if expect_sheet != "" and read.sheet != expect_sheet and WIDENED_SHEETS.get(read.sheet) != expect_sheet:
+	if expect_sheet != "" and read.sheet != expect_sheet:
 		return _refuse(problem, "it was drawn with a different set of tiles")
 	read.world_seed = int(data.get("world_seed", 0))
 	read.map_seed = int(data.get("map_seed", 0))

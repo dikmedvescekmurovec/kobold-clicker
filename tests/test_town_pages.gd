@@ -1208,7 +1208,7 @@ func _test_fortune_page() -> bool:
 			"paid for and spent in the town that sold it")
 	_check(main.map.aim_radius == -1, "and the aim is put away")
 	_check(main.view.charted(town) == charted_before, "charted land is left as it was")
-	var reloaded := MapSave.load_from(TEST_MAP_PATH, [], MapSave.fingerprint(main.map.tileset))
+	var reloaded := MapSave.load_from(TEST_MAP_PATH, [], MapSave.fingerprint())
 	_check(reloaded != null and reloaded.states.get(dark, -1) == MapBuilder.State.UNCHARTED,
 			"the map is written down with it")
 	main.map.select_cell(town)

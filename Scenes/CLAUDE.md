@@ -107,7 +107,7 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 - **Read only these stats** in a fight, all in `Encounter.arm()`: `damage`, `crit_chance`, `crit_damage`, `attack_speed`, `bleed`, `drop_rate`, `item_rarity`, `gold_find`, `orb_find`, `spawn_speed`, `fight_clock` (capped at `Encounter.CLOCK_MOST`, not on a run). (DESIGN.md: "Read only these stats")
 - **Read the attributes in `Inventory.stats()`,** in the fight only for the Brawler's Wraps. No fight reads `move_speed` (`PlayerToken.move_speed`) or `sight` (`_sight()`, only where a won tile is charted). (DESIGN.md: "Read only these stats")
 - **Keep drop rate the broad finder:** `Encounter._drop_purse` and `_drop_orb` add it to `gold_find` and `orb_find`; `gold_of` and `OrbTable.chance_for` stay untouched, so town prices do not move. (DESIGN.md: "Read only these stats")
-- **Let monsters outgrow gear:** `HP_GROWTH` a hex step, `LAND_GROWTH` an ice wall behind the cell, `LEVEL_GROWTH` a level, every `WALL_STEP` wall on a band edge (`MapBuilder.LEVEL_TILES`). Tuned by hand, no test holding any of it. (DESIGN.md: "Let monsters outgrow gear")
+- **Let monsters outgrow gear:** `HP_GROWTH` a column of depth (`MapBuilder.steps_of`), `LAND_GROWTH` an ice wall behind the cell, `LEVEL_GROWTH` a level, every `WALL_STEP` wall on a band edge (`MapBuilder.LEVEL_TILES`). Tuned by hand, no test holding any of it. (DESIGN.md: "Let monsters outgrow gear")
 - **Format growing numbers** through `BigNumber.format`: gold, prices, rewards, monster health and damage are whole-valued `float`s. Levels, kills, counts, percents, experience and modifier values stay `int`, but modifier numbers and percent stats are written through it too. (DESIGN.md: "Format growing numbers")
 - **Make money only in TownPrices,** in bodies: nothing outside it writes a figure in gold, and its purse is `Encounter.gold_at_steps`, which `base_gold` is built on. (DESIGN.md: "Make money only in TownPrices")
 
@@ -135,7 +135,7 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 ### Transcending and curses
 - **Reach the black screen only through `_open_transcend(lost)`;** `_on_transcend_pressed` checks the price, never takes it, and calls it with false. (DESIGN.md: "Curses", "Transcending")
 - **End a lost tile fight under No Second Chances on `_open_transcend(true)`,** last, so the fight is banked and saved first; never for a run, and `_on_combat_retry` stops there. (DESIGN.md: "Curses")
-- **Set the curses' world straight after the map is built:** `view.wall_step` for the Ring of Walls, then `_settle_homeland()`, chosen once and saved with the inventory. (DESIGN.md: "Curses")
+- **Set the curses' world as the map is built:** the Ring of Walls' step goes into `MapBuilder.create` (the chart's paths are laid for its walls), then `_settle_homeland()`, chosen once and saved with the inventory. (DESIGN.md: "Curses")
 
 ### Pages, the corner and the tile panel
 - **Keep one left-hand page up, known only to `_left_pages()`:** what is wired, laid out and closed is that list, and each page saves what it changes itself. (DESIGN.md: "Left-hand pages")
