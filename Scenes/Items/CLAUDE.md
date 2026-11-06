@@ -8,7 +8,7 @@ Every kill rolls for gear (about one body in thirty), always hands over gold, an
 |---|---|
 | `loot_table.gd` (`LootTable`) | The kinds of gear and the pieces built from them, the gear roll, what a level does to a number, and how every stat is spelled. |
 | `item_rarity.gd` (`ItemRarity`) | The five rarity steps: saved names and shown labels, weights, modifier counts, colours, frames, and the level a drop rolls. |
-| `modifier_table.gd` (`ModifierTable`) | The modifier pool and its three kinds (PERCENT, FLAT, GLOBAL), each line's tiers and bands, and how a line is rolled and written. |
+| `modifier_table.gd` (`ModifierTable`) | The modifier pool and its four kinds (PERCENT, FLAT, GLOBAL, MORE), each line's tiers and bands, and how a line is rolled and written. |
 | `equipment.gd` (`Equipment`) | What is worn: the seven sockets, what a swap takes off, and the set's totals over one doll or two. |
 | `item.gd` (`Item`) | One dropped piece: type, rarity, level, stats, modifiers, what the smith, the orbs and a transcension leave on it, its lines and its save. |
 | `orb_table.gd` (`OrbTable`) | The six orbs, one job each: the one rule for applying one, which exist behind which wall, and their drop and shelf rolls. |
@@ -64,6 +64,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Write no word for a lock on its line:** `ItemDetails` writes `Item.locked_line()` in a base stat's ink. (DESIGN.md: "item.gd")
 - **Add flat mods, then scale by percent mods** (`Item.effective_stats`). (DESIGN.md: "item.gd")
 - **Apply a GLOBAL mod in `Equipment.totals`, never in `Item.effective_stats`:** once for the set, and two of them add rather than compound. (DESIGN.md)
+  - **Apply a MORE mod last in `Equipment.totals`,** summed over both dolls. (DESIGN.md: "modifier_table.gd")
 - **Keep defence out of the game:** armour, dodge, block, time on hit and every line that answered an enemy's blow went with the strikes (2026-11-05); a save's are dropped and named in `lost`. (DESIGN.md: "Spend all four defence stats on the fight clock")
 - **Keep `gold_find`, `item_rarity`, `bleed` and `sight` in `CHANCE_STATS`:** a level adds a point and never multiplies; only the material moves `sight`. (DESIGN.md)
 - **Give the narrow finders the bigger numbers:** `drop_rate` is the broad one, `item_rarity`, `gold_find` and `orb_find` the narrow; all four are `CHANCE_STATS`. (DESIGN.md)
@@ -91,7 +92,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
   - **Count the points without what the swap takes off** (`points_without(displaced)`, both dolls), so a piece never lifts itself; the heirlooms reach the player's through `keeper`, a `WeakRef` `stash()` sets.
 
 ### Modifiers
-- **Build only legal candidates in `ModifierTable.pool_for`:** PERCENT needs `has_stat` and not `can_globalize` of that stat, FLAT `can_roll`, GLOBAL `can_globalize`. (DESIGN.md: "modifier_table.gd")
+- **Build only legal candidates in `ModifierTable.pool_for`:** PERCENT needs `has_stat` and not `can_globalize` of that stat, FLAT `can_roll`, GLOBAL `can_globalize`, MORE either from `MORE_FROM`; pass the piece's `mod_level()`. (DESIGN.md: "modifier_table.gd")
 - **Pass a stone's `stone_tier` to every draw on it** (`Item.rolled`, the orbs, the fortuneteller's odds); a new line on a made piece is `Item.extra_mod`, which does. (DESIGN.md: "modifier_table.gd", "item.gd")
 - **Make a line only with `ModifierTable.rolled_mod`:** it has a tier, 1 to the level its bands are read at, and `Item._set_tier` is the one place a line is put at a tier by hand. (DESIGN.md: "modifier_table.gd", "item.gd")
 - **Write `line` and `band_line` through the same `_written`.** (DESIGN.md: "modifier_table.gd")

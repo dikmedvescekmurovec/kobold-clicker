@@ -31,6 +31,7 @@ func _run() -> void:
 	_check(_test_the_promised_elite() == true, "promised elite tests ran to the end")
 	_check(_test_promised_finds() == true, "promised find tests ran to the end")
 	_check(_test_counts() == true, "counting tests ran to the end")
+	_check(_test_more_lines() == true, "multiplier line tests ran to the end")
 	_clear_save()
 	_report("inventory: gear")
 
@@ -573,6 +574,32 @@ func _test_modifier_tables() -> bool:
 		var pool := ModifierTable.pool_for(item)
 		_check(pool.size() >= most,
 				"%s can only carry %d modifiers, short of %d" % [item, pool.size(), most])
+	return true
+
+
+## The MORE lines (the user's, 2026-11-05): pooled only from `MORE_FROM`, written as a multiplier, and
+## applied last as their sum over both dolls: (flat) * (increase) * (multipliers).
+func _test_more_lines() -> bool:
+	var below := ModifierTable.pool_for("Wooden Sword", SkillTree.MOST_TIER, ModifierTable.MORE_FROM - 1)
+	var at := ModifierTable.pool_for("Wooden Sword", SkillTree.MOST_TIER, ModifierTable.MORE_FROM)
+	_check(not "more_damage" in below and "more_damage" in at, "a multiplier joins the pool at MORE_FROM")
+	_check(ModifierTable.line({"id": "more_damage", "value": 8}) == "Total Damage is multiplied by 1.08",
+			"it writes as a multiplier: %s" % ModifierTable.line({"id": "more_damage", "value": 8}))
+	var ring := Item.new()
+	ring.type = "Gold Ring"
+	ring.stats = {}
+	ring.mods.assign([{"id": "added_damage", "value": 10}, {"id": "global_increased_damage", "value": 50},
+		{"id": "more_damage", "value": 10}])
+	var other := Item.new()
+	other.type = "Gold Ring"
+	other.stats = {}
+	other.mods.assign([{"id": "more_damage", "value": 20}])
+	var mine := Equipment.new()
+	mine.worn[Equipment.Socket.RING_LEFT] = ring
+	var theirs := Equipment.new()
+	theirs.worn[Equipment.Socket.RING_LEFT] = other
+	var damage := float(mine.totals({}, {}, theirs).get("damage", 0.0))
+	_check(is_equal_approx(damage, 10.0 * 1.5 * 1.3), "10 flat x1.5 increased x(1 + 0.1 + 0.2): %f" % damage)
 	return true
 
 

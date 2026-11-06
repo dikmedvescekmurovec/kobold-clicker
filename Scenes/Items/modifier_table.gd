@@ -1,6 +1,6 @@
 class_name ModifierTable
 extends RefCounted
-## The modifier pool and its three kinds, each line's tiers and bands, and how a line is rolled and
+## The modifier pool and its four kinds, each line's tiers and bands, and how a line is rolled and
 ## written. A pool is built of legal candidates only (`pool_for`), never rolled and then checked.
 ## Every value is a whole number: one `randi_range` a line, `14` in a save, `==` on a round trip.
 
@@ -8,7 +8,11 @@ enum Kind {
 	PERCENT,  ## scales a base stat the item has: "+14% increased Damage"
 	FLAT,     ## adds a stat the item is allowed to carry: "+2 Damage", "+5% to Crit Chance"
 	GLOBAL,   ## scales what the whole set is worth, not the piece: a ring's "+14% increased Damage"
+	MORE,     ## multiplies the stat's total, last (`Equipment.totals`): "Total Damage is multiplied by 1.08"
 }
+
+## The item level a MORE line first joins a pool at (the user's, 2026-11-05: "after item level 10").
+const MORE_FROM := 11
 
 ## id -> its row. A saved line holds the id: a retired one loads through `RENAMED`, or is lost.
 ##   kind, stat  what it does, to what. One stat a line; a line with no `text` is built from the
@@ -130,6 +134,21 @@ const MODS := {
 	# since a clock that grew with the level would delete the only way to lose. `Encounter.CLOCK_MOST`
 	# caps what a set adds.
 	"added_fight_clock": {"kind": Kind.FLAT, "stat": "fight_clock", "range": [10, 40], "weight": 4},
+	# One a stat with both a FLAT and an increased line (the user's, 2026-11-05), on any piece that may roll
+	# either, from `MORE_FROM`. The value is hundredths over 1 (8 is x1.08), one band at every level.
+	"more_damage": {"kind": Kind.MORE, "stat": "damage", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
+	"more_crit": {"kind": Kind.MORE, "stat": "crit_chance", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
+	"more_attack_speed": {"kind": Kind.MORE, "stat": "attack_speed", "range": [5, 10], "per_tier": [0, 0],
+		"weight": 3},
+	"more_move_speed": {"kind": Kind.MORE, "stat": "move_speed", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
+	"more_crit_damage": {"kind": Kind.MORE, "stat": "crit_damage", "range": [5, 10], "per_tier": [0, 0],
+		"weight": 3},
+	"more_bleed": {"kind": Kind.MORE, "stat": "bleed", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
+	"more_intelligence": {"kind": Kind.MORE, "stat": "intelligence", "range": [5, 10], "per_tier": [0, 0],
+		"weight": 3},
+	"more_bag_slots": {"kind": Kind.MORE, "stat": "bag_slots", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
+	"more_chest_chance": {"kind": Kind.MORE, "stat": "chest_chance", "range": [5, 10], "per_tier": [0, 0],
+		"weight": 3},
 }
 
 ## A retired id -> [the line a saved one became, what its number is multiplied by]. Read by
@@ -154,8 +173,9 @@ const UNIQUE_ONLY: Array[String] = []
 
 
 ## Every modifier the piece could carry, and none it could not. A skill stone's is its base's list as
-## far as `tier` unlocks (`SkillTree.lines_for`); every other piece ignores the tier.
-static func pool_for(item_type: String, tier := SkillTree.MOST_TIER) -> PackedStringArray:
+## far as `tier` unlocks (`SkillTree.lines_for`); every other piece ignores the tier. `level` is where the
+## piece's bands are read (`Item.mod_level`): under `MORE_FROM`, no MORE line; left out, every line.
+static func pool_for(item_type: String, tier := SkillTree.MOST_TIER, level := MORE_FROM) -> PackedStringArray:
 	if SkillTree.LINES.has(item_type):
 		return SkillTree.lines_for(item_type, tier)
 	var pool := PackedStringArray()
@@ -171,6 +191,9 @@ static func pool_for(item_type: String, tier := SkillTree.MOST_TIER) -> PackedSt
 						and not LootTable.can_globalize(item_type, mod["stat"])
 			Kind.GLOBAL:
 				fits = LootTable.can_globalize(item_type, mod["stat"])
+			Kind.MORE:
+				fits = level >= MORE_FROM and (LootTable.can_roll(item_type, mod["stat"])
+						or LootTable.can_globalize(item_type, mod["stat"]))
 			_:
 				fits = LootTable.can_roll(item_type, mod["stat"])
 		if fits:
@@ -182,7 +205,7 @@ static func pool_for(item_type: String, tier := SkillTree.MOST_TIER) -> PackedSt
 ## fill the count gives all it has, which a test holds today's tables never to be.
 static func roll(item_type: String, count: int, rng: RandomNumberGenerator,
 		level := 1, tier := SkillTree.MOST_TIER) -> Array[Dictionary]:
-	var pool := pool_for(item_type, tier)
+	var pool := pool_for(item_type, tier, level)
 	var rolled: Array[Dictionary] = []
 	for i in count:
 		if pool.is_empty():
@@ -319,7 +342,7 @@ static func add_one(item_type: String, existing: Array[Dictionary], rng: RandomN
 	for mod in existing:
 		held[str(mod.get("id", ""))] = true
 	var pool := PackedStringArray()
-	for id in pool_for(item_type, tier):
+	for id in pool_for(item_type, tier, level):
 		if not held.has(id):
 			pool.append(id)
 	if pool.is_empty():
@@ -368,6 +391,8 @@ static func band_line(id: String, level: int) -> String:
 ## A modifier's number as it is written (`BigNumber`), its unit and its sign with it.
 static func amount(id: String, value: int) -> String:
 	var entry: Dictionary = MODS[id]
+	if entry["kind"] == Kind.MORE:
+		return String.num(1.0 + value / 100.0, 2)
 	# Tenths of a second, written as seconds with the unit on: the "s" is the number's, not the line's.
 	if entry["kind"] == Kind.FLAT and entry["stat"] in LootTable.SECONDS_STATS:
 		return LootTable.seconds_text(value)
@@ -385,6 +410,8 @@ static func _written(id: String, amount: String, one := false) -> String:
 	match entry["kind"]:
 		Kind.PERCENT, Kind.GLOBAL:
 			return "+%s%% increased %s" % [amount, LootTable.STAT_LABELS[entry["stat"]]]
+		Kind.MORE:
+			return "Total %s is multiplied by %s" % [LootTable.STAT_LABELS[entry["stat"]], amount]
 		_:
 			# A flat roll on a stat that is a percentage adds points and says "to": "+10% to Drop Rate",
 			# against an increase's "+10% increased Drop Rate". Seconds carry their own "s" (`amount`).

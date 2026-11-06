@@ -130,12 +130,15 @@ func items() -> Array[Item]:
 ##   2. `skill_flat`, added, so the percents below scale a skill's point as they do the gear's;
 ##   3. each doll's GLOBAL percents, summed over the doll and applied once: +20% on each of two dolls
 ##      is x1.44, not x1.4;
-##   4. `skill_percent`, a multiplier of its own: a skill's 10% and a ring's make 21%, not 20%.
+##   4. `skill_percent`, a multiplier of its own: a skill's 10% and a ring's make 21%, not 20%;
+##   5. the MORE lines, summed over both dolls and applied once, last: x1.1 and x1.2 make x1.3 (the user's
+##      "(sum of all flat) * (sum of all increase) * (sum of all multipliers)", 2026-11-05).
 ## The globals go on after every piece is in, so the answer never depends on the order the sockets
 ## were read in, and one on a stat nothing carries scales zero. With no arguments it is the gear alone.
 func totals(skill_flat := {}, skill_percent := {}, also: Equipment = null) -> Dictionary:
 	var out := {}
 	var globals: Array[Dictionary] = []
+	var times := {}
 	for doll: Equipment in [self] if also == null else [self, also]:
 		var global := {}
 		var lift := 0.0
@@ -150,6 +153,9 @@ func totals(skill_flat := {}, skill_percent := {}, also: Equipment = null) -> Di
 			var percents := item.global_percents(more)
 			for stat: String in percents:
 				global[stat] = float(global.get(stat, 0.0)) + float(percents[stat])
+			var mores := item.global_percents(more, ModifierTable.Kind.MORE)
+			for stat: String in mores:
+				times[stat] = float(times.get(stat, 0.0)) + float(mores[stat])
 		globals.append(global)
 	for stat: String in skill_flat:
 		out[stat] = float(out.get(stat, 0.0)) + float(skill_flat[stat])
@@ -158,6 +164,8 @@ func totals(skill_flat := {}, skill_percent := {}, also: Equipment = null) -> Di
 			out[stat] = float(out.get(stat, 0.0)) * (1.0 + float(global[stat]) / 100.0)
 	for stat: String in skill_percent:
 		out[stat] = float(out.get(stat, 0.0)) * (1.0 + float(skill_percent[stat]) / 100.0)
+	for stat: String in times:
+		out[stat] = float(out.get(stat, 0.0)) * (1.0 + float(times[stat]) / 100.0)
 	return out
 
 

@@ -947,7 +947,7 @@ func _test_fortune() -> bool:
 	rng.seed = 7
 	var sword := Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng, 5)
 	var odds := FortuneTeller.odds(sword)
-	var pool := ModifierTable.pool_for("Wooden Sword")
+	var pool := ModifierTable.pool_for("Wooden Sword", SkillTree.MOST_TIER, sword.mod_level())
 	var share := 0.0
 	for row in odds:
 		share += float(row["share"])

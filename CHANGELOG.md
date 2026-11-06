@@ -7,6 +7,13 @@ written for players. A section may hold a two-column table instead (`| left | ri
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
 Words between `**` are drawn bold.
 
+## v0.9.6 (2026-11-06)
+
+### Modifiers
+- New: multiplier lines. "Total Damage is multiplied by 1.08" and the same for crit chance, attack speed, move speed, crit damage, bleed, intelligence, bag slots and chest chance.
+- They only roll on gear above item level 10.
+- Multipliers go on last, after every flat and increased line. Two of them add up: ×1.1 and ×1.2 make ×1.3.
+
 ## v0.9.5 (2026-11-06)
 
 ### Fights

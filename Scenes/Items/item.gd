@@ -292,13 +292,13 @@ func effective_stats(lift := 0.0) -> Dictionary:
 
 
 ## What the piece asks of the set: stat -> the percent its GLOBAL modifiers sum to (two of +10% are
-## +20%, never compounded). `lift` as in `effective_stats`.
-func global_percents(lift := 0.0) -> Dictionary:
+## +20%, never compounded), or its MORE ones (`kind`). `lift` as in `effective_stats`.
+func global_percents(lift := 0.0, kind := ModifierTable.Kind.GLOBAL) -> Dictionary:
 	var out := {}
 	var worth := 1.0 + lift / 100.0
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
-		if entry.get("kind") == ModifierTable.Kind.GLOBAL:
+		if entry.get("kind") == kind:
 			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + float(mod["value"]) * worth
 	return out
 
