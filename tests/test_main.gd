@@ -8,8 +8,6 @@ const SCRATCH_INVENTORY := "user://test_main_inventory.json"
 const SCRATCH_MAP := "user://test_main_map.json"
 const SCRATCH_SETTINGS := "user://test_main_settings.cfg"
 const SCRATCH_ACCOUNT := "user://test_main_cloud.cfg"
-## The tile beside the start, which a new hero can fight for and win.
-const NEXT_DOOR := Vector2i(1, 0)
 ## The only music the web build carries (the root `CLAUDE.md`).
 const WEB_MUSIC: Array[String] = ["Action 2.ogg", "Ambient 1.ogg"]
 
@@ -196,14 +194,14 @@ func _test_a_won_tile_survives_a_closed_window() -> bool:
 	_clear()
 	var main := await _launch()
 	_read_tips(main)
-	var fight := _fight_for(main, NEXT_DOOR)
+	var fight := _fight_for(main, _next_door(main.view))
 	_slay(fight, fight.enemies)
-	_check(fight.victory and main._combat != null and not main.view.charted(NEXT_DOOR),
+	_check(fight.victory and main._combat != null and not main.view.charted(_next_door(main.view)),
 			"won, the verdict is up and the tile waits for Collect")
 	main.free()
 	await process_frame
 	main = await _launch()
-	_check(main.view.charted(NEXT_DOOR) and main.view.player_cell == NEXT_DOOR,
+	_check(main.view.charted(_next_door(main.view)) and main.view.player_cell == _next_door(main.view),
 			"a window closed on the verdict keeps the tile, the hero on it")
 	main.free()
 	await process_frame
@@ -282,7 +280,7 @@ func _test_the_cloud_waits_out_a_camp_and_a_walk() -> bool:
 	var main := await _launch()
 	_read_tips(main)
 	_check(main.cloud.calm.call(), "on the map the game is calm")
-	main.map.select_cell(NEXT_DOOR)
+	main.map.select_cell(_next_door(main.view))
 	main._on_chart_pressed()
 	_check(main.view.walking and main._combat == null and not main.cloud.calm.call(),
 			"not on the walk to a fight, which would open under a question")
@@ -343,8 +341,9 @@ func _test_a_tip_already_up_holds_a_new_fight() -> bool:
 	main._tip_queue.append(MAIN.TIPS[0])
 	main._show_next_tip()
 	_check(main._tip_panel != null and main._combat == null, "a tip is up with no fight under it")
-	main._open_fight(Encounter.for_tile(NEXT_DOOR, main.view.env_at(NEXT_DOOR), main.view.area_variant(NEXT_DOOR)),
-			NEXT_DOOR, false)
+	var door := _next_door(main.view)
+	main._open_fight(Encounter.for_tile(door, main.view.env_at(door), main.view.area_variant(door)),
+			_next_door(main.view), false)
 	_check(main._combat.process_mode == Node.PROCESS_MODE_DISABLED, "the fight opened under it does not run")
 	for i in MAIN.TIPS.size():
 		if main._tip_panel != null:
@@ -417,7 +416,7 @@ func _test_a_retry_refused_runs_the_hero_back() -> bool:
 	_clear()
 	var main := await _launch()
 	_read_tips(main)
-	var fight := _fight_for(main, NEXT_DOOR)
+	var fight := _fight_for(main, _next_door(main.view))
 	while not main.inventory.encumbered():
 		var piece := Item.new()
 		piece.type = "Wooden Sword"
@@ -425,7 +424,7 @@ func _test_a_retry_refused_runs_the_hero_back() -> bool:
 		main.inventory.add(piece)
 	fight.give_up()
 	main._combat.retry.emit()
-	_check(main._combat == null and not main.view.charted(NEXT_DOOR), "a bag too heavy has no second go")
+	_check(main._combat == null and not main.view.charted(_next_door(main.view)), "a bag too heavy has no second go")
 	_check(main.view.walking, "and the hero runs back off the tile")
 	main.map.player.finish_walk()
 	_check(main.view.player_cell == MapBuilder.CENTER and main._dark_way.is_empty(),

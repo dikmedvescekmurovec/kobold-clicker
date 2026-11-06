@@ -78,3 +78,73 @@ func _report(label: String) -> void:
 
 func _written_at(path: String) -> int:
 	return FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0
+
+
+## The chart's stand-ins for the hex map's "the tile east of the start" (2026-11-06): the nodes a path leads
+## to from `from`, nearest the start's line first, so a seed always gives the same one.
+func _doors(view: MapBuilder, from := MapBuilder.CENTER) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	out.assign(view.next_nodes(from).keys())
+	# Plain land first: a chest, a lair or a town is fought (or not) in a way of its own.
+	var plain := func(cell: Vector2i) -> int:
+		return 1 if view.has_chest(cell) or not view.boss_at(cell).is_empty() or view.town_tier(cell) != -1 else 0
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if plain.call(a) != plain.call(b):
+			return plain.call(a) < plain.call(b)
+		return absi(a.y) < absi(b.y) or (absi(a.y) == absi(b.y) and a < b))
+	return out
+
+
+## The `index`th node a path leads to from the start; HexMap.NO_CELL past the last.
+func _next_door(view: MapBuilder, index := 0) -> Vector2i:
+	var doors := _doors(view)
+	return doors[index] if index < doors.size() else HexMap.NO_CELL
+
+
+## A node that can be charted now and is not `not_this`: the start's second door, else any.
+func _other_door(view: MapBuilder, not_this: Vector2i) -> Vector2i:
+	for door in _doors(view):
+		if door != not_this and view.can_chart(door):
+			return door
+	for cell: Vector2i in view.lattice.paths:
+		if cell != not_this and view.can_chart(cell):
+			return cell
+	return HexMap.NO_CELL
+
+
+## A node of the first standing wall, its land made first: the one nearest the start's line.
+func _wall_node(view: MapBuilder) -> Vector2i:
+	var depth := view.land_radius + 1
+	view.lattice.grow_around(Vector2i(depth, 0))
+	view._land_grew()
+	var best := HexMap.NO_CELL
+	for cell: Vector2i in view.lattice.paths:
+		if cell.x == depth and (best == HexMap.NO_CELL or absi(cell.y) < absi(best.y)):
+			best = cell
+	return best
+
+
+## `count` nodes out from the start along the paths, the start first: the hex map's "a line east". A chain
+## of plain nodes (no chest, lair or town) where the chart has one, the deeper way tried first.
+func _steps_out(view: MapBuilder, count: int) -> Array[Vector2i]:
+	var plain := func(cell: Vector2i) -> bool:
+		return not view.has_chest(cell) and view.boss_at(cell).is_empty() and view.town_tier(cell) == -1
+	var found := _chain(view, [MapBuilder.CENTER] as Array[Vector2i], count, plain)
+	if found.is_empty():
+		found = _chain(view, [MapBuilder.CENTER] as Array[Vector2i], count, func(_c: Vector2i) -> bool: return true)
+	return found
+
+
+func _chain(view: MapBuilder, line: Array[Vector2i], count: int, ok: Callable) -> Array[Vector2i]:
+	if line.size() > count:
+		return line
+	var options := _doors(view, line[-1]).filter(func(cell: Vector2i) -> bool:
+		return not line.has(cell) and bool(ok.call(cell)))
+	options.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x > b.x)
+	for option: Vector2i in options:
+		var longer := line.duplicate()
+		longer.append(option)
+		var done := _chain(view, longer, count, ok)
+		if not done.is_empty():
+			return done
+	return []

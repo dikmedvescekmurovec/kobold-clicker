@@ -1,6 +1,6 @@
 class_name MapSave
 extends RefCounted
-## The explored map on disk, `user://map.json`. Nothing here is regenerated on load, and a save that
+## The explored chart on disk, `user://map.json`. Nothing here is regenerated on load, and a save that
 ## cannot be honoured exactly is refused rather than quietly replaced (`load_from`).
 ##
 ## MapSave never names MapBuilder, which names it: that is the class cycle Godot's checker bites on. So
@@ -8,61 +8,46 @@ extends RefCounted
 ## the casting, and a test pins the two lists against each other.
 
 const SAVE_PATH := "user://map.json"
-## 2 added `names`; a version 1 save has none, and its tiles are named again as they are asked about.
-## 3 added `land_radius`; an older save has none and MapBuilder puts the wall past it. 4 added `cave`;
-## an older save has none, and gets one beside the next wall broken in it (`MapBuilder.place_cave`).
-const VERSION := 4
+## 5 is the Delve chart (2026-11-06): the land, the paths, the stops and the towns are `Chart.to_dict`'s. A
+## save of 1-4 is the hex map, which no chart can be made of: it is read as `old_hex` and dropped once
+## (the user's, 2026-11-06), the inventory kept.
+const VERSION := 5
+const FIRST_CHART := 5
 
-## MapBuilder.State by name, lowest value first. Written into every save as the legend its state
-## rows index, so reordering the enum can never quietly reinterpret a file already on disk.
+## MapBuilder.State by name, lowest value first. Written into every save as the legend its states index,
+## so reordering the enum can never quietly reinterpret a file already on disk.
 const STATE_NAMES := ["hidden", "uncharted", "charted"]
-## What the states were called before "discover" became "chart", so older saves still read.
-const OLD_STATE_NAMES := {"undiscovered": "uncharted", "discovered": "charted"}
-## Sheets a save may have been drawn with, each against the one sheet that still reads it. Only
-## `env_adjacency` was widened between the two (every border but desert-ice allowed, 2026-10-03),
-## and a map drawn under fewer borders keeps to the wider table. An entry stops matching as soon
-## as the sheet changes again, which brings the refusal back.
+## Sheets a save may have been drawn with, each against the one sheet that still reads it: an entry
+## stops matching as soon as the sheet changes again, which brings the refusal back.
 const WIDENED_SHEETS := {
 	"68ae2d02da88d387f09c030963a2938907542675f6f4d407f189209359d20018":
 			"82b7069bb4bdaef41496c6c17e76f44817cbb211f6aba52cf5def990a1ad4675",
 }
 
-## Indexes the legends, one character per cell.
-const ALPHABET := "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-## A cell of the window with no environment, which `MapBuilder._generate` makes impossible. A truncated
-## or hand-edited row then degrades to a gap rather than to the wrong tile.
-const GAP := "."
-
 var sheet: String
 var world_seed: int
 var map_seed: int
 var origin: Vector2i
-var rect: Rect2i
-## How far the land reaches before the ice wall; 0 in a save written before there was one.
+## How far the land reaches before the standing ice wall, in columns of depth.
 var land_radius := 0
-var start_town: Vector2i
-## The Gollux cave's cell, `HexMap.NO_CELL` for a world that has none yet.
+## The Gollux cave's point, `HexMap.NO_CELL` for a world that has none yet.
 var cave := HexMap.NO_CELL
 var player_cell: Vector2i
-## The whole town world, as TownWorld.to_dict wrote it.
+## The town world, as TownWorld.to_dict wrote it: only its seed is still read (the services a town has).
 var towns: Dictionary = {}
-var envs: Dictionary[Vector2i, String] = {}
-## What each tile the player has seen is called. Sparse, so written out in full under "x,y" keys rather
-## than as rows against a legend.
+## `Chart.to_dict`: read back with `Chart.from_dict`, which `load_from` has already asked.
+var chart: Dictionary = {}
+## What each point the player has seen is called.
 var names: Dictionary[Vector2i, String] = {}
-## MapBuilder.State per cell, as its raw value.
+## MapBuilder.State per point, as its raw value; HIDDEN is the absence of an entry.
 var states: Dictionary[Vector2i, int] = {}
-## Road edge mask per world **spot**, not per cell, and it holds spots outside `rect`: a route
-## wanders RoadNetwork.MARGIN beyond its own box. That is why it is a sparse list, not rows.
-var roads: Dictionary[Vector2i, int] = {}
-var routed_links: Dictionary[String, bool] = {}
+## A hex map's save (version 1-4): nothing but this is read, and the caller drops it.
+var old_hex := false
 
 
-## What a saved map is *read through*: the three spritesheet tables that decide what its names and its
-## bitmasks draw as. Deliberately only these three: a rebuilt sheet that adds an accent variant or
-## retouches a pixel changes nothing a save depends on and must not cost the player their map.
-## SHA-256 of a canonical spelling rather than hash(), whose value is Godot's business and could change
-## under a player between one build and the next.
+## What a saved map is *read through*: the sheet's adjacency (which land may border which) and the other
+## tables of the atlas whose tiles the chart's ground draws. A rebuilt sheet that retouches a pixel changes
+## nothing a save depends on and must not cost the player their map.
 static func fingerprint(tileset: HexTileset) -> String:
 	var parts := PackedStringArray()
 	var adjacency := SheetMeta.env_adjacency()
@@ -82,32 +67,26 @@ static func fingerprint(tileset: HexTileset) -> String:
 ## Writes the map to `path`, whole or not at all (`SafeFile`). Returns whether it got there; a failed
 ## write is worth a warning but never worth stopping play for.
 func save(path := SAVE_PATH) -> bool:
-	var env_names := _env_names()
-	var road_list: Array[int] = []
-	for spot in roads:
-		road_list.append_array([spot.x, spot.y, roads[spot]])
-	# Indented, so the save can be read by a person -- and the env rows read as a picture of the map.
+	var state_list: Array[int] = []
+	var points := states.keys()
+	points.sort()
+	for point: Vector2i in points:
+		state_list.append_array([point.x, point.y, states[point]])
 	return SafeFile.write(path, JSON.stringify({
 		"version": VERSION,
 		"sheet": sheet,
 		"world_seed": world_seed,
 		"map_seed": map_seed,
 		"origin": [origin.x, origin.y],
-		"rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y],
 		"land_radius": land_radius,
-		"start_town": [start_town.x, start_town.y],
 		"cave": [cave.x, cave.y] if cave != HexMap.NO_CELL else [],
 		"player_cell": [player_cell.x, player_cell.y],
 		"towns": towns,
-		"environments": env_names,
-		"env_rows": _rows(func(cell: Vector2i) -> int:
-			return env_names.find(envs[cell]) if envs.has(cell) else -1),
+		"chart": chart,
 		"names": _name_dict(),
-		"states": STATE_NAMES,
-		"state_rows": _rows(func(cell: Vector2i) -> int: return states.get(cell, 0)),
-		"roads": road_list,
-		"routed_links": routed_links.keys(),
-	}, "\t"))
+		"state_names": STATE_NAMES,
+		"states": state_list,
+	}))
 
 
 ## The map in `path`, or null. Two different nulls, which the caller has to tell apart:
@@ -117,11 +96,11 @@ func save(path := SAVE_PATH) -> bool:
 ##   **stop** rather than generate: a fresh world would be written over this one on the player's
 ##   first step.
 ##
-## `problem` is an out-parameter because an Array is shared where a String would be copied.
+## A hex map's save is neither: a MapSave with `old_hex` set and nothing else read.
 ##
 ## **Every value is looked at before it is read** (`TownWorld.is_numbers`, `typeof`): a typed read of
-## the wrong thing -- `int()` of a list, a number assigned to an Array -- stops the function where it
-## stands, and the null that leaves has no reason in `problem`, which the caller takes for a first run.
+## the wrong thing stops the function where it stands, and the null that leaves has no reason in
+## `problem`, which the caller takes for a first run.
 static func load_from(path := SAVE_PATH, problem: Array = [], expect_sheet := "") -> MapSave:
 	SafeFile.recover(path)
 	if not FileAccess.file_exists(path):
@@ -138,64 +117,55 @@ static func load_from(path := SAVE_PATH, problem: Array = [], expect_sheet := ""
 	for key: String in ["version", "world_seed", "map_seed", "land_radius"]:
 		if not TownWorld.is_numbers([data.get(key, 0)]):
 			return _refuse(problem, "its %s is not a number" % key.replace("_", " "))
-	for key: String in ["origin", "start_town", "player_cell"]:
-		if data.has(key) and not _is_cell(data[key]):
-			return _refuse(problem, "its %s is not a place" % key.replace("_", " "))
 	var version := int(data.get("version", 0))
 	if version > VERSION:
 		return _refuse(problem, "it was written by a newer version of the game (%d)" % version)
 	if version < 1:
 		return _refuse(problem, "it does not say which version wrote it")
-
-	var save := MapSave.new()
-	save.sheet = str(data.get("sheet", ""))
-	if expect_sheet != "" and save.sheet != expect_sheet and WIDENED_SHEETS.get(save.sheet) != expect_sheet:
+	var read := MapSave.new()
+	if version < FIRST_CHART:
+		read.old_hex = true
+		return read
+	for key: String in ["origin", "player_cell"]:
+		if not _is_cell(data.get(key)):
+			return _refuse(problem, "its %s is not a place" % key.replace("_", " "))
+	read.sheet = str(data.get("sheet", ""))
+	if expect_sheet != "" and read.sheet != expect_sheet and WIDENED_SHEETS.get(read.sheet) != expect_sheet:
 		return _refuse(problem, "it was drawn with a different set of tiles")
-	save.world_seed = int(data.get("world_seed", 0))
-	save.map_seed = int(data.get("map_seed", 0))
-	save.origin = _to_vector(data.get("origin", []))
-	save.start_town = _to_vector(data.get("start_town", []))
-	# `[]` is a world with no cave yet; anything else that is not a cell is a cave this would lose.
+	read.world_seed = int(data.get("world_seed", 0))
+	read.map_seed = int(data.get("map_seed", 0))
+	read.origin = _to_vector(data.origin)
+	read.player_cell = _to_vector(data.player_cell)
+	read.land_radius = int(data.get("land_radius", 0))
+	# `[]` is a world with no cave yet; anything else that is not a point is a cave this would lose.
 	var saved_cave: Variant = data.get("cave", [])
 	if _is_cell(saved_cave):
-		save.cave = _to_vector(saved_cave)
+		read.cave = _to_vector(saved_cave)
 	elif typeof(saved_cave) != TYPE_ARRAY or not (saved_cave as Array).is_empty():
 		return _refuse(problem, "its cave is not a place")
-	save.player_cell = _to_vector(data.get("player_cell", []))
-	var saved_rect: Variant = data.get("rect", [])
-	if not TownWorld.is_numbers(saved_rect) or saved_rect.size() != 4:
-		return _refuse(problem, "it has no window")
-	save.rect = Rect2i(int(saved_rect[0]), int(saved_rect[1]), int(saved_rect[2]), int(saved_rect[3]))
-	save.land_radius = int(data.get("land_radius", 0))
 
 	var saved_towns: Variant = data.get("towns", {})
 	if typeof(saved_towns) != TYPE_DICTIONARY or TownWorld.from_dict(saved_towns) == null:
 		return _refuse(problem, "its settlements cannot be read")
-	save.towns = saved_towns
+	read.towns = saved_towns
+	var chart_problem := []
+	if Chart.from_dict(data.get("chart"), chart_problem) == null:
+		return _refuse(problem, "its chart cannot be read (%s)" % ", ".join(chart_problem))
+	read.chart = data.chart
 
-	# A legend that is missing or empty would read every row under it as gaps: a map of no land at all.
-	var saved_envs: Variant = data.get("environments", [])
-	if typeof(saved_envs) != TYPE_ARRAY or (saved_envs as Array).is_empty():
-		return _refuse(problem, "it has no environments")
-	var env_names: Array = saved_envs
-	if not save._read_rows(data.get("env_rows", []), env_names.size(),
-			func(cell: Vector2i, index: int) -> void: save.envs[cell] = str(env_names[index])):
-		return _refuse(problem, "its land does not fit its window")
-	var saved_states: Variant = data.get("states", [])
-	if typeof(saved_states) != TYPE_ARRAY or (saved_states as Array).is_empty():
+	var legend: Variant = data.get("state_names", [])
+	var state_list: Variant = data.get("states", [])
+	if typeof(legend) != TYPE_ARRAY or not TownWorld.is_numbers(state_list, 3):
 		return _refuse(problem, "it does not say what it has explored")
-	var state_legend: Array[int] = []
-	for name: Variant in saved_states:
-		state_legend.append(STATE_NAMES.find(OLD_STATE_NAMES.get(str(name), str(name))))
-	if state_legend.has(-1):
-		return _refuse(problem, "it records a state this build has no name for")
-	# HIDDEN is the absence of an entry, here as in MapBuilder: `states` holds only what has been seen.
-	var hidden := STATE_NAMES.find("hidden")
-	if not save._read_rows(data.get("state_rows", []), state_legend.size(),
-			func(cell: Vector2i, index: int) -> void:
-				if state_legend[index] != hidden:
-					save.states[cell] = state_legend[index]):
-		return _refuse(problem, "what it has explored does not fit its window")
+	var state_of: Array[int] = []
+	for name: Variant in legend:
+		state_of.append(STATE_NAMES.find(str(name)))
+	for i in range(0, (state_list as Array).size(), 3):
+		var index := int(state_list[i + 2])
+		if index < 0 or index >= state_of.size() or state_of[index] < 0:
+			return _refuse(problem, "it records a state this build has no name for")
+		if state_of[index] != 0:
+			read.states[Vector2i(int(state_list[i]), int(state_list[i + 1]))] = state_of[index]
 
 	var saved_names: Variant = data.get("names", {})
 	if typeof(saved_names) != TYPE_DICTIONARY:
@@ -203,17 +173,8 @@ static func load_from(path := SAVE_PATH, problem: Array = [], expect_sheet := ""
 	for key: Variant in saved_names:
 		var at := str(key).split(",")
 		if at.size() == 2:
-			save.names[Vector2i(int(at[0]), int(at[1]))] = str(saved_names[key])
-
-	var road_list: Variant = data.get("roads", [])
-	var saved_links: Variant = data.get("routed_links", [])
-	if not TownWorld.is_numbers(road_list, 3) or typeof(saved_links) != TYPE_ARRAY:
-		return _refuse(problem, "its roads cannot be read")
-	for i in range(0, road_list.size(), 3):
-		save.roads[Vector2i(int(road_list[i]), int(road_list[i + 1]))] = int(road_list[i + 2])
-	for key: Variant in saved_links:
-		save.routed_links[str(key)] = true
-	return save
+			read.names[Vector2i(int(at[0]), int(at[1]))] = str(saved_names[key])
+	return read
 
 
 ## Says why the file is refused, and hands back the null `load_from` leaves by.
@@ -229,47 +190,6 @@ func _name_dict() -> Dictionary:
 	return out
 
 
-## Every environment on the map, in the order they were first laid down, which is the legend the
-## env rows index.
-func _env_names() -> Array[String]:
-	var legend: Array[String] = []
-	for cell in envs:
-		if not legend.has(envs[cell]):
-			legend.append(envs[cell])
-	return legend
-
-
-## One string per row of the window, top row first, one character per cell: `index.call(cell)` into
-## the ALPHABET, or GAP where it comes back negative.
-func _rows(index: Callable) -> Array[String]:
-	var rows: Array[String] = []
-	for y in range(rect.position.y, rect.end.y):
-		var row := ""
-		for x in range(rect.position.x, rect.end.x):
-			var at: int = index.call(Vector2i(x, y))
-			row += ALPHABET[at] if at >= 0 and at < ALPHABET.length() else GAP
-		rows.append(row)
-	return rows
-
-
-## Reads rows written by `_rows` back, calling `set_cell` for every character that indexes a legend
-## of `legend_size` entries. Returns whether the rows match the window; a GAP is a cell left unset.
-func _read_rows(rows: Variant, legend_size: int, set_cell: Callable) -> bool:
-	if typeof(rows) != TYPE_ARRAY or rows.size() != rect.size.y:
-		return false
-	for y in rect.size.y:
-		var row := str(rows[y])
-		if row.length() != rect.size.x:
-			return false
-		for x in rect.size.x:
-			var at := ALPHABET.find(row[x])
-			if at == -1 or at >= legend_size:
-				continue  # A gap, or a character no legend reaches: the cell stays unset.
-			set_cell.call(rect.position + Vector2i(x, y), at)
-	return true
-
-
-## Whether `data` is a cell or a spot as the save writes one: `[x, y]`.
 static func _is_cell(data: Variant) -> bool:
 	return TownWorld.is_numbers(data) and (data as Array).size() == 2
 

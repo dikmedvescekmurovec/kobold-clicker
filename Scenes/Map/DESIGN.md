@@ -124,6 +124,28 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
   - `tests/screenshot_chart.gd` renders it wide and upright.
   - Not drawn yet: the hero's token, chests, lairs and their trails, the cave, the fallen walls' rubble. Those come with phase 4.
 
+- **In the game** (phase 4). `MapBuilder` and `HexMap` keep their names and almost every public function, built again on the chart, so the main scene, the tile panel, the town code and `Encounter` changed only where they measured hexes.
+  - **Depth is the old rings.** `MapBuilder.steps_of(cell)` is `cell.x`, and `ring_of`, `level_of`, `circle_of`, `walls_inside` and the health and gold growths all read it, so every tuned number reads as it did.
+  - **Neighbours are the paths.**
+    - `next_nodes(cell)` searches through bends and meetings of paths to the nodes beyond. It replaced a run-follower that took one branch at a meeting, which made two nodes neighbours from one end only, and the Nightwalkers' way got lost.
+    - Charting a node charts the bends on the way to it.
+    - Sight is `Chart.along`, as far as the standing wall.
+    - A retreat off an uncharted node may cross the bends back to the charted node beside it (`route_to`).
+  - **Stop ends a walk on a node** (`PlayerToken.stops_on`), never on a bend.
+  - **The Ring of Walls goes into `create`** (`step`): the chart's paths are laid for its walls, so it must be known before any land is made.
+  - **Chests and lairs.** `CHEST_CHANCE` 0.12 and `LAIR_CHANCE` 0.04 are four times the hex map's: a stop stands for about four hexes of land. Mine, unplayed.
+  - **Not ported:**
+    - The boss prints are still the six hex directions, the nearest picked for an up or down step (a `ponytail:` note).
+    - The fallen walls' rubble is not drawn.
+    - The `off_path` tip ("paths lead to roads") is never due, since there are no roads.
+  - **Old saves.** A map save of version 1-4 reads as `old_hex`. The main scene starts a new world and calls `Inventory.forget_hex_map`, which clears the towns' doings, the runed tiles, the fortuneteller's chest and the homeland, then saves. `farthest_land` stays, and so every wall ever fallen.
+  - **Tests.**
+    - `test_chart_map` holds the builder's rules on the chart.
+    - `test_generation` keeps only the engine, environment, town-world and level tests.
+    - `test_hex_map` and `screenshot_map.gd` are gone.
+    - The harness's `_doors`, `_next_door`, `_other_door`, `_steps_out` and `_wall_node` stand in for "the tile east of the start". They prefer plain nodes, since a chest is fought apart.
+  - **Left for the user:** `tests/reels.gd` and `tests/trailer.gd` stage their shots on the hex map and no longer parse. A reel is the user's to change (the user's rule), so they are untouched.
+
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 The text `CLAUDE.md` carried until it was cut down to short rules, word for word. Its rules point here by heading.
 

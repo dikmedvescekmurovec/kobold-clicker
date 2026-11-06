@@ -757,7 +757,7 @@ func _test_gold() -> bool:
 	# step by step out to the edge, with the slack rounding to whole gold allows.
 	for steps in range(0, 21):
 		var here := Vector2i(steps, 0)
-		_check(HexGrid.distance(MapBuilder.CENTER, here) == steps, "cell %d is %d steps out" % [steps, steps])
+		_check(MapBuilder.steps_of(here) == steps, "cell %d is %d steps out" % [steps, steps])
 		var want: float = (Encounter.BASE_GOLD + Encounter.GOLD_PER_STEP * steps) \
 				* pow(Encounter.GOLD_GROWTH, steps)
 		_check(absf(Encounter.base_gold(here) - want) <= 0.5,

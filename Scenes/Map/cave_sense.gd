@@ -43,8 +43,8 @@ func _process(_delta: float) -> void:
 	size = area.size
 	var to_screen := get_viewport().get_canvas_transform()
 	var hero := to_screen * _map.player.global_position
-	var cave := to_screen * _map.ground_layer.to_global(_map.ground_layer.map_to_local(_view.cave))
-	var band := FortuneTeller.warmth(HexGrid.distance(_view.player_cell, _view.cave))
+	var cave := to_screen * _map.to_global(_map.cell_position(_view.cave))
+	var band := FortuneTeller.warmth(Chart.gap(_view.player_cell, _view.cave))
 	var light := material as ShaderMaterial
 	var short := minf(area.size.x, area.size.y)
 	light.set_shader_parameter("area", area.size)

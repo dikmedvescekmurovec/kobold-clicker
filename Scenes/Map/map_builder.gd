@@ -1,99 +1,101 @@
 class_name MapBuilder
 extends RefCounted
-## Generates the map and draws it as the player charts it (DESIGN.md: "map_builder.gd"). `_envs`, `_tiles`,
-## `_states`, `_names` and `_drawn_roads` are keyed by map cell; `_roads` and everything reached through
-## `towns` by world spot (`_spot`).
+## The game's side of the Delve chart (DESIGN.md: "The chart (2026-11-06)", "map_builder.gd"): what the player
+## has charted and seen of a `Chart`, what each point is and holds, the walks across it, the walls' fall, and
+## drawing it through `HexMap`. A cell is a lattice point (depth, lateral); depth is what the hex map's rings
+## were (`steps_of`), so the walls, the level bands and every growth in `Encounter` read as they always did.
+## `_states` and `_names` are keyed by cell; the inventory's towns, runes and chest by world spot (`_spot`).
 
-## The player is on `cell` now: a walk's end, a chart of the tile underfoot, a homecoming.
+## The player is on `cell` now: a walk's end, a chart of the point underfoot, a homecoming.
 signal arrived(cell: Vector2i)
 
-## HIDDEN: the fog of war, nothing drawn. UNCHARTED: drawn under the grey veil, not walkable.
+## HIDDEN: in the fog. UNCHARTED: seen, not walkable. CHARTED: walkable.
 enum State { HIDDEN, UNCHARTED, CHARTED }
 
-## The land's first radius, so the first wall stands on ring 12 (the user's, 2026-09-28).
+## The land's first depth, so the first wall stands on column 12 (the user's, 2026-09-28).
 const START_LAND_RADIUS := 11
-## Rings a fallen wall opens. A multiple of `LEVEL_TILES`, as `START_LAND_RADIUS + 1` is, so the land past
-## a wall is a level above the land inside it (the user's, 2026-09-28).
+## Columns a fallen wall opens. A multiple of `LEVEL_TILES`, as `START_LAND_RADIUS + 1` is, so the land past
+## a wall is a level above the land inside it (the user's, 2026-09-28). `Chart.BAND` is the same.
 const WALL_STEP := 12
 ## `WALL_STEP` under the Ring of Walls curse (`wall_step`). No multiple of `LEVEL_TILES`: every other wall
 ## of the curse's stands in the middle of a level.
 const RING_OF_WALLS_STEP := 6
-## Rings one tile level spans: level 1 is rings 0-3.
+## Columns one level spans: level 1 is depth 0-3.
 const LEVEL_TILES := 4
-## Rings generated past the wall: the wasteland the player can see, with real land under it for the wall
-## to blend against.
-const WASTE_DEPTH := 5
 const WALL_NAME := "The Ice Wall"
 const WASTE_NAME := "Frozen Wasteland"
 const WALL_FALL_SOUND := preload("res://Sounds/Sfx/ice_wall_fall.ogg")
-const CENTER := Vector2i.ZERO
-## A little over the sheet's `accent_frequency` (1 in 8-12): a cell beside a lower roll gives its accent
-## up (`_tile_name`).
-const ACCENT_CHANCE := 0.12
-const ACCENT_KINDS: Array[String] = ["accent", "accent2", "accent3"]
-## The start town stands exactly this many steps from `CENTER`, and no town nearer.
-const START_TOWN_DISTANCE := 5
-## The share of open tiles that hold a chest, and how near `CENTER` the nearest may be.
-const CHEST_CHANCE := 0.03
+const CENTER := Chart.START
+## The start village's depth (`Chart.START_TOWN_DEPTH`).
+const START_TOWN_DISTANCE := Chart.START_TOWN_DEPTH
+## The share of open stops that hold a chest, and how shallow the shallowest may be. Four times the hex
+## map's share of tiles: a stop stands for about four lattice points, each about a hex of land.
+const CHEST_CHANCE := 0.12
 const CHEST_MIN_DISTANCE := 3
-## The cave goes down at most this many steps from the wall tile whose breaking put it there.
+## The cave goes down at most this many node steps past the wall point whose breaking put it there.
 const CAVE_NEAR := 3
 const CHEST_TEXTURE := "res://Assets/Chests/Chests.png"
 const CHEST_REGION := Rect2(2, 12, 28, 20)  # the closed brown chest
-## The share of open tiles that hold a boss's lair (`boss_at`), and how near `CENTER` the nearest may be.
-const LAIR_CHANCE := 0.01
+## The share of open stops that hold a boss's lair (`boss_at`), four times the hex map's for the reason
+## the chests' is, and how shallow the shallowest may be.
+const LAIR_CHANCE := 0.04
 const LAIR_MIN_DISTANCE := 5
-## The fewest steps between two lairs (the user's "never near each other", 2026-10-29; the number is mine).
+## The fewest lattice steps between two lairs (the user's "never near each other", 2026-10-29).
 const LAIR_SPACING := 10
-## Tiles of footprints leading in to a lair (`trail_of`): the user's eight (2026-10-29).
+## Path points of footprints leading in to a lair (`trail_of`): the user's eight (2026-10-29).
 const TRAIL_LENGTH := 8
-## A lair's boss stands this many map pixels tall on its tile, a head over the hero (`PlayerToken.TALL`),
-## its feet this far under the tile's middle.
+## A lair's boss stands this many map pixels tall on its stop, a head over the hero (`PlayerToken.TALL`),
+## its feet this far under the stop's middle.
 const LAIR_TALL := 40.0
 const LAIR_FEET := Vector2(0, 8)
-## The footprint sheets (`tools/boss_tracks.py`): `TRACK_CELL` a print, twelve across, the six hex
-## directions on screen (`k * 60` degrees, 0 east, y down) each as a left foot then a right.
+## The footprint sheets (`tools/boss_tracks.py`): `TRACK_CELL` a print, twelve across, six directions on
+## screen (`k * 60` degrees, 0 east, y down) each as a left foot then a right. ponytail: a chart's paths run
+## in four directions, so an up or down step takes the nearest of the six; redraw the sheets in four.
 const TRACKS_ROOT := "res://Assets/Map/Tracks/"
 const TRACK_CELL := 16
-## Prints a tile's step holds, and how far either side of the way a left and a right fall, in map pixels.
+## Prints a step holds, and how far either side of the way a left and a right fall, in map pixels.
 const TRACK_PRINTS := 3
 const TRACK_SPREAD := 3.0
 ## A settlement's `area_variant`, by `TownWorld.Tier`.
 const TIER_AREAS: Array[String] = ["village", "town", "fortress"]
 
 var map: HexMap
+## The town world of the hex map, kept for its seed (which services a town has, `TownServices`).
+## ponytail: where the towns stand is the chart's now; fold the seed into the chart (plan phase 5).
 var towns: TownWorld
-## What is generated, in cells: the land, the wall and `WASTE_DEPTH` of wasteland. Grows only as a wall falls.
+## The chart itself: its land, paths, stops and towns. (`chart()` is charting a node.)
+var lattice: Chart
+## The made land, in cells: the camera keeps over it.
 var rect := Rect2i()
-## How far the land reaches from `CENTER`; ring `land_radius + 1` is the ice wall.
+## How deep the land reaches; column `land_radius + 1` is the standing ice wall.
 var land_radius := START_LAND_RADIUS
-## Rings a fallen wall opens in this world: `WALL_STEP`, or `RING_OF_WALLS_STEP` under the curse. Never
-## saved: the main scene says it, and to `restore` itself, which draws the fallen walls' rubble.
+## Columns a fallen wall opens in this world: `WALL_STEP`, or `RING_OF_WALLS_STEP` under the curse. The
+## chart's paths were laid for it (`Chart.wall_step`), so it is the chart's.
 var wall_step := WALL_STEP
-## Seeds the land and every fact derived per cell.
+## Seeds the chart and every fact derived per cell.
 var env_seed: int
-## The world spot at `CENTER`.
+## The world spot at `CENTER`: what the inventory keys a town, a rune and the chest by.
 var origin: Vector2i
-## The world spot of the small town `START_TOWN_DISTANCE` out, which a road joins to `CENTER`.
+## The world spot of the start village.
 var start_town: Vector2i
 ## The Gollux cave's cell, `HexMap.NO_CELL` until `place_cave`. Saved.
 var cave := HexMap.NO_CELL
-## The wall tile charted last, `HexMap.NO_CELL` while none has been this session: what the cave is put
+## The wall point charted last, `HexMap.NO_CELL` while none has been this session: what the cave is put
 ## down beside. Not saved.
 var breach := HexMap.NO_CELL
 ## Changes only once the player has walked there (`_on_player_arrived`).
 var player_cell := CENTER
 var walking: bool:
 	get: return map.player.is_walking()
-## How many steps from the charted land a tile can be charted (the Nightwalkers), as a Callable returning
-## an int; 1 without one. Asked, not told, so boots taken off are felt at the next hover.
+## How many node steps from the charted land a stop can be charted (the Nightwalkers), as a Callable
+## returning an int; 1 without one. Asked, not told, so boots taken off are felt at the next hover.
 var dark_reach := Callable()
-## Every tile that can be charted now (`can_chart`), worked out once for the map as it stands and the
+## Every node that can be charted now (`can_chart`), worked out once for the chart as it stands and the
 ## reach it was worked out at: the hover asks on every move of the mouse.
 var _chartable: Dictionary[Vector2i, bool] = {}
 var _chartable_reach := 0
-## Distant charting (`WallUnlocks.DISTANT`, the user's 2026-10-09): any tile the player has seen can be
-## charted, however far, so long as seen land leads to it from the charted. Never an unseen one. The
+## Distant charting (`WallUnlocks.DISTANT`, the user's 2026-10-09): any node the player has seen can be
+## charted, however far, so long as seen paths lead to it from the charted. Never an unseen one. The
 ## main scene says so as the world is built and as a wall falls.
 var distant := false:
 	set(value):
@@ -101,243 +103,153 @@ var distant := false:
 			distant = value
 			_chartable.clear()
 
-var _envs: Dictionary[Vector2i, String] = {}
-## The land past the wall being fought for, generated on another thread (`_generate_ahead`): the
-## WorkerThreadPool task (-1 when there is none), the area it fills and the copy of `_envs` it fills.
-var _ahead_task := -1
-var _ahead_area := Rect2i()
-var _ahead_envs: Dictionary[Vector2i, String] = {}
-var _tiles: Dictionary[Vector2i, String] = {}  # ground tile name per cell, derived (`_tile_name`)
-var _names: Dictionary[Vector2i, String] = {}  # what each seen tile is called: saved, never worked out again
-var _roads: Dictionary[Vector2i, int] = {}  # road edge mask per world spot
-var _routed_links: Dictionary[String, bool] = {}  # town links already routed: a road is never laid twice
+var _names: Dictionary[Vector2i, String] = {}  # what each seen node is called: saved, never worked out again
 var _states: Dictionary[Vector2i, State] = {}
-var _drawn_roads: Dictionary[Vector2i, int] = {}  # road mask each drawn cell shows, to spot the ones that change
-var _chest_sprites: Dictionary[Vector2i, Sprite2D] = {}
-## Every lair's trail by the tiles it crosses: tile -> [[lair, the tile it steps toward, its step from the
+## Every lair's trail by the points it crosses: point -> [[lair, the point it steps toward, its step from the
 ## far end], ...]. Derived (`_find_lairs`), and drawn only while its lair still stands (`boss_at`).
 var _tracks: Dictionary[Vector2i, Array] = {}
-var _lair_sprites: Dictionary[Vector2i, CombatActor] = {}
-var _track_sprites: Dictionary[Vector2i, Node2D] = {}
-var _ice: IceOverlay
-var _edge_fog: EdgeFog
 
 
-static func create(map: HexMap, towns: TownWorld, origin: Vector2i, env_seed: int) -> MapBuilder:
-	assert(origin.y % 2 == 0, "MapBuilder origin row must be even")
+static func create(map: HexMap, towns: TownWorld, origin: Vector2i, env_seed: int, step := WALL_STEP) -> MapBuilder:
 	var builder := MapBuilder.new()
 	builder.map = map
 	builder.towns = towns
 	builder.origin = origin
-	towns.clear_towns_near(origin, START_TOWN_DISTANCE)
-	var start_spots: Array[Vector2i] = []
-	for cell in start_town_cells():
-		start_spots.append(origin + cell)
-	builder.start_town = towns.ensure_small_town(start_spots)
 	builder.env_seed = env_seed
-	# The start town's road to the centre is laid before any other (`_cover`), so the rest of the network
-	# gives way to it however the map later grows.
-	RoadNetwork.route_to_cell(towns, builder.start_town, origin, map.tileset.legal_road_masks(), builder._roads)
-	builder._cover()
+	builder.wall_step = step
+	builder.lattice = Chart.create(env_seed, step)
+	builder.start_town = origin + builder.lattice.start_town
 	builder._take_map()
 	builder._show(CENTER, State.CHARTED)
-	for cell in HexGrid.neighbors(CENTER):
-		builder._show(cell, State.UNCHARTED)
+	builder._reveal_around(CENTER, 1)
+	builder._land_grew()
 	map.set_player_cell(CENTER)
 	return builder
 
 
-## `_tiles`, `_drawn_roads` and the fog are derived, so left out. Touches none of `map`'s children, so
-## never `walking`: the main scene calls this from `_exit_tree`, where they may already be gone. A game
-## closed mid-walk so resumes on the tile the walk set off from.
+## Touches none of `map`'s children, so never `walking`: the main scene calls this from `_exit_tree`, where
+## they may already be gone. A game closed mid-walk so resumes on the point the walk set off from.
 func to_save() -> MapSave:
 	var save := MapSave.new()
 	save.sheet = MapSave.fingerprint(map.tileset)
 	save.world_seed = towns.seed_value
 	save.map_seed = env_seed
 	save.origin = origin
-	save.rect = rect
 	save.land_radius = land_radius
-	save.start_town = start_town
 	save.cave = cave
 	save.player_cell = player_cell
 	save.towns = towns.to_dict()
-	save.envs = _envs
+	save.chart = lattice.to_dict()
 	save.names = _names
-	save.roads = _roads
-	save.routed_links = _routed_links
 	for cell in _states:
 		save.states[cell] = _states[cell]
 	return save
 
 
-## `towns` is the world out of the same save (`TownWorld.from_dict`), `step` this world's `wall_step`.
-static func restore(map: HexMap, towns: TownWorld, save: MapSave, step := WALL_STEP) -> MapBuilder:
-	assert(save.origin.y % 2 == 0, "MapBuilder origin row must be even")
+## `towns` is the world out of the same save (`TownWorld.from_dict`). `step` is the world's, and the chart
+## was laid for it: a save says its own.
+static func restore(map: HexMap, towns: TownWorld, save: MapSave, _step := WALL_STEP) -> MapBuilder:
 	var builder := MapBuilder.new()
-	builder.wall_step = step  # before anything is drawn: the rubble lies where the walls fell
 	builder.map = map
 	builder.towns = towns
 	builder.origin = save.origin
 	builder.env_seed = save.map_seed
-	builder.rect = save.rect
-	builder.start_town = save.start_town
+	builder.lattice = Chart.from_dict(save.chart)
+	builder.wall_step = builder.lattice.wall_step
+	builder.start_town = save.origin + builder.lattice.start_town
 	builder.cave = save.cave
-	builder._envs = save.envs
 	builder._names = save.names
-	builder._roads = save.roads
-	builder._routed_links = save.routed_links
 	for cell in save.states:
 		builder._states[cell] = save.states[cell]
-	for cell in builder._envs:
-		builder._tiles[cell] = builder._tile_name(cell)
-	builder.land_radius = save.land_radius if save.land_radius > 0 else migrated_radius(save.states)
-	# A save from before the wall may not reach past where the wall now stands.
-	builder._cover()
-	# A save from before names existed has seen land with none: named here, so one load makes it whole.
-	for cell in builder._states:
-		builder.name_of(cell)
-	builder._find_lairs()
-	builder._take_map()
-	builder._draw_saved()
+	builder.land_radius = maxi(save.land_radius, START_LAND_RADIUS)
 	builder.player_cell = save.player_cell
+	builder._take_map()
+	builder._land_grew()
 	map.set_player_cell(save.player_cell)
 	return builder
 
 
-## Takes `map` over, cleared: the ice and the edge fog go under `chests` (after `clear_map`, which frees
-## whatever stands there), and the token's arrivals are heard here and by no earlier builder.
+## Takes `map` over, cleared, and the token's arrivals are heard here and by no earlier builder.
 func _take_map() -> void:
 	map.clear_map()
-	_ice = IceOverlay.new(map)
-	_ice.name = "Ice"
-	map.chests.add_child(_ice)
-	_edge_fog = EdgeFog.new(map)
-	_edge_fog.name = "EdgeFog"
-	map.chests.add_child(_edge_fog)
-	# Before any cell is drawn: blends read the environment of every generated cell, drawn or not.
-	map.hidden_env = env_at
+	map.shown = shown
 	map.can_pick = can_chart
+	map.env_of = env_at
+	map.player.stops_on = lattice.is_node
 	for connection in map.player.arrived.get_connections():
 		map.player.arrived.disconnect(connection["callable"])
 	map.player.arrived.connect(_on_player_arrived)
+	for connection in map.turned.get_connections():
+		map.turned.disconnect(connection["callable"])
+	map.turned.connect(_redraw)
 
 
-## Every saved cell in one pass: the grounds first, then each cell's blends once. `_show` goes through
-## `HexMap.set_ground`, which refreshes seven cells' blends a cell.
-func _draw_saved() -> void:
-	for cell in _states:
-		if not _tiles.has(cell):
-			continue
-		if _states[cell] != State.HIDDEN:
-			_edge_fog.add_cell(cell)
-		if is_wasteland(cell):
-			_ice.set_cell(cell, IceOverlay.Kind.WASTE)
-			continue
-		map.place_ground(cell, _tiles[cell])
-		_draw_band(cell)
-		if _states[cell] == State.UNCHARTED:
-			map.fog.add_cell(cell)
-		_draw_cell(cell)
-	for cell in _states:
-		if _tiles.has(cell):
-			map.refresh_blends(cell)
-
-
-## `CENTER` and its six neighbours: what a new map shows.
+## What a new map shows: the start and the paths a step from it.
 static func start_cells() -> Array[Vector2i]:
-	var cells: Array[Vector2i] = [CENTER]
-	cells.append_array(HexGrid.neighbors(CENTER))
-	return cells
+	return [CENTER]
 
 
-## Where the start town may go.
-static func start_town_cells() -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	for cell in FortuneTeller.scour_cells(CENTER, START_TOWN_DISTANCE):
-		if HexGrid.distance(CENTER, cell) == START_TOWN_DISTANCE:
-			cells.append(cell)
-	return cells
-
-
-## `land_radius` for a save from before the wall: the wall goes on the first ring, counted the way the
-## walls fall, beyond everything the player has seen, so nothing they knew is iced over.
-static func migrated_radius(states: Dictionary) -> int:
-	var farthest := 0
-	for cell in states:
-		if states[cell] != State.HIDDEN:
-			farthest = maxi(farthest, HexGrid.distance(CENTER, cell))
-	return START_LAND_RADIUS + WALL_STEP * _rings_out(farthest, WALL_STEP)
+## How far out a cell is, which the hex map called its rings: its depth. Every growth, level and wall
+## reads this.
+static func steps_of(cell: Vector2i) -> int:
+	return cell.x
 
 
 func is_land(cell: Vector2i) -> bool:
-	return HexGrid.distance(CENTER, cell) <= land_radius
+	return steps_of(cell) <= land_radius
 
 
 func is_wall(cell: Vector2i) -> bool:
-	return HexGrid.distance(CENTER, cell) == land_radius + 1
+	return steps_of(cell) == land_radius + 1
 
 
 func is_wasteland(cell: Vector2i) -> bool:
-	return HexGrid.distance(CENTER, cell) > land_radius + 1
+	return steps_of(cell) > land_radius + 1
 
 
-## How many rings of land, each `step` wide, end short of a tile `steps` from `CENTER`: 0 inside the
-## first wall, and a wall's own ring counts with the land its fall opens.
+## How many bands of land, each `step` deep, end short of depth `steps`: 0 inside the first wall, and a
+## wall's own column counts with the land its fall opens.
 static func _rings_out(steps: int, step: int) -> int:
 	return maxi(0, ceili(float(steps - START_LAND_RADIUS) / step))
 
 
-## Which ring of land `cell` stands in: 0 inside where the first wall stood, n between the nth wall and
-## the next. Counted in `wall_step`s, so under the Ring of Walls a ring is the land between its walls.
+## Which band of land `cell` stands in: 0 inside where the first wall stood, n between the nth wall and
+## the next. Counted in `wall_step`s, so under the Ring of Walls a band is the land between its walls.
 func ring_of(cell: Vector2i) -> int:
-	return _rings_out(HexGrid.distance(CENTER, cell), wall_step)
+	return _rings_out(steps_of(cell), wall_step)
 
 
-## Whether `cell` is on a ring where a wall stands or stood, counted in `wall_step`s.
+## Whether `cell` is on a column where a wall stands or stood, counted in `wall_step`s.
 func on_wall_ring(cell: Vector2i) -> bool:
-	var past := HexGrid.distance(CENTER, cell) - START_LAND_RADIUS - 1
+	var past := steps_of(cell) - START_LAND_RADIUS - 1
 	return past >= 0 and past % wall_step == 0
 
 
-## A cell's two neighbours on its own ring round the centre, as `HexGrid.edge_mask`: where a wall's
-## band runs, or its rubble once it has fallen.
-func _ring_edges(cell: Vector2i) -> int:
-	var mask := 0
-	var ring := HexGrid.distance(CENTER, cell)
-	for edge in HexGrid.EDGES:
-		if HexGrid.distance(CENTER, HexGrid.neighbor(cell, edge)) == ring:
-			mask |= 1 << edge
-	return mask
-
-
 ## In this world, not ever (`Inventory.walls_ever`).
+@warning_ignore("integer_division")
 func walls_fallen() -> int:
 	return maxi(0, (land_radius - START_LAND_RADIUS) / wall_step)
 
 
-## The level of the deepest charted land. A scan: ask once a tile is charted.
+## The level of the deepest charted land. A scan: ask once a node is charted.
 func charted_level() -> int:
 	var deepest := 0
 	for cell: Vector2i in _states:
 		if _states[cell] == State.CHARTED:
-			deepest = maxi(deepest, HexGrid.distance(CENTER, cell))
+			deepest = maxi(deepest, steps_of(cell))
 	return _level_at(deepest)
 
 
-## How many charted tiles have no road and no settlement on them. A scan: ask once a tile is charted.
+## The hex map's charted tiles off its roads, for the tip that said paths lead to roads. The chart has no
+## roads (the user's, 2026-11-06): its paths lead to the towns, so the tip is never due.
 func charted_off_road() -> int:
-	var count := 0
-	for cell: Vector2i in _states:
-		if _states[cell] == State.CHARTED and road_at(cell) == 0 and town_tier(cell) == -1:
-			count += 1
-	return count
+	return 0
 
 
 ## What the tile panel shows and the ceiling on what can drop there. Banded, while enemy health is smooth
-## in the distance: two tiles at the ends of one band read alike and do not fight alike.
+## in the depth: two stops at the ends of one band read alike and do not fight alike.
 static func level_of(cell: Vector2i) -> int:
-	return _level_at(HexGrid.distance(CENTER, cell))
+	return _level_at(steps_of(cell))
 
 
 @warning_ignore("integer_division")
@@ -345,12 +257,12 @@ static func _level_at(steps: int) -> int:
 	return 1 + steps / LEVEL_TILES
 
 
-## The first ring of `level`'s band.
+## The first column of `level`'s band.
 static func first_step(level: int) -> int:
 	return (maxi(level, 1) - 1) * LEVEL_TILES
 
 
-## The level of the outer ring of `cell`'s circle, the one just inside the next wall.
+## The level of the deepest column of `cell`'s circle, the one just inside the next wall.
 static func circle_level(cell: Vector2i) -> int:
 	return _level_at(START_LAND_RADIUS + (circle_of(cell) - 1) * WALL_STEP)
 
@@ -358,21 +270,26 @@ static func circle_level(cell: Vector2i) -> int:
 ## Which circle of land `cell` is in: 1 inside the first ice wall, 2 out to the second, and so on.
 ## Counted in plain `WALL_STEP`s, so the Ring of Walls moves no circle.
 static func circle_of(cell: Vector2i) -> int:
-	return 1 + _rings_out(HexGrid.distance(CENTER, cell), WALL_STEP)
+	return 1 + _rings_out(steps_of(cell), WALL_STEP)
 
 
-## The world spot a map cell shows.
+## The world spot a cell is.
 func _spot(cell: Vector2i) -> Vector2i:
 	return origin + cell
 
 
-## Drawn or not; "" outside the map.
+## Made or not seen; "" off the made land.
 func env_at(cell: Vector2i) -> String:
-	return _envs.get(cell, "")
+	return lattice.envs.get(cell, "")
 
 
-## Names the tile the first time it is asked, which `_show` makes the first time the player sees it,
-## and keeps the name from then on (`_names`, saved). The wall's and the wasteland's are never kept.
+## Whether a point is drawn and answers the mouse: a seen node.
+func shown(cell: Vector2i) -> bool:
+	return seen(cell) and lattice.is_node(cell)
+
+
+## Names the node the first time it is asked, which `_show` makes the first time the player sees it, and
+## keeps the name from then on (`_names`, saved). The wall's and the wasteland's are never kept.
 func name_of(cell: Vector2i) -> String:
 	if is_wall(cell):
 		return WALL_NAME
@@ -380,29 +297,25 @@ func name_of(cell: Vector2i) -> String:
 		return WASTE_NAME
 	if _names.has(cell):
 		return _names[cell]
-	if not _envs.has(cell):
+	if not lattice.envs.has(cell):
 		return ""
-	var tier := towns.tier_at(_spot(cell))
-	_names[cell] = TileNames.generate(cell, _envs[cell], env_seed,
+	var tier: int = lattice.towns.get(cell, -1)
+	_names[cell] = TileNames.generate(cell, lattice.envs[cell], env_seed,
 			TownWorld.TIER_NAMES[tier] if tier != -1 else TileNames.CAVE if cell == cave else "")
 	return _names[cell]
 
 
-## The road's edge mask, 0 for none. A town and the cave carry none: roads stop at their edge.
-func road_at(cell: Vector2i) -> int:
-	if towns.has_town(_spot(cell)) or cell == cave:
-		return 0
-	return _roads.get(_spot(cell), 0)
+## The chart has no roads (the user's, 2026-11-06): its paths lead to the towns.
+func road_at(_cell: Vector2i) -> int:
+	return 0
 
 
 ## Which battle backdrop a cell fights on. Whatever stands under the ice, the wall is fought in the open.
 func area_variant(cell: Vector2i) -> String:
 	if is_wall(cell):
 		return "plain"
-	var tier := towns.tier_at(_spot(cell))
-	if tier != -1:
-		return TIER_AREAS[tier]
-	return "road" if road_at(cell) != 0 else "plain"
+	var tier := town_tier(cell)
+	return TIER_AREAS[tier] if tier != -1 else "plain"
 
 
 ## A stream of rolls fixed by `key`: what is derived per cell, and so never saved, is rolled off one.
@@ -412,68 +325,80 @@ static func _seeded(key: Array) -> RandomNumberGenerator:
 	return rng
 
 
+## A stop of the land with nothing set on it: not the start, a town or the cave.
 func _is_open(cell: Vector2i) -> bool:
-	return _envs.has(cell) and is_land(cell) and not towns.has_town(_spot(cell)) and cell != cave
+	return lattice.stops.has(cell) and cell != CENTER and is_land(cell) and not lattice.towns.has(cell) and cell != cave
 
 
-## A per-cell roll on open land that holds until the tile is charted. Derived from the seed, never saved.
+## A per-stop roll on open land that holds until the stop is charted. Derived from the seed, never saved.
 func has_chest(cell: Vector2i) -> bool:
-	if not _is_open(cell) or charted(cell) or HexGrid.distance(CENTER, cell) < CHEST_MIN_DISTANCE:
+	if not _is_open(cell) or charted(cell) or steps_of(cell) < CHEST_MIN_DISTANCE:
 		return false
 	return _seeded([env_seed, "chest", cell]).randf() < CHEST_CHANCE
 
 
 ## Whether a shovel of `chance` percent (`chest_chance`) turns `cell`'s Chart fight into a chest (the user's,
-## 2026-11-05): a per-cell roll that holds until the tile is charted, so a Retry cannot draw again, where a
+## 2026-11-05): a per-stop roll that holds until the stop is charted, so a Retry cannot draw again, where a
 ## chest could stand. The caller asks `is_wall` and `boss_at` first, as it does before `has_chest`.
 func dug_chest(cell: Vector2i, chance: float) -> bool:
 	if chance <= 0.0 or not _is_open(cell) or charted(cell) or on_wall_ring(cell) \
-			or HexGrid.distance(CENTER, cell) < CHEST_MIN_DISTANCE:
+			or steps_of(cell) < CHEST_MIN_DISTANCE:
 		return false
 	return _seeded([env_seed, "dug", cell]).randf() * 100.0 < chance
 
 
-## The boss whose lair is on `cell` (`EnemyRoster.LAIRS`, its land's), or "": a per-cell roll on open land
-## that holds until the tile is charted, as `has_chest`'s does, and never on a chest or a fallen wall's ring.
-## Of two rolled within LAIR_SPACING only the one nearer CENTER (then the lower roll) stands, whether or not
-## the other was won, so neither a charting nor land added past a wall moves a lair.
+## The boss whose lair is on `cell` (`EnemyRoster.LAIRS`, its land's), or "": a per-stop roll on open land
+## that holds until the stop is charted, as `has_chest`'s does, and never on a chest or a wall's column.
+## Of two rolled within LAIR_SPACING only the shallower (then the lower roll) stands, whether or not the
+## other was won, so neither a charting nor land made later moves a lair.
 func boss_at(cell: Vector2i) -> String:
 	var roll := _lair_roll(cell)
 	if roll >= LAIR_CHANCE or charted(cell) or has_chest(cell) or cell == cave:
 		return ""
-	var far := HexGrid.distance(CENTER, cell)
-	for dy in range(-LAIR_SPACING, LAIR_SPACING + 1):
-		for dx in range(-LAIR_SPACING, LAIR_SPACING + 1):
+	var far := steps_of(cell)
+	for dx in range(-LAIR_SPACING, LAIR_SPACING + 1):
+		for dy in range(-LAIR_SPACING + absi(dx), LAIR_SPACING - absi(dx) + 1):
 			var other := cell + Vector2i(dx, dy)
-			if other == cell or HexGrid.distance(cell, other) > LAIR_SPACING:
+			if other == cell:
 				continue
 			var other_roll := _lair_roll(other)
-			var other_far := HexGrid.distance(CENTER, other)
+			var other_far := steps_of(other)
 			if other_roll < LAIR_CHANCE and (other_far < far or other_far == far and other_roll <= roll):
 				return ""
-	return EnemyRoster.lair_boss(_envs[cell])
+	return EnemyRoster.lair_boss(lattice.envs[cell])
 
 
-## `cell`'s lair roll, or 1.0 where none may stand: only what never changes once the land is generated (the
-## cave, placed later, is `boss_at`'s, so placing it never brings back a lair it had kept away).
+## `cell`'s lair roll, or 1.0 where none may stand: only what never changes once the land is made (the cave,
+## placed later, is `boss_at`'s, so placing it never brings back a lair it had kept away).
 func _lair_roll(cell: Vector2i) -> float:
-	if not _envs.has(cell) or not is_land(cell) or towns.has_town(_spot(cell)) or on_wall_ring(cell) \
-			or HexGrid.distance(CENTER, cell) < LAIR_MIN_DISTANCE:
+	if not lattice.stops.has(cell) or cell == CENTER or not is_land(cell) or lattice.towns.has(cell) \
+			or on_wall_ring(cell) or steps_of(cell) < LAIR_MIN_DISTANCE:
 		return 1.0
 	return _seeded([env_seed, "lair", cell]).randf()
 
 
-## The footprints leading in to the lair on `lair`, farthest first: a walk of TRAIL_LENGTH tiles out from
-## it across generated land, each a step further from it than the last, picked off the seed. Shorter
-## where the land runs out.
+## The footprints leading in to the lair on `lair`, farthest first: TRAIL_LENGTH path points out from it,
+## each a step further along the paths than the last, picked off the seed. Shorter where the paths end.
 func trail_of(lair: Vector2i) -> Array[Vector2i]:
 	var rng := _seeded([env_seed, "trail", lair])
+	var dist := {lair: 0}
+	var queue: Array[Vector2i] = [lair]
+	var i := 0
+	while i < queue.size():
+		var at := queue[i]
+		i += 1
+		if int(dist[at]) >= TRAIL_LENGTH:
+			continue
+		for near: Vector2i in lattice.paths.get(at, []):
+			if not dist.has(near):
+				dist[near] = int(dist[at]) + 1
+				queue.append(near)
 	var way: Array[Vector2i] = []
 	var at := lair
 	for step in TRAIL_LENGTH:
 		var next: Array[Vector2i] = []
-		for near in HexGrid.neighbors(at):
-			if _envs.has(near) and is_land(near) and near != cave and HexGrid.distance(lair, near) == step + 1:
+		for near: Vector2i in lattice.paths.get(at, []):
+			if dist.get(near) == step + 1 and is_land(near) and near != cave:
 				next.append(near)
 		if next.is_empty():
 			break
@@ -482,12 +407,11 @@ func trail_of(lair: Vector2i) -> Array[Vector2i]:
 	return way
 
 
-## Every lair on generated land and its trail, into `_tracks`. As the land grows (`_generate`) and as a
-## save loads.
-## ponytail: scans every generated cell, like `nearest_chest`; only start-up and a wall's fall ask.
+## Every lair on made land and its trail, into `_tracks`. As the land grows and as a save loads.
+## ponytail: scans every stop, like `nearest_chest`; only start-up and new land ask.
 func _find_lairs() -> void:
 	_tracks.clear()
-	for lair in _envs:
+	for lair in lattice.stops:
 		if boss_at(lair).is_empty():
 			continue
 		var way := trail_of(lair)
@@ -511,48 +435,42 @@ func mods_of(cell: Vector2i, wild := false) -> Array[String]:
 
 ## The chest nearest the player, fog or not; NO_CELL for none. `unseen_only` leaves out one already drawn:
 ## a fortuneteller pointing at it would be selling what is in plain sight.
-## ponytail: scans every generated cell, so call it on arrival rather than per frame.
+## ponytail: scans every stop, so call it on arrival rather than per frame.
 func nearest_chest(unseen_only := false) -> Vector2i:
 	var best := HexMap.NO_CELL
 	var best_steps := -1
-	for cell in _envs:
+	for cell in lattice.stops:
 		if not has_chest(cell) or (unseen_only and seen(cell)):
 			continue
-		var steps := HexGrid.distance(player_cell, cell)
+		var steps := Chart.gap(player_cell, cell)
 		if best_steps == -1 or steps < best_steps:
 			best = cell
 			best_steps = steps
 	return best
 
 
-## Every environment generated on land within `steps` of `cell`, seen or not: what a bounty board posts.
-## ponytail: scans every generated cell, so ask it on walking into a town rather than per frame.
+## Every environment made on land within `steps` lattice steps of `cell`, seen or not: what a bounty
+## board posts. ponytail: scans the made land, so ask it on walking into a town rather than per frame.
 func envs_within(cell: Vector2i, steps: int) -> PackedStringArray:
 	var found := PackedStringArray()
-	for near in _envs:
-		if is_land(near) and HexGrid.distance(cell, near) <= steps and not (_envs[near] in found):
-			found.append(_envs[near])
+	for near in lattice.envs:
+		if is_land(near) and Chart.gap(cell, near) <= steps and not (lattice.envs[near] in found):
+			found.append(lattice.envs[near])
 	return found
 
 
-## Every cell's chest again, for when the dev's `Settings.show_all_chests` changes.
-## ponytail: scans every cell, like `nearest_chest`; only a settings tick and start-up ask.
+## Every chest again, for when the dev's `Settings.show_all_chests` changes.
 func redraw_chests() -> void:
-	for cell in _envs:
-		_draw_chest(cell)
+	_redraw()
 
 
-## Every lair's boss and every trail again, for when the dev's `Settings.show_all_bosses` changes.
-## ponytail: scans every cell, like `redraw_chests`; only a settings tick and start-up ask.
+## Every lair's boss and trail again, for when the dev's `Settings.show_all_bosses` changes.
 func redraw_lairs() -> void:
-	for cell in _envs:
-		_draw_lair(cell)
-	for cell in _tracks:
-		_draw_tracks(cell)
+	_redraw()
 
 
 ## Whether a standing lair is out of the fog (the guide's Bosses).
-## ponytail: walks every trail tile; asked only until the first lair is seen.
+## ponytail: walks every trail point; asked only until the first lair is seen.
 func lair_in_sight() -> bool:
 	for steps: Array in _tracks.values():
 		for step: Array in steps:
@@ -573,8 +491,8 @@ func seen(cell: Vector2i) -> bool:
 	return state(cell) != State.HIDDEN
 
 
-## Generated land or wall within `reach()` steps of a charted tile across land, seen or not (the first
-## tile into the fog is taken blind), or what `distant` adds; never while walking.
+## A node of the land or the standing wall within `reach()` node steps of a charted node along the paths,
+## seen or not (the first stop into the fog is taken blind), or what `distant` adds; never while walking.
 func can_chart(cell: Vector2i) -> bool:
 	if walking:
 		return false
@@ -593,22 +511,47 @@ func reach() -> int:
 	return maxi(1, int(dark_reach.call())) if dark_reach.is_valid() else 1
 
 
-## Into `_chartable`: every tile `steps` or fewer from the charted land, out across the land between --
-## or, `seen_only`, every seen tile the charted land reaches across seen land, however far (`steps` -1).
-## One walk out from every charted tile at once, a ring of steps at a time.
+## The nodes a path leads to from `cell` without crossing another, each with the points between (bends and
+## meetings of paths, which are walked through and never fought), the fewest of them where two ways lead
+## to one node. A search through every branch, so it is the same asked from either end.
+func next_nodes(cell: Vector2i) -> Dictionary[Vector2i, Array]:
+	var out: Dictionary[Vector2i, Array] = {}
+	var came: Dictionary[Vector2i, Vector2i] = {cell: cell}
+	var queue: Array[Vector2i] = [cell]
+	var i := 0
+	while i < queue.size():
+		var at := queue[i]
+		i += 1
+		for next: Vector2i in lattice.paths.get(at, []):
+			if came.has(next):
+				continue
+			came[next] = at
+			if not lattice.is_node(next):
+				queue.append(next)
+				continue
+			var between: Array[Vector2i] = []
+			var back := at
+			while back != cell:
+				between.push_front(back)
+				back = came[back]
+			out[next] = between
+	return out
+
+
+## Into `_chartable`: every node `steps` or fewer node steps from the charted land, out across the land
+## between -- or, `seen_only`, every seen node the charted land reaches across seen nodes, however far.
 func _find_chartable(steps: int, seen_only: bool) -> void:
 	var ring: Array[Vector2i] = []
 	for cell: Vector2i in _states:
-		if charted(cell):
+		if charted(cell) and lattice.is_node(cell):
 			ring.append(cell)
 	var found: Dictionary[Vector2i, bool] = {}
 	var step := 0
 	while not ring.is_empty() and (steps < 0 or step < steps):
 		var next_ring: Array[Vector2i] = []
 		for at in ring:
-			for next in HexGrid.neighbors(at):
-				if found.has(next) or not _tiles.has(next) or charted(next) or is_wasteland(next) \
-						or (seen_only and not seen(next)):
+			for next in next_nodes(at):
+				if found.has(next) or charted(next) or is_wasteland(next) or (seen_only and not seen(next)):
 					continue
 				found[next] = true
 				_chartable[next] = true
@@ -619,9 +562,9 @@ func _find_chartable(steps: int, seen_only: bool) -> void:
 		step += 1
 
 
-## The way onto `cell`: the charted tile it starts on, the uncharted tiles between, `cell` last, each
-## fought for in turn (the main scene's `_dark_way`). The fewest tiles, and of those the start the player
-## is fewest steps from. Empty when there is no way.
+## The way onto `cell`: the charted node it starts on, the uncharted nodes between, `cell` last, each fought
+## for in turn (the main scene's `_dark_way`). The fewest nodes, and of those the start the player is
+## fewest steps from. Empty when there is no way.
 func dark_path(cell: Vector2i) -> Array[Vector2i]:
 	var path := _way_in(cell, reach(), false)
 	if path.is_empty() and distant and seen(cell):
@@ -629,8 +572,6 @@ func dark_path(cell: Vector2i) -> Array[Vector2i]:
 	return path
 
 
-## `dark_path`'s search: out from `cell` a ring at a time to the charted land, across `steps` - 1 tiles
-## of any land, or with `seen_only` across seen land however many (`steps` -1).
 func _way_in(cell: Vector2i, steps: int, seen_only: bool) -> Array[Vector2i]:
 	var came_from: Dictionary[Vector2i, Vector2i] = {cell: cell}
 	var ring: Array[Vector2i] = [cell]
@@ -639,13 +580,13 @@ func _way_in(cell: Vector2i, steps: int, seen_only: bool) -> Array[Vector2i]:
 		var starts: Array[Vector2i] = []
 		var next_ring: Array[Vector2i] = []
 		for at in ring:
-			for next in HexGrid.neighbors(at):
+			for next in next_nodes(at):
 				if came_from.has(next):
 					continue
 				if charted(next):
 					came_from[next] = at
 					starts.append(next)
-				elif _tiles.has(next) and is_land(next) and (seen(next) if seen_only else step + 1 < steps):
+				elif is_land(next) and (seen(next) if seen_only else step + 1 < steps):
 					came_from[next] = at
 					next_ring.append(next)
 		if not starts.is_empty():
@@ -665,7 +606,7 @@ func _way_in(cell: Vector2i, steps: int, seen_only: bool) -> Array[Vector2i]:
 	return []
 
 
-## The charted tile `dark_path(cell)` starts from, NO_CELL when there is no way.
+## The charted node `dark_path(cell)` starts from, NO_CELL when there is no way.
 func chart_from(cell: Vector2i) -> Vector2i:
 	var path := dark_path(cell)
 	return HexMap.NO_CELL if path.is_empty() else path[0]
@@ -676,53 +617,48 @@ func can_farm(cell: Vector2i) -> bool:
 
 
 func can_farm_ground(cell: Vector2i) -> bool:
-	return charted(cell) and town_tier(cell) == -1 and cell != cave
+	return charted(cell) and lattice.is_node(cell) and town_tier(cell) == -1 and cell != cave
 
 
-## The farmable tile farthest out, where the hero camps while the game is shut; NO_CELL before any.
+## The farmable node deepest in, where the hero camps while the game is shut; NO_CELL before any.
 func best_farm() -> Vector2i:
 	var best := HexMap.NO_CELL
 	for cell in _states:
-		if can_farm_ground(cell) and (best == HexMap.NO_CELL
-				or HexGrid.distance(CENTER, cell) > HexGrid.distance(CENTER, best)):
+		if can_farm_ground(cell) and (best == HexMap.NO_CELL or steps_of(cell) > steps_of(best)):
 			best = cell
 	return best
 
 
 ## -1 for no town, and for one under the ice: it is not there yet as far as anyone can tell.
 func town_tier(cell: Vector2i) -> int:
-	return towns.tier_at(_spot(cell)) if is_land(cell) else -1
+	return lattice.towns.get(cell, -1) if is_land(cell) else -1
 
 
 func can_enter_cave(cell: Vector2i) -> bool:
 	return not walking and cave != HexMap.NO_CELL and cell == cave and charted(cell) and cell == player_cell
 
 
-## Puts this world's cave down, once: within `CAVE_NEAR` steps of `near`, the wall tile just broken
-## (`breach`), on the land beyond it -- never on a ring a wall stands or stood on, and never on a
-## settlement (the user's, 2026-10-09). Chosen off the map seed. Returns whether it was put down now.
+## Puts this world's cave down, once: on a stop within `CAVE_NEAR` node steps of `near`, the wall point just
+## broken (`breach`), on the land beyond it -- never on a wall's column, a settlement or the start (the
+## user's, 2026-10-09). Chosen off the map seed. Returns whether it was put down now.
 func place_cave(near: Vector2i) -> bool:
 	if cave != HexMap.NO_CELL or near == HexMap.NO_CELL:
 		return false
 	var cells: Array[Vector2i] = []
-	var wall := HexGrid.distance(CENTER, near)
-	for cell in FortuneTeller.scour_cells(near, CAVE_NEAR):
-		if HexGrid.distance(CENTER, cell) > wall and not on_wall_ring(cell) \
-				and not towns.has_town(_spot(cell)):
+	for cell in lattice.along(near, CAVE_NEAR):
+		if lattice.stops.has(cell) and steps_of(cell) > steps_of(near) and not on_wall_ring(cell) \
+				and not lattice.towns.has(cell):
 			cells.append(cell)
 	if cells.is_empty():
 		return false
+	cells.sort()
 	cave = cells[_seeded([env_seed, "cave"]).randi() % cells.size()]
 	_chartable.clear()
-	# A tile already seen was named for its land (`name_of`): it is named again, for the cave.
+	# A node already seen was named for its land (`name_of`): it is named again, for the cave.
 	_names.erase(cave)
 	if seen(cave):
 		name_of(cave)
-	# A road already drawn into it is taken up at its edge.
-	for cell in HexGrid.neighbors(cave):
-		if _drawn_roads.has(cell):
-			_draw_road(cell)
-	_draw_cell(cave)
+	_redraw()
 	return true
 
 
@@ -731,22 +667,32 @@ func can_visit(cell: Vector2i) -> bool:
 
 
 func can_move_to(cell: Vector2i) -> bool:
-	return not walking and charted(cell) and cell != player_cell and not route_to(cell).is_empty()
+	return not walking and charted(cell) and lattice.is_node(cell) and cell != player_cell \
+			and not route_to(cell).is_empty()
 
 
-## The charted tiles the player would cross to `cell`, `cell` last and the tile they stand on left out.
-## Empty when no way leads there.
+## The charted points the player would cross to `cell`, bends and all, `cell` last and the point they stand
+## on left out. Empty when no way leads there.
 func route_to(cell: Vector2i) -> Array[Vector2i]:
 	if not charted(cell) or cell == player_cell:
 		return []
+	# Stood on a node not yet charted (a fight's, `walk_onto`), the bends back to a charted node beside it
+	# are the way off it.
+	var off: Dictionary[Vector2i, bool] = {}
+	if not charted(player_cell):
+		var near := next_nodes(player_cell)
+		for node in near:
+			if charted(node):
+				for bend: Vector2i in near[node]:
+					off[bend] = true
 	var came_from: Dictionary[Vector2i, Vector2i] = {player_cell: player_cell}
 	var queue: Array[Vector2i] = [player_cell]
 	var i := 0
 	while i < queue.size():
 		var at := queue[i]
 		i += 1
-		for next in HexGrid.neighbors(at):
-			if not charted(next) or came_from.has(next):
+		for next: Vector2i in lattice.paths.get(at, []):
+			if not (charted(next) or off.has(next)) or came_from.has(next):
 				continue
 			came_from[next] = at
 			if next == cell:
@@ -760,7 +706,7 @@ func route_to(cell: Vector2i) -> Array[Vector2i]:
 	return []
 
 
-## Returns the tiles the walk will cross, empty if it didn't start.
+## Returns the points the walk will cross, empty if it didn't start.
 func move_to(cell: Vector2i) -> Array[Vector2i]:
 	if walking or not charted(cell) or cell == player_cell:
 		return []
@@ -769,9 +715,9 @@ func move_to(cell: Vector2i) -> Array[Vector2i]:
 	return route
 
 
-## Walks to the charted tile beside `cell`, then the one step onto it, where `player_cell` stands on
-## uncharted land until the fight is decided. Returns the tiles crossed, empty if the walk didn't start:
-## it never does for a tile further into the dark, whose way is fought for a tile at a time.
+## Walks to the charted node a path leads from to `cell`, then along it onto `cell`, where `player_cell`
+## stands on uncharted land until the fight is decided. Returns the points crossed, empty if the walk
+## didn't start: it never does for a node further into the dark, whose way is fought for a node at a time.
 func walk_onto(cell: Vector2i) -> Array[Vector2i]:
 	if not can_chart(cell):
 		return []
@@ -779,10 +725,9 @@ func walk_onto(cell: Vector2i) -> Array[Vector2i]:
 	if path.size() != 2:
 		return []
 	var route := route_to(path[0])
+	route.append_array(next_nodes(path[0])[cell])
 	route.append(cell)
 	map.player.walk(route)
-	if is_wall(cell):
-		_generate_ahead()
 	return route
 
 
@@ -815,291 +760,177 @@ func _on_player_arrived(cell: Vector2i) -> void:
 	arrived.emit(cell)
 
 
-## Makes sure the map reaches WASTE_DEPTH past the wall: generates the land it lacks, and redraws the
-## blends and roads of drawn tiles the new land touches. Returns whether the map grew.
-func _cover() -> bool:
-	var area := _cover_area(land_radius)
-	if rect.encloses(area):
-		return false
-	var was := rect
-	rect = rect.merge(area) if rect.has_area() else area
-	_generate(rect)
-	for cell in _states:
-		# Tiles on the old edge had nothing beyond them to blend with; now they do.
-		for next in HexGrid.neighbors(cell):
-			if not was.has_point(next) and _envs.has(next):
-				map.refresh_blends(cell)
-				break
-		# A road laid to one of the new towns can join a road already drawn, which then becomes a junction.
-		if _drawn_roads.has(cell) and _drawn_roads[cell] != road_at(cell):
-			_draw_road(cell)
-	return true
-
-
-## The square of cells the map must reach while the land reaches `radius`.
-static func _cover_area(radius: int) -> Rect2i:
-	var far := radius + 1 + WASTE_DEPTH
-	return Rect2i(-far, -far, 2 * far + 1, 2 * far + 1)
-
-
-## Sets the land the next wall's fall uncovers generating on another thread, for `_generate` to pick up:
-## the environments, nearly all of the fall's time. The task touches only its copy of `_envs` and
-## `EnvironmentGenerator`'s statics; a fight lost leaves the copy for the next try, which is sound
-## because `_envs` changes nowhere but `_generate`.
-func _generate_ahead() -> void:
-	if _ahead_task != -1:
-		return
-	_ahead_area = rect.merge(_cover_area(land_radius + wall_step))
-	_ahead_envs = _envs.duplicate()
-	_ahead_task = WorkerThreadPool.add_task(EnvironmentGenerator.extend.bind(_ahead_envs, _ahead_area,
-			hash([env_seed, _ahead_area])))
-
-
-## The whole ring falls: the land reaches `wall_step` rings further, and the wasteland already seen
-## inside that thaws into the land it always was, uncharted under the fog.
+## The whole wall falls: the land reaches `wall_step` columns deeper, and what lies past is no longer
+## wasteland but land, uncharted under the fog until seen.
 func _break_wall() -> void:
 	Juice.sound(WALL_FALL_SOUND)
-	var old_wall := land_radius + 1
 	land_radius += wall_step
 	_chartable.clear()
-	_cover()
-	# Lairs on the new land may lay their trails across tiles already drawn.
-	for cell in _tracks:
-		if seen(cell):
-			_draw_tracks(cell)
-	for cell in _states:
-		if HexGrid.distance(CENTER, cell) == old_wall:
-			_ice.remove_cell(cell)
-			_draw_cell(cell)
-		elif _ice.kind_at(cell) == IceOverlay.Kind.WASTE and not is_wasteland(cell):
-			_ice.remove_cell(cell)
-			map.set_ground(cell, _tiles[cell])
-			map.fog.add_cell(cell)
-			_draw_band(cell)
-			_draw_cell(cell)
 
 
-## What the map lacks in `area`: the environments, each cell's tile, and the roads of the town links it
-## brings into reach. Cells already generated are left exactly as they are.
-func _generate(area: Rect2i) -> void:
-	var ahead := _ahead_task != -1 and _ahead_area == area
-	if _ahead_task != -1:
-		# Long done by now, unless the fight was quicker than the generating.
-		WorkerThreadPool.wait_for_task_completion(_ahead_task)
-		_ahead_task = -1
-	if ahead:
-		_envs = _ahead_envs
-	else:
-		EnvironmentGenerator.extend(_envs, area, hash([env_seed, area]))
-	for y in range(area.position.y, area.end.y):
-		for x in range(area.position.x, area.end.x):
-			var cell := Vector2i(x, y)
-			if not _tiles.has(cell) and _envs.has(cell):
-				_tiles[cell] = _tile_name(cell)
-	RoadNetwork.extend(towns, Rect2i(_spot(area.position), area.size), map.tileset.legal_road_masks(),
-			_roads, _routed_links)
+## After the chart has made land: what lies on it is found, and the camera's bounds.
+func _land_grew() -> void:
+	var low := Vector2i(1 << 30, 1 << 30)
+	var high := -low
+	for block in lattice.blocks:
+		var r := Chart.block_rect(block)
+		low = low.min(r.position)
+		high = high.max(r.end)
+	rect = Rect2i(low, high - low)
 	_find_lairs()
+	_redraw()
 
 
-## The ground tile a cell is drawn with: its environment's town where the world has one, else one of the
-## environment's variants. Seeded per cell, so it never depends on when the cell was reached.
-func _tile_name(cell: Vector2i) -> String:
-	var env: String = _envs[cell]
-	var tier := towns.tier_at(_spot(cell))
-	if tier != -1:
-		return "town_%s_%s" % [env, TownWorld.TIER_NAMES[tier]]
-	var roll := _accent_roll(cell)
-	var rng := _seeded([env_seed, "variant_kind", cell])
-	var variant := "v%d" % rng.randi_range(1, 3)
-	if roll < ACCENT_CHANCE and HexGrid.neighbors(cell).all(
-			func(next: Vector2i) -> bool: return _accent_roll(next) > roll):
-		variant = ACCENT_KINDS[rng.randi() % ACCENT_KINDS.size()]
-	return "env_%s_%s" % [env, variant]
-
-
-## A cell takes an accent only when its roll is under ACCENT_CHANCE and lower than every neighbour's,
-## so two accents never touch whatever order cells are reached in.
-func _accent_roll(cell: Vector2i) -> float:
-	return _seeded([env_seed, "variant", cell]).randf()
-
-
-## Charts `cell`, shows the land within `sight` steps of it as uncharted (at none or less, only the tile
-## taken), and the player arrives or sets off for it. The caller reads the torch as it charts and never
-## again. Returns how many tiles newly showed, or -1 if it can't be charted.
+## Charts `cell`, shows the paths within `sight` node steps of it as uncharted (at none or less, the runs
+## leading on but no node), and the player arrives or sets off for it. The caller reads the torch as it
+## charts and never again. Returns how many nodes newly showed, or -1 if it can't be charted.
 func chart(cell: Vector2i, sight := 1) -> int:
 	if not can_chart(cell):
 		return -1
-	# Beside the charted land, the tile alone. Further into the dark only the dev's skip comes here,
+	# Beside the charted land, the node alone. Further into the dark only the dev's skip comes here,
 	# and it takes the whole way at once, so charted land still never stands apart.
-	var taken: Array[Vector2i] = dark_path(cell).slice(1)
+	var way := dark_path(cell)
 	if is_wall(cell):
 		breach = cell
 		_break_wall()
-	var shown := 0
-	for step in taken:
-		_show(step, State.CHARTED, true)
-	for step in taken:
-		shown += _reveal_around(step, maxi(sight, 0))
+	for k in range(1, way.size()):
+		for between: Vector2i in next_nodes(way[k - 1])[way[k]]:
+			_show(between, State.CHARTED)
+		_show(way[k], State.CHARTED)
+	var shown_now := 0
+	for step in way.slice(1):
+		shown_now += _reveal_around(step, maxi(sight, 0))
+	var blocks := lattice.blocks.size()
+	for step in way.slice(1):
+		lattice.grow_around(step)
+	if lattice.blocks.size() != blocks:
+		_land_grew()
+	else:
+		_redraw()
 	# The fight was fought standing on it (`walk_onto`), so that is an arrival. Otherwise -- the dev's
 	# skip -- the walk follows.
 	if cell == player_cell:
 		_on_player_arrived(cell)
 	else:
 		move_to(cell)
-	return shown
+	return shown_now
 
 
-## The fortuneteller's scour. Returns how many tiles showed, 0 when the spell would do nothing.
+## The fortuneteller's scour: every path point within `FortuneTeller.SCOUR_RADIUS` lattice steps of
+## `center`. Returns how many nodes showed, 0 when the spell would do nothing.
 func scour(center: Vector2i) -> int:
-	return _reveal_around(center, FortuneTeller.SCOUR_RADIUS)
+	var shown_now := 0
+	for cell in HexMap.near(center, FortuneTeller.SCOUR_RADIUS):
+		if lattice.paths.has(cell) and not seen(cell) and not is_wasteland(cell):
+			_show(cell, State.UNCHARTED)
+			shown_now += 1 if lattice.is_node(cell) else 0
+	if shown_now > 0:
+		_redraw()
+	return shown_now
 
 
-## Shows every generated, unseen tile within `radius` steps of `center` as uncharted, and returns how
-## many. Seen tiles are left alone: `_show` would put a charted one back under the veil. Sight cannot
-## outrun generated land: the map reaches WASTE_DEPTH past the wall, and no chart is further out than it.
+## Shows every unseen path point within `radius` node steps of `center` along the paths as uncharted, as far
+## as the standing wall and never past it, and returns how many nodes. Seen points are left alone: `_show`
+## would put a charted one back under the veil.
 func _reveal_around(center: Vector2i, radius: int) -> int:
-	var shown := 0
-	for cell in FortuneTeller.scour_cells(center, radius):
-		if _tiles.has(cell) and not seen(cell):
-			_show(cell, State.UNCHARTED, true)
-			shown += 1
-	return shown
+	var shown_now := 0
+	for cell in lattice.along(center, radius, land_radius + 1):
+		if not seen(cell):
+			_show(cell, State.UNCHARTED)
+			shown_now += 1 if lattice.is_node(cell) else 0
+	return shown_now
 
 
-## The fortuneteller's roads: every settlement in `cell`'s ring of land, and the land
-## `FortuneTeller.ROADS_RADIUS` round it, comes out uncharted. Returns how many tiles did.
+## The fortuneteller's roads: every settlement in `cell`'s band of land, and the paths
+## `FortuneTeller.ROADS_RADIUS` round it, come out uncharted. Returns how many nodes did.
 func reveal_ring_towns(cell: Vector2i) -> int:
 	var ring := ring_of(cell)
-	var shown := 0
-	for spot in towns.towns():
-		var town := spot - origin
-		if is_land(town) and ring_of(town) == ring and _tiles.has(town):
-			shown += _reveal_around(town, FortuneTeller.ROADS_RADIUS)
-	return shown
+	var shown_now := 0
+	for town in lattice.towns:
+		if is_land(town) and ring_of(town) == ring:
+			if not seen(town):
+				_show(town, State.UNCHARTED)
+				shown_now += 1
+			shown_now += _reveal_around(town, FortuneTeller.ROADS_RADIUS)
+	_redraw()
+	return shown_now
 
 
-## For tests and screenshots: the whole land charted, the wall and the wasteland past it shown.
+## For tests and screenshots: the whole land charted, the wall and what lies past it seen.
 func reveal_all() -> void:
-	for cell in _tiles:
+	for cell in lattice.paths:
 		_show(cell, State.CHARTED if is_land(cell) else State.UNCHARTED)
+	_redraw()
 
 
-## Draws a cell, or changes what the player knows about one already drawn. `lift` slides the edge fog
-## off a newly seen cell away from the player rather than taking it off at once.
-func _show(cell: Vector2i, to: State, lift := false) -> void:
-	if not _tiles.has(cell) or state(cell) == to:
+## What the player knows of a point. A node is named the moment it is first seen.
+func _show(cell: Vector2i, to: State) -> void:
+	if state(cell) == to:
 		return
-	name_of(cell)  # named the moment it is first drawn, uncharted or not
-	_edge_fog.add_cell(cell, map.player.position if lift else null)
-	_chartable.clear()
-	if is_wasteland(cell):
-		# Snow and nothing under it: the land out there is not the player's to see until the wall falls.
-		_states[cell] = to
-		_ice.set_cell(cell, IceOverlay.Kind.WASTE)
-		return
-	if not seen(cell):
-		map.set_ground(cell, _tiles[cell])
-		_draw_band(cell)
-		_ice.queue_redraw()  # land beside the ice takes the snow's drift
+	if lattice.is_node(cell):
+		name_of(cell)
 	_states[cell] = to
-	if to == State.UNCHARTED:
-		map.fog.add_cell(cell)
-	else:
-		map.fog.remove_cell(cell)
-	_draw_cell(cell)
+	_chartable.clear()
 
 
-## The wall's band of ice over a wall cell's ground, along its ring.
-func _draw_band(cell: Vector2i) -> void:
-	if is_wall(cell):
-		_ice.set_cell(cell, IceOverlay.Kind.WALL, _ring_edges(cell))
+## The chart again as it now stands, and every chest, lair, trail and the cave on it.
+func _redraw() -> void:
+	var now_charted: Dictionary[Vector2i, bool] = {}
+	var now_seen: Dictionary[Vector2i, bool] = {}
+	for cell in _states:
+		now_seen[cell] = true
+		if _states[cell] == State.CHARTED:
+			now_charted[cell] = true
+	map.view.show_chart(lattice, now_charted, now_seen, walls_fallen())
+	for child in map.chests.get_children():
+		if child.name != HexMap.CAVE_NODE:
+			child.free()
+	for cell in lattice.stops:
+		_draw_chest(cell)
+		_draw_lair(cell)
+	for cell in _tracks:
+		_draw_tracks(cell)
+	if cave != HexMap.NO_CELL and is_land(cave) and seen(cave):
+		map.set_cave(cave, env_at(cave), charted(cave))
 
 
-## The one list of what stands on a cell's ground, asked again whenever a cell changes: seen, charted,
-## loaded, thawed by a falling wall, given the cave. The road and the chest take off what no longer belongs.
-func _draw_cell(cell: Vector2i) -> void:
-	_draw_road(cell)
-	_draw_rubble(cell)
-	_draw_chest(cell)
-	_draw_tracks(cell)
-	_draw_lair(cell)
-	_draw_town(cell)
-	_draw_cave(cell)
-
-
-func _draw_road(cell: Vector2i) -> void:
-	var mask := road_at(cell)
-	_drawn_roads[cell] = mask
-	if mask == 0:
-		map.set_road(cell, "")
-		return
-	var material := map.tileset.road_material_for(_envs[cell])
-	map.set_road(cell, map.tileset.road_name(material, HexGrid.mask_edges(mask)))
-
-
-## A fallen wall's rubble, on every tile of its ring but a settlement's: the village stands in the breach.
-func _draw_rubble(cell: Vector2i) -> void:
-	if is_land(cell) and on_wall_ring(cell) and town_tier(cell) == -1:
-		map.set_rubble(cell, _ring_edges(cell))
-
-
-## Puts the sprite on or takes it off, as the cell now is.
 func _draw_chest(cell: Vector2i) -> void:
-	var chest := (seen(cell) or Settings.show_all_chests()) and has_chest(cell)
-	if chest == _chest_sprites.has(cell):
-		return
-	if not chest:
-		if is_instance_valid(_chest_sprites[cell]):
-			_chest_sprites[cell].queue_free()
-		_chest_sprites.erase(cell)
+	if not ((seen(cell) or Settings.show_all_chests()) and has_chest(cell)):
 		return
 	var sprite := Sprite2D.new()
 	var texture := AtlasTexture.new()
 	texture.atlas = load(CHEST_TEXTURE)
 	texture.region = CHEST_REGION
 	sprite.texture = texture
-	sprite.position = map.ground_layer.map_to_local(cell)
+	sprite.position = map.cell_position(cell)
 	map.chests.add_child(sprite)
-	_chest_sprites[cell] = sprite
 
 
-## A lair's boss standing on its tile once seen (anywhere under the dev's `Settings.show_all_bosses()`), in
-## its idle; taken off as the lair is won, with its trail.
+## A lair's boss standing on its stop once seen (anywhere under the dev's `Settings.show_all_bosses()`), in
+## its idle; gone as the lair is won.
 func _draw_lair(cell: Vector2i) -> void:
 	var boss := boss_at(cell) if seen(cell) or Settings.show_all_bosses() else ""
-	if boss.is_empty() == not _lair_sprites.has(cell):
-		return
 	if boss.is_empty():
-		if is_instance_valid(_lair_sprites[cell]):
-			_lair_sprites[cell].queue_free()
-		_lair_sprites.erase(cell)
-		for step in trail_of(cell):
-			_draw_tracks(step)
 		return
 	var actor := CombatActor.new()
 	actor.setup_enemy(boss, LAIR_TALL)
-	actor.position = map.ground_layer.map_to_local(cell) + LAIR_FEET
+	actor.position = map.cell_position(cell) + LAIR_FEET
 	map.chests.add_child(actor)
-	_lair_sprites[cell] = actor
 
 
-## The footprints on a seen tile, of every lair still standing whose trail crosses it: TRACK_PRINTS a
-## tile, from its middle toward the next, the feet in turn all the way along.
+## The footprints on a seen point, of every lair still standing whose trail crosses it: TRACK_PRINTS a
+## step, from its middle toward the next, the feet in turn all the way along.
 func _draw_tracks(cell: Vector2i) -> void:
-	if _track_sprites.has(cell):
-		if is_instance_valid(_track_sprites[cell]):
-			_track_sprites[cell].queue_free()
-		_track_sprites.erase(cell)
 	if not (seen(cell) or Settings.show_all_bosses()) or not _tracks.has(cell):
 		return
 	var prints := Node2D.new()
-	var from := map.ground_layer.map_to_local(cell)
+	var from := map.cell_position(cell)
 	for step: Array in _tracks[cell]:
 		var boss := boss_at(step[0])
 		if boss.is_empty():
 			continue
 		var sheet: Texture2D = load(tracks_path(boss))
-		var way := map.ground_layer.map_to_local(step[1]) - from
+		var way := map.cell_position(step[1]) - from
 		var heading := posmod(roundi(rad_to_deg(way.angle()) / 60.0), 6)
 		var right := Vector2(-way.y, way.x).normalized()
 		for at in TRACK_PRINTS:
@@ -1115,16 +946,3 @@ func _draw_tracks(cell: Vector2i) -> void:
 		prints.free()
 		return
 	map.chests.add_child(prints)
-	_track_sprites[cell] = prints
-
-
-## Buildings only on land the player has seen: none on the wall or past it (`town_tier`).
-func _draw_town(cell: Vector2i) -> void:
-	if town_tier(cell) != -1 and seen(cell):
-		map.set_town(cell, _tiles[cell], state(cell) == State.CHARTED)
-
-
-## On land the player has seen, and never under the ice.
-func _draw_cave(cell: Vector2i) -> void:
-	if cell == cave and is_land(cell) and seen(cell) and _envs.has(cell):
-		map.set_cave(cell, _envs[cell], charted(cell))

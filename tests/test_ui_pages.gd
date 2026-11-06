@@ -46,6 +46,9 @@ class Listener extends Node:
 class Roads extends MapBuilder:
 	var chests: Array[Vector2i] = [Vector2i(3, 0), Vector2i(9, 0)]
 
+	func _init() -> void:
+		lattice = Chart.new()   # an empty chart: nothing on it but what the overrides say
+
 	func nearest_chest(_unseen_only := false) -> Vector2i:
 		return chests[0] if not chests.is_empty() else HexMap.NO_CELL
 

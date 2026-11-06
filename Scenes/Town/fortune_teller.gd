@@ -107,12 +107,7 @@ static func odds(item: Item) -> Array[Dictionary]:
 
 
 static func scour_cells(center: Vector2i, radius := SCOUR_RADIUS) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	for y in range(center.y - radius, center.y + radius + 1):
-		for x in range(center.x - radius, center.x + radius + 1):
-			if HexGrid.distance(center, Vector2i(x, y)) <= radius:
-				cells.append(Vector2i(x, y))
-	return cells
+	return HexMap.near(center, radius)
 
 
 ## The world spot of the chest the star was bought for, `TownWorld.NO_SPOT` for none. Read through

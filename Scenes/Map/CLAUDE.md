@@ -1,7 +1,7 @@
 <!-- Loaded automatically when a file in this folder is read. Rules only: the reasoning behind them is in Scenes/Map/DESIGN.md, which is read on demand. The project overview is in the root CLAUDE.md. -->
 
 ## Map code (`Scenes/Map/`)
-A procedurally generated hex map, uncovered tile by tile: a hexagon of land ringed by an ice wall, with frozen wasteland past it. **Read `DESIGN.md` here before changing generation, saving or naming** -- it holds the why.
+**Since 2026-11-06 the game's map is the Delve chart** (`Chart`, drawn by `ChartView`, played through `MapBuilder` and `HexMap`, which keep their hex-era names until the plan's phase 5): stops on a lattice joined by paths, land made a block at a time, a wall a line across it every 12 columns of depth. Many rules below were written for the hex map; where one names hexes, rings, blends, roads, the ice overlays or the edge fog, `DESIGN.md`'s "The chart (2026-11-06)" is what holds now. **Read `DESIGN.md` here before changing generation, saving or naming** -- it holds the why.
 
 ## Files
 | File | What it is for |
@@ -9,25 +9,22 @@ A procedurally generated hex map, uncovered tile by tile: a hexagon of land ring
 | `hex_grid.gd` (`HexGrid`) | Pointy-top offset grid, odd rows shifted right (same as the TileMapLayers): neighbours, distance, corners, edge masks |
 | `sheet_meta.gd` (`SheetMeta`) | Reads `AI-sprites/spritesheet/hex_tileset.json` once and hands out its `meta` block |
 | `hex_tileset.gd` (`HexTileset`) | Builds the TileSet at runtime from that JSON, plus the fallen walls' rubble and each environment's swatch (`env_icon`) |
-| `hex_map.tscn` / `hex_map.gd` (`HexMap`) | The map's layers and what is drawn on them; hover, selection, clicks and drags |
+| `hex_map.tscn` / `hex_map.gd` (`HexMap`) | The chart on screen: its `ChartView`, the chests layer, the token, hover, selection, clicks and drags; `set_tall` turns it |
 | `player_token.gd` (`PlayerToken`) | The player's sprite walking a path, with dust, footsteps, footprints and a shadow |
 | `backdrop.gdshader` | The thick fog behind the map |
 | `cave_glow.gdshader` | The dark red light out of the Gollux cave's pit |
-| `edge_fog.gd` (`EdgeFog`) | The backdrop's fog lapping onto every shown cell's edge that faces an unshown one |
-| `fog_overlay.gd` (`FogOverlay`) | The grey hex over seen-but-uncharted tiles |
 | `ambient.gd` (`Ambient`) | Weather particles and a `CanvasModulate` day cycle |
 | `map_pointer.gd` (`MapPointer`) | A badge pinned to the window's edge toward a cell (a found chest, the hero) |
 | `cave_sense.gd` (`CaveSense`) / `cave_sense.gdshader` | The Gollux cave as the hero feels it: a red band on the map room's edge toward it |
-| `ice_overlay.gd` (`IceOverlay`) | The ice: snow on wall and seen wasteland cells, the wall's band, accents, the spill onto land |
 | `hex_highlight.gd` | Hover and selection outlines |
 | `environment_generator.gd` (`EnvironmentGenerator`) | Random-frontier growth of the environments under the sheet's `env_adjacency`; `square` switches it to the chart's lattice |
 | `chart_view.gd` (`ChartView`) / `chart_ground.gdshader` | Draws a `Chart` (not in the game yet): the ground shader, Mario paths in a camera-sized SubViewport, stop dots, towns; `tall` swaps the axes |
 | `chart.gd` (`Chart`) | The Delve chart that will replace the hex map (read by nothing yet): stops, paths, land and towns made a block at a time, sight along the paths, its save |
 | `town_world.gd` (`TownWorld`) | 256x256 world of towns laid out ring by ring round the map's origin, and their links |
 | `road_network.gd` (`RoadNetwork`) | A* roads along town links |
-| `map_builder.gd` (`MapBuilder`) | Generates and draws the map: land, wall and wasteland, cell states, charting, walking, and what each cell is |
+| `map_builder.gd` (`MapBuilder`) | The game's side of the chart: what is charted and seen, charting and sight along the paths (`next_nodes`), walking, the wall's fall, chests, lairs, the cave |
 | `tile_names.gd` (`TileNames`) | `generate`: a made-up word plus a feature word from the environment or the settlement tier |
-| `map_save.gd` (`MapSave`) | `user://map.json`: everything generated and uncovered, read and written; the sheet's `fingerprint` |
+| `map_save.gd` (`MapSave`) | `user://map.json`, version 5: the chart, what is charted and seen, names; a hex save (1-4) reads as `old_hex` and is dropped once |
 
 ## Rules
 `(DESIGN.md: "X")` is the heading under `## Reference` in `DESIGN.md` that holds the full text (a file's name: its entry in "Files in full"); `why:` is an older section there.
@@ -106,6 +103,12 @@ A procedurally generated hex map, uncovered tile by tile: a hexagon of land ring
 - **Treat a lair as a set piece too:** `mods_of` refuses it, the tile panel calls it "<boss>'s Lair", and the main scene fights it through `Encounter.for_lair` before it asks for a chest. (DESIGN.md: "Boss lairs on the map (2026-10-29)")
 - **Treat the cave as a set piece:** `road_at`, `has_chest`, `mods_of`, `can_farm` / `can_farm_ground` all refuse it, and `name_of` names it from `TileNames.CAVE_FEATURES`. (DESIGN.md: "Keep one Gollux cave a world, saved")
 - **Draw it through `HexMap.set_cave`** once seen and on land; a missing picture draws nothing. (DESIGN.md: "Keep one Gollux cave a world, saved")
+
+### The chart in the game (since 2026-11-06)
+- **A cell is a lattice point; its depth is `MapBuilder.steps_of`,** what every growth, level and wall reads (the hex map's rings). (DESIGN.md: "The chart (2026-11-06)")
+- **Charting, sight and walking go along the paths:** `next_nodes` (a full search, the same from either end) is what neighbours are; bends are walked through and charted with the node past them, never fought. (DESIGN.md: "The chart (2026-11-06)")
+- **A walk cut short ends on a node** (`PlayerToken.stops_on`), never a bend. (DESIGN.md: "The chart (2026-11-06)")
+- **Turn the chart with the window only through `HexMap.set_tall`** (the main scene's `_turn_chart`), which re-places everything on it. (DESIGN.md: "The chart (2026-11-06)")
 
 ### The chart (`chart.gd`)
 - **Never make a block again, and make blocks only in the order asked:** a block's paths join those made before it, and `test_chart`'s `GOLDEN` pins two seeds. (DESIGN.md: "The chart (2026-11-06)")

@@ -714,15 +714,13 @@ func _test_entering() -> bool:
 	_check(main.view.town_tier(town) == TownWorld.Tier.SMALL, "the start town is a village")
 	_check(main.view.town_tier(MapBuilder.CENTER) == -1, "and the middle of the map is not a town")
 	_check(not main._bounty_button.visible, "no journal in the corner before a board has been read")
-	_check(not main._tip_due("off_path"), "the start stands on the road, so the hero says nothing of paths")
-	for i in main.OFF_PATH_TILES:
-		var off: Vector2i = HexGrid.neighbors(main.view.player_cell).filter(func(c: Vector2i) -> bool:
-			return main.view.can_chart(c) and main.view.road_at(c) == 0 and main.view.town_tier(c) == -1)[0]
+	# The chart has no roads (the user's, 2026-11-06): the paths lead to the towns, so the hero never says
+	# that paths lead to roads.
+	for off in _steps_out(main.view, main.OFF_PATH_TILES).slice(1):
 		main.view.chart(off)
-		_check(not main._tip_due("off_path"), "not while still walking off the road")
-		main.map.player.advance(PlayerToken.SECONDS_PER_TILE * 2.0)
-		_check(("off_path" in main.inventory.tips) == (i == main.OFF_PATH_TILES - 1),
-				"the hero speaks of paths only on the fifth tile charted off the road (tile %d)" % (i + 1))
+		main.map.player.advance(PlayerToken.SECONDS_PER_TILE * 8.0)
+	_check(not main._tip_due("off_path") and not "off_path" in main.inventory.tips,
+			"off the paths there is nowhere to be, so nothing is said of roads")
 	while main._tip_panel != null:
 		main._on_tip_closed()
 	main.view.player_cell = MapBuilder.CENTER
@@ -1005,7 +1003,7 @@ func _test_fortune() -> bool:
 
 	var patch := FortuneTeller.scour_cells(Vector2i(3, 3))
 	var rings := FortuneTeller.SCOUR_RADIUS
-	_check(patch.size() == 1 + 3 * rings * (rings + 1) and Vector2i(3, 3) in patch,
+	_check(patch.size() == 1 + 2 * rings * (rings + 1) and Vector2i(3, 3) in patch,
 			"a scour takes the tile chosen and every ring of its reach (%d tiles)" % patch.size())
 
 	# The banishing: each one paid for doubles the next, a banished unique is out of the drops until it is
@@ -1066,6 +1064,10 @@ func _test_fortune_page() -> bool:
 	main.inventory_path = TEST_PATH
 	main.map_path = TEST_MAP_PATH
 	root.add_child(main)
+	# The chart makes land as it is explored: some made beside the start, as a walk would, so a chest lies out
+	# there unseen for the star.
+	main.view.lattice.grow_around(Vector2i(6, 18))
+	main.view._land_grew()
 	for i in 3:
 		await process_frame
 	_check(main._chest_pointer.target == HexMap.NO_CELL, "no star points at a chest for nothing")
@@ -1194,8 +1196,8 @@ func _test_fortune_page() -> bool:
 	main._on_cell_aimed(Vector2i(9000, 9000))
 	_check(main.map.aim_radius != -1 and main.inventory.gold == purse, "land the map has not made is refused")
 	var dark := HexMap.NO_CELL
-	for cell: Vector2i in main.view._tiles:
-		if not main.view.seen(cell) and HexGrid.distance(cell, town) > 4:
+	for cell: Vector2i in main.view.lattice.paths:
+		if not main.view.seen(cell) and main.view.lattice.is_node(cell) and Chart.gap(cell, town) > 4:
 			dark = cell
 			break
 	var charted_before: bool = main.view.charted(town)
@@ -1217,7 +1219,7 @@ func _test_fortune_page() -> bool:
 
 	# Homecoming: one tile aimed at, and it has to be a settlement the player has charted.
 	var other := HexMap.NO_CELL
-	for cell: Vector2i in main.view._tiles:
+	for cell: Vector2i in main.view.lattice.towns:
 		if cell != town and main.view.town_tier(cell) != -1 and main.view.is_land(cell):
 			other = cell
 			break
@@ -1631,7 +1633,7 @@ func _test_curses_the_world_feels() -> bool:
 	_check(Encounter.walls_inside(Vector2i(radius + 2, 0)) == 1, "and the land past it is as hard as it ever was")
 
 	# The lost fight: banked, and then the black screen with nothing to keep.
-	var target := HexGrid.neighbor(MapBuilder.CENTER, HexGrid.Edge.E)
+	var target := _next_door(main.view)
 	main.map.select_cell(target)
 	main._on_chart_pressed()
 	main.map.player.finish_walk()

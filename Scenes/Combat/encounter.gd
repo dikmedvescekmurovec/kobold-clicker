@@ -483,7 +483,7 @@ func _raw_health_of(enemy: String, position := -1) -> float:
 		var walls := walls_inside(cell)
 		var wall_hp := hp_of(enemy, cell, WALL_GROWTH) * WALL_HP
 		if walls >= LATE_WALL_FROM:
-			var inside := MapBuilder.CENTER + Vector2i(HexGrid.distance(MapBuilder.CENTER, cell) - 1, 0)
+			var inside := Vector2i(MapBuilder.steps_of(cell) - 1, 0)
 			wall_hp = base_hp(inside) * hp_tuning(walls) * LATE_WALL_BODIES
 		return roundf(wall_hp * (LONG_WINTER_HP if _cursed_with(Curses.LONG_WINTER) else 1.0))
 	var more := 1.0 + _hp_more - _softened("hp")
@@ -676,7 +676,7 @@ static func circle_base_hp(walls: int) -> float:
 ## The health of an ordinary common body on this tile: the smooth walk out from the middle, and `step`
 ## for every wall already behind the cell -- LAND_GROWTH for a body, WALL_GROWTH for a wall.
 static func base_hp(cell: Vector2i, step := LAND_GROWTH) -> float:
-	return maxf(1.0, roundf(BASE_HP * pow(HP_GROWTH, HexGrid.distance(MapBuilder.CENTER, cell))
+	return maxf(1.0, roundf(BASE_HP * pow(HP_GROWTH, MapBuilder.steps_of(cell))
 			* pow(step, walls_inside(cell))))
 
 
@@ -684,14 +684,14 @@ static func base_hp(cell: Vector2i, step := LAND_GROWTH) -> float:
 ## itself: ceiling rather than floor, which agrees with the floor on a wall ring (12 -> 0, 24 -> 1,
 ## 36 -> 2) and steps up on the first ring past one.
 static func walls_inside(cell: Vector2i) -> int:
-	return maxi(0, ceili(float(HexGrid.distance(MapBuilder.CENTER, cell)
+	return maxi(0, ceili(float(MapBuilder.steps_of(cell)
 			- MapBuilder.START_LAND_RADIUS - 1) / float(MapBuilder.WALL_STEP)))
 
 
 ## What an ordinary common body on this tile is carrying. Off the smooth distance and not the banded
 ## `MapBuilder.level_of`: two tiles at opposite ends of one level band are not worth the same.
 static func base_gold(cell: Vector2i) -> float:
-	return gold_at_steps(HexGrid.distance(MapBuilder.CENTER, cell))
+	return gold_at_steps(MapBuilder.steps_of(cell))
 
 
 ## The same purse asked of a walk, so a price can be quoted with no cell to point at (`TownPrices`).

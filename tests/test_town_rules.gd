@@ -89,8 +89,8 @@ func _test_prices() -> bool:
 			"level n starts n - 1 bands out")
 	_check(Encounter.base_gold(Vector2i.ZERO) == Encounter.gold_at_steps(0),
 			"a cell's purse is still the walk's purse")
-	_check(Encounter.base_gold(TOWN_CELL) == Encounter.gold_at_steps(HexGrid.distance(
-			MapBuilder.CENTER, TOWN_CELL)), "and at a distance too")
+	_check(Encounter.base_gold(TOWN_CELL) == Encounter.gold_at_steps(MapBuilder.steps_of(TOWN_CELL)),
+			"and at a distance too")
 	for level in range(1, 12):
 		_check(TownPrices.gold_at_level(level + 1) > TownPrices.gold_at_level(level),
 				"a body is worth more at level %d than at %d" % [level + 1, level])

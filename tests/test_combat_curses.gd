@@ -546,12 +546,12 @@ func _test_the_way_down() -> bool:
 	main.inventory.farthest_land = MapBuilder.START_LAND_RADIUS + 3 * MapBuilder.WALL_STEP
 	main._credit_walls()
 	_check(view.cave == HexMap.NO_CELL, "Gollux unlocked, no cave until a wall is broken in this world")
-	# A wall tile due east broken (`chart` says where): the cave goes down beside it, and is saved.
-	var breach := Vector2i(MapBuilder.START_LAND_RADIUS + 1, 0)
+	# A wall node broken (`chart` says where): the cave goes down beside it, and is saved.
+	var breach := _wall_node(view)
 	view.breach = breach
 	main._credit_walls()
 	var cave: Vector2i = view.cave
-	_check(cave != HexMap.NO_CELL and HexGrid.distance(breach, cave) <= MapBuilder.CAVE_NEAR
+	_check(cave != HexMap.NO_CELL and view.lattice.along(breach, MapBuilder.CAVE_NEAR).has(cave)
 			and MapSave.load_from(SCRATCH_MAP).cave == cave,
 			"the wall broken puts the world's cave down beside the breach, and the map is saved with it (%s)" % cave)
 
@@ -573,7 +573,8 @@ func _test_the_way_down() -> bool:
 
 	# The wall down and the land charted, stood on the cave: Enter cave, and nowhere else.
 	view.land_radius = MapBuilder.START_LAND_RADIUS + MapBuilder.WALL_STEP
-	view._cover()
+	view.lattice.grow_around(Vector2i(view.land_radius + 1, 0))
+	view._land_grew()
 	view.reveal_all()
 	main.map.select_cell(MapBuilder.CENTER)
 	main.tile_panel.update_buttons()
@@ -647,7 +648,7 @@ func _test_a_world_under_the_fog() -> bool:
 	cursed.save(SCRATCH_INVENTORY)
 	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
 	main.world_seed = WORLD_SEED
-	main.map_seed = 1
+	main.map_seed = 5   # the chart's start leads through three plain nodes on it (a chest is fought apart)
 	main.inventory_path = SCRATCH_INVENTORY
 	main.map_path = SCRATCH_MAP
 	root.add_child(main)
@@ -656,8 +657,9 @@ func _test_a_world_under_the_fog() -> bool:
 	_check(main._sight() == 0, "under the fog, with nothing held, there is no sight at all")
 	_check("No Rest" in main._cannot_camp(), "and No Rest is why no camp can be made (%s)" % main._cannot_camp())
 
-	var rim := HexGrid.neighbor(MapBuilder.CENTER, HexGrid.Edge.E)
-	var blind := HexGrid.neighbor(rim, HexGrid.Edge.E)
+	var line := _steps_out(main.view, 3)
+	var rim := line[1]
+	var blind := line[2]
 	main.map.select_cell(rim)
 	main._on_chart_pressed()
 	main.map.player.finish_walk()
@@ -696,7 +698,7 @@ func _test_a_world_under_the_fog() -> bool:
 	_play(main._combat.fight, 10000)
 	main._combat._on_back_pressed()
 	await process_frame
-	_check(main.view.charted(blind) and main.view.seen(HexGrid.neighbor(blind, HexGrid.Edge.E)),
+	_check(main.view.charted(blind) and main.view.seen(line[3]),
 			"and the tile taken with it shows the ring behind it")
 	main.queue_free()
 	await process_frame

@@ -51,7 +51,7 @@ func _test_health() -> bool:
 			"the page's buttons step the number and never take it under 1")
 	var near := Vector2i(1, 0)
 	var far := Vector2i(20, 0)
-	_check(HexGrid.distance(MapBuilder.CENTER, near) == 1, "the near cell is the first ring")
+	_check(MapBuilder.steps_of(near) == 1, "the near cell is the first ring")
 	_check(Encounter.base_hp(MapBuilder.CENTER) == Encounter.BASE_HP, "an ordinary body in the middle")
 	_check(Encounter.base_hp(far) > Encounter.base_hp(near), "and a tougher one at the edge")
 
@@ -62,7 +62,7 @@ func _test_health() -> bool:
 	for steps in range(1, MapBuilder.START_LAND_RADIUS + 2):
 		var here := Vector2i(steps, 0)
 		var back := Vector2i(steps - 1, 0)
-		_check(HexGrid.distance(MapBuilder.CENTER, here) == steps, "cell %d is %d steps out" % [steps, steps])
+		_check(MapBuilder.steps_of(here) == steps, "cell %d is %d steps out" % [steps, steps])
 		_check(Encounter.base_hp(here) > Encounter.base_hp(back),
 				"step %d is tougher than step %d" % [steps, steps - 1])
 		var want := Encounter.BASE_HP * pow(Encounter.HP_GROWTH, steps)
@@ -239,7 +239,7 @@ func _test_a_shovel_digs_up_a_chest() -> bool:
 		await process_frame
 	# Chart outward, ring by ring, until a tile that could be charted next is one a shovel digs.
 	var dug := HexMap.NO_CELL
-	var cells: Array = main.view.to_save().envs.keys()
+	var cells: Array = main.view.lattice.paths.keys()
 	var can_dig := func(cell: Vector2i) -> bool:
 		return main.view.dug_chest(cell, 100.0) and not main.view.has_chest(cell) and main.view.boss_at(cell).is_empty()
 	for ring in 6:
@@ -289,7 +289,7 @@ func _test_the_map_hands_over_and_takes_back() -> bool:
 	for i in 3:
 		await process_frame
 
-	var target := HexGrid.neighbor(MapBuilder.CENTER, HexGrid.Edge.E)
+	var target := _next_door(main.view)
 	_check(main.view.can_chart(target), "the tile next door can be fought for")
 	main.map.select_cell(MapBuilder.CENTER)
 	_check(not main.tile_panel.farm_button.visible, "no Farm before the first loss")
@@ -384,7 +384,7 @@ func _test_the_map_hands_over_and_takes_back() -> bool:
 
 	# A tile away from the player: they walk through the charted tile beside it and onto it, and the fight
 	# opens there.
-	var far_side := HexGrid.neighbor(MapBuilder.CENTER, HexGrid.Edge.W)
+	var far_side := _other_door(main.view, target)
 	main.map.select_cell(far_side)
 	_check(main.tile_panel.chart_button.visible and not main.tile_panel.chart_button.disabled
 			and not main.tile_panel.move_button.visible and not main.tile_panel.farm_button.visible,
@@ -434,7 +434,7 @@ func _test_the_nightwalkers_fight_their_way() -> bool:
 	_clear_saves()
 	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
 	main.world_seed = WORLD_SEED
-	main.map_seed = 1
+	main.map_seed = 5   # the chart's start leads through three plain nodes on it (a chest is fought apart)
 	main.inventory_path = SCRATCH_INVENTORY
 	main.map_path = SCRATCH_MAP
 	root.add_child(main)
@@ -448,9 +448,7 @@ func _test_the_nightwalkers_fight_their_way() -> bool:
 	# A veteran's save, every tip read: a tip up holds the fight still, and its automatic Collect with it.
 	for tip: Array in main.TIPS:
 		main.inventory.tips.append(tip[0])
-	var line: Array[Vector2i] = [MapBuilder.CENTER]
-	for i in 3:
-		line.append(HexGrid.neighbor(line[-1], HexGrid.Edge.E))
+	var line := _steps_out(main.view, 3)
 	main.map.select_cell(line[3])
 	_check(main.view.can_chart(line[3]) and main.tile_panel.chart_button.visible,
 			"three steps into the dark can be charted")
@@ -661,7 +659,7 @@ func _test_the_ice_wall() -> bool:
 	for wall: Encounter in [fight, second]:
 		_check(is_equal_approx(wall.hp,
 				roundf(Encounter.hp_of(Encounter.WALL_NAME, wall.cell, Encounter.WALL_GROWTH) * Encounter.WALL_HP)),
-				"the wall on ring %d is WALL_HP over its own body" % HexGrid.distance(MapBuilder.CENTER, wall.cell))
+				"the wall on ring %d is WALL_HP over its own body" % MapBuilder.steps_of(wall.cell))
 	var by_ring := pow(Encounter.HP_GROWTH, MapBuilder.WALL_STEP)
 	_check(absf(second.hp / fight.hp / by_ring / Encounter.WALL_GROWTH - 1.0) < 0.01,
 			"the second wall is %.0f times the first on top of its ring (%s health)"

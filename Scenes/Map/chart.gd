@@ -32,6 +32,8 @@ const START_TOWN_DEPTH := 2
 const REACH := 6
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const NO_POINT := Vector2i(-99999, -99999)
+## Indexes the land's legend, one letter a point. Its own: MapSave reads a chart through `from_dict`.
+const ALPHABET := "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 var seed_value: int
 ## Columns from one ice wall to the next: `BAND`, or 6 under the Ring of Walls. Paths cross a wall's column,
@@ -210,7 +212,7 @@ func to_dict() -> Dictionary:
 		var row := ""
 		for x in range(rect.position.x, rect.end.x):
 			for y in range(rect.position.y, rect.end.y):
-				row += MapSave.ALPHABET[legend.find(envs[Vector2i(x, y)])]
+				row += ALPHABET[legend.find(envs[Vector2i(x, y)])]
 		land["%d,%d" % [block.x, block.y]] = row
 	var edges: Array[int] = []
 	for point in _sorted(paths):
@@ -262,7 +264,7 @@ static func from_dict(data: Variant, problem: Array = []) -> Chart:
 		var k := 0
 		for x in range(rect.position.x, rect.end.x):
 			for y in range(rect.position.y, rect.end.y):
-				var index := MapSave.ALPHABET.find((row as String)[k])
+				var index := ALPHABET.find((row as String)[k])
 				if index < 0 or index >= legend.size():
 					return _refuse(problem, "the chart's land has a letter no environment has")
 				chart.envs[Vector2i(x, y)] = legend[index]

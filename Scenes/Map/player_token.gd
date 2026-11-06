@@ -59,6 +59,10 @@ var _shadow: Sprite2D
 var _feet_shift := 0.0
 
 
+## Where a walk cut short may end, as a Callable taking a cell (`Chart.is_node`); unset, anywhere.
+var stops_on := Callable()
+
+
 func setup(map: HexMap) -> void:
 	_map = map
 	# A child, so it walks, hides and scales with the token, and behind it, so the feet stand on it.
@@ -156,7 +160,7 @@ func set_cell(value: Vector2i) -> void:
 	cell = value
 	visible = cell != HexMap.NO_CELL
 	if visible:
-		position = _map.ground_layer.map_to_local(cell)
+		position = _map.cell_position(cell)
 
 
 ## Walks the cells of `path` in order, at SECONDS_PER_TILE each over one plus `move_speed`. The path
@@ -195,21 +199,29 @@ func finish_walk() -> void:
 		_finish_step()
 
 
-## Whether there is a walk to cut short: more of it is left than the step being walked.
+## Whether there is a walk to cut short: a place it may end (`stops_on`) before its last.
 func can_stop() -> bool:
-	return _path.size() > 1
+	return _first_stop() < _path.size() - 1
 
 
-## Cuts the walk short: the step being walked is its last, so `arrived` fires on that tile.
-## (Not `stop`, which is the sprite's own and stops the animation.)
+## Cuts the walk short at the first place ahead it may end, the step being walked or a later one, so
+## `arrived` fires there: on the chart a node, never a bend between. (Not `stop`, which is the sprite's
+## own and stops the animation.)
 func stop_walk() -> void:
 	if can_stop():
-		_path.resize(1)
+		_path.resize(_first_stop() + 1)
+
+
+func _first_stop() -> int:
+	for k in _path.size():
+		if not stops_on.is_valid() or bool(stops_on.call(_path[k])):
+			return k
+	return _path.size() - 1
 
 
 func _start_step() -> void:
-	_from = _map.ground_layer.map_to_local(cell)
-	_to = _map.ground_layer.map_to_local(_path[0])
+	_from = _map.cell_position(cell)
+	_to = _map.cell_position(_path[0])
 	_step = 0.0
 	# The art faces east, so a step that leads west is mirrored.
 	_face(_to.x < _from.x)

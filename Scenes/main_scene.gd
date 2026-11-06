@@ -445,6 +445,12 @@ func _ready() -> void:
 	if not problem.is_empty():
 		_refuse_save("map", map_path, str(problem[0]))
 		return
+	# A hex map's save, which no chart can be made of (the user's, 2026-11-06): a new world, the inventory
+	# kept, and what it kept by the old map's spots forgotten. Written now, so it is forgotten once.
+	if save != null and save.old_hex:
+		inventory.forget_hex_map()
+		_save_inventory()
+		save = null
 	# A seed written into the scene is a deliberate request for that world, so it wins over a save
 	# of a different one; 0 means "whatever was being played, else somewhere new". A changed
 	# map_origin reads the same way, being as much a choice of world as a seed is.
@@ -461,7 +467,7 @@ func _ready() -> void:
 		view = MapBuilder.restore(map, TownWorld.from_dict(save.towns), save, step)
 	else:
 		view = MapBuilder.create(map, TownWorld.generate(used_world_seed, map_origin), map_origin,
-				used_map_seed)
+				used_map_seed, step)
 	view.wall_step = step
 	towns = view.towns
 	_settle_homeland()
@@ -488,7 +494,7 @@ func _ready() -> void:
 	if inventory.walls_credited > 0:
 		_check_tips()
 	camera.zoom = Vector2(zoom, zoom)
-	camera.position = map.ground_layer.map_to_local(view.player_cell)
+	camera.position = map.cell_position(view.player_cell)
 	# A child of the map, so it hides and stops with it while a fight is on.
 	_ambient = Ambient.new()
 	map.add_child(_ambient)
@@ -1021,8 +1027,7 @@ func _build_pages(layer: CanvasLayer) -> void:
 
 
 func _update_weather() -> void:
-	var ground := map.ground_layer.get_cell_tile_data(view.player_cell)
-	_ambient.set_env(ground.get_custom_data("env") if ground != null else "")
+	_ambient.set_env(view.env_at(view.player_cell))
 
 
 ## Whether this find fills a slot in the collection log: a unique never logged. Every find reaches the
@@ -1048,6 +1053,7 @@ func _rune_on(cell: Vector2i) -> void:
 ## corner row, one at a time -- but a town, whose page stands under the bag.
 func _layout_ui() -> void:
 	_place_character()
+	_turn_chart()
 	var room := _pages_room()
 	var left := room
 	town_page.area = room
@@ -1144,11 +1150,21 @@ func _zoom_at(screen_point: Vector2, step: float) -> void:
 	camera.position = _clamp_to_map(under - from_middle / to)
 
 
+## Depth up the screen when the window is held upright, across it otherwise (the user's, 2026-11-06): the
+## chart turns with the window, and the camera keeps to the same place on it.
+func _turn_chart() -> void:
+	if view == null or map.view.tall == _narrow():
+		return
+	var at := map.view.point_at(camera.position)
+	map.set_tall(_narrow())
+	camera.position = map.cell_position(at)
+
+
 ## Keeps the camera over the map, on the middle of the outermost tiles.
 func _clamp_to_map(to: Vector2) -> Vector2:
-	var first := map.ground_layer.map_to_local(view.rect.position)
-	var last := map.ground_layer.map_to_local(view.rect.end - Vector2i.ONE)
-	return to.clamp(first, last)
+	var first := map.cell_position(view.rect.position)
+	var last := map.cell_position(view.rect.end - Vector2i.ONE)
+	return to.clamp(first.min(last), first.max(last))   # upright, depth runs up: the corners swap
 
 
 ## Chart: the selected tile's own fight, a lineup against a clock, walked onto first. Winning charts
@@ -1715,9 +1731,9 @@ func _on_player_arrived(cell: Vector2i) -> void:
 func _keep_above_sheet(cell: Vector2i) -> void:
 	if not _narrow() or not tile_panel.panel.visible:
 		return
-	var at := map.ground_layer.map_to_local(cell)
+	var at := map.cell_position(cell)
 	var view_size := get_viewport().get_visible_rect().size
-	var foot := at.y + map.ground_layer.tile_set.tile_size.y / 2.0
+	var foot := at.y + ChartView.LATTICE / 2.0
 	if (foot - camera.position.y) * camera.zoom.y + view_size.y / 2.0 <= tile_panel.panel.position.y:
 		return
 	var lift := (tile_panel.panel.position.y - view_size.y) / 2.0 / camera.zoom.y
@@ -1752,7 +1768,7 @@ func _show_town(spot: Vector2i) -> void:
 ## The camera glided over `cell`, in the middle of the map the panels leave.
 func _centre_on(cell: Vector2i) -> void:
 	var off_middle := _map_room().get_center() - get_viewport().get_visible_rect().size / 2.0
-	_glide_camera(_clamp_to_map(map.ground_layer.map_to_local(cell) - off_middle / camera.zoom.x))
+	_glide_camera(_clamp_to_map(map.cell_position(cell) - off_middle / camera.zoom.x))
 
 
 ## The camera moved `to` over `CAMERA_LIFT`, or at once with animations off. A new glide takes over

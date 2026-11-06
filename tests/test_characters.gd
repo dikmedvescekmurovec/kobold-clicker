@@ -7,8 +7,6 @@ extends "res://tests/harness.gd"
 const MAIN := preload("res://Scenes/main_scene.gd")
 const SAVE := "user://test_characters.json"
 const MAP := "user://test_characters_map.json"
-## The tile beside the start, which a new hero can fight for.
-const NEXT_DOOR := Vector2i(1, 0)
 
 
 func _run() -> void:
@@ -132,7 +130,7 @@ func _test_every_hero_fights_and_walks() -> bool:
 				and token.is_playing(), "%s's token idles and can run" % id)
 	# A hero dressed mid-walk walks on.
 	map.set_player_cell(Vector2i.ZERO)
-	token.walk([HexGrid.neighbor(Vector2i.ZERO, HexGrid.Edge.W)] as Array[Vector2i])
+	token.walk([Vector2i(-1, 0)] as Array[Vector2i])   # back past the start: drawn to its left
 	token.dress("samurai")
 	_check(token.animation == &"run" and token.is_playing() and token.flip_h and token.is_walking(),
 			"a hero dressed mid-walk runs on the way it was going")
@@ -284,7 +282,7 @@ func _test_the_scene_wears_the_hero() -> bool:
 			faces += 1
 	_check(faces == 1, "and on the character page")
 
-	main.map.select_cell(NEXT_DOOR)
+	main.map.select_cell(_next_door(main.view))
 	main._on_chart_pressed()
 	main.map.player.finish_walk()
 	_check(main._combat != null and main._combat.character == "knight_1"

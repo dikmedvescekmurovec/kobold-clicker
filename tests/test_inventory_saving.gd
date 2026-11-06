@@ -389,7 +389,7 @@ func _test_the_map_keeps_what_dropped() -> bool:
 	# A first fight, whose elite is promised a drop. Choosing its tile puts the bag away: a tile chosen
 	# has the screen to itself.
 	_check(main.bag_page.visible, "the bag is up as the tile is chosen")
-	var target := HexGrid.neighbor(MapBuilder.CENTER, HexGrid.Edge.E)
+	var target := _next_door(main.view)
 	main.map.select_cell(target)
 	_check(not main._left_page_up() and main.tile_panel.panel.visible,
 			"choosing a tile closes the page and brings the tile's panel up")
@@ -671,7 +671,7 @@ func _test_the_map_keeps_what_dropped() -> bool:
 	_check(saved.first_sword_taken, "the promise is remembered across a restart")
 
 	# A second fight is on its own merits. The player walks onto the tile before it opens.
-	var next_cell := HexGrid.neighbor(target, HexGrid.Edge.E)
+	var next_cell := _other_door(main.view, target)
 	main.map.select_cell(next_cell)
 	main._on_chart_pressed()
 	main.map.player.finish_walk()
@@ -703,7 +703,7 @@ func _test_a_farm_run_holds_its_loot() -> bool:
 
 	# Farming asks nothing about where the player stands, only that the tile is already theirs.
 	var here := MapBuilder.CENTER
-	var next_door := HexGrid.neighbor(here, HexGrid.Edge.E)
+	var next_door := _next_door(main.view)
 	_check(main.view.can_farm(here), "the tile under the player can be farmed")
 	_check(not main.view.can_farm(next_door), "and one that has not been taken cannot")
 	# The bag's button is there once the first find has been spoken of; and no tip about the run

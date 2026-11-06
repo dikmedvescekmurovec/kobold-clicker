@@ -111,12 +111,14 @@ func _shoot_cave() -> void:
 	await create_timer(Juice.LEAVE_TIME + 0.1).timeout
 	await _save_window("ui_cave_sense_far.png")
 	var near := cave
-	for step in 4:
-		near = HexGrid.neighbor(near, HexGrid.Edge.W)
+	for step in 4:   # back toward the start along the paths, a node at a time
+		var back := view.next_nodes(near).keys().filter(func(c: Vector2i) -> bool: return c.x <= near.x)
+		if not back.is_empty():
+			near = back[0]
 	# The hero's own patch of the land out there shown, the cave still two steps past it.
 	view.player_cell = near
 	main.map.set_player_cell(near)
-	main.camera.position = main.map.ground_layer.map_to_local(near)
+	main.camera.position = main.map.cell_position(near)
 	view._reveal_around(near, 2)
 	# The fog lifts as a front sweeping out from the hero (`EdgeFog`), whatever the animation level.
 	await create_timer(1.5).timeout
@@ -127,13 +129,13 @@ func _shoot_cave() -> void:
 	main.map.set_player_cell(cave)
 	main.map.select_cell(cave)
 	main._on_tile_clicked(cave, main.map.get_tile_info(cave))
-	main.camera.position = main.map.ground_layer.map_to_local(cave)
+	main.camera.position = main.map.cell_position(cave)
 	for i in 3:
 		await process_frame
 	await _save_window("ui_cave.png")
 	# And the pit itself, the hero a step off it and nothing selected over it.
 	main._on_close_pressed()
-	var beside := HexGrid.neighbor(cave, HexGrid.Edge.SW)
+	var beside: Vector2i = view.next_nodes(cave).keys()[0]
 	view.player_cell = beside
 	main.map.set_player_cell(beside)
 	for i in 3:
@@ -445,7 +447,7 @@ func _shoot_town() -> void:
 	main.map.set_player_cell(town)
 	main.map.select_cell(town)
 	main.tile_panel.update_buttons()
-	main.camera.position = main.map.ground_layer.map_to_local(town)
+	main.camera.position = main.map.cell_position(town)
 	for i in 2:
 		await process_frame
 	await RenderingServer.frame_post_draw
@@ -1065,10 +1067,13 @@ func _shoot_town() -> void:
 		prompt.free()
 	main._on_left_page_closed()
 	var radius: int = main.view.land_radius
-	var generated := MapBuilder.START_LAND_RADIUS + MapBuilder.WASTE_DEPTH + 1
+	var generated := MapBuilder.START_LAND_RADIUS + 6
+	main.view.lattice.grow_around(Vector2i(generated, 0))
+	main.view._land_grew()
 	main.view.land_radius = maxi(radius, generated)
-	for x in range(MapBuilder.START_LAND_RADIUS + 2, generated):
-		var wild := Vector2i(x, 0)
+	for wild: Vector2i in main.view.lattice.stops:
+		if wild.x <= MapBuilder.START_LAND_RADIUS + 1 or wild.x >= generated:
+			continue
 		if main._mods_of(wild).size() > 1:
 			main.map.select_cell(wild)
 			break

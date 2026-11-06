@@ -160,6 +160,16 @@ var tally := {}
 ## keys are that class's, read through its statics: this file never names it (a test holds that).
 var fortunes := {}
 
+## The hex map gave way to the chart (2026-11-06): what was kept by its world spots points at nothing now.
+## The towns' doings, the runed tiles, the fortuneteller's chest and the homeland (settled again for the
+## new world) go; everything else -- the walls ever fallen among it -- stays.
+func forget_hex_map() -> void:
+	towns = TownState.new()
+	runed = {}
+	fortunes.erase("chest")   # FortuneTeller.CHEST: this file never names that class
+	homeland.clear()
+
+
 ## The unix time of the last `save` that got there: what the main scene pays a camp from at start-up.
 ## 0 is owed nothing.
 var saved_at := 0.0

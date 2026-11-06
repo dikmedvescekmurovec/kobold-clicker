@@ -98,8 +98,7 @@ func _process(_delta: float) -> void:
 	if not visible:
 		return
 	var area := room if room.has_area() else get_viewport_rect()
-	var at := get_viewport().get_canvas_transform() * _map.ground_layer.to_global(
-			_map.ground_layer.map_to_local(target))
+	var at := get_viewport().get_canvas_transform() * _map.to_global(_map.cell_position(target))
 	var on_screen := area.grow(-MARGIN).has_point(at)
 	visible = not (on_screen and _view.seen(target))
 	if not visible:
