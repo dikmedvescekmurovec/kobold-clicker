@@ -26,11 +26,14 @@ const float LATTICE = 48.0;
 const float ACCENT_CHANCE = 0.1;
 const float WOBBLE = 7.0;
 const float WOBBLE_SCALE = 9.0;
-// The patch a lit point lights: its radius in pixels (a lattice step is 48, so neighbours' patches join into a
-// strip along a path), how far noise pushes its edge in and out, and the soft band the edge dithers over.
-const float LIGHT_RADIUS = 30.0;
-const float LIGHT_WANDER = 11.0;
-const float LIGHT_SOFT = 9.0;
+// The light is metaballs (the user's, 2026-11-06): every lit point nearby adds a soft bump, (1 - (d/R)^2)^2
+// out to LIGHT_REACH pixels, scaled by how far it has opened, and land shows where the sum passes a half. A
+// lone point lights a patch about 30 px round; points side by side fill the land between solid, so the
+// uncovered land is one blob with a round edge, never a ring of circles with fog between.
+const float LIGHT_REACH = 56.0;
+// How far noise pushes the edge in and out, as a share of the sum, and the band it dithers over.
+const float LIGHT_WANDER = 0.22;
+const float LIGHT_SOFT = 0.12;
 const vec3 GREY = vec3(0.471, 0.463, 0.549);
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
@@ -72,13 +75,11 @@ void fragment() {
 	float b = BAYER[int(mod(px.y, 4.0)) * 4 + int(mod(px.x, 4.0))] / 16.0 - 0.5;
 	vec2 at = to_chart(px + 0.5);
 
-	// Lit, seen or neither: the brightest of the patches round the nine nearest lattice points. A patch is a
-	// circle whose edge two octaves of noise push in and out, so the land uncovered is a blob, never a box
-	// (the user's, 2026-11-06: the light read between points came out in strips and squares).
+	// Lit, seen or neither: the metaballs of the nearest lattice points, each bump scaled by how far its patch
+	// has opened (ChartView's LIFT_TIME), so a newly seen patch grows out of the fog.
 	vec2 lattice = (at - LATTICE * 0.5) / LATTICE;
 	ivec2 nearest = ivec2(floor(lattice + 0.5));
-	float edge = LIGHT_RADIUS + (noise(px / 16.0) * 0.75 + noise(px / 6.0 + 9.1) * 0.25) * LIGHT_WANDER * 1.4;
-	vec2 light = vec2(0.0);
+	vec2 field = vec2(0.0);
 	for (int dx = -1; dx <= 1; dx++) {
 		for (int dy = -1; dy <= 1; dy++) {
 			ivec2 q = nearest + ivec2(dx, dy);
@@ -86,12 +87,13 @@ void fragment() {
 			if (t.x < 0 || t.y < 0 || t.x >= map_size.x || t.y >= map_size.y) {
 				continue;
 			}
-			// How far the patch has opened (ChartView's LIFT_TIME) scales its edge, so it grows out of the fog.
-			vec2 open = texelFetch(light_map, t, 0).rg;
-			float far = length(lattice - vec2(q)) * LATTICE;
-			light = max(light, clamp((edge * open - far) / LIGHT_SOFT, 0.0, 1.0) * step(0.001, open));
+			float d = length(lattice - vec2(q)) * LATTICE / LIGHT_REACH;
+			float bump = max(0.0, 1.0 - d * d);
+			field += texelFetch(light_map, t, 0).rg * bump * bump;
 		}
 	}
+	float wander = (noise(px / 16.0) * 0.75 + noise(px / 6.0 + 9.1) * 0.25) * LIGHT_WANDER * 1.4;
+	vec2 light = clamp((field + wander - 0.5) / LIGHT_SOFT + 0.5, 0.0, 1.0);
 	float wobble = 0.0;
 	if (light.g * 1.4 - 0.2 + wobble < b + 0.5) {
 		discard;

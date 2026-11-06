@@ -30,6 +30,10 @@ const BEND := 7.0
 const DOT_STEP := 7.0
 ## Seconds a newly seen or charted point's patch of land takes to open out of the fog (none at `Anim.NONE`).
 const LIFT_TIME := 0.6
+## The land uncovered is a blob round what is seen, not the paths alone (the user's, 2026-11-06: "too much like a
+## maze"): every lattice point within FILL steps of a seen one is lit, then the edge is drawn back a step, so the
+## pockets between branches fill and the outside reaches only a step past the paths.
+const FILL := 2
 
 var chart: Chart
 var tall := false
@@ -54,6 +58,9 @@ var _lit_chart: Chart
 var _light_low := Vector2i.ZERO
 var _light_size := Vector2i.ZERO
 var _lifting := false
+## The lit blobs (`_blob`): each lattice point lit, against the seen or charted point it is lit for.
+var _seen_blob: Dictionary[Vector2i, Vector2i] = {}
+var _charted_blob: Dictionary[Vector2i, Vector2i] = {}
 var _town_boxes: Dictionary[String, Rect2] = {}
 
 
@@ -191,6 +198,32 @@ func _note_shown() -> void:
 	for point in charted:
 		if not _charted_at.has(point):
 			_charted_at[point] = now
+	_seen_blob = _blob(seen)
+	# Charted land is the walked paths' own glow inside the seen blob: filled, a few points made a box.
+	_charted_blob.clear()
+	for point in charted:
+		_charted_blob[point] = point
+
+
+## `points` grown FILL lattice steps every way (a round reach) and then shrunk back one: holes and the pockets
+## between branches closed, the outside a step wider. Each point against the one of `points` it grew from,
+## whose time says how far it has opened.
+static func _blob(points: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, Vector2i]:
+	var grown: Dictionary[Vector2i, Vector2i] = {}
+	for point in points:
+		for dx in range(-FILL, FILL + 1):
+			for dy in range(-FILL, FILL + 1):
+				if dx * dx + dy * dy <= FILL * FILL + 1:
+					var at := point + Vector2i(dx, dy)
+					if not grown.has(at) or Chart.gap(at, point) < Chart.gap(at, grown[at]):
+						grown[at] = point
+	var out: Dictionary[Vector2i, Vector2i] = {}
+	for at in grown:
+		if Chart.DIRS.all(func(step: Vector2i) -> bool: return grown.has(at + step)):
+			out[at] = grown[at]
+	for point in points:
+		out[point] = point
+	return out
 
 
 ## The light the shader reads: how far each point's patch has opened, charted in r and seen in g, 0 to 1.
@@ -198,10 +231,11 @@ func _upload_light() -> void:
 	var light := Image.create(_light_size.x, _light_size.y, false, Image.FORMAT_RG8)
 	var now := Time.get_ticks_msec()
 	_lifting = false
-	for point in seen:
-		var seen_open := _opened(_seen_at.get(point, -1), now)
-		var charted_open := _opened(_charted_at.get(point, -1), now) if charted.has(point) else 0.0
-		_lifting = _lifting or seen_open < 1.0 or (charted.has(point) and charted_open < 1.0)
+	for point in _seen_blob:
+		var seen_open := _opened(_seen_at.get(_seen_blob[point], -1), now)
+		var lit := _charted_blob.has(point)
+		var charted_open := _opened(_charted_at.get(_charted_blob[point], -1), now) if lit else 0.0
+		_lifting = _lifting or seen_open < 1.0 or (lit and charted_open < 1.0)
 		var at := point - _light_low
 		if at.x >= 0 and at.y >= 0 and at.x < _light_size.x and at.y < _light_size.y:
 			light.set_pixelv(at, Color(charted_open, seen_open, 0))
