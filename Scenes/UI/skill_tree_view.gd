@@ -249,7 +249,7 @@ func _light(path: String, square: Control) -> Polygon2D:
 	glow.shader = NODE_GLOW
 	glow.set_shader_parameter("colour", Color(glow_of(_skills.stones.get(path)), GLOW_ALPHA))
 	glow.set_shader_parameter("box", card)
-	glow.set_shader_parameter("corner", 0.0 if badge else card.x / 2.0)
+	glow.set_shader_parameter("corner", card.x / 2.0)
 	glow.set_shader_parameter("reach", GLOW_REACH)
 	var light := Polygon2D.new()
 	# As far as the strongest light gets, the root's while it teaches.
@@ -363,11 +363,10 @@ static func _layout(stones: Dictionary) -> Dictionary:
 	return centres
 
 
-## How far from its middle a slot needs the gap kept: a disc's half, and a capstone's square badge out to
-## its corners, so no two squares' boxes meet however they line up.
+## How far from its middle a slot needs the gap kept: half its side, every slot a disc (capstone badges
+## round since 2026-11-06).
 static func _room(path: String, stones: Dictionary) -> float:
-	var half := _side(path, stones) / 2.0
-	return half * sqrt(2.0) if _is_badge(path, stones) else half
+	return _side(path, stones) / 2.0
 
 
 ## Under the squares: the lines, each stopping at the edges of the two slots it joins (`_reach`) so a
@@ -391,11 +390,7 @@ func _draw_tree() -> void:
 	if _ranked:
 		return
 	for path: String in _rings:
-		var half := _side(path, _skills.stones) / 2.0 + RING_GAP
-		if _is_badge(path, _skills.stones):
-			_canvas.draw_rect(Rect2(_at(path) - Vector2.ONE * half, Vector2.ONE * half * 2.0), RING, false, 1.0)
-		else:
-			_canvas.draw_arc(_at(path), half, 0.0, TAU, 48, RING, 1.0)
+		_canvas.draw_arc(_at(path), _side(path, _skills.stones) / 2.0 + RING_GAP, 0.0, TAU, 48, RING, 1.0)
 
 
 ## The middle of the slot at `path` as drawn, its square's whole pixels and all.
@@ -405,13 +400,13 @@ func _at(path: String) -> Vector2:
 
 
 ## How far from a slot's middle its edge is, `along` a line: a disc's radius, less the pixel its art
-## leaves clear, or a capstone's badge, which is square.
-func _reach(path: String, along: Vector2) -> float:
+## leaves clear, or a capstone's round badge, whose ring runs to its edge.
+func _reach(path: String, _along: Vector2) -> float:
 	var half := _side(path, _skills.stones) / 2.0
-	return half / maxf(absf(along.x), absf(along.y)) if _is_badge(path, _skills.stones) else half - 1.0
+	return half if _is_badge(path, _skills.stones) else half - 1.0
 
 
-## Whether a capstone's square badge stands at `path`, not a disc.
+## Whether a capstone's badge stands at `path`, not a small disc.
 static func _is_badge(path: String, stones: Dictionary) -> bool:
 	return stones.has(path) and not (stones[path] as Item).capstone.is_empty()
 
