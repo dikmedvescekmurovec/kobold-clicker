@@ -1,9 +1,11 @@
 // The web build's crash report. A phone has no console, so this keeps the last lines the game printed and
 // shows them over the game when something goes wrong: a badge for an error the game survives, the whole screen
-// when the engine stops or the browser takes WebGL away, and on the next visit when the phone killed the tab.
+// when the engine stops or the browser takes WebGL away twice running, and on the next visit when the phone
+// killed the tab.
 // export_presets.cfg's head_include loads it before Godot's own script, so Godot's console calls go through the
 // wrappers below; tools/web.py copies it beside index.html and writes the version over VERSION.
-// ?crashtest=error|gl|oom|abort|killed fakes each case five seconds after load.
+// ?crashtest=error|gl|oom|abort|killed fakes each case five seconds after load (gl: a quiet reload, then the
+// report five seconds after it).
 (function () {
 'use strict';
 const VERSION = '__VERSION__';
@@ -14,7 +16,7 @@ let errors = 0, stopped = false, dirty = false, keepRecord = false, badge = null
 
 const HEADS = {
 	script: ['Something went wrong', 'The game is still running, but part of it may not work.'],
-	gl: ['Graphics lost after switching apps', 'The phone took the game\'s graphics away while it was in the background.'],
+	gl: ['Graphics lost again', 'The game reloaded once already and lost its graphics again.'],
 	oom: ['Game stopped: out of memory', 'The phone ran out of memory for the game.'],
 	abort: ['Game stopped: engine error', 'The game hit an error it could not recover from.'],
 	killed: ['Last session ended unexpectedly', 'The phone closed the game. These are the last lines it saved.'],
@@ -102,11 +104,23 @@ window.addEventListener('unhandledrejection', ev => {
 	crashed(ev.reason);
 });
 // Godot answers a lost context with a bare alert() and never restores it; this runs first and replaces that.
+// The first loss reloads quietly (the web build saves on losing focus, so little is lost); a second within
+// RELOAD_GAP of that reload shows the report instead, so a phone that keeps losing it never loops.
+const RELOAD_KEY = 'kobold-gl-reload', RELOAD_GAP = 5 * 60 * 1000;
+let reloadedAt = 0;
+try { reloadedAt = Number(sessionStorage.getItem(RELOAD_KEY)) || 0; } catch (_) { /* no session storage */ }
+if (reloadedAt) note('m', ['Reloaded after losing WebGL ' + new Date(reloadedAt).toTimeString().slice(0, 8)]);
 window.addEventListener('webglcontextlost', ev => {
 	ev.preventDefault();
 	ev.stopImmediatePropagation();
 	note('w', ['WebGL context lost ' + clock()]);
-	stop('gl');
+	if (stopped || Date.now() - reloadedAt < RELOAD_GAP) return stop('gl');
+	try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch (_) { return stop('gl'); }
+	stopped = true;  // no badge for whatever the dying engine prints before the reload
+	const reload = () => location.reload();
+	// Reload once the player is back, not in a background tab the browser may throttle or discard.
+	if (document.hidden) document.addEventListener('visibilitychange', reload, { once: true });
+	else reload();
 }, true);
 
 function whenReady(fn) {
