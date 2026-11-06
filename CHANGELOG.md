@@ -7,12 +7,41 @@ written for players. A section may hold a two-column table instead (`| left | ri
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
 Words between `**` are drawn bold.
 
+## v0.9.5 (2026-11-06)
+
+### Fights
+- Enemies no longer hit back. Armour, dodge, block, thorns and every other line that answered a blow are gone.
+- Gone with them: the Brutal, Frenzied, Piercing, Keen-eyed, Sundering and Miserly tiles, the Bloodthirst curse, and the Phantom and Bastion capstones.
+- The Bulwark, Heartwood Shield, Spiked Shield and Fencer's Signet are gone too, with their achievements.
+
+### Uniques
+- New: the **Treasure Hunter's Spade**. Every chest you open drops more pieces.
+- New: the **Riposte**. Your clicks get a share of your swing damage.
+- Each one has an achievement of its own to unlock it.
+- Bags, books, parrying daggers, shovels and the new uniques have their real art now.
+
+### Modifiers
+- New: more damage for 3 seconds after a click.
+- New: being overencumbered doesn't slow you down.
+- New: stronger modifiers on your main weapon.
+- Double Strike goes past 100% now. Every full 100% is one more guaranteed blow.
+- A book's node lines now let nodes of their kind take more skill points.
+
+### Skill tree
+- Open the tree from the directly from the bag.
+- Capstones are round now, like every other node.
+- The tree's panel is wider.
+
+### Guide
+- New: the **Guide** (G). Everything the game doesn't tell you, one section at a time. Sections unlock as you get there.
+
+### Crashes
+- If your phone takes the game's graphics while you're in another app, the game now reloads by itself. The crash report only shows if it happens again within a few minutes.
+
 ## v0.9.4 (2026-11-06)
 
 ### Loadouts
 - Break the fifth wall to unlock **loadouts**: three gear sets for you and three for your heirlooms, switched with the 1 2 3 buttons over the doll or keys 1 to 3.
-- Whatever you wear is the loadout you're on. A loadout you've never used starts empty.
-- Sell all and the bin leave alone anything a loadout remembers, and its square wears a blue bookmark.
 
 ## v0.9.3 (2026-11-05)
 
