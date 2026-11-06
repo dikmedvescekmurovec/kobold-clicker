@@ -109,6 +109,21 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
   - `from_dict` checks every shape before it reads, and refuses with a reason, as `MapSave` does.
   - `test_chart`'s `GOLDEN` pins what two seeds make.
 
+- **Drawing** (`chart_view.gd`, phase 3; not in the game until phase 4). `ChartView` takes a chart and what is charted and seen, and keeps nothing else.
+  - **The ground** is one shader (`chart_ground.gdshader`) over everything. It works in whole world pixels, as the backdrop does, so it is as coarse as the art at every zoom. Per pixel it:
+    - finds the hidden hex of the atlas's lattice and that hex's variant (an accent only where it rolls lowest of its six neighbours)
+    - takes the environment from the lattice point a few pixels off (noise and Bayer), so borders fray
+    - discards anything not seen, so the backdrop's fog shows, and greys anything seen but not charted
+  - **Light** is one texel a lattice point, read between them. Read plainly it falls off over 48 px and the dithered edge came out three times EdgeFog's width, so it is steepened (`(l - 0.3) * 2.5`).
+  - **Past the standing wall** the shader draws the wasteland (`Assets/Chart/waste.png`, ice_wall's drifts, which tile on 336x192), and on its line the band: `band_down` or `band_across`, as the chart runs. The band is shaded in screen space and so is drawn twice, and it repeats every 16 peaks.
+  - **The paths** are Line2Ds (ink, the shade a pixel down, the cream) in a SubViewport the size of what the camera sees, drawn a world pixel to a pixel and shown as a sprite. Drawn straight into the world at the camera's zoom they would be finer than the art.
+    - The viewport follows the camera, its corner on a whole world pixel (`_follow_camera`).
+    - Runs, bends and Chaikin are `chart.py`'s.
+    - A run ending at a shown town is cut at the circle its buildings fill, plus `TOWN_CLEAR` (`_trim`).
+  - **Upright** is `tall`: `place` maps (depth, lateral) to (lateral, -depth), and the shader takes the same turn back. Nothing is rotated.
+  - `tests/screenshot_chart.gd` renders it wide and upright.
+  - Not drawn yet: the hero's token, chests, lairs and their trails, the cave, the fallen walls' rubble. Those come with phase 4.
+
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 The text `CLAUDE.md` carried until it was cut down to short rules, word for word. Its rules point here by heading.
 

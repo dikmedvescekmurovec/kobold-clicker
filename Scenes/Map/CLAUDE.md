@@ -21,6 +21,7 @@ A procedurally generated hex map, uncovered tile by tile: a hexagon of land ring
 | `ice_overlay.gd` (`IceOverlay`) | The ice: snow on wall and seen wasteland cells, the wall's band, accents, the spill onto land |
 | `hex_highlight.gd` | Hover and selection outlines |
 | `environment_generator.gd` (`EnvironmentGenerator`) | Random-frontier growth of the environments under the sheet's `env_adjacency`; `square` switches it to the chart's lattice |
+| `chart_view.gd` (`ChartView`) / `chart_ground.gdshader` | Draws a `Chart` (not in the game yet): the ground shader, Mario paths in a camera-sized SubViewport, stop dots, towns; `tall` swaps the axes |
 | `chart.gd` (`Chart`) | The Delve chart that will replace the hex map (read by nothing yet): stops, paths, land and towns made a block at a time, sight along the paths, its save |
 | `town_world.gd` (`TownWorld`) | 256x256 world of towns laid out ring by ring round the map's origin, and their links |
 | `road_network.gd` (`RoadNetwork`) | A* roads along town links |
@@ -108,6 +109,7 @@ A procedurally generated hex map, uncovered tile by tile: a hexagon of land ring
 
 ### The chart (`chart.gd`)
 - **Never make a block again, and make blocks only in the order asked:** a block's paths join those made before it, and `test_chart`'s `GOLDEN` pins two seeds. (DESIGN.md: "The chart (2026-11-06)")
+- **Swap the chart's axes, never turn a picture:** `ChartView.place` and the ground shader's `to_chart` are one mapping both ways. (DESIGN.md: "The chart (2026-11-06)")
 - **Turn `EnvironmentGenerator.square` on only round the chart's own `extend`,** and off again: the hex map reads the same static. (DESIGN.md: "The chart (2026-11-06)")
 
 ## Gotchas

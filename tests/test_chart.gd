@@ -22,6 +22,7 @@ func _run() -> void:
 	_check(_test_sight_counts_nodes() == true, "sight ran")
 	_check(_test_save_round_trip() == true, "round trip ran")
 	_check(_test_a_bad_save_is_refused() == true, "refusals ran")
+	_check(_test_the_view_turns() == true, "the view ran")
 	_report("chart")
 
 
@@ -199,3 +200,38 @@ func _with(data: Dictionary, key: String, value: Variant) -> Dictionary:
 	var copy := data.duplicate(true)
 	copy[key] = value
 	return copy
+
+
+## ChartView swaps its axes upright and finds the same point back either way, and draws a chart: a town
+## where one is seen, a dot on every other seen node, paths cut short of a town.
+func _test_the_view_turns() -> bool:
+	var view := ChartView.new()
+	root.add_child(view)
+	for tall: bool in [false, true]:
+		view.tall = tall
+		for point: Vector2i in [Vector2i(0, 0), Vector2i(3, -2), Vector2i(17, 40)]:
+			_check(view.point_at(view.place(point)) == point, "%s comes back from where it is drawn" % point)
+	view.tall = false
+	_check(view.place(Vector2i(2, 0)).x > view.place(Vector2i(1, 0)).x, "deeper is further right, wide")
+	view.tall = true
+	_check(view.place(Vector2i(2, 0)).y < view.place(Vector2i(1, 0)).y, "and further up, upright")
+	var chart := Chart.create(7)
+	var everything: Dictionary[Vector2i, bool] = {}
+	for point in chart.paths:
+		everything[point] = true
+	view.show_chart(chart, everything, everything)
+	var nodes := 0
+	for point in chart.paths:
+		nodes += 1 if chart.is_node(point) and not chart.towns.has(point) else 0
+	_check(view.get_node("Stops").get_child_count() == nodes, "a dot on every seen node but a town")
+	_check(view.get_node("Towns").get_child_count() == chart.towns.size(), "every seen town drawn")
+	var town := chart.start_town
+	var circles := view._town_circles()
+	for line in view._paths_root.get_children():
+		if line is Line2D:
+			for at: Vector2 in (line as Line2D).points:
+				for circle: Array in circles:
+					_check(at.distance_to(circle[0]) >= circle[1] - 0.01, "no path inside a town's circle")
+	_check(view.point_at(view.place(town)) == town, "the start village is where it is drawn")
+	view.queue_free()
+	return true

@@ -86,6 +86,10 @@ def _noise(px, py):
     return top * (1 - uy) + bot * uy
 
 
+BAND_PEAKS = 16    # the band repeats every BAND_PEAKS peaks along its length: the engine tiles it
+BAND_PERIOD = int(BAND_PEAKS * PEAK_STEP)
+
+
 def wall_band(sx, sy, along_x, at, seed=700):
     """The ice wall as a straight band in screen pixels (sx, sy int arrays): a crest of `ice_wall` peaks
     along the line x = at (along_x False) or y = at (True), shaded in screen space, so lit from the
@@ -95,11 +99,13 @@ def wall_band(sx, sy, along_x, at, seed=700):
     lo, hi = int(along.min()) - 20, int(along.max()) + 20
     shards = []
     for k in range(math.floor(lo / PEAK_STEP), math.ceil(hi / PEAK_STEP) + 1):
-        rng = random.Random(seed * 1000 + k)
+        rng = random.Random(seed * 1000 + k % BAND_PEAKS)
         a, b = k * PEAK_STEP + PEAK_STEP / 2, at + rng.uniform(-2.0, 2.0)
         spot = (a, b) if along_x else (b, a)
-        shards.append(_shard(*spot, BAND_HALF + rng.uniform(0.0, 3.0), 1.0 + 0.5 * rng.random(), seed + k, False))
-    jitter = _noise(along / 6.0, 3.1) * 4.0
+        shards.append(_shard(*spot, BAND_HALF + rng.uniform(0.0, 3.0), 1.0 + 0.5 * rng.random(),
+                             seed + k % BAND_PEAKS, False))
+    turn = along * math.tau / BAND_PERIOD
+    jitter = (np.sin(turn * 3) * 0.6 + np.sin(turn * 7 + 1.3) * 0.4) * 2.0
 
     def height(x, y, cross, jit):
         edge = max(0.0, 1.0 - abs(cross) / (BAND_HALF + jit))
@@ -542,3 +548,54 @@ def band_preview(tag):
     sheet.paste(shots[1], (shots[0].width + 16, 0))
     sheet.save(f"qa/chart_band_{tag}.png")
     print(f"  wrote qa/chart_band_{tag}.png")
+
+
+# --------------------------------------------------------------------------- what the engine loads (Assets/Chart/)
+STOP_COLOURS = {"charted": (248, 200, 48), "seen": (216, 48, 40), "wall": (120, 184, 240), "lair": (120, 24, 32)}
+WASTE_W, WASTE_H = 336, 192   # ice_wall's PERIOD_X x PERIOD_Y: the drifts' waves fit it, so it tiles
+
+
+def _band_image(along_x):
+    """The wall's band, BAND_PERIOD long and 48 across, centred on its line; tiles along its length."""
+    across = 48
+    w, h = (BAND_PERIOD, across) if along_x else (across, BAND_PERIOD)
+    sy, sx = np.mgrid[0:h, 0:w]
+    band = wall_band(sx, sy, along_x, across // 2)
+    rgba = np.zeros((h, w, 4), dtype=np.uint8)
+    rgba[band > 0, :3] = RGB[band[band > 0]]
+    rgba[band > 0, 3] = 255
+    return Image.fromarray(rgba)
+
+
+def _waste_image():
+    sy, sx = np.mgrid[0:WASTE_H, 0:WASTE_W]
+    snow = np.vectorize(lambda x, y: _drift_slope(x + 0.5, y + 0.5) * 0.75)(sx, sy)
+    lit = (snow > 1.0) | ((snow > 0.55) & (_BAYER[sy % 4, sx % 4] < 0.5))
+    return Image.fromarray(np.where(lit[..., None], RGB[C["ice_lt"]], RGB[C["snow"]]).astype(np.uint8))
+
+
+def _stop_image(fill, r=5):
+    """A stop's dot as the previews draw it: a shadow, the ink, the colour, a glint. 15 px, centred."""
+    img = Image.new("RGBA", (15, 15), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    x = y = 7
+    draw.ellipse([x - r - 1, y - r + 1, x + r + 1, y + r + 2], fill=(20, 16, 30, 120))
+    draw.ellipse([x - r - 1, y - r - 1, x + r + 1, y + r], fill=PATH_INK)
+    draw.ellipse([x - r, y - r, x + r, y + r - 1], fill=fill + (255,))
+    draw.rectangle([x - 2, y - 3, x - 1, y - 2], fill=(255, 255, 255, 200))
+    return img
+
+
+def build(out="../Assets/Chart"):
+    """Writes the chart's pictures into Assets/Chart/ and reads each back."""
+    import os
+    os.makedirs(out, exist_ok=True)
+    pictures = {"band_down.png": _band_image(False), "band_across.png": _band_image(True), "waste.png": _waste_image()}
+    for name, fill in STOP_COLOURS.items():
+        pictures[f"stop_{name}.png"] = _stop_image(fill, 6 if name == "lair" else 5)
+    for name, img in pictures.items():
+        path = os.path.join(out, name)
+        img.save(path)
+        back = Image.open(path).convert(img.mode)
+        assert back.tobytes() == img.tobytes(), path
+        print(f"  wrote {path} {img.size}")
