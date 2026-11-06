@@ -34,6 +34,9 @@ const LIFT_TIME := 0.6
 ## maze"): every lattice point within FILL steps of a seen one is lit, then the edge is drawn back a step, so the
 ## pockets between branches fill and the outside reaches only a step past the paths.
 const FILL := 2
+## How bright a point the fill added glows, against 1 for a point seen: together they still sum solid, but
+## alone at the blob's edge one reaches about 16 px rather than 30 ("a bit less", the user's, 2026-11-06).
+const FILL_GLOW := 0.6
 
 var chart: Chart
 var tall := false
@@ -233,12 +236,13 @@ func _upload_light() -> void:
 	_lifting = false
 	for point in _seen_blob:
 		var seen_open := _opened(_seen_at.get(_seen_blob[point], -1), now)
+		var glow := 1.0 if seen.has(point) else FILL_GLOW
 		var lit := _charted_blob.has(point)
 		var charted_open := _opened(_charted_at.get(_charted_blob[point], -1), now) if lit else 0.0
 		_lifting = _lifting or seen_open < 1.0 or (lit and charted_open < 1.0)
 		var at := point - _light_low
 		if at.x >= 0 and at.y >= 0 and at.x < _light_size.x and at.y < _light_size.y:
-			light.set_pixelv(at, Color(charted_open, seen_open, 0))
+			light.set_pixelv(at, Color(charted_open, seen_open * glow, 0))
 	(_ground.material as ShaderMaterial).set_shader_parameter("light_map", ImageTexture.create_from_image(light))
 
 
