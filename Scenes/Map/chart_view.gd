@@ -201,8 +201,23 @@ func _note_shown() -> void:
 		_light_image = null
 	var when := -1000.0 if _lit_chart != chart or Settings.animations == Settings.Anim.NONE else _clock()
 	_lit_chart = chart
-	_spread(seen, _fed_seen, _seen_light, _seen_when, SEEN_REACH, when)
-	_spread(charted, _fed_charted, _charted_light, _charted_when, CHARTED_REACH, when)
+	_spread(_drawn(seen), _fed_seen, _seen_light, _seen_when, SEEN_REACH, when)
+	_spread(_drawn(charted), _fed_charted, _charted_light, _charted_when, CHARTED_REACH, when)
+
+
+## What of `known` (seen or charted tiles) is drawn, and so what lights land: its nodes, and every tile of a
+## run whose two ends are both in it. A corridor running on into the dark past the last node in sight is not
+## drawn, and the land round it stays under the fog (the user's, 2026-11-07: land uncovered round nothing).
+func _drawn(known: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	for point in known:
+		if chart.is_node(point):
+			out[point] = true
+	for run in _runs():
+		if known.has(run[0]) and known.has(run[-1]):
+			for point: Vector2i in run:
+				out[point] = true
+	return out
 
 
 func _clock() -> float:

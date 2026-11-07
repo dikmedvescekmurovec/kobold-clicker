@@ -125,6 +125,8 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
       - The shader reads it smoothly and shows land past a half, so about 80 px round everything seen, the pockets between corridors filled, one region with a rounded edge.
       - Charted land is the same at `CHARTED_REACH` (4), a band in colour inside.
       - New land opens as the shader's clock runs (`now`, `LIFT_TIME`): no texture is sent again per frame.
+      - **Only what is drawn gives light** (`ChartView._drawn`): nodes, and the runs with both ends known. The user asked "why does it reach so far right?": sight had uncovered the corridor running on past the farthest node into the dark. That corridor is never drawn, so land came out round nothing.
+      - Sight now ends on its farthest nodes (`MapBuilder._reveal_around` leaves the tiles a full radius off that are no node), and a save from before is lit by what is drawn.
     - *The band before it, also 2026-11-07:*
       - "Seen land is a blob" (a fill round seen lattice points, `FILL` 2, `FILL_GLOW`) and the 48 px light grid are gone.
       - The user said "make sure that the fog is uncovered only around the nodes and paths, and not too far out; it doesn't need to uncover specific squares".

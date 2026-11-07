@@ -835,12 +835,15 @@ func scour(center: Vector2i) -> int:
 
 
 ## Shows every unseen path point within `radius` node steps of `center` along the paths as uncharted, as far
-## as the standing wall and never past it, and returns how many nodes. Seen points are left alone: `_show`
-## would put a charted one back under the veil.
+## as the standing wall and never past it, and returns how many nodes. Sight ends on the farthest nodes: the
+## corridor running on past them into the dark (`along`'s tiles a full `radius` off that are no node) stays
+## unseen, or the light it gives would uncover land round a path that is not drawn (the user's, 2026-11-07).
+## Seen points are left alone: `_show` would put a charted one back under the veil.
 func _reveal_around(center: Vector2i, radius: int) -> int:
 	var shown_now := 0
-	for cell in lattice.along(center, radius, land_radius + 1):
-		if not seen(cell):
+	var reached := lattice.along(center, radius, land_radius + 1)
+	for cell in reached:
+		if not seen(cell) and (reached[cell] < radius or lattice.is_node(cell)):
 			_show(cell, State.UNCHARTED)
 			shown_now += 1 if lattice.is_node(cell) else 0
 	return shown_now
