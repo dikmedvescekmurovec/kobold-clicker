@@ -1065,8 +1065,8 @@ func _test_rolls() -> bool:
 	# unlocked, the plainest among them, and nothing past -- a boss's piece two levels over the tile
 	# included. A material every two levels: 1-2 the first, 3-4 the first two, on to all five from 9.
 	for ring: Array in [[0, 1], [11, 1], [12, 2], [23, 2], [24, 3], [36, 4]]:
-		_check(MapBuilder.circle_of(Vector2i(int(ring[0]), 0)) == int(ring[1]),
-				"ring %d is circle %d (%d)" % [ring[0], ring[1], MapBuilder.circle_of(Vector2i(int(ring[0]), 0))])
+		_check(MapBuilder.circle_of(Vector2i((int(ring[0])) * TILES, 0)) == int(ring[1]),
+				"ring %d is circle %d (%d)" % [ring[0], ring[1], MapBuilder.circle_of(Vector2i((int(ring[0])) * TILES, 0))])
 	var boss := ""
 	for body: String in EnemyRoster.ENEMIES:
 		if EnemyRoster.tier_of(body) == EnemyRoster.Tier.BOSS:

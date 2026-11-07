@@ -63,6 +63,11 @@ var _feet_shift := 0.0
 var stops_on := Callable()
 
 
+## The pixels SECONDS_PER_TILE walks: a step is timed by its length, so a chart's 16 px corridor tiles go by
+## at the pace the hex map's tiles did.
+const STEP_PX := 48.0
+
+
 func setup(map: HexMap) -> void:
 	_map = map
 	# A child, so it walks, hides and scales with the token, and behind it, so the feet stand on it.
@@ -184,12 +189,13 @@ func is_walking() -> bool:
 ## Moves along the path by `delta` seconds. Called every frame while walking; tests drive it themselves.
 func advance(delta: float) -> void:
 	while is_walking():
-		_step += delta / _seconds
+		var seconds := _seconds * maxf(_from.distance_to(_to), 1.0) / STEP_PX
+		_step += delta / seconds
 		if _step < 1.0:
 			position = _from.lerp(_to, _step)
 			return
 		# The step is over: stand on the tile, and carry what's left of `delta` into the next one.
-		delta = (_step - 1.0) * _seconds
+		delta = (_step - 1.0) * seconds
 		_finish_step()
 
 

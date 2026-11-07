@@ -12,7 +12,7 @@ const TEST_MAP_PATH := "user://test_town_map.json"
 const SPOTS := 20
 ## The tile the priced things are bought and sold on, ten steps out: deep enough that a level band is
 ## worth real gold and the rounding at the middle of the map is behind us.
-const TOWN_CELL := Vector2i(10, 0)
+const TOWN_CELL := Vector2i(10 * TILES, 0)
 
 
 ## Which kind of a cleared board's reward `option` is, read off the thing itself, or "" when it is none

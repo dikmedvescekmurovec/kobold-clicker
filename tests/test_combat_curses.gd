@@ -29,7 +29,7 @@ func _run() -> void:
 ## than instead of it.
 func _test_orb_drops() -> bool:
 	# Guaranteed, so the tally is the kill count and not a sample of a 5% chance.
-	var fight := Encounter.for_tile(Vector2i(4, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
 	fight.always_orb = true
 	var dropped: Array = []
 	fight.orb_dropped.connect(func(_index: int, orb: String) -> void: dropped.append(orb))
@@ -46,7 +46,7 @@ func _test_orb_drops() -> bool:
 
 	# Beside the gear, not against it: one body can hand over both, which is what makes the two rates
 	# independent numbers rather than one number split in two.
-	var both := Encounter.for_tile(Vector2i(4, 0), "grass")
+	var both := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
 	both.always_drop = true
 	both.always_orb = true
 	# Gathered into Arrays rather than counted into ints: a lambda captures by value, so a counter
@@ -62,7 +62,7 @@ func _test_orb_drops() -> bool:
 
 	# Left alone, the rate is the table's: a fight of nine commons and an elite turns up rather less
 	# than a fight of ten guaranteed ones, and never nothing over many attempts.
-	var quiet := Encounter.for_tile(Vector2i(4, 0), "grass")
+	var quiet := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
 	quiet.orb_rng.seed = 31337
 	var seen: Array = []
 	quiet.orb_dropped.connect(func(_index: int, orb: String) -> void: seen.append(orb))
@@ -76,7 +76,7 @@ func _test_orb_drops() -> bool:
 ## the same ground the two are **added**, the way two global percents are, so which of them carries
 ## the number cannot change the answer.
 func _test_drop_rate_finds_everything() -> bool:
-	var cell := Vector2i(12, 0)
+	var cell := Vector2i(12 * TILES, 0)
 	# One body's purse, with nothing on and with the finders arranged three ways.
 	var purses := {}
 	for worn: Array in [["none", {}], ["drop", {"drop_rate": 50.0}], ["gold", {"gold_find": 50.0}],
@@ -142,20 +142,20 @@ func _test_drop_rate_finds_everything() -> bool:
 ## The starter uniques that the fight reads: Beginner's Luck sets the crit chance outright, and the
 ## Worry Stone is a second save beside Second Wind.
 func _test_starter_rules() -> bool:
-	var lucky := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var lucky := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	lucky.effects = ["beginners_luck", "overcrit"]
 	lucky.arm({"crit_chance": 150.0, "crit_damage": 50.0})
 	_check(lucky.crit_chance == Encounter.BEGINNERS_LUCK and lucky.crit_damage == 50.0,
 			"Beginner's Luck sets the chance, and leaves the Chalice nothing to overflow (%.0f, %.0f)"
 			% [lucky.crit_chance, lucky.crit_damage])
-	var low := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var low := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	low.effects = ["beginners_luck"]
 	low.arm({})
 	_check(low.crit_chance == Encounter.BEGINNERS_LUCK, "and lifts a player with none to it")
 
 	# Second Wind and the Worry Stone are a save each, and the two add up.
 	for worn: Array in [["worry_stone"], ["second_wind", "worry_stone"]]:
-		var saved := Encounter.for_tile(Vector2i(1, 0), "grass")
+		var saved := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 		saved.health[0] = 1.0e9
 		saved.effects = worn
 		saved.start()
@@ -172,7 +172,7 @@ func _test_starter_rules() -> bool:
 ## What a fight counts for the achievements (`Encounter.tally`): clicks, crits and the blows between
 ## them, one-blow kills, and kills by a crit or a bleed.
 func _test_fight_tally() -> bool:
-	var sweep := Encounter.farm(Vector2i(3, 0), "grass")
+	var sweep := Encounter.farm(Vector2i(3 * TILES, 0), "grass")
 	sweep.arm({"damage": 1.0e9, "crit_chance": 100.0})
 	sweep.start()
 	var clicks := _play(sweep, 20)
@@ -187,7 +187,7 @@ func _test_fight_tally() -> bool:
 	sweep.hit()
 	_check(sweep.tally.get("clicks") == counted + 1, "and a pause loses none of them")
 
-	var dry := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var dry := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	dry.health[0] = 1.0e9
 	dry.hp = 1.0e9
 	dry.arm({"damage": 1.0})
@@ -202,7 +202,7 @@ func _test_fight_tally() -> bool:
 	_check(dry.tally.get("dry_streak") == 12 and not dry.tally.has("crits"),
 			"twelve blows with no crit (%s)" % [dry.tally])
 
-	var bled := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var bled := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	bled.health[0] = 50.0
 	bled.hp = 50.0
 	bled.arm({"damage": 1.0, "bleed": 1000.0})
@@ -220,7 +220,7 @@ func _test_fight_tally() -> bool:
 ## The dev's even loot: about one body in three leaves one find, and each rarity from common to unique
 ## is about a fifth of them. Seeded, so this is a measurement and not a coin toss.
 func _test_even_loot() -> bool:
-	var run := Encounter.farm(Vector2i(12, 0), "grass")
+	var run := Encounter.farm(Vector2i(12 * TILES, 0), "grass")
 	run.roster_rng.seed = WORLD_SEED
 	run.loot_rng.seed = WORLD_SEED
 	run.unique_rng.seed = WORLD_SEED
@@ -431,8 +431,8 @@ func _test_curses() -> bool:
 	days.wear([Curses.effect(Curses.SHORT_DAYS)])
 	_check(is_equal_approx(days.seconds, plain.seconds - Encounter.SHORT_DAYS) and days.time_left == days.seconds,
 			"Short Days is %s s off every clock" % Encounter.SHORT_DAYS)
-	var wall := Encounter.for_wall(Vector2i(11, 0))
-	var winter := Encounter.for_wall(Vector2i(11, 0))
+	var wall := Encounter.for_wall(Vector2i(11 * TILES, 0))
+	var winter := Encounter.for_wall(Vector2i(11 * TILES, 0))
 	winter.wear([Curses.effect(Curses.LONG_WINTER), Curses.effect(Curses.IRON_FOES)])
 	_check(is_equal_approx(winter.health[0], wall.health[0] * Encounter.LONG_WINTER_HP) and winter.hp == winter.health[0],
 			"the Long Winter doubles the wall, and Iron Foes leaves it alone (%s)" % winter.health[0])
@@ -509,7 +509,7 @@ func _test_curses() -> bool:
 	# Hard Lessons: a quarter of the experience, taken off after every "more" has been added.
 	var lessons := {}
 	for worn: Array in [[], [Curses.effect(Curses.HARD_LESSONS)]]:
-		var fight := Encounter.for_tile(Vector2i(30, 0), "grass", "plain")
+		var fight := Encounter.for_tile(Vector2i(30 * TILES, 0), "grass", "plain")
 		fight.wear(worn)
 		fight.arm({"xp_more": 100.0})
 		fight.damage = 1e12
@@ -547,7 +547,7 @@ func _test_the_way_down() -> bool:
 	main._credit_walls()
 	_check(view.cave == HexMap.NO_CELL, "Gollux unlocked, no cave until a wall is broken in this world")
 	# A wall node broken (`chart` says where): the cave goes down beside it, and is saved.
-	var breach := _wall_node(view)
+	var breach := _wall_node(view, false)
 	view.breach = breach
 	main._credit_walls()
 	var cave: Vector2i = view.cave
@@ -573,7 +573,7 @@ func _test_the_way_down() -> bool:
 
 	# The wall down and the land charted, stood on the cave: Enter cave, and nowhere else.
 	view.land_radius = MapBuilder.START_LAND_RADIUS + MapBuilder.WALL_STEP
-	view.lattice.grow_around(Vector2i(view.land_radius + 1, 0))
+	view.lattice.grow_around(Vector2i((view.land_radius + 1) * TILES, 0))
 	view._land_grew()
 	view.reveal_all()
 	main.map.select_cell(MapBuilder.CENTER)
@@ -850,7 +850,7 @@ func _test_more_curses() -> bool:
 ## A modifier that wears off a run takes the whole of its health with it, whatever the helmet's Tile
 ## Modifier Reduction had taken back of it: the bodies after are a tile's that never had it.
 func _test_a_warded_modifier_wears_off() -> bool:
-	var cell := Vector2i(8, 0)
+	var cell := Vector2i(8 * TILES, 0)
 	var stats := {"tile_ward": Encounter.WARD_MOST}
 	var fresh := Encounter.farm(cell, "grass")
 	fresh.arm(stats)
@@ -905,7 +905,7 @@ func _test_a_death_beats_the_clock() -> bool:
 
 	# Ended by hand as a body falls: a run counts it, and so does a tile given up -- which is won where
 	# the body was its last.
-	var run := Encounter.farm(Vector2i(3, 0), "grass")
+	var run := Encounter.farm(Vector2i(3 * TILES, 0), "grass")
 	run.arm({"damage": 1.0e12})
 	run.start()
 	run.advance(run.walk_in)
@@ -928,7 +928,7 @@ func _test_a_death_beats_the_clock() -> bool:
 ## purse, experience and orb on the land, its rune in the cave -- which `enemy_died` comes too early for.
 func _test_a_kill_is_paid_after_its_loot() -> bool:
 	var heard: Array = []
-	var fight := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	fight.always_drop = true
 	fight.always_orb = true
 	fight.loot_rng.seed = WORLD_SEED
@@ -1062,7 +1062,7 @@ func _test_the_fight_names_what_the_tables_have() -> bool:
 ## where the fight stands mid-window over its own foot.
 func _test_the_arena_follows_the_window() -> bool:
 	var window := root.size
-	var cell := Vector2i(4, 0)
+	var cell := Vector2i(4 * TILES, 0)
 	# A phone's scale, on a phone's two shapes.
 	var scale := 3.0
 	var wide := Vector2i(2304, 648)

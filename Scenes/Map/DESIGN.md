@@ -154,6 +154,44 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
     - The harness's `_doors`, `_next_door`, `_other_door`, `_steps_out` and `_wall_node` stand in for "the tile east of the start". They prefer plain nodes, since a chest is fought apart.
   - **Left for the user:** `tests/reels.gd` and `tests/trailer.gd` stage their shots on the hex map and no longer parse. A reel is the user's to change (the user's rule), so they are untouched.
 
+## The chart's maze (2026-11-06)
+The user had another AI write a spec for the maze ("Delve-Style Maze Generation: Node Placement & Connection Spec", 2026-11-06) and asked for the chart to be made to it. That replaced the least-new-path generator in "The chart (2026-11-06)" above. Its blocks, its stops on every lattice point, its shortcuts and its land grown per lattice point are history. Its rulings on depth, walls, sight, set pieces and the look still hold.
+
+- **The user's answers to the spec's open points.**
+  - The map is a fixed strip, `MAP_H_CELLS` 32 cells across (the spec's default was 8), endless only in depth.
+  - Depth is the cell column, not the chunk.
+  - Corridors are routed as the spec says and drawn as Mario paths: `ChartView._curve` rounds each run's corners with Chaikin, without the old random nudges.
+  - Land is the spec's noise, not region growing.
+- **Coordinates.**
+  - A point is a tile, 16 px, a terrain cell. Cell (cx, cy) is centred on tile (6 cx, 6 cy) (`CELL_TILES` 6), so the start is tile (0, 0).
+  - `Chart.depth_of` is the cell column, which is `MapBuilder.steps_of`. Everything that grew with the hex map's rings reads it.
+  - The suites turn a depth into a tile column with `TILES` (the harness's `Chart.CELL_TILES`).
+- **Chunks are walls.** A chunk is `wall_step` columns wide (12, or 6 under the Ring of Walls). Its border column, the shared one the spec stitches on, is the wall's line, so the border nodes are the wall's crossings.
+  - Corridors never stand on a border column but at its nodes: `_Made.open` shuts it, and so does the forced route.
+  - A junction a forced route makes inside a wall column's cell is a piece of the wall too (`stops` against `is_wall`). Charting it breaks the wall like any other, and the border node behind it is reached once the wall is down.
+- **Made from the seed alone.** A chunk reads only its own seed and the two border columns' seeds, so chunks come out the same in any order.
+  - The save keeps the seed and the chunk numbers only, and `from_dict` makes them again.
+  - `test_chart` holds the spec's acceptance criteria and a `GOLDEN` digest of two seeds.
+- **Where the build leaves the spec.**
+  - **A\* searches tiles, not (tile, heading) states**, on flat packed arrays, and prices a turn against the way a tile was reached. The exact search, kept in dictionaries, took 5 s a chunk. It is about 0.5 to 0.7 s now, of which 0.2 s is the land.
+  - **A forced tree edge** (the spec's `allowCrossing`) pays `CROSS_COST` (25) to cross a corridor and `BESIDE_COST` (40) for a tile beside one. Priced alike, routes ran alongside corridors; priced apart, they cross square-on.
+  - What is left is a handful of places a chunk where two corridors lie side by side, against thousands of tiles. The spec says none, and `test_chart` allows six pairs a chunk.
+  - **Crossings** are not split edges: the corridors are an adjacency of tiles, so laying a route over another joins them, and the crossing tile is made a node.
+- **Land.** `env_of_tile` reads three two-octave value noises a wave of `BIOME_CELLS` (7) cells:
+  - heat: the coldest sixth is ice, and the hot third's dry half is desert
+  - roughness: a quarter of the rest is mountains
+  - wetness: what remains is dirt, grass and forest by thirds
+
+  The thresholds come from the noises' measured quantiles, and each environment covers 16-18%. Ice and desert sit at the two ends of heat with the middle band between, so they never touch (`test_chart`).
+- **Mine, unplayed:**
+  - `TIER_CHANCES`, `CHEST_CHANCE` (0.1) and `LAIR_CHANCE` (0.034): the hex map's per-tile chances times the 3.4 hexes a 96 px cell holds.
+  - `LAIR_SPACING` 30 and `TRAIL_LENGTH` 24 tiles: the hex map's 10 and 8 hexes.
+  - `SPELL_TILES` 3, the tiles to a hex for the scour, the roads spell and a bounty board's reach.
+- **Speed and drawing.**
+  - The token times a step by its length (`PlayerToken.STEP_PX` 48), so 16 px corridor tiles go by at the hex map's pace.
+  - The light stays a 48 px grid (`ChartView.LIGHT_TILES` 3), so the blob and the shader's metaballs read as they did.
+  - Lairs are found once a growth (`MapBuilder._find_lairs` into `_lairs`). A spacing check on every draw went through every stop for every stop.
+
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 The text `CLAUDE.md` carried until it was cut down to short rules, word for word. Its rules point here by heading.
 

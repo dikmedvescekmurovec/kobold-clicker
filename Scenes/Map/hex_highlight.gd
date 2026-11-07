@@ -22,8 +22,10 @@ func _draw() -> void:
 	# Land being chosen: the whole patch a click would take, and no selection to draw beside it.
 	if _map.aim_radius >= 0:
 		if _map.hovered_cell != HexMap.NO_CELL:
-			for cell in HexMap.near(_map.hovered_cell, _map.aim_radius):
-				_ring(cell, Color(INK, 0.6), HOVER_COLOR, 1.0)
+			var chart := _map.view.chart
+			for cell in HexMap.near(_map.hovered_cell, _map.aim_radius * MapBuilder.SPELL_TILES):
+				if chart != null and chart.is_node(cell):
+					_ring(cell, Color(INK, 0.6), HOVER_COLOR, 1.0)
 		return
 	if _map.hovered_cell != HexMap.NO_CELL and _map.hovered_cell != _map.selected_cell:
 		_ring(_map.hovered_cell, Color(INK, 0.6), HOVER_COLOR, 1.0)

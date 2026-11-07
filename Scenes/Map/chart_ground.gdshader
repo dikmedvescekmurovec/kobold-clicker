@@ -9,10 +9,13 @@ shader_type canvas_item;
 uniform sampler2D atlas : filter_nearest;
 // Each environment tile's top-left in the atlas: legend index * 6 + variant (v1 v2 v3 accent accent2 accent3).
 uniform vec2 tiles[36];
-// One texel a lattice point from `origin`: the environment's legend index + 1, 0 where no land is made.
+// One texel a tile (16 px) from `origin`: the environment's legend index + 1, 0 where no land is made.
 uniform sampler2D env_map : filter_nearest;
-// Charted light in r, seen in g, one texel a lattice point: each lit point lights a patch round it.
+// Charted light in r, seen in g, one texel a cell of the light (48 px, ChartView.LIGHT_TILES tiles) from
+// `light_origin`.
 uniform sampler2D light_map : filter_nearest;
+uniform ivec2 light_origin;
+uniform ivec2 light_size;
 uniform ivec2 origin;
 uniform ivec2 map_size;
 uniform bool tall = false;
@@ -22,7 +25,8 @@ uniform sampler2D waste : filter_nearest, repeat_enable;
 uniform sampler2D band_down : filter_nearest, repeat_enable;
 uniform sampler2D band_across : filter_nearest, repeat_enable;
 
-const float LATTICE = 48.0;
+const float TILE = 16.0;
+const float LIGHT_CELL = 48.0;
 const float ACCENT_CHANCE = 0.1;
 const float WOBBLE = 7.0;
 const float WOBBLE_SCALE = 9.0;
@@ -77,17 +81,17 @@ void fragment() {
 
 	// Lit, seen or neither: the metaballs of the nearest lattice points, each bump scaled by how far its patch
 	// has opened (ChartView's LIFT_TIME), so a newly seen patch grows out of the fog.
-	vec2 lattice = (at - LATTICE * 0.5) / LATTICE;
+	vec2 lattice = (at - LIGHT_CELL * 0.5) / LIGHT_CELL;
 	ivec2 nearest = ivec2(floor(lattice + 0.5));
 	vec2 field = vec2(0.0);
 	for (int dx = -1; dx <= 1; dx++) {
 		for (int dy = -1; dy <= 1; dy++) {
 			ivec2 q = nearest + ivec2(dx, dy);
-			ivec2 t = q - origin;
-			if (t.x < 0 || t.y < 0 || t.x >= map_size.x || t.y >= map_size.y) {
+			ivec2 t = q - light_origin;
+			if (t.x < 0 || t.y < 0 || t.x >= light_size.x || t.y >= light_size.y) {
 				continue;
 			}
-			float d = length(lattice - vec2(q)) * LATTICE / LIGHT_REACH;
+			float d = length(lattice - vec2(q)) * LIGHT_CELL / LIGHT_REACH;
 			float bump = max(0.0, 1.0 - d * d);
 			field += texelFetch(light_map, t, 0).rg * bump * bump;
 		}
@@ -101,7 +105,7 @@ void fragment() {
 
 	// The environment: the lattice point a few pixels off, so borders fray.
 	vec2 off = vec2(noise(px / WOBBLE_SCALE), noise(px / WOBBLE_SCALE + vec2(31.7, 7.3))) * WOBBLE * 1.4 + b * 2.0;
-	ivec2 point = ivec2(floor(to_chart(px + 0.5 + off) / LATTICE)) - origin;
+	ivec2 point = ivec2(floor(to_chart(px + 0.5 + off) / TILE)) - origin;
 	if (point.x < 0 || point.y < 0 || point.x >= map_size.x || point.y >= map_size.y) {
 		discard;
 	}

@@ -16,21 +16,10 @@ static func allowed() -> Dictionary[String, PackedStringArray]:
 		_allowed = SheetMeta.env_adjacency()
 	return _allowed
 
-## Square cells (the Delve chart's lattice) instead of hexes: eight neighbours, the diagonals too, so two
-## environments that may not touch never meet at a corner. `Chart` sets it round its own calls only.
-## ponytail: a static switch, safe while one game runs one kind of map; it goes with the hex map (plan phase 5).
-static var square := false
-const _SQUARE: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0),
-		Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]
-
-
+## A cell's neighbours on the hex grid. (The chart's land is noise since 2026-11-06, `Chart.env_of_tile`; this
+## grows the town world's hex land only.)
 static func _near(cell: Vector2i) -> Array[Vector2i]:
-	if not square:
-		return HexGrid.neighbors(cell)
-	var out: Array[Vector2i] = []
-	for step in _SQUARE:
-		out.append(cell + step)
-	return out
+	return HexGrid.neighbors(cell)
 
 
 ## Weight each generated neighbor adds to its own environment.

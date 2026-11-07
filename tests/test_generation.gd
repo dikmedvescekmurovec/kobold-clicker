@@ -149,22 +149,22 @@ func _test_tile_levels() -> bool:
 	for n in range(1, 11):
 		var starts := MapBuilder.first_step(n)
 		for steps in range(starts, starts + MapBuilder.LEVEL_TILES):
-			_check(MapBuilder.level_of(Vector2i(steps, 0)) == n,
-					"%d steps out is level %d, not %d" % [steps, n, MapBuilder.level_of(Vector2i(steps, 0))])
-		_check(MapBuilder.level_of(Vector2i(starts - 1, 0)) == n - 1 if n > 1 else true,
+			_check(MapBuilder.level_of(Vector2i(steps * TILES, 0)) == n,
+					"%d steps out is level %d, not %d" % [steps, n, MapBuilder.level_of(Vector2i(steps * TILES, 0))])
+		_check(MapBuilder.level_of(Vector2i((starts - 1) * TILES, 0)) == n - 1 if n > 1 else true,
 				"the tile before band %d belongs to the one under it" % n)
 
 	# The same answer anywhere across a column, because it is a function of depth and nothing else.
 	for lateral in [-40, -3, 0, 7, 55]:
 		for steps in range(0, 30):
-			_check(MapBuilder.level_of(Vector2i(steps, lateral)) == MapBuilder.level_of(Vector2i(steps, 0)),
+			_check(MapBuilder.level_of(Vector2i(steps * TILES, lateral)) == MapBuilder.level_of(Vector2i(steps * TILES, 0)),
 					"depth %d is one level across the chart (lateral %d)" % [steps, lateral])
 
 	# Never falls as the walk gets longer, and never jumps: one step can cost at most one level, which
 	# is what lets the number on the panel mean anything as the player moves.
 	for steps in range(1, 60):
-		var here := MapBuilder.level_of(Vector2i(steps, 0))
-		var back := MapBuilder.level_of(Vector2i(steps - 1, 0))
+		var here := MapBuilder.level_of(Vector2i(steps * TILES, 0))
+		var back := MapBuilder.level_of(Vector2i((steps - 1) * TILES, 0))
 		_check(here == back or here == back + 1, "step %d went from level %d to %d" % [steps, back, here])
 	for cell: Vector2i in [Vector2i(4, 4), Vector2i(7, 0), Vector2i(-3, 6)]:
 		for next in HexGrid.neighbors(cell):

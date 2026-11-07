@@ -483,7 +483,7 @@ func _raw_health_of(enemy: String, position := -1) -> float:
 		var walls := walls_inside(cell)
 		var wall_hp := hp_of(enemy, cell, WALL_GROWTH) * WALL_HP
 		if walls >= LATE_WALL_FROM:
-			var inside := Vector2i(MapBuilder.steps_of(cell) - 1, 0)
+			var inside := Vector2i((MapBuilder.steps_of(cell) - 1) * Chart.CELL_TILES, 0)
 			wall_hp = base_hp(inside) * hp_tuning(walls) * LATE_WALL_BODIES
 		return roundf(wall_hp * (LONG_WINTER_HP if _cursed_with(Curses.LONG_WINTER) else 1.0))
 	var more := 1.0 + _hp_more - _softened("hp")

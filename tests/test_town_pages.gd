@@ -403,8 +403,8 @@ func _test_smithing() -> bool:
 	_check(page._upgrade_cap() == MapBuilder.circle_level(TOWN_CELL),
 			"the cap is this circle's deepest land (%d)" % page._upgrade_cap())
 	# Every tile in a circle shares it: the first circle's deepest land is its outer ring.
-	_check(MapBuilder.circle_level(Vector2i(1, 0)) == MapBuilder.level_of(
-			Vector2i(MapBuilder.START_LAND_RADIUS, 0)), "the first circle is gated by its outer ring")
+	_check(MapBuilder.circle_level(Vector2i(1 * TILES, 0)) == MapBuilder.level_of(
+			Vector2i((MapBuilder.START_LAND_RADIUS) * TILES, 0)), "the first circle is gated by its outer ring")
 	var price := TownPrices.upgrade_price(piece)
 	var upgrade := _button(page._rows, "Upgrade")
 	var lock := _button(page._rows, "Lock")
@@ -991,13 +991,13 @@ func _test_fortune() -> bool:
 				"%s has a price and a name" % reading)
 		# The way out and the banishing are priced on the ground behind the first wall, wherever they are asked for.
 		if reading in [FortuneTeller.TRANSCEND, FortuneTeller.BANISH]:
-			_check(TownPrices.fortune_price(reading, TOWN_CELL) == TownPrices.fortune_price(reading, Vector2i(1, 0)),
+			_check(TownPrices.fortune_price(reading, TOWN_CELL) == TownPrices.fortune_price(reading, Vector2i(1 * TILES, 0)),
 					"%s costs the same in every town" % reading)
 			_check(TownPrices.fortune_price(reading, TOWN_CELL) == roundf(TownPrices.FORTUNE_BODIES[reading]
 					* Encounter.gold_at_steps(MapBuilder.START_LAND_RADIUS + 2)),
 					"and is bodies on the second ring of the land behind the first wall")
 			continue
-		_check(TownPrices.fortune_price(reading, TOWN_CELL) > TownPrices.fortune_price(reading, Vector2i(1, 0)),
+		_check(TownPrices.fortune_price(reading, TOWN_CELL) > TownPrices.fortune_price(reading, Vector2i(1 * TILES, 0)),
 				"%s is dearer in a deeper town" % reading)
 	_check(TownPrices.fortune_price("retired_reading", TOWN_CELL) == 0.0, "a reading this build lacks costs nothing")
 
@@ -1173,7 +1173,7 @@ func _test_fortune_page() -> bool:
 	# A world with a cave in it, as the rest of her spells are asked in: put down beside a breach in the first wall by
 	# hand, Gollux's own unlock being the third wall's (`WallUnlocks.GOLLUX`).
 	main.inventory.farthest_land = MapBuilder.START_LAND_RADIUS + MapBuilder.WALL_STEP
-	main.view.place_cave(Vector2i(MapBuilder.START_LAND_RADIUS + 1, 0))
+	main.view.place_cave(Vector2i((MapBuilder.START_LAND_RADIUS + 1) * TILES, 0))
 	main._save_map()
 	main._credit_walls()
 	main.town_page.redraw()
@@ -1630,7 +1630,8 @@ func _test_curses_the_world_feels() -> bool:
 	main.view._break_wall()
 	_check(main.view.land_radius == radius + MapBuilder.RING_OF_WALLS_STEP and main.view.walls_fallen() == 1,
 			"a fallen wall opens five rings (%d)" % main.view.land_radius)
-	_check(Encounter.walls_inside(Vector2i(radius + 2, 0)) == 1, "and the land past it is as hard as it ever was")
+	_check(Encounter.walls_inside(Vector2i((radius + 2) * TILES, 0)) == 1,
+			"and the land past it is as hard as it ever was")
 
 	# The lost fight: banked, and then the black screen with nothing to keep.
 	var target := _next_door(main.view)

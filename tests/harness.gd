@@ -9,6 +9,8 @@ extends SceneTree
 ## refuses a suite that calls one without checking it.) `-- --only=_test_name` after the script's path
 ## runs that one test instead of _run.
 
+## A chart cell's tiles each way (`Chart.CELL_TILES`): what turns a depth into a tile column in the suites.
+const TILES := Chart.CELL_TILES
 ## Seed the suites and the screenshot scripts generate their town world from.
 const WORLD_SEED := 12345
 ## The player's own files. Nothing under tests/ may write them: a suite that did fails as it reports.
@@ -101,8 +103,13 @@ func _next_door(view: MapBuilder, index := 0) -> Vector2i:
 	return doors[index] if index < doors.size() else HexMap.NO_CELL
 
 
-## A node that can be charted now and is not `not_this`: the start's second door, else any.
+## A node that can be charted now and is not `not_this`: the start's second door -- one not beside `not_this`
+## first, so a walk to it from there crosses the start -- else any.
 func _other_door(view: MapBuilder, not_this: Vector2i) -> Vector2i:
+	var beside := view.next_nodes(not_this) if view.lattice.paths.has(not_this) else {}
+	for door in _doors(view):
+		if door != not_this and view.can_chart(door) and not beside.has(door):
+			return door
 	for door in _doors(view):
 		if door != not_this and view.can_chart(door):
 			return door
@@ -112,14 +119,19 @@ func _other_door(view: MapBuilder, not_this: Vector2i) -> Vector2i:
 	return HexMap.NO_CELL
 
 
-## A node of the first standing wall, its land made first: the one nearest the start's line.
-func _wall_node(view: MapBuilder) -> Vector2i:
+## A node of the first standing wall, its land made and charted first, that can be charted from it: the one
+## nearest the start's line. (A forced crossing can stand a junction on the wall's column, which is a piece
+## of the wall too, and the border node behind it is reached only once the wall falls.)
+func _wall_node(view: MapBuilder, chartable := true) -> Vector2i:
 	var depth := view.land_radius + 1
-	view.lattice.grow_around(Vector2i(depth, 0))
+	view.lattice.grow_around(Vector2i(depth * Chart.CELL_TILES, 0))
 	view._land_grew()
+	if chartable:
+		view.reveal_all()
 	var best := HexMap.NO_CELL
-	for cell: Vector2i in view.lattice.paths:
-		if cell.x == depth and (best == HexMap.NO_CELL or absi(cell.y) < absi(best.y)):
+	for cell: Vector2i in view.lattice.nodes:
+		var nearer := best == HexMap.NO_CELL or absi(cell.y) < absi(best.y)
+		if Chart.depth_of(cell) == depth and (view.can_chart(cell) or not chartable) and nearer:
 			best = cell
 	return best
 

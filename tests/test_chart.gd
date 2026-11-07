@@ -1,24 +1,28 @@
 extends "res://tests/harness.gd"
-## The Delve chart's model (Scenes/Map/chart.gd): what a seed makes, the rules its paths, stops, towns and
-## land keep, sight along the paths, growing, and the save.
+## The Delve chart (Scenes/Map/chart.gd), held to its spec's acceptance criteria ("Delve-Style Maze Generation",
+## 2026-11-06) -- deterministic, connected, seams matching, orthogonal, no merging, loops, dead ends, a degree
+## cap -- and to the game's own: walls crossed only at their nodes, the strip, towns, the land, sight, the
+## save, and the view's turn.
 
-## sha256 of `Chart.create(seed).to_dict()` as JSON, as the generator stood on 2026-11-06. A save holds the
-## chart it was given and grows it from there, so a digest that moves is a world that moved under its player:
-## put the generator back, never the digest.
+## sha256 of a chart's nodes, corridors and towns, spelt out, for two seeds, as the generator stood on 2026-11-06
+## (the user's spec). A chart is made again from its seed on every load, so a digest that moves is a world that
+## moved under its player: put the generator back, never the digest.
 const GOLDEN := {
-	7: "817eab9c5349ae1678975b562cd13ed9e24bc41515f797ecce79409dc800c775",
-	12345: "0999cf1d1e547dcef671e4ec2c2e388c8ac29d00436a653119cf85ce63d81a68",
+	7: "fe1adb1b6a5bac8cd2c799d4c1a9c7745d040bf99e620f976c5cd64fc954f604",
+	12345: "5324a3f2b6030b76bed33359a9a8d88d7dbea43a201eabca5311138eda2b45c1",
 }
+const SEEDS: Array[int] = [7, 12345, 3]
 
 
 func _run() -> void:
 	_check(_test_golden_seeds() == true, "golden seeds ran")
-	_check(_test_paths_reach_every_stop() == true, "paths ran")
-	_check(_test_stops_stand_apart() == true, "stops ran")
+	_check(_test_connected_and_capped() == true, "connected ran")
+	_check(_test_orthogonal_and_unmerged() == true, "corridors ran")
+	_check(_test_loops_and_dead_ends() == true, "loops ran")
+	_check(_test_seams_match() == true, "seams ran")
+	_check(_test_walls_and_strip() == true, "walls ran")
 	_check(_test_towns() == true, "towns ran")
 	_check(_test_land() == true, "land ran")
-	_check(_test_growing_keeps_what_was_made() == true, "growing ran")
-	_check(_test_walls_stand_where_paths_cross() == true, "walls ran")
 	_check(_test_sight_counts_nodes() == true, "sight ran")
 	_check(_test_save_round_trip() == true, "round trip ran")
 	_check(_test_a_bad_save_is_refused() == true, "refusals ran")
@@ -28,21 +32,36 @@ func _run() -> void:
 
 func _grown(seed_value: int) -> Chart:
 	var chart := Chart.create(seed_value)
-	chart.grow_around(Vector2i(18, 0))
+	chart.grow_around(Vector2i(14 * TILES, 0))
 	return chart
+
+
+static func _spell(chart: Chart) -> String:
+	var parts := PackedStringArray()
+	var points := chart.paths.keys()
+	points.sort()
+	for point: Vector2i in points:
+		var nexts: Array = (chart.paths[point] as Array).duplicate()
+		nexts.sort()
+		parts.append("%s%s>%s" % [point, "*" if chart.is_node(point) else "", nexts])
+	var towns := chart.towns.keys()
+	towns.sort()
+	for town: Vector2i in towns:
+		parts.append("T%s%d" % [town, chart.towns[town]])
+	return "\n".join(parts)
 
 
 func _test_golden_seeds() -> bool:
 	for seed_value: int in GOLDEN:
-		var digest := JSON.stringify(Chart.create(seed_value).to_dict()).sha256_text()
+		var digest := _spell(Chart.create(seed_value)).sha256_text()
 		_check(digest == GOLDEN[seed_value], "seed %d makes the chart it always did (%s)" % [seed_value, digest])
+		_check(_spell(Chart.create(seed_value)) == _spell(Chart.create(seed_value)), "and makes it the same twice")
 	return true
 
 
-## Every stop is reached from the start; a path steps to a lattice neighbour, never behind the start and never
-## along a wall's column.
-func _test_paths_reach_every_stop() -> bool:
-	for seed_value: int in GOLDEN:
+## Every tile is reached from the start, nothing behind it, and no node has more than four ways out.
+func _test_connected_and_capped() -> bool:
+	for seed_value in SEEDS:
 		var chart := _grown(seed_value)
 		var reached: Dictionary[Vector2i, bool] = {Chart.START: true}
 		var queue: Array[Vector2i] = [Chart.START]
@@ -53,113 +72,144 @@ func _test_paths_reach_every_stop() -> bool:
 					reached[next] = true
 					queue.append(next)
 			i += 1
-		_check(reached.size() == chart.paths.size(), "seed %d: one network, every path joined" % seed_value)
-		for stop in chart.stops:
-			_check(reached.has(stop), "seed %d: stop %s is on a path" % [seed_value, stop])
+		_check(reached.size() == chart.paths.size(), "seed %d: one network, every corridor joined" % seed_value)
+		_check(chart.is_node(Chart.START), "the start is a node")
 		for point in chart.paths:
 			_check(point.x >= 0, "nothing behind the start (%s)" % point)
-			for next: Vector2i in chart.paths[point]:
-				_check(Chart.gap(point, next) == 1, "a path steps to a neighbour (%s-%s)" % [point, next])
-				_check(not (chart.is_wall(point.x) and next.x == point.x),
-						"a path crosses a wall's column, never runs along it (%s-%s)" % [point, next])
+			_check((chart.paths[point] as Array).size() <= 4, "no more than four ways out of %s" % point)
 	return true
 
 
-func _test_stops_stand_apart() -> bool:
-	var chart := _grown(7)
-	for stop in chart.stops:
-		_check(not chart.is_wall(stop.x), "no stop on a wall's column (%s)" % stop)
-		for step in Chart.DIRS:
-			_check(not chart.stops.has(stop + step), "stops never side by side (%s)" % stop)
-	return true
-
-
-## Towns stand on stops, none near the start but the start village, and every block with room has a fortress.
-func _test_towns() -> bool:
-	for seed_value: int in GOLDEN:
+## Every step changes one coordinate by one; a corridor's tiles between nodes run on in two ways only, and lie
+## beside another corridor's only by a node -- or in the odd place a tree edge had to force its way through
+## (the spec's crossing fallback): a handful a chunk, against thousands of tiles.
+func _test_orthogonal_and_unmerged() -> bool:
+	for seed_value in SEEDS:
 		var chart := _grown(seed_value)
-		_check(chart.start_town.x == Chart.START_TOWN_DEPTH, "the start village is %d deep" % Chart.START_TOWN_DEPTH)
-		_check(chart.towns.get(chart.start_town) == TownWorld.Tier.SMALL, "the start village is small")
+		var near_node := func(tile: Vector2i) -> bool:
+			return Chart.DIRS.any(func(step: Vector2i) -> bool: return chart.is_node(tile + step)) or chart.is_node(tile)
+		var bad := 0
+		for point in chart.paths:
+			for next: Vector2i in chart.paths[point]:
+				_check(Chart.gap(point, next) == 1, "a corridor steps a tile at a time (%s-%s)" % [point, next])
+			if chart.is_node(point):
+				continue
+			_check((chart.paths[point] as Array).size() == 2, "a corridor tile runs on two ways (%s)" % point)
+			for step in Chart.DIRS:
+				var side := point + step
+				if chart.paths.has(side) and not (chart.paths[point] as Array).has(side) \
+						and not near_node.call(point) and not near_node.call(side):
+					bad += 1
+		@warning_ignore("integer_division")
+		var pairs := bad / 2   # each place is seen from both its tiles
+		_check(pairs <= 6 * chart.blocks.size(), "seed %d: corridors keep apart (%d places beside)" % [seed_value, pairs])
+	return true
+
+
+## At least two loops a chunk and a tenth of the nodes dead ends.
+func _test_loops_and_dead_ends() -> bool:
+	for seed_value in SEEDS:
+		var chart := Chart.create(seed_value)
+		var edges := 0
+		var leaves := 0
+		for point in chart.paths:
+			edges += (chart.paths[point] as Array).size()
+		for node in chart.nodes:
+			leaves += 1 if (chart.paths[node] as Array).size() == 1 else 0
+		@warning_ignore("integer_division")
+		var loops := edges / 2 - chart.paths.size() + 1
+		_check(loops >= 2 * chart.blocks.size(), "seed %d has loops (%d)" % [seed_value, loops])
+		_check(leaves * 10 >= chart.nodes.size(), "and dead ends (%d of %d nodes)" % [leaves, chart.nodes.size()])
+	return true
+
+
+## A chunk is made from the seed alone: made later, or alone, it is the same, and two chunks share exactly
+## the border nodes on the column between them.
+func _test_seams_match() -> bool:
+	var whole := _grown(7)
+	var alone := Chart.new()
+	alone.seed_value = 7
+	alone.make_block(Vector2i(1, 0))
+	var line := Chart.BAND * TILES
+	for point in alone.nodes:
+		if point.x == line:
+			_check(whole.is_node(point), "chunk 1 made alone has chunk 0's border node %s" % point)
+	for point in whole.nodes:
+		if point.x == line:
+			_check(alone.is_node(point), "and chunk 0's border node %s is chunk 1's" % point)
+	for point in alone.paths:
+		if point.x > line:
+			_check(whole.paths.has(point) and (whole.paths[point] as Array).size() == (alone.paths[point] as Array).size(),
+					"chunk 1's corridor at %s is the same made alone" % point)
+	return true
+
+
+## A wall's column is crossed only at its border nodes, which are no stops; everything stays in the strip.
+@warning_ignore("integer_division")
+func _test_walls_and_strip() -> bool:
+	var chart := _grown(12345)
+	var line := Chart.BAND * TILES
+	var crossings := 0
+	var top := -Chart.MAP_H_CELLS / 2 * TILES - Chart.CELL_TILES / 2
+	for point in chart.paths:
+		_check(point.y >= top and point.y < top + Chart.MAP_H_CELLS * TILES, "%s is in the strip" % point)
+		if point.x == line:
+			crossings += 1
+			_check(chart.is_node(point) and not chart.stops.has(point), "the wall is crossed at a wall node (%s)" % point)
+	for node in chart.nodes:
+		_check(chart.stops.has(node) != chart.is_wall(Chart.depth_of(node)),
+				"a node is a stop or a piece of a wall (%s)" % node)
+	_check(crossings >= 2, "at least two ways through the first wall (%d)" % crossings)
+	return true
+
+
+## Towns stand on stops, none near the start but the start village, and every chunk has a fortress.
+func _test_towns() -> bool:
+	for seed_value in SEEDS:
+		var chart := _grown(seed_value)
+		_check(Chart.depth_of(chart.start_town) == Chart.START_TOWN_DEPTH
+				and chart.towns.get(chart.start_town) == TownWorld.Tier.SMALL, "seed %d: the start village" % seed_value)
 		var fortresses: Dictionary[Vector2i, bool] = {}
 		for town in chart.towns:
 			_check(chart.stops.has(town), "a town stands on a stop (%s)" % town)
-			_check(town == chart.start_town or Chart.gap(town, Chart.START) > Chart.KEEP_OUT,
-					"no town but the village near the start (%s)" % town)
+			_check(town == chart.start_town or Chart.depth_of(town) > Chart.KEEP_OUT, "no town by the start (%s)" % town)
 			if chart.towns[town] == TownWorld.Tier.FORTRESS:
-				fortresses[Chart.block_of(town)] = true
+				fortresses[chart.block_of(town)] = true
 		for block in chart.blocks:
-			var room := false
-			for stop in chart.stops:
-				room = room or (Chart.block_of(stop) == block and Chart.gap(stop, Chart.START) > Chart.KEEP_OUT)
-			_check(not room or fortresses.has(block), "seed %d: block %s has a fortress" % [seed_value, block])
+			_check(fortresses.has(block), "seed %d: chunk %d has a fortress" % [seed_value, block.x])
 	return true
 
 
-## Every lattice point of a made block has land, and no two environments that may not meet touch, diagonals too.
+## Every tile of a made chunk has land, and desert and ice never touch.
 func _test_land() -> bool:
 	var chart := _grown(12345)
+	var touching := 0
 	for block in chart.blocks:
-		var rect := Chart.block_rect(block)
+		var rect := chart.block_rect(block)
 		for x in range(rect.position.x, rect.end.x):
 			for y in range(rect.position.y, rect.end.y):
-				var point := Vector2i(x, y)
-				_check(chart.envs.has(point), "land at %s" % point)
+				var here: String = chart.envs.get(Vector2i(x, y), "")
+				_check(here != "", "land at %s" % Vector2i(x, y))
 				for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
-					if chart.envs.has(point + step):
-						_check(EnvironmentGenerator.can_border(chart.envs[point], chart.envs[point + step]),
-								"%s may border %s" % [chart.envs[point], chart.envs[point + step]])
-	_check(not EnvironmentGenerator.square, "the generator is back on hexes after the chart is made")
+					var there: String = chart.envs.get(Vector2i(x, y) + step, here)
+					touching += 0 if EnvironmentGenerator.can_border(here, there) else 1
+	_check(touching == 0, "no two lands that may not meet touch (%d)" % touching)
 	return true
 
 
-## A block made later adds to the chart and changes nothing made before: land, stops, towns and paths.
-func _test_growing_keeps_what_was_made() -> bool:
-	var chart := Chart.create(7)
-	var before := chart.to_dict()
-	var old_paths := chart.paths.duplicate(true)
-	chart.grow_around(Vector2i(10, 10))
-	var after := chart.to_dict()
-	_check(chart.blocks.size() > (before.blocks as Array).size() / 2, "growing made blocks")
-	for key: String in before.land:
-		_check(after.land.get(key) == before.land[key], "block %s's land is as it was" % key)
-	for point: Vector2i in old_paths:
-		for next: Vector2i in old_paths[point]:
-			_check((chart.paths[point] as Array).has(next), "the path %s-%s is still laid" % [point, next])
-	var stops: Array = before.stops
-	for i in range(0, stops.size(), 2):
-		_check(chart.stops.has(Vector2i(stops[i], stops[i + 1])), "a stop stays")
-	var towns: Array = before.towns
-	for i in range(0, towns.size(), 3):
-		_check(chart.towns.get(Vector2i(towns[i], towns[i + 1])) == towns[i + 2], "a town stays as it was")
-	return true
-
-
-func _test_walls_stand_where_paths_cross() -> bool:
-	var chart := _grown(7)
-	var crossings := 0
-	for point in chart.paths:
-		if point.x == Chart.BAND:
-			crossings += 1
-			_check(chart.is_node(point), "a path crossing the wall is fought there (%s)" % point)
-	_check(crossings > 0, "paths cross the first wall")
-	_check(not chart.is_node(Vector2i(Chart.BAND, 999)), "no wall node off the paths")
-	return true
-
-
-## A bend or a meeting of paths costs no sight; a node costs one; nothing past `deepest`.
+## A corridor tile costs no sight; a node costs one; nothing past `deepest` columns.
 func _test_sight_counts_nodes() -> bool:
 	var chart := Chart.new()
-	for x in 5:
+	for x in 13:
 		chart._link(Vector2i(x, 0), Vector2i(x + 1, 0))
-	chart.stops[Vector2i(0, 0)] = true
-	chart.stops[Vector2i(3, 0)] = true
-	chart.stops[Vector2i(5, 0)] = true
+	for x: int in [0, 6, 13]:
+		chart.nodes[Vector2i(x, 0)] = true
 	var seen := chart.along(Vector2i(0, 0), 1)
-	_check(seen.get(Vector2i(2, 0)) == 0, "the bends before a node are free")
-	_check(seen.get(Vector2i(3, 0)) == 1, "the next node is one step")
-	_check(seen.get(Vector2i(4, 0)) == 1, "the bend past it costs nothing more")
-	_check(not seen.has(Vector2i(5, 0)), "the node after is past the reach")
-	_check(not chart.along(Vector2i(0, 0), 9, 2).has(Vector2i(3, 0)), "nothing deeper than asked")
+	_check(seen.get(Vector2i(5, 0)) == 0, "the corridor before a node is free")
+	_check(seen.get(Vector2i(6, 0)) == 1, "the next node is one step")
+	_check(seen.get(Vector2i(12, 0)) == 1, "the corridor past it costs nothing more")
+	_check(not seen.has(Vector2i(13, 0)), "the node after is past the reach")
+	_check(not chart.along(Vector2i(0, 0), 9, 0).has(Vector2i(6, 0)), "nothing deeper than asked")
 	return true
 
 
@@ -169,7 +219,7 @@ func _test_save_round_trip() -> bool:
 	var problem := []
 	var back := Chart.from_dict(JSON.parse_string(JSON.stringify(data)), problem)
 	_check(back != null and problem.is_empty(), "a saved chart reads back (%s)" % [problem])
-	_check(back != null and JSON.stringify(back.to_dict()) == JSON.stringify(data), "and is the same chart")
+	_check(back != null and _spell(back) == _spell(chart), "and is the same chart, made again")
 	return true
 
 
@@ -178,10 +228,8 @@ func _test_a_bad_save_is_refused() -> bool:
 	var bad := {
 		"not a dictionary": [],
 		"no seed": _without(good, "seed"),
-		"a jumping path": _with(good, "paths", [0, 0, 2, 0]),
-		"paths not numbers": _with(good, "paths", ["a", 0, 1, 0]),
-		"an unknown environment": _with(good, "legend", ["lava"]),
-		"land missing": _with(good, "land", {}),
+		"chunks not numbers": _with(good, "chunks", ["a"]),
+		"a chunk behind the start": _with(good, "chunks", [-1]),
 		"walls no distance apart": _with(good, "wall_step", 0),
 	}
 	for reason: String in bad:
@@ -220,18 +268,16 @@ func _test_the_view_turns() -> bool:
 	for point in chart.paths:
 		everything[point] = true
 	view.show_chart(chart, everything, everything)
-	var nodes := 0
-	for point in chart.paths:
-		nodes += 1 if chart.is_node(point) and not chart.towns.has(point) else 0
-	_check(view.get_node("Stops").get_child_count() == nodes, "a dot on every seen node but a town")
+	var dots := 0
+	for point in chart.nodes:
+		dots += 0 if chart.towns.has(point) else 1
+	_check(view.get_node("Stops").get_child_count() == dots, "a dot on every seen node but a town")
 	_check(view.get_node("Towns").get_child_count() == chart.towns.size(), "every seen town drawn")
-	var town := chart.start_town
 	var circles := view._town_circles()
 	for line in view._paths_root.get_children():
 		if line is Line2D:
 			for at: Vector2 in (line as Line2D).points:
 				for circle: Array in circles:
 					_check(at.distance_to(circle[0]) >= circle[1] - 0.01, "no path inside a town's circle")
-	_check(view.point_at(view.place(town)) == town, "the start village is where it is drawn")
 	view.queue_free()
 	return true

@@ -118,7 +118,7 @@ func _test_prices() -> bool:
 	for orb: String in OrbTable.ORBS:
 		var value := TownPrices.orb_value(orb, TOWN_CELL)
 		_check(value > 0, "%s is worth something" % orb)
-		_check(TownPrices.orb_value(orb, Vector2i(30, 0)) > value, "%s is worth more out deep" % orb)
+		_check(TownPrices.orb_value(orb, Vector2i(30 * TILES, 0)) > value, "%s is worth more out deep" % orb)
 	_check(TownPrices.orb_value("Orb of Nothing", TOWN_CELL) == 0, "an orb this build has no weight for is worth nothing")
 	return true
 

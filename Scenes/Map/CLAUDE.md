@@ -6,7 +6,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 ## Files
 | File | What it is for |
 |---|---|
-| `chart.gd` (`Chart`) | The chart itself: blocks of land, stops, paths (least new path, then shortcuts), towns, sight along the paths (`along`), its save |
+| `chart.gd` (`Chart`) | The chart, to the user's maze spec: chunks of a jittered cell grid, a spanning tree plus loops, routed corridors, stubs, towns, noise land; sight along the corridors (`along`); its save (the seed and the chunks) |
 | `chart_view.gd` (`ChartView`) / `chart_ground.gdshader` | Draws a `Chart`: the fog, the ground shader (the atlas's environment tiles on a hidden hex lattice), Mario paths in a camera-sized SubViewport, stop dots, towns; `tall` swaps the axes |
 | `map_builder.gd` (`MapBuilder`) | The game's side of the chart: what is charted and seen, charting and walks along the paths (`next_nodes`), the wall's fall, chests, lairs and trails, the cave |
 | `hex_map.tscn` / `hex_map.gd` (`HexMap`) | The chart on screen: its `ChartView`, the chests layer, the token, hover, selection, clicks and drags; `set_tall` turns it; `near` is an aimed spell's patch |
@@ -29,8 +29,8 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 `(DESIGN.md: "X")` is the heading under which `DESIGN.md` holds the full text.
 
 ### Generation and saves: nothing a seed or a save already holds may change
-- **Never make a block again, and make blocks only in the order asked:** a block's paths join those made before it, so a chart depends on its order; everything is saved, and `test_chart`'s `GOLDEN` pins two seeds -- put the generator back, never the digest. (DESIGN.md: "The chart (2026-11-06)")
-- **Turn `EnvironmentGenerator.square` on only round the chart's own `extend`,** and off again: `TownWorld`'s hex world reads the same static. (DESIGN.md: "The chart (2026-11-06)")
+- **Make a chunk from the seed alone:** it may read only its own seed and its two border columns' seeds, so any chunk comes out the same in any order and a save keeps only the seed and the chunks; `test_chart`'s `GOLDEN` pins two seeds -- put the generator back, never the digest. (DESIGN.md: "The chart's maze (2026-11-06)")
+- **Keep corridors off a wall's border column but at its border nodes** (`_Made.open`, and the forced route): the column is the wall's line. (DESIGN.md: "The chart's maze (2026-11-06)")
 - **Stop on a refused save** and never write over it: `MapSave.load_from` has two nulls -- empty `problem` is a first run, a reason in it a refusal -- and a hex save is neither (`old_hex`). (DESIGN.md: "Stop on a refused save")
 - **Check every saved value's shape before reading it** (`TownWorld.is_numbers`, `typeof`, `Chart.from_dict`): a typed read of the wrong thing stops the function short of its reason. (DESIGN.md: "Stop on a refused save")
 - **Never name `MapBuilder` in `MapSave`, nor `MapSave` in `Chart`** (Godot's cycle checker): states are raw ints there against `STATE_NAMES`, and the chart has its own `ALPHABET`. (DESIGN.md: "Never name `MapBuilder` in `MapSave`")
@@ -38,7 +38,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 - **Pass the Ring of Walls' step to `MapBuilder.create`:** the chart's paths are laid for its walls before any land is made. (DESIGN.md: "The chart (2026-11-06)")
 
 ### The chart in play
-- **A cell is a lattice point; its depth (`MapBuilder.steps_of`) is what the hex map's rings were:** every growth, level band and wall reads it. (DESIGN.md: "The chart (2026-11-06)")
+- **A cell is a 16 px tile; its depth (`MapBuilder.steps_of`, the cell column) is what the hex map's rings were:** every growth, level band and wall reads it. (DESIGN.md: "The chart's maze (2026-11-06)")
 - **Charting, sight and walking go along the paths:** `next_nodes` (a full search, the same from either end) is what neighbours are; bends are walked through and charted with the node past them, never fought. (DESIGN.md: "The chart (2026-11-06)")
 - **Paths cross a wall's column, never run along it,** so a wall node stands wherever one crosses; breaking any brings the whole line down (`_break_wall`). (DESIGN.md: "The chart (2026-11-06)")
 - **Sight stops at the standing wall** (`Chart.along`'s `deepest`): nothing past it is seen until it falls. (DESIGN.md: "The chart (2026-11-06)")

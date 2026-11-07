@@ -41,7 +41,7 @@ func _test_the_start() -> bool:
 		_check(view.seen(door) and not view.charted(door) and view.can_chart(door), "%s is seen and can be fought" % door)
 		_check(view.shown(door) and _map.has_tile(door), "and answers the mouse")
 	_check(view.town_tier(view.start_town - ORIGIN) == TownWorld.Tier.SMALL, "the start village stands")
-	_check(view.walls_fallen() == 0 and view.is_wall(Vector2i(MapBuilder.START_LAND_RADIUS + 1, 0)),
+	_check(view.walls_fallen() == 0 and view.is_wall(Vector2i((MapBuilder.START_LAND_RADIUS + 1) * TILES, 0)),
 			"the first wall stands on column %d" % (MapBuilder.START_LAND_RADIUS + 1))
 	return true
 
@@ -131,11 +131,11 @@ func _test_the_wall_falls() -> bool:
 	var wall := _wall_node(view)
 	view.reveal_all()
 	_check(wall != HexMap.NO_CELL and view.is_wall(wall) and view.lattice.is_node(wall), "a path crosses the wall: a node")
-	var beyond := Vector2i(wall.x + 1, wall.y)
+	var beyond := Vector2i(wall.x + Chart.CELL_TILES, wall.y)
 	_check(view.is_wasteland(beyond), "past it, wasteland")
 	view.chart(wall)
 	_check(view.walls_fallen() == 1 and view.is_land(beyond) and view.breach == wall, "broken, the whole wall falls")
-	_check(view.is_wall(Vector2i(wall.x + MapBuilder.WALL_STEP, 0)),
+	_check(view.is_wall(Vector2i(wall.x + MapBuilder.WALL_STEP * TILES, 0)),
 			"and the next stands %d deeper" % MapBuilder.WALL_STEP)
 	return true
 

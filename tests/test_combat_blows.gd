@@ -34,7 +34,7 @@ func _run() -> void:
 
 ## Spawn speed is a share taken off the walk-in, and at the cap there is no walk-in at all.
 func _test_spawn_speed() -> bool:
-	var half := Encounter.for_tile(Vector2i(3, 0), "grass")
+	var half := Encounter.for_tile(Vector2i(3 * TILES, 0), "grass")
 	half.arm({"spawn_speed": 50.0})
 	half.arm({"spawn_speed": 50.0})
 	half.start()
@@ -43,7 +43,7 @@ func _test_spawn_speed() -> bool:
 	half.advance(Encounter.WALK_IN * 0.5)
 	_check(half.phase == Encounter.Phase.WAITING, "and the enemy is there in half the time")
 
-	var instant := Encounter.for_tile(Vector2i(3, 0), "grass")
+	var instant := Encounter.for_tile(Vector2i(3 * TILES, 0), "grass")
 	instant.arm({"spawn_speed": 250.0})
 	instant.start()
 	_check(instant.spawn_speed == 100.0 and instant.walk_in == 0.0, "past 100%% is 100%%, and no walk-in")
@@ -59,7 +59,7 @@ func _test_spawn_speed() -> bool:
 
 ## What a click takes off, and what a crit turns it into.
 func _test_what_a_hit_is_worth() -> bool:
-	var fight := Encounter.for_tile(Vector2i(3, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(3 * TILES, 0), "grass")
 	fight.start()
 	fight.advance(Encounter.WALK_IN)
 	_check(fight.damage == Encounter.BARE_DAMAGE, "an unarmed fight does %d a click" % Encounter.BARE_DAMAGE)
@@ -69,7 +69,7 @@ func _test_what_a_hit_is_worth() -> bool:
 	_check(fight.hp == before - Encounter.BARE_DAMAGE, "a bare-handed click takes one point off")
 
 	# Gear is read once, and a sword is worth its damage on top of the fist, never instead of it.
-	var armed := Encounter.for_tile(Vector2i(3, 0), "grass")
+	var armed := Encounter.for_tile(Vector2i(3 * TILES, 0), "grass")
 	armed.arm({"damage": 4.0, "crit_chance": 0.0, "crit_damage": 50.0, "attack_speed": 0.0})
 	armed.start()
 	armed.advance(Encounter.WALK_IN)
@@ -84,7 +84,7 @@ func _test_what_a_hit_is_worth() -> bool:
 			"the blow is reported as a click for five")
 
 	# A certain crit adds its crit damage, and no more: 50 is half again, not fifty times.
-	var critting := Encounter.for_tile(Vector2i(3, 0), "grass")
+	var critting := Encounter.for_tile(Vector2i(3 * TILES, 0), "grass")
 	critting.arm({"damage": 3.0, "crit_chance": 100.0, "crit_damage": 50.0, "attack_speed": 0.0})
 	critting.start()
 	critting.advance(Encounter.WALK_IN)
@@ -137,7 +137,7 @@ func _test_what_a_hit_is_worth() -> bool:
 ## The weapon swinging on its own: it lands, it counts, and it earns nothing while there is nobody
 ## standing there to hit.
 func _test_the_weapon_swings_itself() -> bool:
-	var fight := Encounter.for_tile(Vector2i(40, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(40 * TILES, 0), "grass")
 	fight.arm({"damage": 0.0, "crit_chance": 0.0, "crit_damage": 0.0, "attack_speed": 2.0})
 	fight.start()
 	var automatic := [0]
@@ -159,14 +159,14 @@ func _test_the_weapon_swings_itself() -> bool:
 	_check(automatic[0] == 4, "and two more across ten tenths, not %d" % (automatic[0] - 2))
 
 	# A fight with a weapon and no hands at all still gets somewhere, which is what idle damage is.
-	var idle := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var idle := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	idle.arm({"damage": 9.0, "crit_chance": 0.0, "crit_damage": 0.0, "attack_speed": 8.0})
 	idle.start()
 	for i in int(Encounter.SECONDS / 0.05):
 		idle.advance(0.05)
 	_check(idle.finished and idle.victory, "a fast weapon wins the first ring on its own")
 
-	var piled := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var piled := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	piled.arm({"attack_speed": Encounter.SWING_CAP * 4.0})
 	_check(piled.attack_speed == Encounter.SWING_CAP, "speed past the cap swings at the cap")
 	return true
@@ -275,7 +275,7 @@ func _test_weapon_lines() -> bool:
 ## Elite Chance: commons come on as elites of their ground, sized as elites, once a fight -- and a run's
 ## later bodies as they join. Never in the dungeon, and with none nothing is drawn.
 func _test_elite_chance() -> bool:
-	var cell := Vector2i(12, 0)
+	var cell := Vector2i(12 * TILES, 0)
 	var plain := Encounter.for_tile(cell, "grass")
 	var none := Encounter.for_tile(cell, "grass")
 	var untouched := none.elite_rng.state
@@ -350,7 +350,7 @@ func _test_defence_lines() -> bool:
 	_check(softer.gold_find == bitten.gold_find and softer.drop_rate == bitten.drop_rate, "and the tile pays as much")
 
 	# Less health: on every body of a tile, on the wall, and on the dungeon's floors as they come.
-	var cell := Vector2i(12, 0)
+	var cell := Vector2i(12 * TILES, 0)
 	var full := Encounter.for_tile(cell, "grass")
 	var thin := Encounter.for_tile(cell, "grass")
 	thin.arm({"less_health": 20.0})
@@ -495,7 +495,7 @@ func _test_bleed() -> bool:
 	for worn: Dictionary in [{}, {"bleed": 0.0}, {"bleed": 100.0}]:
 		var stats := {"damage": 4.0, "crit_chance": 50.0, "crit_damage": 50.0, "attack_speed": 1.0}
 		stats.merge(worn)
-		var fight := Encounter.for_tile(Vector2i(4, 0), "grass")
+		var fight := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
 		fight.arm(stats)
 		fight.crit_rng.seed = WORLD_SEED
 		fight.loot_rng.seed = WORLD_SEED
@@ -514,7 +514,7 @@ func _test_bleed() -> bool:
 
 ## The last row of each skill tree changes the fight rather than a number.
 func _test_capstone_effects() -> bool:
-	var cell := Vector2i(12, 0)
+	var cell := Vector2i(12 * TILES, 0)
 	# Execute: a blow that leaves a sliver finishes the body.
 	var exe := Encounter.for_tile(cell, "grass")
 	exe.effects = ["execute"]
@@ -695,7 +695,7 @@ func _test_lineup() -> bool:
 	var again := Encounter.for_tile(Vector2i(3, 4), "grass")
 	_check(again.lineup == Encounter.for_tile(Vector2i(3, 4), "grass").lineup, "a tile keeps its enemies")
 	var differ := 0
-	for cell: Vector2i in [Vector2i(1, 0), Vector2i(0, 2), Vector2i(-4, 6), Vector2i(7, -2)]:
+	for cell: Vector2i in [Vector2i(1 * TILES, 0), Vector2i(0, 2), Vector2i(-4, 6), Vector2i(7, -2)]:
 		if Encounter.for_tile(cell, "grass").lineup != again.lineup:
 			differ += 1
 	_check(differ >= 3, "other tiles field other enemies (%d of 4 differ)" % differ)
@@ -719,12 +719,12 @@ func _test_the_dreadmask() -> bool:
 			"the first four commons go and the fight opens on the next")
 	_check(tiers.call(dread)[-1] == EnemyRoster.Tier.ELITE, "the elite still ends it")
 	# Past two walls, two fewer at rank II; past four, none.
-	var two_out := MapBuilder.CENTER + Vector2i(MapBuilder.START_LAND_RADIUS + 1 + MapBuilder.WALL_STEP + 2, 0)
+	var two_out := MapBuilder.CENTER + Vector2i((MapBuilder.START_LAND_RADIUS + 1 + MapBuilder.WALL_STEP + 2) * TILES, 0)
 	_check(Encounter.walls_inside(two_out) == 2, "%s is past two walls" % two_out)
 	var past := Encounter.for_tile(two_out, "grass")
 	past.wear(["dread"], {"dreadmask": 2})
 	_check(past.enemies == Encounter.ENEMIES - 2, "two walls in, rank II is two fewer (%d)" % past.enemies)
-	var far := Encounter.for_tile(two_out + Vector2i(2 * MapBuilder.WALL_STEP, 0), "grass")
+	var far := Encounter.for_tile(two_out + Vector2i((2 * MapBuilder.WALL_STEP) * TILES, 0), "grass")
 	far.wear(["dread"], {"dreadmask": 2})
 	_check(far.enemies == Encounter.ENEMIES, "four walls in, none")
 	# Rank IV inside the first wall asks for more commons than there are: the elite alone is left.
@@ -738,7 +738,7 @@ func _test_the_dreadmask() -> bool:
 			and tiers.call(siege).count(EnemyRoster.Tier.ELITE) == 3, "a settlement keeps its elites")
 	var run := Encounter.farm(inside, "grass")
 	run.wear(["dread"], {"dreadmask": 4})
-	var wall := Encounter.for_wall(MapBuilder.CENTER + Vector2i(MapBuilder.START_LAND_RADIUS + 1, 0))
+	var wall := Encounter.for_wall(MapBuilder.CENTER + Vector2i((MapBuilder.START_LAND_RADIUS + 1) * TILES, 0))
 	wall.wear(["dread"], {"dreadmask": 4})
 	var down := Encounter.for_dungeon()
 	down.wear(["dread"], {"dreadmask": 4})
@@ -756,19 +756,19 @@ func _test_gold() -> bool:
 	# Linear *and* exponential: every step adds GOLD_PER_STEP and multiplies by GOLD_GROWTH. Checked
 	# step by step out to the edge, with the slack rounding to whole gold allows.
 	for steps in range(0, 21):
-		var here := Vector2i(steps, 0)
+		var here := Vector2i(steps * TILES, 0)
 		_check(MapBuilder.steps_of(here) == steps, "cell %d is %d steps out" % [steps, steps])
 		var want: float = (Encounter.BASE_GOLD + Encounter.GOLD_PER_STEP * steps) \
 				* pow(Encounter.GOLD_GROWTH, steps)
 		_check(absf(Encounter.base_gold(here) - want) <= 0.5,
 				"step %d carries %d, not the curve's %.1f" % [steps, Encounter.base_gold(here), want])
 		if steps > 0:
-			_check(Encounter.base_gold(here) > Encounter.base_gold(Vector2i(steps - 1, 0)),
+			_check(Encounter.base_gold(here) > Encounter.base_gold(Vector2i((steps - 1) * TILES, 0)),
 					"step %d pays better than step %d" % [steps, steps - 1])
 
 	# A purse is worth what the body was worth to kill, so it is the same hp_modifier its health is,
 	# and nobody keeps a second table in step with the first. Floored at one all the same.
-	var far := Vector2i(12, 0)
+	var far := Vector2i(12 * TILES, 0)
 	for enemy in EnemyRoster.names():
 		_check(Encounter.gold_of(enemy, MapBuilder.CENTER) >= 1, "%s carries at least one gold" % enemy)
 		_check(Encounter.gold_of(enemy, far) > Encounter.gold_of(enemy, MapBuilder.CENTER),
@@ -778,7 +778,7 @@ func _test_gold() -> bool:
 
 	# Every body pays, unlike every body dropping something: what the fight has earned is the sum of
 	# what fell off it, and nothing is rolled for.
-	var fight := Encounter.for_tile(Vector2i(4, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
 	var purses: Array = []
 	fight.gold_dropped.connect(func(_index: int, amount: float) -> void: purses.append(amount))
 	fight.start()
@@ -792,7 +792,7 @@ func _test_gold() -> bool:
 	_check(fight.gold == summed, "the fight holds %d gold, and %d fell" % [fight.gold, summed])
 
 	# A lost fight keeps what fell before the clock ran out, the way its drops do.
-	var lost := Encounter.for_tile(Vector2i(4, 0), "grass")
+	var lost := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
 	lost.start()
 	_play(lost, 30)
 	var banked := lost.gold
@@ -805,7 +805,7 @@ func _test_gold() -> bool:
 ## Every body's experience: gold's curve on its own dials, summed by the fight, kept by a lost one --
 ## and a level costing more killing the further out the player has to go to earn it.
 func _test_experience() -> bool:
-	var far := Vector2i(12, 0)
+	var far := Vector2i(12 * TILES, 0)
 	for cell: Vector2i in [MapBuilder.CENTER, far]:
 		_check(Encounter.base_xp(cell) == maxi(1, roundi(Encounter.XP_PER_LEVEL * MapBuilder.level_of(cell))),
 				"a body is worth so much experience a level of its tile (%s)" % cell)
@@ -816,7 +816,7 @@ func _test_experience() -> bool:
 		_check(Encounter.xp_of(enemy, far) == maxi(1, roundi(Encounter.base_xp(far) * EnemyRoster.hp_modifier(enemy))),
 				"%s is worth the tile's experience times what its body is worth" % enemy)
 
-	var fight := Encounter.for_tile(Vector2i(4, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
 	var drops: Array = []
 	fight.xp_dropped.connect(func(_index: int, amount: int) -> void: drops.append(amount))
 	fight.start()
@@ -828,7 +828,7 @@ func _test_experience() -> bool:
 		summed += amount
 	_check(fight.xp == summed, "the fight holds %d experience, and %d fell" % [fight.xp, summed])
 
-	var lost := Encounter.for_tile(Vector2i(4, 0), "grass")
+	var lost := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
 	lost.start()
 	_play(lost, 30)
 	var banked := lost.xp
@@ -837,7 +837,7 @@ func _test_experience() -> bool:
 	_check(lost.xp == banked, "and giving up keeps the experience")
 
 	# No orb falls until the player has killed FIRST_ORB_KILLS, across fights.
-	var gated := Encounter.farm(MapBuilder.CENTER + Vector2i(1, 0), "grass")
+	var gated := Encounter.farm(MapBuilder.CENTER + Vector2i(1 * TILES, 0), "grass")
 	gated.orbs_after = 30
 	gated.damage = 1000000
 	gated.orb_rng.seed = WORLD_SEED
@@ -896,7 +896,7 @@ func _test_coins() -> bool:
 func _test_the_backdrop_goes_by() -> bool:
 	var animations := Settings.animations
 	Settings.animations = Settings.Anim.DEFAULT
-	var cell := Vector2i(4, 0)
+	var cell := Vector2i(4 * TILES, 0)
 	var combat: CombatScene = load("res://Scenes/Combat/combat_scene.tscn").instantiate()
 	root.add_child(combat)
 	var fight := Encounter.for_tile(cell, "grass")
@@ -978,7 +978,7 @@ func _test_the_backdrop_goes_by() -> bool:
 ## standing for it are the same answer -- a green-framed bar over a common, or a brown one over the
 ## elite, would be worse than either of them simply being the wrong colour.
 func _test_the_nameplate_wears_the_tier() -> bool:
-	var cell := Vector2i(4, 0)
+	var cell := Vector2i(4 * TILES, 0)
 	var combat: CombatScene = load("res://Scenes/Combat/combat_scene.tscn").instantiate()
 	root.add_child(combat)
 	var fight := Encounter.for_tile(cell, "grass")
@@ -1081,7 +1081,7 @@ func _test_the_nameplate_wears_the_tier() -> bool:
 func _test_thrown_finds() -> bool:
 	var combat: CombatScene = load("res://Scenes/Combat/combat_scene.tscn").instantiate()
 	root.add_child(combat)
-	combat.begin(Encounter.for_tile(Vector2i(4, 0), "grass"), Vector2i(4, 0), 2.0)
+	combat.begin(Encounter.for_tile(Vector2i(4 * TILES, 0), "grass"), Vector2i(4 * TILES, 0), 2.0)
 	await process_frame
 	_check(combat._finds_shown == 0, "a fight starts having thrown nothing")
 
@@ -1254,7 +1254,7 @@ func _test_settings() -> bool:
 	Settings.animations = Settings.Anim.NONE
 	var combat: CombatScene = load("res://Scenes/Combat/combat_scene.tscn").instantiate()
 	root.add_child(combat)
-	combat.begin(Encounter.for_tile(Vector2i(4, 0), "grass"), Vector2i(4, 0), 2.0)
+	combat.begin(Encounter.for_tile(Vector2i(4 * TILES, 0), "grass"), Vector2i(4 * TILES, 0), 2.0)
 	await process_frame
 	var absorbed: Array[int] = []
 	combat.xp_absorbed.connect(func(amount: int) -> void: absorbed.append(amount))
@@ -1301,7 +1301,7 @@ func _test_sounds() -> bool:
 		var combat: CombatScene = load("res://Scenes/Combat/combat_scene.tscn").instantiate()
 		combat.weapon_kind = blow[0]
 		root.add_child(combat)
-		combat.begin(Encounter.for_tile(Vector2i(4, 0), "grass"), Vector2i(4, 0), 2.0)
+		combat.begin(Encounter.for_tile(Vector2i(4 * TILES, 0), "grass"), Vector2i(4 * TILES, 0), 2.0)
 		var layer: AudioStream = null if combat._sounds.crit_layer == null else combat._sounds.crit_layer.stream
 		_check(combat._sounds.hit.stream == blow[1] and combat._sounds.crit.stream == blow[2] and layer == blow[3],
 				"a hit with %s lands and crits as it should" % ("bare hands" if blow[0] == "" else "a " + blow[0]))

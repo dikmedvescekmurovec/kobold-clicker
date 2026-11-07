@@ -1,50 +1,78 @@
 class_name Chart
 extends RefCounted
-## The Delve chart (the user's, 2026-11-06): stops on a square lattice, joined by paths that wind from lattice
-## point to lattice point, over land of six environments, one a lattice point. A point is (depth, lateral):
-## depth 0 is the start's column and never goes below it; lateral runs both ways without end. Land is made a
-## block at a time and saved whole: a block's stops join the paths of the blocks made before it, so what it
-## holds depends on the order blocks were made in, and is never made again (Scenes/Map/DESIGN.md: "The chart").
+## The Delve chart, made to the user's spec ("Delve-Style Maze Generation: Node Placement & Connection Spec",
+## 2026-11-06; Scenes/Map/DESIGN.md: "The chart's maze (2026-11-06)"). Nodes sit on a jittered grid of cells,
+## one at most a cell; corridors are orthogonal runs of tiles between them, at most two bends, never merging;
+## a spanning tree keeps every node reachable and some edges come back as loops; short stubs end in dead
+## ends. A point is a tile (depth, lateral), 16 px; cell (cx, cy) is centred on tile (6 cx, 6 cy), so the
+## start is tile (0, 0). Depth is the cell column (`depth_of`). The map is MAP_H_CELLS cells across and
+## endless in depth, made in chunks `wall_step` columns wide that meet only at the border nodes on the
+## column between them -- the wall's line -- so a chunk is made from the seed alone, in any order.
 
 const START := Vector2i.ZERO
-## Columns a block is deep: `WALL_STEP`, so under the plain walls one stands on each block's first column.
-const BAND := 12
-const BLOCK_WIDTH := 12
-## Of a block's lattice points, the share that roll to be a stop (never beside another, never on a wall).
-const STOP_CHANCE := 0.24
-## A shortcut joins two stops at most this many lattice steps apart, and only where the laid paths make the
-## walk between them more than DETOUR times that (the user's ask, 2026-11-06: reuse a path before laying one).
-const SHORTCUT_REACH := 4
-const DETOUR := 3.0
-## What a step on a laid path costs a shortcut's route, against 1 for a new one.
-const SHORTCUT_COST := 0.3
-## What a new step costs outside the block being made: land made before may be seen, so a path is laid
-## there only where the new block has no other way to the paths.
-const OLD_LAND_COST := 5.0
-## A stop's chance of each tier, the fortress rolled first. Four times the hex map's per-spot chances: a stop
-## stands for about four lattice points, and a lattice point is about a hex of land.
-const TIER_CHANCES := {TownWorld.Tier.FORTRESS: 0.004, TownWorld.Tier.MEDIUM: 0.02, TownWorld.Tier.SMALL: 0.04}
-## No town but the start village within this many lattice steps of the start.
-const KEEP_OUT := 3
-## The start village's depth.
-const START_TOWN_DEPTH := 2
-## Blocks this many lattice steps round a point are made before anything there is shown.
-const REACH := 6
-const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const NO_POINT := Vector2i(-99999, -99999)
-## Indexes the land's legend, one letter a point. Its own: MapSave reads a chart through `from_dict`.
-const ALPHABET := "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+## Columns a chunk is wide under the plain walls (`WALL_STEP`): one wall band.
+const BAND := 12
+## The spec's numbers (its "starting values; tune them by eye"); MAP_H_CELLS is the user's 32.
+const CELL_TILES := 6
+const MAP_H_CELLS := 32
+const JITTER := 0.35
+const EMPTY_RATE := 0.15
+const EDGE_EMPTY := 0.1     # added on the first and last rows, so the map's edge is ragged
+const DIAG_RATE := 0.25
+const H_BIAS := 0.6
+const DIAG_BIAS := 1.3
+const LOOP_RATE := 0.2
+const LOOP_MIN_HOPS := 3
+const STUB_RATE := 0.12
+const STUB_MIN := 2
+const STUB_MAX := 4
+const STUB_BEND := 0.3
+const TURN_COST := 3.0
+const BORDER_RATE := 0.5
+## What a tree edge that cannot route clear pays to cross a laid corridor (each crossing becomes a junction),
+## and more for a tile beside one: so it crosses square-on rather than running alongside.
+const CROSS_COST := 25.0
+const BESIDE_COST := 40.0
+## A stop's chance of each tier, the fortress rolled first: the hex map's per-spot chances times the hexes of
+## land a node stands for (a 96 px cell is about 3.4 hexes). Mine, unplayed.
+const TIER_CHANCES := {TownWorld.Tier.FORTRESS: 0.0035, TownWorld.Tier.MEDIUM: 0.017, TownWorld.Tier.SMALL: 0.034}
+## No town but the start village within this many cells of the start, and the village's depth.
+const KEEP_OUT := 2
+const START_TOWN_DEPTH := 2
+## The strip's first and last rows of tiles.
+const STRIP_TOP := -(MAP_H_CELLS / 2) * CELL_TILES - CELL_TILES / 2
+const STRIP_BOTTOM := (MAP_H_CELLS / 2) * CELL_TILES - CELL_TILES / 2 - 1
+## Columns round a point whose chunks are made before anything there is shown.
+const REACH := 6
+## The environments' noise: cells a wave spans, and where temperature, moisture and roughness split the land,
+## set off the noises' measured quantiles so each environment covers about a sixth: ice the coldest sixth,
+## desert the hot third's dry half, mountains a quarter of the rest and dirt, grass and forest its thirds by
+## wetness. Desert wants heat and ice cold, with the middle band between, so the two never touch.
+const BIOME_CELLS := 7.0
+const COLD := 0.332
+const HOT := 0.576
+const DESERT_DRY := 0.5
+const ROUGH := 0.621
+const WET := 0.61
+const DRY := 0.47
 
 var seed_value: int
-## Columns from one ice wall to the next: `BAND`, or 6 under the Ring of Walls. Paths cross a wall's column,
-## never run along it, so it is fixed when the chart is made.
+## Columns from one ice wall to the next: `BAND`, or 6 under the Ring of Walls. Chunks are this wide, so a
+## wall stands on every border column.
 var wall_step := BAND
+## Every tile of a made chunk's land: its environment.
 var envs: Dictionary[Vector2i, String] = {}
-## Every lattice point a path runs through, and the points it runs on to.
+## Every tile a corridor runs through, and the tiles it runs on to.
 var paths: Dictionary[Vector2i, Array] = {}
+## Every node: a junction, a dead end, a border node (on a wall's column), the start.
+var nodes: Dictionary[Vector2i, bool] = {}
+## The nodes off the walls' columns: what is fought for and what a town, a chest or a lair may stand on.
 var stops: Dictionary[Vector2i, bool] = {}
 ## Stops holding a town: TownWorld.Tier.
 var towns: Dictionary[Vector2i, int] = {}
+## The chunks made, as Vector2i(k, 0).
 var blocks: Dictionary[Vector2i, bool] = {}
 var start_town := NO_POINT
 
@@ -53,19 +81,17 @@ static func create(seed_value: int, wall_step := BAND) -> Chart:
 	var chart := Chart.new()
 	chart.seed_value = seed_value
 	chart.wall_step = wall_step
-	chart.paths[START] = []
-	chart.stops[START] = true
 	chart.grow_around(START)
-	chart._plant_start_town()
 	return chart
 
 
-static func block_of(point: Vector2i) -> Vector2i:
-	return Vector2i(floori(point.x / float(BAND)), floori(point.y / float(BLOCK_WIDTH)))
+## A tile's cell column: its depth, what every growth, level and wall reads.
+static func depth_of(point: Vector2i) -> int:
+	return floori((point.x + CELL_TILES / 2.0) / CELL_TILES)
 
 
-static func block_rect(block: Vector2i) -> Rect2i:
-	return Rect2i(block.x * BAND, block.y * BLOCK_WIDTH, BAND, BLOCK_WIDTH)
+static func cell_of(point: Vector2i) -> Vector2i:
+	return Vector2i(depth_of(point), floori((point.y + CELL_TILES / 2.0) / CELL_TILES))
 
 
 static func gap(a: Vector2i, b: Vector2i) -> int:
@@ -76,117 +102,41 @@ func is_wall(depth: int) -> bool:
 	return depth > 0 and depth % wall_step == 0
 
 
-## A stop, or a wall's point a path crosses: what the player fights on. Every other point of a path is a
-## bend or a meeting of paths, walked through.
 func is_node(point: Vector2i) -> bool:
-	return stops.has(point) or (is_wall(point.x) and paths.has(point))
+	return nodes.has(point)
 
 
-## Makes every block within REACH lattice steps of `point` that is not made yet, nearest first.
+## The chunk a tile's land is made with (its border column belongs to the chunk it opens).
+func block_of(point: Vector2i) -> Vector2i:
+	return Vector2i(floori(depth_of(point) / float(wall_step)), 0)
+
+
+## A chunk's land in tiles: its columns, the whole strip across.
+@warning_ignore("integer_division")
+func block_rect(block: Vector2i) -> Rect2i:
+	var half := CELL_TILES / 2
+	return Rect2i(block.x * wall_step * CELL_TILES - half, -MAP_H_CELLS / 2 * CELL_TILES - half,
+			wall_step * CELL_TILES, MAP_H_CELLS * CELL_TILES)
+
+
+## Makes every chunk from the start's out to REACH columns past `point`. A chunk is made from the seed alone,
+## so the order never matters; the start village goes down with the chunk that holds it.
 func grow_around(point: Vector2i) -> void:
-	var wanted: Array[Vector2i] = []
-	var low := block_of(point - Vector2i(REACH, REACH))
-	var high := block_of(point + Vector2i(REACH, REACH))
-	for bx in range(maxi(low.x, 0), high.x + 1):
-		for by in range(low.y, high.y + 1):
-			if not blocks.has(Vector2i(bx, by)):
-				wanted.append(Vector2i(bx, by))
-	var middle := block_of(point)
-	wanted.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		return gap(a, middle) < gap(b, middle) or (gap(a, middle) == gap(b, middle) and a < b))
-	for block in wanted:
-		make_block(block)
+	var last := floori((depth_of(point) + REACH) / float(wall_step))
+	for k in range(0, last + 1):
+		if not blocks.has(Vector2i(k, 0)):
+			make_block(Vector2i(k, 0))
 
 
-## Lays out one block: its land, its stops, the paths joining them to what is there, its towns.
-func make_block(block: Vector2i) -> void:
-	if blocks.has(block) or block.x < 0:
-		return
-	blocks[block] = true
-	var rect := block_rect(block)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([seed_value, "block", block])
-	EnvironmentGenerator.square = true
-	EnvironmentGenerator.extend(envs, rect, hash([seed_value, "envs", block]))
-	EnvironmentGenerator.square = false
-
-	var points: Array[Vector2i] = []
-	for x in range(rect.position.x, rect.end.x):
-		for y in range(rect.position.y, rect.end.y):
-			points.append(Vector2i(x, y))
-	for i in range(points.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var swap := points[i]
-		points[i] = points[j]
-		points[j] = swap
-	var fresh: Array[Vector2i] = []
-	for point in points:
-		if rng.randf() < STOP_CHANCE and not is_wall(point.x) and not stops.has(point) \
-				and DIRS.all(func(step: Vector2i) -> bool: return not stops.has(point + step)):
-			stops[point] = true
-			fresh.append(point)
-
-	# Nearest first, each new stop joins the paths round it by the route that lays the least new path.
-	var near := _paths_near(block)
-	var todo := fresh.duplicate()
-	while not todo.is_empty():
-		var best := 0
-		var best_gap := 1 << 30
-		for i in todo.size():
-			var g := _gap_to(todo[i], near)
-			if g < best_gap:
-				best = i
-				best_gap = g
-		var stop: Vector2i = todo[best]
-		todo.remove_at(best)
-		for point in _lay(_route(stop, near, 1.0, 0.0, block)):
-			near[point] = true
-	# Then a shortcut only where the paths make two close stops walk far round.
-	var pairs: Array[Array] = []
-	for a in fresh:
-		for b in stops:
-			if b != a and gap(a, b) <= SHORTCUT_REACH and not (fresh.has(b) and b < a):
-				pairs.append([a, b])
-	pairs.sort_custom(func(p: Array, q: Array) -> bool:
-		var gp := gap(p[0], p[1])
-		var gq := gap(q[0], q[1])
-		return gp < gq or (gp == gq and (p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))))
-	for pair in pairs:
-		var a: Vector2i = pair[0]
-		var b: Vector2i = pair[1]
-		if blocks.has(block_of(b)) and steps_between(a, b, ceili(DETOUR * gap(a, b))) > DETOUR * gap(a, b):
-			_lay(_route(a, {b: true}, 1.0, SHORTCUT_COST, block))
-	_settle_towns(fresh, rect, rng)
-
-
-## Lattice steps from `a` to `b` along laid paths, or `limit` + 1 when it is further than `limit`.
-func steps_between(a: Vector2i, b: Vector2i, limit: int) -> int:
-	var dist: Dictionary[Vector2i, int] = {a: 0}
-	var queue: Array[Vector2i] = [a]
-	var i := 0
-	while i < queue.size():
-		var point := queue[i]
-		i += 1
-		if point == b:
-			return dist[point]
-		if dist[point] >= limit:
-			continue
-		for next: Vector2i in paths.get(point, []):
-			if not dist.has(next):
-				dist[next] = dist[point] + 1
-				queue.append(next)
-	return limit + 1
-
-
-## Node steps from `from` along the paths, as far as `limit`: a node (`is_node`) costs a step to enter, a
-## bend or a meeting of paths nothing. Nothing deeper than `deepest` (-1: no bound). Sight is this.
+## Node steps from `from` along the paths, as far as `limit`: a node costs a step to enter, a tile of corridor
+## nothing. Nothing deeper than `deepest` columns (-1: no bound). Sight is this.
 func along(from: Vector2i, limit: int, deepest := -1) -> Dictionary[Vector2i, int]:
 	var dist: Dictionary[Vector2i, int] = {from: 0}
 	var queue: Array[Vector2i] = [from]   # 0-1 BFS: a free step goes to the front
 	while not queue.is_empty():
 		var point: Vector2i = queue.pop_front()
 		for next: Vector2i in paths.get(point, []):
-			if deepest >= 0 and next.x > deepest:
+			if deepest >= 0 and depth_of(next) > deepest:
 				continue
 			var cost := dist[point] + (1 if is_node(next) else 0)
 			if cost <= limit and cost < dist.get(next, 1 << 30):
@@ -198,37 +148,13 @@ func along(from: Vector2i, limit: int, deepest := -1) -> Dictionary[Vector2i, in
 	return dist
 
 
+## The seed and the chunks made: everything else is made again from them, the same.
 func to_dict() -> Dictionary:
-	var legend: Array[String] = []
-	for env: String in EnvironmentGenerator.allowed():
-		legend.append(env)
-	legend.sort()
-	# Every list sorted, so the same chart always writes the same file whatever order it was made or read in.
-	var block_list: Array[int] = []
-	var land := {}
-	for block in _sorted(blocks):
-		block_list.append_array([block.x, block.y])
-		var rect := block_rect(block)
-		var row := ""
-		for x in range(rect.position.x, rect.end.x):
-			for y in range(rect.position.y, rect.end.y):
-				row += ALPHABET[legend.find(envs[Vector2i(x, y)])]
-		land["%d,%d" % [block.x, block.y]] = row
-	var edges: Array[int] = []
-	for point in _sorted(paths):
-		var nexts: Array = (paths[point] as Array).duplicate()
-		nexts.sort()
-		for next: Vector2i in nexts:
-			if point < next:
-				edges.append_array([point.x, point.y, next.x, next.y])
-	var stop_list: Array[int] = []
-	for point in _sorted(stops):
-		stop_list.append_array([point.x, point.y])
-	var town_list: Array[int] = []
-	for point in _sorted(towns):
-		town_list.append_array([point.x, point.y, towns[point]])
-	return {"seed": seed_value, "wall_step": wall_step, "legend": legend, "blocks": block_list, "land": land,
-			"paths": edges, "stops": stop_list, "towns": town_list, "start_town": [start_town.x, start_town.y]}
+	var made: Array[int] = []
+	for block in blocks:
+		made.append(block.x)
+	made.sort()
+	return {"seed": seed_value, "wall_step": wall_step, "chunks": made}
 
 
 ## A chart from `to_dict`'s shape, or null with the reason in `problem` when anything in it is not that.
@@ -239,59 +165,18 @@ static func from_dict(data: Variant, problem: Array = []) -> Chart:
 	for key: String in ["seed", "wall_step"]:
 		if typeof(d.get(key)) not in [TYPE_INT, TYPE_FLOAT]:
 			return _refuse(problem, "the chart's %s is not a number" % key)
-	if typeof(d.get("legend")) != TYPE_ARRAY or typeof(d.get("land")) != TYPE_DICTIONARY:
-		return _refuse(problem, "the chart's land is not readable")
-	for key: String in ["blocks", "paths", "stops", "towns", "start_town"]:
-		if not TownWorld.is_numbers(d.get(key), {"paths": 4, "towns": 3}.get(key, 2)):
-			return _refuse(problem, "the chart's %s are not numbers" % key)
+	if not TownWorld.is_numbers(d.get("chunks")):
+		return _refuse(problem, "the chart's chunks are not numbers")
 	var chart := Chart.new()
 	chart.seed_value = int(d.seed)
 	chart.wall_step = int(d.wall_step)
 	if chart.wall_step <= 0:
 		return _refuse(problem, "the chart's walls stand no distance apart")
-	var legend: Array = d.legend
-	for env: Variant in legend:
-		if typeof(env) != TYPE_STRING or not EnvironmentGenerator.allowed().has(env):
-			return _refuse(problem, "the chart names an environment there is none of")
-	var blocks: Array = d.blocks
-	for i in range(0, blocks.size(), 2):
-		var block := Vector2i(int(blocks[i]), int(blocks[i + 1]))
-		var row: Variant = d.land.get("%d,%d" % [block.x, block.y])
-		if typeof(row) != TYPE_STRING or (row as String).length() != BAND * BLOCK_WIDTH:
-			return _refuse(problem, "the chart's land for a block is missing")
-		chart.blocks[block] = true
-		var rect := block_rect(block)
-		var k := 0
-		for x in range(rect.position.x, rect.end.x):
-			for y in range(rect.position.y, rect.end.y):
-				var index := ALPHABET.find((row as String)[k])
-				if index < 0 or index >= legend.size():
-					return _refuse(problem, "the chart's land has a letter no environment has")
-				chart.envs[Vector2i(x, y)] = legend[index]
-				k += 1
-	var edges: Array = d.paths
-	for i in range(0, edges.size(), 4):
-		var a := Vector2i(int(edges[i]), int(edges[i + 1]))
-		var b := Vector2i(int(edges[i + 2]), int(edges[i + 3]))
-		if gap(a, b) != 1:
-			return _refuse(problem, "a path of the chart jumps")
-		chart._link(a, b)
-	var stop_list: Array = d.stops
-	for i in range(0, stop_list.size(), 2):
-		chart.stops[Vector2i(int(stop_list[i]), int(stop_list[i + 1]))] = true
-	var town_list: Array = d.towns
-	for i in range(0, town_list.size(), 3):
-		chart.towns[Vector2i(int(town_list[i]), int(town_list[i + 1]))] = int(town_list[i + 2])
-	chart.start_town = Vector2i(int(d.start_town[0]), int(d.start_town[1]))
-	if not chart.paths.has(START):
-		return _refuse(problem, "the chart has no start")
+	for k: Variant in d.chunks:
+		if int(k) < 0:
+			return _refuse(problem, "the chart has a chunk behind the start")
+		chart.make_block(Vector2i(int(k), 0))
 	return chart
-
-
-static func _sorted(points: Dictionary) -> Array:
-	var keys := points.keys()
-	keys.sort()
-	return keys
 
 
 static func _refuse(problem: Array, reason: String) -> Chart:
@@ -299,72 +184,398 @@ static func _refuse(problem: Array, reason: String) -> Chart:
 	return null
 
 
-## The path points of `block` and the blocks round it: where a new stop of it looks for a path to join.
-func _paths_near(block: Vector2i) -> Dictionary[Vector2i, bool]:
-	var near: Dictionary[Vector2i, bool] = {}
-	for point in paths:
-		var b := block_of(point)
-		if absi(b.x - block.x) <= 1 and absi(b.y - block.y) <= 1:
-			near[point] = true
-	if near.is_empty():   # a block made before any path came near: join wherever the paths are
-		for point in paths:
-			near[point] = true
-	return near
+# --------------------------------------------------------------------------- one chunk, made to the spec
+
+## Lays out chunk `block.x`: its land, its nodes, the corridors between them, its stubs and its towns.
+func make_block(block: Vector2i) -> void:
+	if blocks.has(block) or block.x < 0:
+		return
+	blocks[block] = true
+	var k := block.x
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "chunk", k])
+	_make_land(block)
+	var made := _Made.new()
+	# Step 1: the border columns either side, shared with the neighbours, and the cells between.
+	for node in _border_nodes(k) + _border_nodes(k + 1):
+		made.add_node(node)
+	_place_nodes(k, made, rng)
+	# Steps 2 and 3: candidate edges, a spanning tree of them, some loops back.
+	var chosen := _choose_edges(made, _candidates(k, made, rng), rng)
+	# Step 4: corridors, tree edges first.
+	var low := k * wall_step * CELL_TILES
+	var high := (k + 1) * wall_step * CELL_TILES
+	for edge: Array in chosen:
+		var route := _route(edge[0], edge[1], made, low, high, rng, edge[2])
+		if not route.is_empty():
+			made.lay(route)
+	# Step 5: stubs that lead nowhere.
+	_add_stubs(made, low, high, rng)
+	# Into the chart: corridors join the neighbours' only at the shared border nodes.
+	for point in made.adjacency:
+		for next: Vector2i in made.adjacency[point]:
+			_link(point, next)
+	var fresh: Array[Vector2i] = []
+	for node in made.nodes:
+		if not paths.has(node):
+			paths[node] = []
+		nodes[node] = true
+		if not is_wall(depth_of(node)):
+			if not stops.has(node):
+				fresh.append(node)
+			stops[node] = true
+	fresh.sort()
+	_settle_towns(fresh, rng)
+	if k == 0:
+		_plant_start_town()
 
 
-func _gap_to(point: Vector2i, targets: Dictionary[Vector2i, bool]) -> int:
-	var best := 1 << 30
-	for target in targets:
-		best = mini(best, gap(point, target))
-	return best
+## The border column between chunk `k - 1` and chunk `k` (column `k * wall_step`): about BORDER_RATE of its
+## rows hold a node, at least two, made from its own seed so both chunks find the same. Column 0 is the start
+## column, and always holds the start at tile (0, 0).
+@warning_ignore("integer_division")
+func _border_nodes(k: int) -> Array[Vector2i]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "border", k])
+	var x := k * wall_step * CELL_TILES
+	var out: Array[Vector2i] = []
+	var reach := _max_offset()
+	for cy in range(-MAP_H_CELLS / 2, MAP_H_CELLS / 2):
+		var roll := rng.randf()
+		var oy := rng.randi_range(-reach, reach)
+		if (k == 0 and cy == 0) or roll < BORDER_RATE:
+			out.append(Vector2i(x, cy * CELL_TILES + (0 if k == 0 and cy == 0 else oy)))
+	while out.size() < 2:   # always two crossings at least
+		var cy := rng.randi_range(-MAP_H_CELLS / 2, MAP_H_CELLS / 2 - 1)
+		var at := Vector2i(x, cy * CELL_TILES)
+		if not out.has(at):
+			out.append(at)
+	return out
 
 
-## The cheapest lattice route from `from` to any of `goals` through made blocks, a step along a laid path
-## costing `old` and a new one `new` (OLD_LAND_COST outside `making`): along a wall's column never, behind the
-## start never.
-func _route(from: Vector2i, goals: Dictionary, new: float, old: float, making := NO_POINT) -> Array[Vector2i]:
-	var cost: Dictionary[Vector2i, float] = {from: 0.0}
-	var came: Dictionary[Vector2i, Vector2i] = {from: from}
-	var heap := _Heap.new()
-	heap.push(0.0, from)
-	while not heap.is_empty():
-		var c := heap.top_cost()
-		var point := heap.pop()
-		if goals.has(point):
-			var route: Array[Vector2i] = [point]
-			while route.back() != from:
-				route.append(came[route.back()])
-			return route
-		if c > cost[point]:
+@warning_ignore("integer_division")
+func _max_offset() -> int:
+	return mini(floori(JITTER * CELL_TILES), CELL_TILES / 2 - 1)
+
+
+## One node at most a cell of the chunk's inner columns, jittered off the cell's middle; some cells empty
+## (more on the first and last rows), and no 2x2 block of cells left empty.
+@warning_ignore("integer_division")
+func _place_nodes(k: int, made: _Made, rng: RandomNumberGenerator) -> void:
+	var reach := _max_offset()
+	var first := k * wall_step + 1
+	var last := (k + 1) * wall_step - 1
+	var top := -MAP_H_CELLS / 2
+	var bottom := MAP_H_CELLS / 2 - 1
+	var filled: Dictionary[Vector2i, bool] = {}
+	for cx in range(first, last + 1):
+		for cy in range(top, bottom + 1):
+			var empty := EMPTY_RATE + (EDGE_EMPTY if cy == top or cy == bottom else 0.0)
+			var skip := rng.randf() < empty
+			var offset := Vector2i(rng.randi_range(-reach, reach), rng.randi_range(-reach, reach))
+			if not skip:
+				made.add_node(Vector2i(cx, cy) * CELL_TILES + offset)
+				filled[Vector2i(cx, cy)] = true
+	for cx in range(first, last):
+		for cy in range(top, bottom):
+			var square: Array[Vector2i] = [Vector2i(cx, cy), Vector2i(cx + 1, cy), Vector2i(cx, cy + 1),
+					Vector2i(cx + 1, cy + 1)]
+			if square.all(func(cell: Vector2i) -> bool: return not filled.has(cell)):
+				var cell: Vector2i = square[rng.randi_range(0, 3)]
+				made.add_node(cell * CELL_TILES)
+				filled[cell] = true
+
+
+## Each node to the nearest node right and down within two cells, and now and then a diagonal neighbour:
+## [a, b, weight]. Horizontal weighs H_BIAS, so the main routes run deeper.
+func _candidates(k: int, made: _Made, rng: RandomNumberGenerator) -> Array[Array]:
+	var by_cell: Dictionary[Vector2i, Vector2i] = {}
+	for node in made.nodes:
+		by_cell[cell_of(node)] = node
+	var out: Array[Array] = []
+	var order := made.nodes.keys()
+	order.sort()
+	for node: Vector2i in order:
+		var cell := cell_of(node)
+		for dir: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+			for step: int in [1, 2]:
+				var other_cell: Vector2i = cell + dir * step
+				if by_cell.has(other_cell):
+					if _inside(k, other_cell):
+						out.append([node, by_cell[other_cell], rng.randf() * (H_BIAS if dir.x != 0 else 1.0)])
+					break
+		for dir: Vector2i in [Vector2i(1, 1), Vector2i(1, -1)]:
+			if rng.randf() < DIAG_RATE and by_cell.has(cell + dir) and _inside(k, cell + dir):
+				out.append([node, by_cell[cell + dir], rng.randf() * DIAG_BIAS])
+	return out
+
+
+## Whether a cell is the chunk's: its columns, both border columns included.
+func _inside(k: int, cell: Vector2i) -> bool:
+	return cell.x >= k * wall_step and cell.x <= (k + 1) * wall_step
+
+
+## Kruskal's tree over the candidates, lowest weight first, then LOOP_RATE of the rest back as loops -- none
+## to a node already with four ways out, none that only closes a short square. Tree edges first: [a, b, tree].
+func _choose_edges(made: _Made, candidates: Array[Array], rng: RandomNumberGenerator) -> Array[Array]:
+	candidates.sort_custom(func(p: Array, q: Array) -> bool: return p[2] < q[2])
+	var parent: Dictionary[Vector2i, Vector2i] = {}
+	for node in made.nodes:
+		parent[node] = node
+	var tree: Array[Array] = []
+	var extras: Array[Array] = []
+	var tree_adjacency: Dictionary[Vector2i, Array] = {}
+	for edge in candidates:
+		var ra := _root(parent, edge[0])
+		var rb := _root(parent, edge[1])
+		if ra != rb:
+			parent[ra] = rb
+			tree.append([edge[0], edge[1], true])
+			tree_adjacency.get_or_add(edge[0], []).append(edge[1])
+			tree_adjacency.get_or_add(edge[1], []).append(edge[0])
+		else:
+			extras.append(edge)
+	for i in range(extras.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap := extras[i]
+		extras[i] = extras[j]
+		extras[j] = swap
+	var keep := roundi(extras.size() * LOOP_RATE)
+	var degree: Dictionary[Vector2i, int] = {}
+	for edge in tree:
+		degree[edge[0]] = degree.get(edge[0], 0) + 1
+		degree[edge[1]] = degree.get(edge[1], 0) + 1
+	var loops: Array[Array] = []
+	for edge in extras:
+		if loops.size() >= keep:
+			break
+		if degree.get(edge[0], 0) >= 4 or degree.get(edge[1], 0) >= 4:
 			continue
-		for step in DIRS:
-			var next := point + step
-			if next.x < 0 or not blocks.has(block_of(next)) or (is_wall(point.x) and step.x == 0):
+		if _hops(tree_adjacency, edge[0], edge[1], LOOP_MIN_HOPS) <= LOOP_MIN_HOPS:
+			continue
+		degree[edge[0]] = degree.get(edge[0], 0) + 1
+		degree[edge[1]] = degree.get(edge[1], 0) + 1
+		loops.append([edge[0], edge[1], false])
+	return tree + loops
+
+
+static func _root(parent: Dictionary[Vector2i, Vector2i], node: Vector2i) -> Vector2i:
+	var root := node
+	while parent[root] != root:
+		root = parent[root]
+	return root
+
+
+static func _hops(adjacency: Dictionary[Vector2i, Array], a: Vector2i, b: Vector2i, limit: int) -> int:
+	var dist: Dictionary[Vector2i, int] = {a: 0}
+	var queue: Array[Vector2i] = [a]
+	var i := 0
+	while i < queue.size():
+		var at := queue[i]
+		i += 1
+		if at == b:
+			return dist[at]
+		if dist[at] > limit:
+			continue
+		for next: Vector2i in adjacency.get(at, []):
+			if not dist.has(next):
+				dist[next] = dist[at] + 1
+				queue.append(next)
+	return limit + 1
+
+
+## A corridor from a to b: the simple shapes first (straight, the two L's, the two Z's) in a random order, then
+## A* with a price on every turn, both kept clear of the other corridors; a tree edge that still cannot route
+## crosses what it must, and every crossing becomes a junction. Inside the chunk's tiles [low, high] only.
+func _route(a: Vector2i, b: Vector2i, made: _Made, low: int, high: int, rng: RandomNumberGenerator,
+		tree: bool) -> Array[Vector2i]:
+	var shapes := _shapes(a, b, rng)
+	for i in range(shapes.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap: Variant = shapes[i]
+		shapes[i] = shapes[j]
+		shapes[j] = swap
+	for shape: Array[Vector2i] in shapes:
+		if made.clear(shape, a, b, low, high):
+			return shape
+	var found := _astar(a, b, made, low, high, false)
+	if found.is_empty() and tree:
+		found = _astar(a, b, made, low, high, true)
+		for point in found:
+			if point != a and point != b and made.taken.has(point):
+				made.add_node(point)
+	return found
+
+
+## The straight, L and Z corridors from a to b that apply, each a list of tiles.
+static func _shapes(a: Vector2i, b: Vector2i, rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	if a.x == b.x or a.y == b.y:
+		out.append(_polyline([a, b]))
+		return out
+	out.append(_polyline([a, Vector2i(b.x, a.y), b]))
+	out.append(_polyline([a, Vector2i(a.x, b.y), b]))
+	if absi(b.x - a.x) > 2:
+		var mid := rng.randi_range(mini(a.x, b.x) + 1, maxi(a.x, b.x) - 1)
+		out.append(_polyline([a, Vector2i(mid, a.y), Vector2i(mid, b.y), b]))
+	if absi(b.y - a.y) > 2:
+		var mid := rng.randi_range(mini(a.y, b.y) + 1, maxi(a.y, b.y) - 1)
+		out.append(_polyline([a, Vector2i(a.x, mid), Vector2i(b.x, mid), b]))
+	return out
+
+
+static func _polyline(corners: Array[Vector2i]) -> Array[Vector2i]:
+	var out: Array[Vector2i] = [corners[0]]
+	for i in range(1, corners.size()):
+		var step := (corners[i] - corners[i - 1]).sign()
+		while out.back() != corners[i]:
+			out.append(out.back() + step)
+	return out
+
+
+## A* on the tiles, four ways, a step costing 1 and a turn TURN_COST more; `cross` lets it over another
+## corridor at CROSS_COST a tile. Bounded by the box of a and b grown by two cells (the spec's, which keeps a
+## failing search short), the chunk's tiles and the strip; empty when there is no way. A state is a tile of the
+## box, an index into flat arrays, and a turn is priced against the way the tile was reached: the exact search
+## (tile and heading, in dictionaries) made a chunk take seconds.
+@warning_ignore("integer_division")
+func _astar(a: Vector2i, b: Vector2i, made: _Made, low: int, high: int, cross: bool) -> Array[Vector2i]:
+	var grow := 2 * CELL_TILES
+	var x0 := maxi(low, mini(a.x, b.x) - grow)
+	var x1 := mini(high, maxi(a.x, b.x) + grow)
+	var y0 := maxi(-MAP_H_CELLS / 2 * CELL_TILES - CELL_TILES / 2, mini(a.y, b.y) - grow)
+	var y1 := mini(MAP_H_CELLS / 2 * CELL_TILES - CELL_TILES / 2 - 1, maxi(a.y, b.y) + grow)
+	var width := x1 - x0 + 1
+	var tiles := width * (y1 - y0 + 1)
+	var cost := PackedFloat32Array()
+	cost.resize(tiles)
+	cost.fill(INF)
+	var came := PackedInt32Array()
+	came.resize(tiles)
+	came.fill(-1)
+	var passable := PackedByteArray()   # 0 not asked, 1 open, 2 a corridor to cross, 3 shut, 4 beside one
+	passable.resize(tiles)
+	var start := (a.y - y0) * width + (a.x - x0)
+	cost[start] = 0.0
+	var heap := _Heap.new()
+	heap.push(Chart.gap(a, b), start)
+	while not heap.is_empty():
+		var tile: int = heap.pop()
+		var at := Vector2i(x0 + tile % width, y0 + tile / width)
+		if at == b:
+			var route: Array[Vector2i] = [at]
+			while came[tile] != -1:
+				tile = came[tile]
+				route.push_front(Vector2i(x0 + tile % width, y0 + tile / width))
+			return route
+		var here := cost[tile]
+		var heading := Vector2i.ZERO
+		if came[tile] != -1:
+			heading = at - Vector2i(x0 + came[tile] % width, y0 + came[tile] / width)
+		for d in 4:
+			var next := at + DIRS[d]
+			if next.x < x0 or next.x > x1 or next.y < y0 or next.y > y1:
 				continue
-			var laid: bool = paths.has(point) and (paths[point] as Array).has(next)
-			var fresh_step := making == NO_POINT or block_of(next) == making
-			var nc := c + (old if laid else (new if fresh_step else OLD_LAND_COST)) + _jitter(point, next)
-			if nc < cost.get(next, INF):
-				cost[next] = nc
-				came[next] = point
-				heap.push(nc, next)
-	return [from]
+			var next_tile := (next.y - y0) * width + (next.x - x0)
+			if passable[next_tile] == 0:
+				if made.open(next, a, b, low, high):
+					passable[next_tile] = 1
+				elif cross and not (made.nodes.has(next) and next != b) and next.x > low and next.x < high \
+						and next.y >= STRIP_TOP and next.y <= STRIP_BOTTOM:
+					passable[next_tile] = 2 if made.taken.has(next) else 4
+				else:
+					passable[next_tile] = 3
+			if passable[next_tile] == 3:
+				continue
+			var turn := TURN_COST if heading != Vector2i.ZERO and heading != DIRS[d] else 0.0
+			var over := CROSS_COST if passable[next_tile] == 2 else BESIDE_COST if passable[next_tile] == 4 else 0.0
+			var nc := here + 1.0 + turn + over
+			if nc < cost[next_tile]:
+				cost[next_tile] = nc
+				came[next_tile] = tile
+				heap.push(nc + Chart.gap(next, b), next_tile)
+	return []
 
 
-## A seeded hair's breadth on each step, the same both ways, so equal routes are chosen by the seed.
-func _jitter(a: Vector2i, b: Vector2i) -> float:
-	var lo := a if a < b else b
-	var hi := b if a < b else a
-	return (hash([seed_value, lo, hi]) % 1000) * 0.00001
+## Now and then a short corridor out of a node that leads nowhere, STUB_MIN to STUB_MAX tiles, a third of
+## them with one bend: its end a dead end. Never out of a node with four ways out, never off the chunk.
+func _add_stubs(made: _Made, low: int, high: int, rng: RandomNumberGenerator) -> void:
+	var order := made.nodes.keys()
+	order.sort()
+	for node: Vector2i in order:
+		if (made.adjacency.get(node, []) as Array).size() >= 4 or rng.randf() >= STUB_RATE:
+			continue
+		var dirs := DIRS.duplicate()
+		for i in range(dirs.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var swap: Vector2i = dirs[i]
+			dirs[i] = dirs[j]
+			dirs[j] = swap
+		var length := rng.randi_range(STUB_MIN, STUB_MAX)
+		var bend := rng.randf() < STUB_BEND
+		var turn := rng.randi_range(1, length - 1)
+		for dir: Vector2i in dirs:
+			if (made.adjacency.get(node, []) as Array).has(node + dir):
+				continue
+			var stub: Array[Vector2i] = [node]
+			var heading := dir
+			for i in length:
+				if bend and i == turn:
+					heading = Vector2i(heading.y, heading.x)
+				stub.append(stub.back() + heading)
+			var end: Vector2i = stub.back()
+			if made.clear(stub, node, end, low, high) and not is_wall(depth_of(end)) and not made.nodes.has(end):
+				made.lay(stub)
+				made.add_node(end)
+				break
 
 
-## Lays a route's steps as paths; returns its points.
-func _lay(route: Array[Vector2i]) -> Array[Vector2i]:
-	for i in range(route.size() - 1):
-		_link(route[i], route[i + 1])
-	if not paths.has(route[0]):
-		paths[route[0]] = []
-	return route
+## Each tile of the chunk's land given its environment by the noise (`env_of_tile`).
+func _make_land(block: Vector2i) -> void:
+	var rect := block_rect(block)
+	for x in range(rect.position.x, rect.end.x):
+		for y in range(rect.position.y, rect.end.y):
+			envs[Vector2i(x, y)] = env_of_tile(Vector2i(x, y))
+
+
+## A tile's environment, off three low noises of the seed (the spec's biomes, the user's pick, 2026-11-06):
+## cold is ice and hot and dry desert, with the middle band between them so the two never meet; in the
+## middle, rough land is mountains, wet forest, dry barrens and the rest grass.
+func env_of_tile(tile: Vector2i) -> String:
+	var at := Vector2(tile) / (BIOME_CELLS * CELL_TILES)
+	var heat := _fbm(seed_value + 11, at)
+	if heat < COLD:
+		return "ice"
+	var wet := _fbm(seed_value + 23, at + Vector2(41.7, 13.1))
+	if heat > HOT and wet < DESERT_DRY:
+		return "desert"
+	if _fbm(seed_value + 37, at * 1.4 + Vector2(7.3, 91.2)) > ROUGH:
+		return "mountains"
+	if wet > WET:
+		return "forest"
+	if wet < DRY:
+		return "dirt"
+	return "grass"
+
+
+## Two octaves of smooth value noise, 0..1, the same for a seed and a place whatever is made first.
+static func _fbm(seed_value: int, at: Vector2) -> float:
+	return _value(seed_value, at) * 0.7 + _value(seed_value + 1, at * 2.3 + Vector2(5.2, 1.3)) * 0.3
+
+
+static func _value(seed_value: int, at: Vector2) -> float:
+	var i := at.floor()
+	var f := at - i
+	var u := f * f * (Vector2(3, 3) - 2.0 * f)
+	var c00 := _corner(seed_value, int(i.x), int(i.y))
+	var c10 := _corner(seed_value, int(i.x) + 1, int(i.y))
+	var c01 := _corner(seed_value, int(i.x), int(i.y) + 1)
+	var c11 := _corner(seed_value, int(i.x) + 1, int(i.y) + 1)
+	return lerpf(lerpf(c00, c10, u.x), lerpf(c01, c11, u.x), u.y)
+
+
+static func _corner(seed_value: int, x: int, y: int) -> float:
+	return (hash([seed_value, x, y]) % 100003) / 100002.0
 
 
 func _link(a: Vector2i, b: Vector2i) -> void:
@@ -375,11 +586,11 @@ func _link(a: Vector2i, b: Vector2i) -> void:
 			(paths[pair[0]] as Array).append(pair[1])
 
 
-## The new stops' towns, and a fortress (the smith) in every block: the user's, 2026-11-06.
-func _settle_towns(fresh: Array[Vector2i], rect: Rect2i, rng: RandomNumberGenerator) -> void:
+## The new stops' towns, and a fortress (the smith) in every chunk: the user's, 2026-11-06.
+func _settle_towns(fresh: Array[Vector2i], rng: RandomNumberGenerator) -> void:
 	var open: Array[Vector2i] = []
 	for stop in fresh:
-		if gap(stop, START) > KEEP_OUT:
+		if depth_of(stop) > KEEP_OUT:
 			open.append(stop)
 	var fortress := false
 	for stop in open:
@@ -392,52 +603,88 @@ func _settle_towns(fresh: Array[Vector2i], rect: Rect2i, rng: RandomNumberGenera
 		towns[open[rng.randi_range(0, open.size() - 1)]] = TownWorld.Tier.FORTRESS
 
 
-## A small town on a stop START_TOWN_DEPTH deep, the nearest to the start's line; made a stop if none is.
+## A small town on the stop START_TOWN_DEPTH columns deep nearest the start's line.
 func _plant_start_town() -> void:
 	var best := NO_POINT
 	for stop in stops:
-		if stop.x == START_TOWN_DEPTH and (best == NO_POINT or absi(stop.y) < absi(best.y)
+		if depth_of(stop) == START_TOWN_DEPTH and (best == NO_POINT or absi(stop.y) < absi(best.y)
 				or (absi(stop.y) == absi(best.y) and stop.y < best.y)):
 			best = stop
 	if best == NO_POINT:
-		best = Vector2i(START_TOWN_DEPTH, 0)
-		for step in DIRS:
-			stops.erase(best + step)
-		stops[best] = true
-		_lay(_route(best, paths.duplicate() as Dictionary, 1.0, 0.0))
+		return
 	start_town = best
 	towns[best] = TownWorld.Tier.SMALL
 
 
-## A binary min-heap of points by cost: the routes' frontier.
+## One chunk's nodes and corridors while they are being made: which tiles are taken and by which corridor,
+## so a corridor keeps a tile of wall between itself and every other (the spec's clearance rule).
+class _Made:
+	var nodes: Dictionary[Vector2i, bool] = {}
+	var adjacency: Dictionary[Vector2i, Array] = {}
+	## Tile -> the corridor it belongs to (0 for a node).
+	var taken: Dictionary[Vector2i, int] = {}
+	var _corridors := 0
+
+	func add_node(at: Vector2i) -> void:
+		nodes[at] = true
+		taken[at] = 0
+
+	func lay(route: Array[Vector2i]) -> void:
+		_corridors += 1
+		for i in route.size():
+			if not taken.has(route[i]):
+				taken[route[i]] = _corridors
+			if i > 0:
+				for pair: Array in [[route[i - 1], route[i]], [route[i], route[i - 1]]]:
+					var list: Array = adjacency.get_or_add(pair[0], [])
+					if not list.has(pair[1]):
+						list.append(pair[1])
+
+	## A tile a new corridor from a to b may take: free, inside the chunk, and not beside another corridor,
+	## but by its own ends, which it has to reach.
+	func open(at: Vector2i, a: Vector2i, b: Vector2i, low: int, high: int) -> bool:
+		if at == a or at == b:
+			return true
+		# A border column (low, high) is the wall's line: only its border nodes stand there, never a corridor.
+		if taken.has(at) or at.x <= low or at.x >= high or at.y < Chart.STRIP_TOP or at.y > Chart.STRIP_BOTTOM:
+			return false
+		if Chart.gap(at, a) <= 1 or Chart.gap(at, b) <= 1:
+			return true
+		for step in Chart.DIRS:
+			if taken.has(at + step) and at + step != a and at + step != b:
+				return false
+		return true
+
+	func clear(route: Array[Vector2i], a: Vector2i, b: Vector2i, low: int, high: int) -> bool:
+		return route.all(func(at: Vector2i) -> bool: return open(at, a, b, low, high))
+
+
+## A binary min-heap of A* states by cost.
 class _Heap:
 	var _costs: Array[float] = []
-	var _points: Array[Vector2i] = []
+	var _items: Array = []
 
 	func is_empty() -> bool:
 		return _costs.is_empty()
 
-	func top_cost() -> float:
-		return _costs[0]
-
-	func push(cost: float, point: Vector2i) -> void:
+	func push(cost: float, item: Variant) -> void:
 		_costs.append(cost)
-		_points.append(point)
+		_items.append(item)
 		var i := _costs.size() - 1
 		while i > 0 and _costs[(i - 1) / 2] > _costs[i]:
 			_swap(i, (i - 1) / 2)
 			i = (i - 1) / 2
 
-	func pop() -> Vector2i:
-		var top := _points[0]
+	func pop() -> Variant:
+		var top: Variant = _items[0]
 		_costs[0] = _costs.back()
-		_points[0] = _points.back()
+		_items[0] = _items.back()
 		_costs.pop_back()
-		_points.pop_back()
+		_items.pop_back()
 		var i := 0
 		while true:
 			var low := i
-			for child in [2 * i + 1, 2 * i + 2]:
+			for child: int in [2 * i + 1, 2 * i + 2]:
 				if child < _costs.size() and _costs[child] < _costs[low]:
 					low = child
 			if low == i:
@@ -450,6 +697,6 @@ class _Heap:
 		var c := _costs[a]
 		_costs[a] = _costs[b]
 		_costs[b] = c
-		var p := _points[a]
-		_points[a] = _points[b]
-		_points[b] = p
+		var p: Variant = _items[a]
+		_items[a] = _items[b]
+		_items[b] = p

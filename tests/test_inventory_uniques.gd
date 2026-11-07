@@ -543,7 +543,7 @@ func _test_achievements() -> bool:
 	player.achievements["nightwalkers"] = 1
 
 	# A fight: its counts on a run and a tile fight both, its streaks and feats on a tile fight only.
-	var run := Encounter.farm(Vector2i(3, 0), "grass")
+	var run := Encounter.farm(Vector2i(3 * TILES, 0), "grass")
 	run.tally = {"crit_kills": 5, "dry_streak": 40, "clicks": 0}
 	run.index = 7
 	run.victory = true
@@ -555,7 +555,7 @@ func _test_achievements() -> bool:
 	_check(not "dreadmask" in Achievements.earn(player), "one kill short earns nothing")
 	player.tick("kills:dirt")
 	_check("dreadmask" in Achievements.earn(player), "and the last, on another ground, earns the Dreadmask")
-	var wall := Encounter.for_wall(Vector2i(11, 0))
+	var wall := Encounter.for_wall(Vector2i(11 * TILES, 0))
 	wall.tally = {"dry_streak": 40}
 	wall.victory = true
 	wall.time_left = wall.seconds
@@ -563,7 +563,7 @@ func _test_achievements() -> bool:
 	_check(player.tally.get("dry_streak") == 40 and player.tally.get("wall_no_clicks") == 1
 			and player.tally.get("wall_half_clock") == 1 and not player.tally.has("wall_last_second"),
 			"a wall broken without a click, and with the clock untouched, is two feats (%s)" % [player.tally])
-	var lost := Encounter.for_wall(Vector2i(11, 0))
+	var lost := Encounter.for_wall(Vector2i(11 * TILES, 0))
 	lost.victory = false
 	lost.time_left = 0.5
 	Achievements.record(player, lost)
@@ -571,7 +571,7 @@ func _test_achievements() -> bool:
 	_check("metronome" in Achievements.earn(player) and Achievements.is_unlocked(player, "metronome"),
 			"and a feat unlocks its unique")
 	# By a Hair: a wall broken with under a second on the clock.
-	var close := Encounter.for_wall(Vector2i(11, 0))
+	var close := Encounter.for_wall(Vector2i(11 * TILES, 0))
 	close.tally = {"clicks": 3}
 	close.victory = true
 	close.time_left = 0.5
@@ -579,7 +579,7 @@ func _test_achievements() -> bool:
 	_check(player.tally.get("wall_last_second") == 1 and "last_gasp" in Achievements.earn(player),
 			"a wall broken with under a second left earns the Last Gasp")
 	# A feat is kept as the furthest wall out it was done at: the second wall's ring is its rank II.
-	var second := Encounter.for_wall(Vector2i(MapBuilder.START_LAND_RADIUS + 1 + MapBuilder.WALL_STEP, 0))
+	var second := Encounter.for_wall(Vector2i((MapBuilder.START_LAND_RADIUS + 1 + MapBuilder.WALL_STEP) * TILES, 0))
 	second.tally = {}
 	second.victory = true
 	second.time_left = second.seconds
@@ -588,7 +588,7 @@ func _test_achievements() -> bool:
 	_check(player.tally.get("wall_no_clicks") == 2 and Achievements.earn(player).has("metronome")
 			and Achievements.rank(player, "metronome") == 2, "the second wall is rank II, and the first takes nothing back")
 	# Clean Sweep: ten one-blow kills in a row in one tile fight, counted by the walls behind the land.
-	for case: Array in [[Vector2i(4, 0), 0], [Vector2i(MapBuilder.START_LAND_RADIUS + 2, 0), 1]]:
+	for case: Array in [[Vector2i(4 * TILES, 0), 0], [Vector2i((MapBuilder.START_LAND_RADIUS + 2) * TILES, 0), 1]]:
 		var sweep := Encounter.for_tile(case[0], "grass")
 		sweep.tally = {"domino_streak": Achievements.DOMINO_STREAK}
 		var sweeper := Inventory.new()

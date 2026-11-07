@@ -35,22 +35,22 @@ func _run() -> void:
 ## Health grows with the walk from the middle of the map, and with the enemy's own size and tier.
 func _test_health() -> bool:
 	# The settings' balancing page scales a body by the walls inside its tile, and never the ice wall.
-	var past_one := Vector2i(MapBuilder.START_LAND_RADIUS + 5, 0)
+	var past_one := Vector2i((MapBuilder.START_LAND_RADIUS + 5) * TILES, 0)
 	var plain := Encounter.hp_of("Centaur", past_one)
 	var wall := Encounter.hp_of(Encounter.WALL_NAME, past_one)
-	var inner := Encounter.hp_of("Centaur", Vector2i(5, 0))
+	var inner := Encounter.hp_of("Centaur", Vector2i(5 * TILES, 0))
 	var circle := Encounter.walls_inside(past_one)
 	Settings.wall_hp[circle] = Encounter.circle_base_hp(circle) * 2.0
 	_check(Encounter.hp_of("Centaur", past_one) == roundf(plain * 2.0),
 			"a base number twice the formula's doubles this circle's bodies")
-	_check(Encounter.hp_of("Centaur", Vector2i(5, 0)) == inner, "and leaves another circle's alone")
+	_check(Encounter.hp_of("Centaur", Vector2i(5 * TILES, 0)) == inner, "and leaves another circle's alone")
 	_check(Encounter.hp_of(Encounter.WALL_NAME, past_one) == wall, "and never the ice wall")
 	Settings.wall_hp = [0.0, 0.0, 0.0]
 	_check(SettingsPage._nudged(5.0, "/10") == 1.0 and SettingsPage._nudged(1.0, "-1") == 1.0
 			and SettingsPage._nudged(7.0, "x10") == 70.0 and SettingsPage._nudged(7.0, "+1") == 8.0,
 			"the page's buttons step the number and never take it under 1")
-	var near := Vector2i(1, 0)
-	var far := Vector2i(20, 0)
+	var near := Vector2i(1 * TILES, 0)
+	var far := Vector2i(20 * TILES, 0)
 	_check(MapBuilder.steps_of(near) == 1, "the near cell is the first ring")
 	_check(Encounter.base_hp(MapBuilder.CENTER) == Encounter.BASE_HP, "an ordinary body in the middle")
 	_check(Encounter.base_hp(far) > Encounter.base_hp(near), "and a tougher one at the edge")
@@ -60,8 +60,8 @@ func _test_health() -> bool:
 	# with the slack that rounding to whole points of health allows. Only to the wall: past one the
 	# curve has a second term, pinned below.
 	for steps in range(1, MapBuilder.START_LAND_RADIUS + 2):
-		var here := Vector2i(steps, 0)
-		var back := Vector2i(steps - 1, 0)
+		var here := Vector2i(steps * TILES, 0)
+		var back := Vector2i((steps - 1) * TILES, 0)
 		_check(MapBuilder.steps_of(here) == steps, "cell %d is %d steps out" % [steps, steps])
 		_check(Encounter.base_hp(here) > Encounter.base_hp(back),
 				"step %d is tougher than step %d" % [steps, steps - 1])
@@ -75,23 +75,24 @@ func _test_health() -> bool:
 	# lands on the first ring past a wall and the wall itself stays what its dial says.
 	var wall_ring := MapBuilder.START_LAND_RADIUS + 1
 	for steps: int in [1, MapBuilder.START_LAND_RADIUS, wall_ring]:
-		_check(Encounter.walls_inside(Vector2i(steps, 0)) == 0,
+		_check(Encounter.walls_inside(Vector2i(steps * TILES, 0)) == 0,
 				"no wall stands inside step %d" % steps)
 	for walls: int in [1, 2, 3]:
 		var first := wall_ring + (walls - 1) * MapBuilder.WALL_STEP + 1
 		for steps in range(first, wall_ring + walls * MapBuilder.WALL_STEP + 1):
-			_check(Encounter.walls_inside(Vector2i(steps, 0)) == walls,
+			_check(Encounter.walls_inside(Vector2i(steps * TILES, 0)) == walls,
 					"%d wall(s) stand inside step %d" % [walls, steps])
 	for walls in range(0, 4):
 		var steps := wall_ring + walls * MapBuilder.WALL_STEP + 1
 		var want := Encounter.BASE_HP * pow(Encounter.HP_GROWTH, steps) * pow(Encounter.LAND_GROWTH, walls + 1)
-		_check(absf(Encounter.base_hp(Vector2i(steps, 0)) / want - 1.0) < 0.01,
+		_check(absf(Encounter.base_hp(Vector2i(steps * TILES, 0)) / want - 1.0) < 0.01,
 				"step %d is %s, not the curve's %s past %d wall(s)"
-				% [steps, BigNumber.format(Encounter.base_hp(Vector2i(steps, 0))),
+				% [steps, BigNumber.format(Encounter.base_hp(Vector2i(steps * TILES, 0))),
 					BigNumber.format(want), walls + 1])
 	# Rounding to whole points of health is why this is a ratio with slack rather than an equality: the
 	# first ring past a wall is one step and one whole wall harder than the wall's own ring.
-	var across := Encounter.base_hp(Vector2i(wall_ring + 1, 0)) / Encounter.base_hp(Vector2i(wall_ring, 0))
+	var outer := Encounter.base_hp(Vector2i((wall_ring + 1) * TILES, 0))
+	var across := outer / Encounter.base_hp(Vector2i(wall_ring * TILES, 0))
 	_check(absf(across / (Encounter.HP_GROWTH * Encounter.LAND_GROWTH) - 1.0) < 0.01,
 			"crossing the wall is one step and one wall at once (x%.2f)" % across)
 
@@ -102,8 +103,8 @@ func _test_health() -> bool:
 
 	# The map has no edge, and health is exponential in the walk: an int64 ran out about 250 hexes
 	# out and came back negative, which made the frontier a walkover. A double reaches some 4,200.
-	var deep := Encounter.base_hp(MapBuilder.CENTER + Vector2i(300, 0))
-	var shallower := Encounter.base_hp(MapBuilder.CENTER + Vector2i(299, 0))
+	var deep := Encounter.base_hp(MapBuilder.CENTER + Vector2i(300 * TILES, 0))
+	var shallower := Encounter.base_hp(MapBuilder.CENTER + Vector2i(299 * TILES, 0))
 	_check(is_finite(deep) and deep > 0.0,
 			"a body 300 steps out has real health (%s)" % BigNumber.format(deep))
 	_check(deep > shallower, "and more of it than one 299 steps out (%s)"
@@ -119,7 +120,7 @@ func _test_health() -> bool:
 
 ## Ten enemies clicked down inside the minute, with the clock running through every walk-in and death.
 func _test_a_won_fight() -> bool:
-	var fight := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	var coming: Array[String] = []
 	var spawned: Array[int] = []
 	var died: Array[int] = []
@@ -151,7 +152,7 @@ func _test_a_won_fight() -> bool:
 
 ## The clock is the only way to lose, and it keeps running while enemies walk in and die.
 func _test_a_lost_fight() -> bool:
-	var fight := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	var results: Array[bool] = []
 	fight.won.connect(func() -> void: results.append(true))
 	fight.lost.connect(func() -> void: results.append(false))
@@ -166,11 +167,11 @@ func _test_a_lost_fight() -> bool:
 
 	# The last enemy going down on the final sliver of clock still wins. How long a fight actually
 	# takes depends on the ten it rolled, so measure one and then start another that late.
-	var measured := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var measured := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	_play(measured, 10000)
 	var takes := Encounter.SECONDS - measured.time_left
 
-	var close := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var close := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	var won: Array[bool] = []
 	close.lost.connect(func() -> void: won.append(false))
 	close.won.connect(func() -> void: won.append(true))
@@ -186,7 +187,7 @@ func _test_a_lost_fight() -> bool:
 ## The one capstone of the old Guard tree a fight still reads: Second Wind.
 func _test_guard_capstones() -> bool:
 	# Second Wind: the clock running out gives back five seconds, once.
-	var winded := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var winded := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	winded.health[0] = 1.0e9
 	winded.effects = ["second_wind"]
 	winded.start()
@@ -200,7 +201,7 @@ func _test_guard_capstones() -> bool:
 
 ## An enemy can only be hit while it is standing in front of the player.
 func _test_hits_only_land_on_a_waiting_enemy() -> bool:
-	var fight := Encounter.for_tile(Vector2i(1, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	_check(fight.phase == Encounter.Phase.WALKING_IN, "the first enemy starts by running in")
 	fight.advance(Encounter.WALK_IN / 2.0)
 	_check(not fight.hit(), "it can't be hit on the way in")
@@ -383,8 +384,11 @@ func _test_the_map_hands_over_and_takes_back() -> bool:
 	main.map.select_cell(target)
 
 	# A tile away from the player: they walk through the charted tile beside it and onto it, and the fight
-	# opens there.
-	var far_side := _other_door(main.view, target)
+	# opens there. Back on the start first, so the way out crosses the won tile: on a chart the next node out
+	# of a won one is reached along bends alone, with no node between to stop on.
+	main.view.player_cell = MapBuilder.CENTER
+	main.map.set_player_cell(MapBuilder.CENTER)
+	var far_side := _other_door(main.view, MapBuilder.CENTER)
 	main.map.select_cell(far_side)
 	_check(main.tile_panel.chart_button.visible and not main.tile_panel.chart_button.disabled
 			and not main.tile_panel.move_button.visible and not main.tile_panel.farm_button.visible,
@@ -397,8 +401,8 @@ func _test_the_map_hands_over_and_takes_back() -> bool:
 	_check(main._stop_button.visible, "Stop floats over the map while tiles are still ahead")
 	main._on_stop_pressed()
 	main.map.player.finish_walk()
-	_check(main.view.player_cell == MapBuilder.CENTER and main._combat == null and main.tile_panel.chart_button.visible,
-			"a stopped walk ends a tile on, with no fight and Chart back")
+	_check(main.view.player_cell == target and main._combat == null and main.tile_panel.chart_button.visible,
+			"a stopped walk ends on the next node, with no fight and Chart back")
 	await process_frame
 	_check(not main._stop_button.visible, "and Stop goes with the walk")
 	main._on_chart_pressed()
@@ -409,20 +413,20 @@ func _test_the_map_hands_over_and_takes_back() -> bool:
 	await process_frame
 	main.map.player.finish_walk()
 	# Back to the charted tile they stepped onto it from, not to where the walk began.
-	_check(main.view.player_cell == MapBuilder.CENTER and not main.view.walking,
+	_check(main.view.player_cell == target and not main.view.walking,
 			"and a loss runs them back to the charted tile they stepped onto it from")
 
 	# Farming a tile away from the player walks there too, and they stay when the run ends.
-	main.map.select_cell(target)
+	main.map.select_cell(MapBuilder.CENTER)
 	main._on_farm_pressed()
 	_check(main._combat == null and main.view.walking, "farming a tile away walks there first")
 	main.map.player.finish_walk()
-	_check(main.view.player_cell == target and main._combat != null and main._combat.fight.endless,
+	_check(main.view.player_cell == MapBuilder.CENTER and main._combat != null and main._combat.fight.endless,
 			"and the run opens on arrival")
 	main._combat.fight.stop()
 	main._combat._on_back_pressed()
 	await process_frame
-	_check(not main.view.walking and main.view.player_cell == target, "a run ended leaves them where it was")
+	_check(not main.view.walking and main.view.player_cell == MapBuilder.CENTER, "a run ended leaves them where it was")
 	main.queue_free()
 	return true
 
@@ -511,7 +515,7 @@ func _test_runes_in_the_fight() -> bool:
 		else:
 			_check(found.is_empty(), "before the third wall the cave carries none")
 
-	var cell := Vector2i(8, 0)
+	var cell := Vector2i(8 * TILES, 0)
 	var plain := Encounter.farm(cell, "grass")
 	var deep := Encounter.farm(cell, "grass", "", [], 2)
 	var body := plain.lineup[0]
@@ -614,7 +618,7 @@ func _test_the_dungeon() -> bool:
 		under.advance(Encounter.DEATH)
 	_check(under.enemy_name() == "Gollux" and under.depth() == 1 and under.cleared() == 0,
 			"fourteen floors down is Gollux, and still the first depth")
-	var wall := Encounter.for_wall(Vector2i(MapBuilder.START_LAND_RADIUS + 1 + MapBuilder.WALL_STEP, 0)).hp
+	var wall := Encounter.for_wall(Vector2i((MapBuilder.START_LAND_RADIUS + 1 + MapBuilder.WALL_STEP) * TILES, 0)).hp
 	_check(is_equal_approx(under.hp, Encounter.gollux_hp())
 			and is_zero_approx(fmod(under.hp, Encounter.GOLLUX_ROUND))
 			and absf(under.hp - wall) <= Encounter.GOLLUX_ROUND / 2.0,
@@ -642,7 +646,7 @@ func _test_the_dungeon() -> bool:
 
 
 func _test_the_ice_wall() -> bool:
-	var cell := Vector2i(MapBuilder.START_LAND_RADIUS + 1, 0)
+	var cell := Vector2i((MapBuilder.START_LAND_RADIUS + 1) * TILES, 0)
 	var fight := Encounter.for_wall(cell)
 	_check(fight.lineup == PackedStringArray([Encounter.WALL_NAME]) and fight.env == "ice" and fight.enemies == 1,
 			"the wall stands alone, on the ice")
@@ -653,7 +657,7 @@ func _test_the_ice_wall() -> bool:
 	# no term of its own for the walls already down. That term lives in `base_hp` now, where it makes
 	# the land past a fallen wall a frontier again, and a wall's ring counts none of itself -- so the
 	# second wall comes out WALL_GROWTH times the first without `for_wall` doing anything about it.
-	var second := Encounter.for_wall(Vector2i(cell.x + MapBuilder.WALL_STEP, 0))
+	var second := Encounter.for_wall(Vector2i(cell.x + MapBuilder.WALL_STEP * TILES, 0))
 	_check(Encounter.walls_inside(cell) == 0 and Encounter.walls_inside(second.cell) == 1,
 			"a wall's own ring counts none of itself")
 	for wall: Encounter in [fight, second]:
@@ -665,12 +669,12 @@ func _test_the_ice_wall() -> bool:
 			"the second wall is %.0f times the first on top of its ring (%s health)"
 			% [Encounter.WALL_GROWTH, BigNumber.format(second.hp)])
 	# From the fourth wall on, a wall is LATE_WALL_BODIES ordinary bodies of the ring just inside it.
-	var third := Encounter.for_wall(Vector2i(cell.x + 2 * MapBuilder.WALL_STEP, 0))
+	var third := Encounter.for_wall(Vector2i(cell.x + 2 * MapBuilder.WALL_STEP * TILES, 0))
 	_check(is_equal_approx(third.hp,
 			roundf(Encounter.hp_of(Encounter.WALL_NAME, third.cell, Encounter.WALL_GROWTH) * Encounter.WALL_HP)),
 			"the third wall is still WALL_HP over its own body")
-	var fourth := Encounter.for_wall(Vector2i(cell.x + 3 * MapBuilder.WALL_STEP, 0))
-	var inside := Vector2i(fourth.cell.x - 1, 0)
+	var fourth := Encounter.for_wall(Vector2i(cell.x + 3 * MapBuilder.WALL_STEP * TILES, 0))
+	var inside := Vector2i(fourth.cell.x - Chart.CELL_TILES, 0)
 	_check(is_equal_approx(fourth.hp,
 			roundf(Encounter.base_hp(inside) * Encounter.hp_tuning(3) * Encounter.LATE_WALL_BODIES)),
 			"the fourth wall is %.0f bodies of the ring inside it (%s health)"
@@ -681,7 +685,7 @@ func _test_the_ice_wall() -> bool:
 ## A farm run: the same enemies, coming forever, with no clock and no count. The only two ways out
 ## are the player saying so and give_up(), so everything here is about the ways it does *not* end.
 func _test_a_farm_run_never_ends() -> bool:
-	var idle := Encounter.farm(Vector2i(3, 0), "grass")
+	var idle := Encounter.farm(Vector2i(3 * TILES, 0), "grass")
 	idle.roster_rng.seed = WORLD_SEED
 	idle.start()
 	# Twice the budget a tile fight gets, with nobody lifting a finger. A tile fight is long over.
@@ -689,7 +693,7 @@ func _test_a_farm_run_never_ends() -> bool:
 	_check(not idle.finished, "a farm run does not run out of time")
 	_check(is_equal_approx(idle.time_left, Encounter.SECONDS), "a farm run never spends the clock")
 
-	var fight := Encounter.farm(Vector2i(3, 0), "grass")
+	var fight := Encounter.farm(Vector2i(3 * TILES, 0), "grass")
 	fight.roster_rng.seed = WORLD_SEED
 	fight.arm({"damage": 200.0, "crit_chance": 0.0, "crit_damage": 0.0, "attack_speed": 0.0})
 	fight.start()
@@ -724,7 +728,7 @@ func _test_a_farm_run_never_ends() -> bool:
 	_check(results == [true], "stopping a stopped run says nothing more")
 
 	# on_elite() asks the roster, so it is the same question in a tile fight as in a run.
-	var tile := Encounter.for_tile(Vector2i(3, 0), "grass")
+	var tile := Encounter.for_tile(Vector2i(3 * TILES, 0), "grass")
 	for i in tile.enemies:
 		tile.index = i
 		_check(tile.on_elite() == (i == tile.enemies - 1),
@@ -819,13 +823,13 @@ func _test_a_lair_is_its_boss() -> bool:
 ## The lairs' six rules, each against the fight without it.
 func _test_lair_uniques() -> bool:
 	# The Banner of Challenge: every common comes on as an elite of its ground, a run's as they join.
-	var banner := Encounter.for_tile(Vector2i(12, 0), "grass")
+	var banner := Encounter.for_tile(Vector2i(12 * TILES, 0), "grass")
 	banner.wear(["challenge"])
 	_check(Array(banner.lineup).all(func(name: String) -> bool:
 			return EnemyRoster.tier_of(name) == EnemyRoster.Tier.ELITE), "under the banner every body is an elite")
 	_check(banner.health[0] == banner._health_of(banner.lineup[0], 0) and banner.hp == banner.health[0],
 			"sized as one")
-	var run := Encounter.farm(Vector2i(12, 0), "grass")
+	var run := Encounter.farm(Vector2i(12 * TILES, 0), "grass")
 	run.wear(["challenge"])
 	for i in 5:
 		run._append_enemy(run.roster_rng)
@@ -856,7 +860,7 @@ func _test_lair_uniques() -> bool:
 	# The Mason's Chisel: three times the damage at the ice wall, and nowhere else.
 	var hits := []
 	for worn: Array in [[], ["chisel"]]:
-		var wall := Encounter.for_wall(Vector2i(MapBuilder.START_LAND_RADIUS + 1, 0))
+		var wall := Encounter.for_wall(Vector2i((MapBuilder.START_LAND_RADIUS + 1) * TILES, 0))
 		wall.effects = worn
 		wall.arm({"damage": 10.0})
 		wall.start()
@@ -938,7 +942,7 @@ func _test_a_settlement_is_a_set_piece() -> bool:
 ## Where uniques come from: nothing before the wait is over, chance alone after it, and the rabble
 ## far less often than what leads it.
 func _test_unique_drops() -> bool:
-	var cell := Vector2i(6, 0)
+	var cell := Vector2i(6 * TILES, 0)
 	# A drop rate this size caps every chance at certain, so the tally is about the gate and not luck.
 	var sure := {"damage": 1.0e9, "drop_rate": 1.0e12}
 
@@ -1051,7 +1055,7 @@ func _test_unique_effects() -> bool:
 		rings.hit()
 	_check(blows[-1] == 200.0, "two rings add, to double and no further (%s)" % blows[-1])
 	# A click through a walk-in lands nothing and still keeps the streak.
-	var walking := Encounter.for_tile(Vector2i(12, 0), "grass")
+	var walking := Encounter.for_tile(Vector2i(12 * TILES, 0), "grass")
 	walking.effects = ["knucklebone"]
 	walking.start()
 	_check(not walking.hit() and walking._click_streak == 1, "a click that lands nothing still counts")
@@ -1067,7 +1071,7 @@ func _test_unique_effects() -> bool:
 	_check(blows == [20.0, 10.0], "a home piece doubles a blow at home alone (%s)" % [blows])
 
 	# Hourglass: a second a kill, never past the start, never for a boss, never on a run.
-	var glass := Encounter.for_tile(Vector2i(12, 0), "grass")
+	var glass := Encounter.for_tile(Vector2i(12 * TILES, 0), "grass")
 	glass.effects = ["hourglass"]
 	glass.arm({"damage": 1.0e9})
 	glass.start()
@@ -1078,7 +1082,7 @@ func _test_unique_effects() -> bool:
 	var before := glass.time_left
 	glass.hit()
 	_check(is_equal_approx(glass.time_left, before + 1.0), "a kill puts a second back")
-	var boss := Encounter.for_tile(Vector2i(12, 0), "grass", "village")
+	var boss := Encounter.for_tile(Vector2i(12 * TILES, 0), "grass", "village")
 	boss.effects = ["hourglass"]
 	boss.arm({"damage": 1.0e9})
 	boss.index = boss.enemies - 1
@@ -1088,7 +1092,7 @@ func _test_unique_effects() -> bool:
 	boss.time_left = 10.0
 	boss.hit()
 	_check(boss.time_left == 10.0, "a boss gives no time back")
-	var endless := Encounter.farm(Vector2i(12, 0), "grass")
+	var endless := Encounter.farm(Vector2i(12 * TILES, 0), "grass")
 	endless.effects = ["hourglass"]
 	endless.arm({"damage": 1.0e9})
 	endless.time_left = 10.0
@@ -1099,7 +1103,7 @@ func _test_unique_effects() -> bool:
 	# The Tithe: no ordinary gear however sure the drop, and the purse three times over -- five for two.
 	var purses := []
 	for worn: Array in [[], ["tithe"], ["tithe", "tithe"]]:
-		var fight := Encounter.for_tile(Vector2i(12, 0), "grass")
+		var fight := Encounter.for_tile(Vector2i(12 * TILES, 0), "grass")
 		fight.effects = worn
 		fight.always_drop = true
 		fight.arm({"damage": 1.0e9})
@@ -1128,7 +1132,7 @@ func _test_more_unique_effects() -> bool:
 	var blows: Array = []
 	var listen := func(fight: Encounter) -> void:
 		fight.hit_landed.connect(func(amount: float, _c: bool, _a: bool) -> void: blows.append(amount))
-	var cell := Vector2i(12, 0)
+	var cell := Vector2i(12 * TILES, 0)
 
 	# One sum, not a product: a Metronome's swing at home is four times a blow, not six.
 	var sum := _standing(["metronome", "home:grass"], {"damage": 9.0, "attack_speed": 1.0})
@@ -1317,10 +1321,11 @@ func _test_more_unique_effects() -> bool:
 
 	# Only the killing blow counts: the Duelist's Buckler crits each body's first blow, and a plain
 	# blow finishes it, so the Wound pays nothing over the same fight without it. A tile fight, whose
-	# lineup is seeded from the cell, so both meet the same ten bodies.
+	# lineup is seeded from the cell, so both meet the same ten bodies -- on a cell whose ten all fall to
+	# two blows of the first's 0.6 (tile (12, 0), the cell this test was written on).
 	var opened := {}
 	for kind: String in ["plain", "lucky"]:
-		var wound := Encounter.for_tile(cell, "grass")
+		var wound := Encounter.for_tile(Vector2i(12, 0), "grass")
 		wound.effects = ["opening_strike"] if kind == "plain" else ["opening_strike", "lucky_wound"]
 		wound.always_drop = true
 		wound.arm({"damage": wound.health[0] * 0.6, "crit_chance": 0.0, "crit_damage": 0.0})
@@ -1399,7 +1404,7 @@ func _test_dominoes() -> bool:
 ## card's own figure (`UniqueTable.dial`). A fight told nothing is rank I, which every test above plays.
 func _test_unique_ranks() -> bool:
 	var told := func(worn: Array, ranks: Dictionary, stats: Dictionary, hp := 1.0e9, env := "grass") -> Encounter:
-		var fight := Encounter.for_tile(Vector2i(12, 0), env)
+		var fight := Encounter.for_tile(Vector2i(12 * TILES, 0), env)
 		fight.wear(worn, ranks)
 		fight.arm(stats)
 		fight.start()
@@ -1485,7 +1490,7 @@ func _test_unique_ranks() -> bool:
 	blows.clear()
 
 	# What `arm` reads: the Chalice's overflow.
-	var chalice := Encounter.for_tile(Vector2i(12, 0), "grass")
+	var chalice := Encounter.for_tile(Vector2i(12 * TILES, 0), "grass")
 	chalice.wear(["overcrit"], {"overflowing_chalice": 4})
 	chalice.arm({"crit_chance": Encounter.CRIT_CAP + 30.0, "crit_damage": 50.0})
 	_check(chalice.crit_damage == 50.0 + 30.0 * four.call("overflowing_chalice", "times"), "an Overflowing Chalice at IV")
@@ -1562,7 +1567,7 @@ func _test_rank_four() -> bool:
 				"the wound goes on at rank %d: %s" % [rank, cleaver._bleed])
 
 	# The home pieces, on their own grounds: experience, a promised elite, a purse, the clock.
-	var meadow := Encounter.for_tile(Vector2i(12, 0), "grass")
+	var meadow := Encounter.for_tile(Vector2i(12 * TILES, 0), "grass")
 	meadow.wear(["home:grass"], {"meadowstriders": iv})
 	meadow.arm({})
 	_check(meadow.xp_more == Encounter.HOME_XP, "Meadowstriders at IV: double experience on grass")
@@ -1611,7 +1616,7 @@ func _test_rank_four() -> bool:
 	# Gravedigger's Charm: orbs twice as often on dirt.
 	var orbs := []
 	for rank in [3, iv]:
-		var run := Encounter.farm(Vector2i(12, 0), "dirt")
+		var run := Encounter.farm(Vector2i(12 * TILES, 0), "dirt")
 		run.wear(["home:dirt"], {"gravediggers_charm": rank})
 		run.arm({"damage": 1.0e9})
 		run.orb_rng.seed = WORLD_SEED
@@ -1688,7 +1693,7 @@ func _test_rank_four() -> bool:
 
 	# Glass Edge: its damage in a farm run too.
 	for rank in [3, iv]:
-		var run := Encounter.farm(Vector2i(12, 0), "grass")
+		var run := Encounter.farm(Vector2i(12 * TILES, 0), "grass")
 		run.wear(["glass_edge"], {"glass_edge": rank})
 		_check(is_equal_approx(run.unique_more(false),
 				UniqueTable.dial("glass_edge", "times", rank) - 1.0 if rank == iv else 0.0),

@@ -5,7 +5,10 @@ extends Node2D
 ## right, or up when `tall` (an upright window): the axes are swapped, never the pictures turned. What is
 ## charted and seen is handed in (`show_chart`); the view keeps no state of its own but what it draws.
 
-const LATTICE := 48
+## A chart tile's side in pixels (`Chart`'s points), and the tiles a cell of the light holds each way: the
+## light is a grid of 48 px, which the shader's metaballs and the blob are tuned to.
+const TILE := 16
+const LIGHT_TILES := 3
 const GROUND_SHADER := preload("res://Scenes/Map/chart_ground.gdshader")
 const BACKDROP_SHADER := preload("res://Scenes/Map/backdrop.gdshader")
 const ATLAS := "res://AI-sprites/spritesheet/hex_tileset.png"
@@ -24,8 +27,6 @@ const PATH := Color8(248, 224, 160)
 const PATH_SHADE := Color8(214, 176, 112)
 const PATH_INK := Color8(58, 37, 33)
 const PATH_HALF := 4.0
-## How far a path's middle points and the midpoint of each step are nudged, in pixels, so a run meanders.
-const BEND := 7.0
 ## Between the dots of a path seen but not charted.
 const DOT_STEP := 7.0
 ## Seconds a newly seen or charted point's patch of land takes to open out of the fog (none at `Anim.NONE`).
@@ -52,6 +53,8 @@ var _paths_root: Node2D
 var _paths_picture: Sprite2D
 var _marks: Node2D
 var _towns: Node2D
+## `FILL_GLOW` unless a screenshot is comparing settings.
+var fill_glow := FILL_GLOW
 var _legend: Array[String] = []
 ## When each point was first seen and first charted (msec), so its patch opens; -1 for one shown at once (a
 ## load, a new chart). Cleared with a new chart.
@@ -63,6 +66,7 @@ var _light_size := Vector2i.ZERO
 var _lifting := false
 ## The lit blobs (`_blob`): each lattice point lit, against the seen or charted point it is lit for.
 var _seen_blob: Dictionary[Vector2i, Vector2i] = {}
+var _seen_cells: Dictionary[Vector2i, bool] = {}
 var _charted_blob: Dictionary[Vector2i, Vector2i] = {}
 var _town_boxes: Dictionary[String, Rect2] = {}
 
@@ -119,15 +123,15 @@ func _process(_delta: float) -> void:
 
 ## Where a lattice point's middle is drawn.
 func place(point: Vector2i) -> Vector2:
-	var depth := point.x * LATTICE + LATTICE / 2.0
-	var lateral := point.y * LATTICE + LATTICE / 2.0
+	var depth := point.x * TILE + TILE / 2.0
+	var lateral := point.y * TILE + TILE / 2.0
 	return Vector2(lateral, -depth) if tall else Vector2(depth, lateral)
 
 
 ## The lattice point whose square holds `at` (a position in this node).
 func point_at(at: Vector2) -> Vector2i:
 	var chart_px := Vector2(-at.y, at.x) if tall else at
-	return Vector2i(floori(chart_px.x / LATTICE), floori(chart_px.y / LATTICE))
+	return Vector2i(floori(chart_px.x / TILE), floori(chart_px.y / TILE))
 
 
 func show_chart(shown: Chart, now_charted: Dictionary[Vector2i, bool], now_seen: Dictionary[Vector2i, bool],
@@ -163,15 +167,15 @@ func _draw_ground() -> void:
 	var low := Vector2i(1 << 30, 1 << 30)
 	var high := -low
 	for block in chart.blocks:
-		var rect := Chart.block_rect(block)
+		var rect := chart.block_rect(block)
 		low = low.min(rect.position)
 		high = high.max(rect.end)
 	var size := high - low
 	var envs := Image.create(size.x, size.y, false, Image.FORMAT_R8)
 	for point in chart.envs:
 		envs.set_pixelv(point - low, Color((_legend.find(chart.envs[point]) + 1) / 255.0, 0, 0))
-	_light_low = low
-	_light_size = size
+	_light_low = _light_cell(low)
+	_light_size = _light_cell(high) - _light_low + Vector2i.ONE
 	_note_shown()
 	var material := _ground.material as ShaderMaterial
 	material.set_shader_parameter("tiles", _tile_spots())
@@ -179,12 +183,16 @@ func _draw_ground() -> void:
 	_upload_light()
 	material.set_shader_parameter("origin", low)
 	material.set_shader_parameter("map_size", size)
+	material.set_shader_parameter("light_origin", _light_low)
+	material.set_shader_parameter("light_size", _light_size)
 	material.set_shader_parameter("tall", tall)
-	var standing := (walls_fallen + 1) * chart.wall_step
+	# The standing wall's line: its border nodes' tile column.
+	var line := (walls_fallen + 1) * chart.wall_step * Chart.CELL_TILES
 	var made := false
 	for block in chart.blocks:
-		made = made or Chart.block_rect(block).has_point(Vector2i(standing, Chart.block_rect(block).position.y))
-	material.set_shader_parameter("wall_at", standing * LATTICE + LATTICE / 2.0 if made else -1.0)
+		var rect := chart.block_rect(block)
+		made = made or (line >= rect.position.x and line < rect.end.x)
+	material.set_shader_parameter("wall_at", line * TILE + TILE / 2.0 if made else -1.0)
 
 
 ## Stamps when each point was first seen and charted: a new chart's are all shown at once.
@@ -195,17 +203,31 @@ func _note_shown() -> void:
 		_charted_at.clear()
 		_lit_chart = chart
 	var now := -1 if at_once or Settings.animations == Settings.Anim.NONE else Time.get_ticks_msec()
-	for point in seen:
-		if not _seen_at.has(point):
-			_seen_at[point] = now
-	for point in charted:
-		if not _charted_at.has(point):
-			_charted_at[point] = now
-	_seen_blob = _blob(seen)
+	_seen_cells = _cells(seen)
+	var charted_cells := _cells(charted)
+	for cell in _seen_cells:
+		if not _seen_at.has(cell):
+			_seen_at[cell] = now
+	for cell in charted_cells:
+		if not _charted_at.has(cell):
+			_charted_at[cell] = now
+	_seen_blob = _blob(_seen_cells)
 	# Charted land is the walked paths' own glow inside the seen blob: filled, a few points made a box.
 	_charted_blob.clear()
-	for point in charted:
-		_charted_blob[point] = point
+	for cell in charted_cells:
+		_charted_blob[cell] = cell
+
+
+## The light's cells (LIGHT_TILES tiles each way) the tiles of `points` fall in.
+func _cells(points: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	for point in points:
+		out[_light_cell(point)] = true
+	return out
+
+
+static func _light_cell(tile: Vector2i) -> Vector2i:
+	return Vector2i(floori(tile.x / float(LIGHT_TILES)), floori(tile.y / float(LIGHT_TILES)))
 
 
 ## `points` grown FILL lattice steps every way (a round reach) and then shrunk back one: holes and the pockets
@@ -236,7 +258,7 @@ func _upload_light() -> void:
 	_lifting = false
 	for point in _seen_blob:
 		var seen_open := _opened(_seen_at.get(_seen_blob[point], -1), now)
-		var glow := 1.0 if seen.has(point) else FILL_GLOW
+		var glow := 1.0 if _seen_cells.has(point) else fill_glow
 		var lit := _charted_blob.has(point)
 		var charted_open := _opened(_charted_at.get(_charted_blob[point], -1), now) if lit else 0.0
 		_lifting = _lifting or seen_open < 1.0 or (lit and charted_open < 1.0)
@@ -280,13 +302,11 @@ func _draw_paths() -> void:
 		var last: Vector2i = run[-1]
 		if not (seen.has(first) and seen.has(last)):
 			continue
-		var curve := _trim(_curve(run), circles)
-		if curve.size() < 2:
-			continue
-		if charted.has(first) and charted.has(last):
-			solid.append(curve)
-		else:
-			dots.append_array(_dots(curve))
+		for curve in _trim(_curve(run), circles):
+			if charted.has(first) and charted.has(last):
+				solid.append(curve)
+			else:
+				dots.append_array(_dots(curve))
 	for layer: Array in [[PATH_INK, PATH_HALF * 2 + 3, Vector2.ZERO], [PATH_SHADE, PATH_HALF * 2, Vector2(0, 1)],
 			[PATH, PATH_HALF * 2 - 2, Vector2.ZERO]]:
 		for curve in solid:
@@ -337,20 +357,15 @@ static func _step_key(a: Vector2i, b: Vector2i) -> String:
 	return "%s>%s" % [a, b] if a < b else "%s>%s" % [b, a]
 
 
-## A run's points nudged by a seeded few pixels, a wobbled midpoint each step, cut round three times
-## (Chaikin) so it flows; the ends stay where every run meeting there begins.
+## A run's corners (the tiles where it turns, and its ends), cut round three times (Chaikin), so a corridor
+## routed at right angles is drawn as a Mario path that bends; the ends stay where every run meeting there
+## begins.
 func _curve(run: Array[Vector2i]) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for k in run.size():
-		var here := place(run[k])
-		if k > 0 and k < run.size() - 1:
-			here += _nudge(["bend", run[k]]) * BEND
-		if k > 0:
-			var back := points[points.size() - 1]
-			var step := here - back
-			var across := Vector2(-step.y, step.x) / maxf(step.length(), 1.0)
-			points.append((back + here) / 2.0 + across * _nudge(["mid", run[k - 1], run[k]]).x * BEND)
-		points.append(here)
+	var points := PackedVector2Array([place(run[0])])
+	for k in range(1, run.size() - 1):
+		if run[k] - run[k - 1] != run[k + 1] - run[k]:
+			points.append(place(run[k]))
+	points.append(place(run[-1]))
 	for _pass in 3:
 		var cut := PackedVector2Array([points[0]])
 		for i in points.size() - 1:
@@ -361,13 +376,6 @@ func _curve(run: Array[Vector2i]) -> PackedVector2Array:
 		cut.remove_at(0)
 		points = cut
 	return points
-
-
-## -1..1 each way, seeded by `key` alone, so a run bends the same whichever way it is walked.
-func _nudge(key: Array) -> Vector2:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([chart.seed_value] + key)
-	return Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
 
 
 ## The circle each shown settlement's buildings fill, TOWN_CLEAR wider: [centre, radius].
@@ -389,25 +397,26 @@ func _town_box(town: Vector2i) -> Rect2:
 	return _town_boxes[path]
 
 
-## The curve with whatever lies inside a circle cut off its ends: a run ends at a town, never passes one.
-func _trim(curve: PackedVector2Array, circles: Array[Array]) -> PackedVector2Array:
-	for circle in circles:
-		var centre: Vector2 = circle[0]
-		var radius: float = circle[1]
-		for _end in 2:
-			if curve.size() >= 2 and curve[0].distance_to(centre) < radius:
-				var k := 0
-				while k < curve.size() - 1 and curve[k + 1].distance_to(centre) < radius:
-					k += 1
-				if k >= curve.size() - 1:
-					return PackedVector2Array()
-				var a := curve[k]
-				var b := curve[k + 1]
-				var t := _exit(a, b, centre, radius)
-				curve = curve.slice(k + 1)
-				curve.insert(0, a.lerp(b, t))
-			curve.reverse()
-	return curve
+## The curve with whatever lies inside a settlement's circle taken out, in the pieces left: a corridor ending
+## at a town stops at its edge, and one passing by is cut where it runs under the buildings.
+func _trim(curve: PackedVector2Array, circles: Array[Array]) -> Array[PackedVector2Array]:
+	var pieces: Array[PackedVector2Array] = []
+	var piece := PackedVector2Array()
+	for i in curve.size():
+		var a := curve[i]
+		var steps := 1 if i == 0 else maxi(1, ceili(curve[i - 1].distance_to(a) / 3.0))
+		for k in range(1 if i > 0 else 0, steps + 1):
+			var at := a if i == 0 else curve[i - 1].lerp(a, k / float(steps))
+			var inside := circles.any(func(c: Array) -> bool: return at.distance_to(c[0]) < c[1])
+			if inside:
+				if piece.size() >= 2:
+					pieces.append(piece)
+				piece = PackedVector2Array()
+			else:
+				piece.append(at)
+	if piece.size() >= 2:
+		pieces.append(piece)
+	return pieces
 
 
 ## How far along a..b (a inside the circle, b outside) the segment leaves it.

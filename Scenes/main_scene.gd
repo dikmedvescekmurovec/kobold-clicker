@@ -1733,7 +1733,7 @@ func _keep_above_sheet(cell: Vector2i) -> void:
 		return
 	var at := map.cell_position(cell)
 	var view_size := get_viewport().get_visible_rect().size
-	var foot := at.y + ChartView.LATTICE / 2.0
+	var foot := at.y + ChartView.TILE
 	if (foot - camera.position.y) * camera.zoom.y + view_size.y / 2.0 <= tile_panel.panel.position.y:
 		return
 	var lift := (tile_panel.panel.position.y - view_size.y) / 2.0 / camera.zoom.y

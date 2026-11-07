@@ -28,22 +28,22 @@ const WALL_FALL_SOUND := preload("res://Sounds/Sfx/ice_wall_fall.ogg")
 const CENTER := Chart.START
 ## The start village's depth (`Chart.START_TOWN_DEPTH`).
 const START_TOWN_DISTANCE := Chart.START_TOWN_DEPTH
-## The share of open stops that hold a chest, and how shallow the shallowest may be. Four times the hex
-## map's share of tiles: a stop stands for about four lattice points, each about a hex of land.
-const CHEST_CHANCE := 0.12
+## The share of open stops that hold a chest, and how shallow the shallowest may be: the hex map's share of
+## tiles times the hexes of land a node stands for (a 96 px cell, about 3.4). Mine, unplayed.
+const CHEST_CHANCE := 0.1
 const CHEST_MIN_DISTANCE := 3
 ## The cave goes down at most this many node steps past the wall point whose breaking put it there.
 const CAVE_NEAR := 3
 const CHEST_TEXTURE := "res://Assets/Chests/Chests.png"
 const CHEST_REGION := Rect2(2, 12, 28, 20)  # the closed brown chest
-## The share of open stops that hold a boss's lair (`boss_at`), four times the hex map's for the reason
-## the chests' is, and how shallow the shallowest may be.
-const LAIR_CHANCE := 0.04
+## The share of open stops that hold a boss's lair (`boss_at`), scaled from the hex map's as the chests' is,
+## and how shallow the shallowest may be.
+const LAIR_CHANCE := 0.034
 const LAIR_MIN_DISTANCE := 5
-## The fewest lattice steps between two lairs (the user's "never near each other", 2026-10-29).
-const LAIR_SPACING := 10
-## Path points of footprints leading in to a lair (`trail_of`): the user's eight (2026-10-29).
-const TRAIL_LENGTH := 8
+## The fewest tiles between two lairs (the user's "never near each other", 2026-10-29): the hex map's ten hexes.
+const LAIR_SPACING := 30
+## Tiles of footprints leading in to a lair (`trail_of`): the user's eight hexes (2026-10-29), as tiles.
+const TRAIL_LENGTH := 24
 ## A lair's boss stands this many map pixels tall on its stop, a head over the hero (`PlayerToken.TALL`),
 ## its feet this far under the stop's middle.
 const LAIR_TALL := 40.0
@@ -53,9 +53,11 @@ const LAIR_FEET := Vector2(0, 8)
 ## in four directions, so an up or down step takes the nearest of the six; redraw the sheets in four.
 const TRACKS_ROOT := "res://Assets/Map/Tracks/"
 const TRACK_CELL := 16
-## Prints a step holds, and how far either side of the way a left and a right fall, in map pixels.
-const TRACK_PRINTS := 3
+## Prints a step (a tile) holds, and how far either side of the way a left and a right fall, in map pixels.
+const TRACK_PRINTS := 1
 const TRACK_SPREAD := 3.0
+## Tiles to the hex map's hex in what the fortuneteller's spells and a bounty board reach (a hex about 56 px).
+const SPELL_TILES := 3
 ## A settlement's `area_variant`, by `TownWorld.Tier`.
 const TIER_AREAS: Array[String] = ["village", "town", "fortress"]
 
@@ -108,6 +110,8 @@ var _states: Dictionary[Vector2i, State] = {}
 ## Every lair's trail by the points it crosses: point -> [[lair, the point it steps toward, its step from the
 ## far end], ...]. Derived (`_find_lairs`), and drawn only while its lair still stands (`boss_at`).
 var _tracks: Dictionary[Vector2i, Array] = {}
+## Every lair standing or won on the made land (`_find_lairs`); `boss_at` says whether it still stands.
+var _lairs: Dictionary[Vector2i, bool] = {}
 
 
 static func create(map: HexMap, towns: TownWorld, origin: Vector2i, env_seed: int, step := WALL_STEP) -> MapBuilder:
@@ -192,7 +196,7 @@ static func start_cells() -> Array[Vector2i]:
 ## How far out a cell is, which the hex map called its rings: its depth. Every growth, level and wall
 ## reads this.
 static func steps_of(cell: Vector2i) -> int:
-	return cell.x
+	return Chart.depth_of(cell)
 
 
 func is_land(cell: Vector2i) -> bool:
@@ -347,24 +351,11 @@ func dug_chest(cell: Vector2i, chance: float) -> bool:
 	return _seeded([env_seed, "dug", cell]).randf() * 100.0 < chance
 
 
-## The boss whose lair is on `cell` (`EnemyRoster.LAIRS`, its land's), or "": a per-stop roll on open land
-## that holds until the stop is charted, as `has_chest`'s does, and never on a chest or a wall's column.
-## Of two rolled within LAIR_SPACING only the shallower (then the lower roll) stands, whether or not the
-## other was won, so neither a charting nor land made later moves a lair.
+## The boss whose lair is on `cell` (`EnemyRoster.LAIRS`, its land's), or "": one of `_lairs`, which holds
+## until the stop is charted, and never on a chest or the cave.
 func boss_at(cell: Vector2i) -> String:
-	var roll := _lair_roll(cell)
-	if roll >= LAIR_CHANCE or charted(cell) or has_chest(cell) or cell == cave:
+	if not _lairs.has(cell) or charted(cell) or has_chest(cell) or cell == cave:
 		return ""
-	var far := steps_of(cell)
-	for dx in range(-LAIR_SPACING, LAIR_SPACING + 1):
-		for dy in range(-LAIR_SPACING + absi(dx), LAIR_SPACING - absi(dx) + 1):
-			var other := cell + Vector2i(dx, dy)
-			if other == cell:
-				continue
-			var other_roll := _lair_roll(other)
-			var other_far := steps_of(other)
-			if other_roll < LAIR_CHANCE and (other_far < far or other_far == far and other_roll <= roll):
-				return ""
 	return EnemyRoster.lair_boss(lattice.envs[cell])
 
 
@@ -410,8 +401,22 @@ func trail_of(lair: Vector2i) -> Array[Vector2i]:
 ## Every lair on made land and its trail, into `_tracks`. As the land grows and as a save loads.
 ## ponytail: scans every stop, like `nearest_chest`; only start-up and new land ask.
 func _find_lairs() -> void:
+	# A per-stop roll on open land; of two within LAIR_SPACING only the shallower (then the lower roll) stands,
+	# won or not, so neither a charting nor land made deeper moves a lair. Asked once a growth: a check per
+	# draw went through every stop for every stop.
+	var rolled: Array[Array] = []
+	for stop in lattice.stops:
+		var roll := _lair_roll(stop)
+		if roll < LAIR_CHANCE:
+			rolled.append([steps_of(stop), roll, stop])
+	rolled.sort()
+	_lairs.clear()
+	for entry in rolled:
+		var stop: Vector2i = entry[2]
+		if _lairs.keys().all(func(other: Vector2i) -> bool: return Chart.gap(stop, other) > LAIR_SPACING):
+			_lairs[stop] = true
 	_tracks.clear()
-	for lair in lattice.stops:
+	for lair in _lairs:
 		if boss_at(lair).is_empty():
 			continue
 		var way := trail_of(lair)
@@ -449,12 +454,12 @@ func nearest_chest(unseen_only := false) -> Vector2i:
 	return best
 
 
-## Every environment made on land within `steps` lattice steps of `cell`, seen or not: what a bounty
-## board posts. ponytail: scans the made land, so ask it on walking into a town rather than per frame.
+## Every environment made on land within `steps` hexes (`SPELL_TILES` tiles each) of `cell`, seen or not:
+## what a bounty board posts. ponytail: scans the made land, so ask it on walking into a town.
 func envs_within(cell: Vector2i, steps: int) -> PackedStringArray:
 	var found := PackedStringArray()
 	for near in lattice.envs:
-		if is_land(near) and Chart.gap(cell, near) <= steps and not (lattice.envs[near] in found):
+		if is_land(near) and Chart.gap(cell, near) <= steps * SPELL_TILES and not (lattice.envs[near] in found):
 			found.append(lattice.envs[near])
 	return found
 
@@ -773,7 +778,7 @@ func _land_grew() -> void:
 	var low := Vector2i(1 << 30, 1 << 30)
 	var high := -low
 	for block in lattice.blocks:
-		var r := Chart.block_rect(block)
+		var r := lattice.block_rect(block)
 		low = low.min(r.position)
 		high = high.max(r.end)
 	rect = Rect2i(low, high - low)
@@ -820,7 +825,7 @@ func chart(cell: Vector2i, sight := 1) -> int:
 ## `center`. Returns how many nodes showed, 0 when the spell would do nothing.
 func scour(center: Vector2i) -> int:
 	var shown_now := 0
-	for cell in HexMap.near(center, FortuneTeller.SCOUR_RADIUS):
+	for cell in HexMap.near(center, FortuneTeller.SCOUR_RADIUS * SPELL_TILES):
 		if lattice.paths.has(cell) and not seen(cell) and not is_wasteland(cell):
 			_show(cell, State.UNCHARTED)
 			shown_now += 1 if lattice.is_node(cell) else 0
