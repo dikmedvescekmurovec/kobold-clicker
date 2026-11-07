@@ -11,8 +11,7 @@ uniform sampler2D atlas : filter_nearest;
 uniform vec2 tiles[36];
 // One texel a tile (16 px) from `origin`: the environment's legend index + 1, 0 where no land is made.
 uniform sampler2D env_map : filter_nearest;
-// Charted light in r, seen in g, one texel a cell of the light (48 px, ChartView.LIGHT_TILES tiles) from
-// `light_origin`.
+// Charted light in r, seen in g, a node in b: one texel a tile from `light_origin` (ChartView._upload_light).
 uniform sampler2D light_map : filter_nearest;
 uniform ivec2 light_origin;
 uniform ivec2 light_size;
@@ -26,17 +25,17 @@ uniform sampler2D band_down : filter_nearest, repeat_enable;
 uniform sampler2D band_across : filter_nearest, repeat_enable;
 
 const float TILE = 16.0;
-const float LIGHT_CELL = 48.0;
 const float ACCENT_CHANCE = 0.1;
 const float WOBBLE = 7.0;
 const float WOBBLE_SCALE = 9.0;
-// The light is metaballs (the user's, 2026-11-06): every lit point nearby adds a soft bump, (1 - (d/R)^2)^2
-// out to LIGHT_REACH pixels, scaled by how far it has opened, and land shows where the sum passes a half. A
-// lone point lights a patch about 30 px round; points side by side fill the land between solid, so the
-// uncovered land is one blob with a round edge, never a ring of circles with fog between.
-const float LIGHT_REACH = 56.0;
-// How far noise pushes the edge in and out, as a share of the sum, and the band it dithers over.
-const float LIGHT_WANDER = 0.22;
+// The light (the user's, 2026-11-07: "only around the nodes and paths, and not too far out"): every seen
+// corridor tile within two tiles adds a soft bump, (1 - (d/R)^2)^2 out to LIGHT_REACH pixels, a node's
+// NODE_GLOW times as strong, each scaled by how far it has opened; land shows where the sum passes a half. A
+// run of tiles sums to a band about LIGHT_REACH * 0.7 each side of the path, a node to a round patch a little
+// wider, and noise frays the edge: no grid shows through.
+const float LIGHT_REACH = 34.0;
+const float NODE_GLOW = 1.5;
+const float LIGHT_WANDER = 0.3;
 const float LIGHT_SOFT = 0.12;
 const vec3 GREY = vec3(0.471, 0.463, 0.549);
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -79,21 +78,20 @@ void fragment() {
 	float b = BAYER[int(mod(px.y, 4.0)) * 4 + int(mod(px.x, 4.0))] / 16.0 - 0.5;
 	vec2 at = to_chart(px + 0.5);
 
-	// Lit, seen or neither: the metaballs of the nearest lattice points, each bump scaled by how far its patch
-	// has opened (ChartView's LIFT_TIME), so a newly seen patch grows out of the fog.
-	vec2 lattice = (at - LIGHT_CELL * 0.5) / LIGHT_CELL;
-	ivec2 nearest = ivec2(floor(lattice + 0.5));
+	// Lit, seen or neither: the bumps of the seen corridor tiles round this pixel.
+	vec2 here = (at - TILE * 0.5) / TILE;
+	ivec2 nearest = ivec2(floor(here + 0.5));
 	vec2 field = vec2(0.0);
-	for (int dx = -1; dx <= 1; dx++) {
-		for (int dy = -1; dy <= 1; dy++) {
-			ivec2 q = nearest + ivec2(dx, dy);
-			ivec2 t = q - light_origin;
+	for (int dx = -2; dx <= 2; dx++) {
+		for (int dy = -2; dy <= 2; dy++) {
+			ivec2 t = nearest + ivec2(dx, dy) - light_origin;
 			if (t.x < 0 || t.y < 0 || t.x >= light_size.x || t.y >= light_size.y) {
 				continue;
 			}
-			float d = length(lattice - vec2(q)) * LIGHT_CELL / LIGHT_REACH;
+			vec4 glow = texelFetch(light_map, t, 0);
+			float d = length(here - vec2(nearest + ivec2(dx, dy))) * TILE / LIGHT_REACH;
 			float bump = max(0.0, 1.0 - d * d);
-			field += texelFetch(light_map, t, 0).rg * bump * bump;
+			field += glow.rg * bump * bump * (1.0 + glow.b * (NODE_GLOW - 1.0));
 		}
 	}
 	float wander = (noise(px / 16.0) * 0.75 + noise(px / 6.0 + 9.1) * 0.25) * LIGHT_WANDER * 1.4;

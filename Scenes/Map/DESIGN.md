@@ -119,8 +119,12 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
     - The user's two rulings (2026-11-06):
       - "the fog reveal doesn't look natural". The light read between points (bilinear) made strips and squares, and round patches a point each left fog holes where four did not quite meet.
       - "too much like a maze, should be more whole, like a blob" (with a drawing of the pockets to fill).
-    - **Seen land is a blob** (`ChartView._blob`): every lattice point within `FILL` (2) steps of a seen one, then drawn back a step. The pockets between branches close, and the outside reaches a step past the paths. The points the fill added glow at `FILL_GLOW` (0.6): they sum solid together, but alone at the edge one reaches about 16 px, not 30 ("a bit less", the user's, 2026-11-06).
-    - **Charted land is the walked paths' own glow** inside it. Filled the same way, a few charted points made a box.
+    - *Superseded on 2026-11-07:*
+      - "Seen land is a blob" (a fill round seen lattice points, `FILL` 2, `FILL_GLOW`) and the 48 px light grid are gone.
+      - The user said "make sure that the fog is uncovered only around the nodes and paths, and not too far out; it doesn't need to uncover specific squares".
+      - Light is now a texel a corridor tile (16 px), with b marking a node. Every seen tile within two adds a bump `(1 - (d/34)^2)^2`, a node's 1.5 times as strong.
+      - A run of tiles sums to a band about 25 px each side of the path, and a node to a patch a little wider. The edge is frayed by noise (`LIGHT_WANDER` 0.3), and no grid shows.
+      - The pockets between branches stay fogged, and charted land is the same band in colour.
     - **The fog lifts:** each point's texel is how far its patch has opened (0 to 1, eased out over `ChartView.LIFT_TIME` 0.6 s from when it was first seen or charted). The patch grows out of the fog, and charted land turns from grey to colour. A load, a new chart and `Anim.NONE` show at once.
     - While anything is opening, `_process` sends the light again every frame (`_lifting`).
   - **Past the standing wall** the shader draws the wasteland (`Assets/Chart/waste.png`, ice_wall's drifts, which tile on 336x192), and on its line the band: `band_down` or `band_across`, as the chart runs. The band is shaded in screen space and so is drawn twice, and it repeats every 16 peaks.

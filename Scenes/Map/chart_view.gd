@@ -5,10 +5,8 @@ extends Node2D
 ## right, or up when `tall` (an upright window): the axes are swapped, never the pictures turned. What is
 ## charted and seen is handed in (`show_chart`); the view keeps no state of its own but what it draws.
 
-## A chart tile's side in pixels (`Chart`'s points), and the tiles a cell of the light holds each way: the
-## light is a grid of 48 px, which the shader's metaballs and the blob are tuned to.
+## A chart tile's side in pixels (`Chart`'s points).
 const TILE := 16
-const LIGHT_TILES := 3
 const GROUND_SHADER := preload("res://Scenes/Map/chart_ground.gdshader")
 const BACKDROP_SHADER := preload("res://Scenes/Map/backdrop.gdshader")
 const ATLAS := "res://AI-sprites/spritesheet/hex_tileset.png"
@@ -31,14 +29,6 @@ const PATH_HALF := 4.0
 const DOT_STEP := 7.0
 ## Seconds a newly seen or charted point's patch of land takes to open out of the fog (none at `Anim.NONE`).
 const LIFT_TIME := 0.6
-## The land uncovered is a blob round what is seen, not the paths alone (the user's, 2026-11-06: "too much like a
-## maze"): every lattice point within FILL steps of a seen one is lit, then the edge is drawn back a step, so the
-## pockets between branches fill and the outside reaches only a step past the paths.
-const FILL := 2
-## How bright a point the fill added glows, against 1 for a point seen: together they still sum solid, but
-## alone at the blob's edge one reaches about 16 px rather than 30 ("a bit less", the user's, 2026-11-06).
-const FILL_GLOW := 0.6
-
 var chart: Chart
 var tall := false
 var charted: Dictionary[Vector2i, bool] = {}
@@ -53,8 +43,6 @@ var _paths_root: Node2D
 var _paths_picture: Sprite2D
 var _marks: Node2D
 var _towns: Node2D
-## `FILL_GLOW` unless a screenshot is comparing settings.
-var fill_glow := FILL_GLOW
 var _legend: Array[String] = []
 ## When each point was first seen and first charted (msec), so its patch opens; -1 for one shown at once (a
 ## load, a new chart). Cleared with a new chart.
@@ -64,10 +52,6 @@ var _lit_chart: Chart
 var _light_low := Vector2i.ZERO
 var _light_size := Vector2i.ZERO
 var _lifting := false
-## The lit blobs (`_blob`): each lattice point lit, against the seen or charted point it is lit for.
-var _seen_blob: Dictionary[Vector2i, Vector2i] = {}
-var _seen_cells: Dictionary[Vector2i, bool] = {}
-var _charted_blob: Dictionary[Vector2i, Vector2i] = {}
 var _town_boxes: Dictionary[String, Rect2] = {}
 
 
@@ -174,8 +158,8 @@ func _draw_ground() -> void:
 	var envs := Image.create(size.x, size.y, false, Image.FORMAT_R8)
 	for point in chart.envs:
 		envs.set_pixelv(point - low, Color((_legend.find(chart.envs[point]) + 1) / 255.0, 0, 0))
-	_light_low = _light_cell(low)
-	_light_size = _light_cell(high) - _light_low + Vector2i.ONE
+	_light_low = low
+	_light_size = size
 	_note_shown()
 	var material := _ground.material as ShaderMaterial
 	material.set_shader_parameter("tiles", _tile_spots())
@@ -203,68 +187,29 @@ func _note_shown() -> void:
 		_charted_at.clear()
 		_lit_chart = chart
 	var now := -1 if at_once or Settings.animations == Settings.Anim.NONE else Time.get_ticks_msec()
-	_seen_cells = _cells(seen)
-	var charted_cells := _cells(charted)
-	for cell in _seen_cells:
-		if not _seen_at.has(cell):
-			_seen_at[cell] = now
-	for cell in charted_cells:
-		if not _charted_at.has(cell):
-			_charted_at[cell] = now
-	_seen_blob = _blob(_seen_cells)
-	# Charted land is the walked paths' own glow inside the seen blob: filled, a few points made a box.
-	_charted_blob.clear()
-	for cell in charted_cells:
-		_charted_blob[cell] = cell
+	for point in seen:
+		if not _seen_at.has(point):
+			_seen_at[point] = now
+	for point in charted:
+		if not _charted_at.has(point):
+			_charted_at[point] = now
 
 
-## The light's cells (LIGHT_TILES tiles each way) the tiles of `points` fall in.
-func _cells(points: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, bool]:
-	var out: Dictionary[Vector2i, bool] = {}
-	for point in points:
-		out[_light_cell(point)] = true
-	return out
-
-
-static func _light_cell(tile: Vector2i) -> Vector2i:
-	return Vector2i(floori(tile.x / float(LIGHT_TILES)), floori(tile.y / float(LIGHT_TILES)))
-
-
-## `points` grown FILL lattice steps every way (a round reach) and then shrunk back one: holes and the pockets
-## between branches closed, the outside a step wider. Each point against the one of `points` it grew from,
-## whose time says how far it has opened.
-static func _blob(points: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, Vector2i]:
-	var grown: Dictionary[Vector2i, Vector2i] = {}
-	for point in points:
-		for dx in range(-FILL, FILL + 1):
-			for dy in range(-FILL, FILL + 1):
-				if dx * dx + dy * dy <= FILL * FILL + 1:
-					var at := point + Vector2i(dx, dy)
-					if not grown.has(at) or Chart.gap(at, point) < Chart.gap(at, grown[at]):
-						grown[at] = point
-	var out: Dictionary[Vector2i, Vector2i] = {}
-	for at in grown:
-		if Chart.DIRS.all(func(step: Vector2i) -> bool: return grown.has(at + step)):
-			out[at] = grown[at]
-	for point in points:
-		out[point] = point
-	return out
-
-
-## The light the shader reads: how far each point's patch has opened, charted in r and seen in g, 0 to 1.
+## The light the shader reads, a texel a corridor tile: how far its glow has opened, charted in r and seen in
+## g (0 to 1), and b set on a node, whose glow reaches further. Only what is seen is lit: the land uncovered
+## hugs the paths and nodes and reaches a little way off them (the user's, 2026-11-07), never a square of grid.
 func _upload_light() -> void:
-	var light := Image.create(_light_size.x, _light_size.y, false, Image.FORMAT_RG8)
+	var light := Image.create(_light_size.x, _light_size.y, false, Image.FORMAT_RGBA8)
 	var now := Time.get_ticks_msec()
 	_lifting = false
-	for point in _seen_blob:
-		var seen_open := _opened(_seen_at.get(_seen_blob[point], -1), now)
-		var glow := 1.0 if _seen_cells.has(point) else fill_glow
-		var lit := _charted_blob.has(point)
-		var charted_open := _opened(_charted_at.get(_charted_blob[point], -1), now) if lit else 0.0
+	for point in seen:
+		var seen_open := _opened(_seen_at.get(point, -1), now)
+		var lit := charted.has(point)
+		var charted_open := _opened(_charted_at.get(point, -1), now) if lit else 0.0
 		_lifting = _lifting or seen_open < 1.0 or (lit and charted_open < 1.0)
 		var at := point - _light_low
 		if at.x >= 0 and at.y >= 0 and at.x < _light_size.x and at.y < _light_size.y:
-			light.set_pixelv(at, Color(charted_open, seen_open * glow, 0))
+			light.set_pixelv(at, Color(charted_open, seen_open, 1.0 if chart.is_node(point) else 0.0, 1.0))
 	(_ground.material as ShaderMaterial).set_shader_parameter("light_map", ImageTexture.create_from_image(light))
 
 
