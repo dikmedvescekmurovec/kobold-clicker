@@ -8,11 +8,12 @@ extends RefCounted
 ## the casting, and a test pins the two lists against each other.
 
 const SAVE_PATH := "user://map.json"
-## 5 is the Delve chart (2026-11-06): the land, the paths, the stops and the towns are `Chart.to_dict`'s. A
-## save of 1-4 is the hex map, which no chart can be made of: it is read as `old_hex` and dropped once
-## (the user's, 2026-11-06), the inventory kept.
-const VERSION := 5
-const FIRST_CHART := 5
+## 6 is the chart made to the user's maze spec (2026-11-07): `Chart.to_dict` is its seed and chunks. A save of
+## 1-4 is the hex map, and 5 the first chart (a lattice, its land and paths written out, only ever in
+## development builds); no chart can be made of either, so each is read as `old_hex` and dropped once (the
+## user's, 2026-11-06), the inventory kept.
+const VERSION := 6
+const FIRST_CHART := 6
 
 ## MapBuilder.State by name, lowest value first. Written into every save as the legend its states index,
 ## so reordering the enum can never quietly reinterpret a file already on disk.

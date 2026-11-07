@@ -212,6 +212,12 @@ func _test_a_hex_save_is_dropped() -> bool:
 	var problem := []
 	var save := MapSave.load_from(SCRATCH, problem)
 	_check(save != null and save.old_hex and problem.is_empty(), "a hex save is read as one, not refused")
+	# The first chart's save (version 5, a lattice, only ever written by development builds) goes the same way.
+	FileAccess.open(SCRATCH, FileAccess.WRITE).store_string(JSON.stringify({"version": 5, "world_seed": 1,
+			"map_seed": 2, "land_radius": 11, "chart": {"seed": 2, "wall_step": 12, "land": {}, "paths": []}}))
+	problem.clear()
+	save = MapSave.load_from(SCRATCH, problem)
+	_check(save != null and save.old_hex and problem.is_empty(), "and so is the first chart's")
 	var hero := Inventory.new()
 	hero.runed["130,128"] = {}
 	hero.fortunes["chest"] = [130, 130]
