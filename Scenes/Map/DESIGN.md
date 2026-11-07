@@ -119,7 +119,13 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
     - The user's two rulings (2026-11-06):
       - "the fog reveal doesn't look natural". The light read between points (bilinear) made strips and squares, and round patches a point each left fog holes where four did not quite meet.
       - "too much like a maze, should be more whole, like a blob" (with a drawing of the pockets to fill).
-    - *Superseded on 2026-11-07:*
+    - **Since 2026-11-07, the light is Delve's.** The user said "the fog should be revealed similar to what it is in poe delve", after the band below.
+      - `ChartView` keeps a light per tile: 1 on a seen tile, falling over `SEEN_REACH` (10) tiles eight ways, with when it was uncovered.
+      - It is spread out only from tiles new since the last draw (`_spread`, which stops where nothing brightens) and written only where it changed. Working it all out again on every charting would have cost the whole chart.
+      - The shader reads it smoothly and shows land past a half, so about 80 px round everything seen, the pockets between corridors filled, one region with a rounded edge.
+      - Charted land is the same at `CHARTED_REACH` (4), a band in colour inside.
+      - New land opens as the shader's clock runs (`now`, `LIFT_TIME`): no texture is sent again per frame.
+    - *The band before it, also 2026-11-07:*
       - "Seen land is a blob" (a fill round seen lattice points, `FILL` 2, `FILL_GLOW`) and the 48 px light grid are gone.
       - The user said "make sure that the fog is uncovered only around the nodes and paths, and not too far out; it doesn't need to uncover specific squares".
       - Light is now a texel a corridor tile (16 px), with b marking a node. Every seen tile within two adds a bump `(1 - (d/34)^2)^2`, a node's 1.5 times as strong.

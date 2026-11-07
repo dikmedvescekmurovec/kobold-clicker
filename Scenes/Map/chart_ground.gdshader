@@ -11,8 +11,11 @@ uniform sampler2D atlas : filter_nearest;
 uniform vec2 tiles[36];
 // One texel a tile (16 px) from `origin`: the environment's legend index + 1, 0 where no land is made.
 uniform sampler2D env_map : filter_nearest;
-// Charted light in r, seen in g, a node in b: one texel a tile from `light_origin` (ChartView._upload_light).
-uniform sampler2D light_map : filter_nearest;
+// Charted light in r, seen in g (1 on what is uncovered, falling to 0 a reach away), and when each was
+// uncovered in b (seen) and a (charted): one texel a tile from `light_origin`, read smoothly between them
+// (ChartView._upload_light). `now` is ChartView's clock.
+uniform sampler2D light_map : filter_linear;
+uniform float now = 0.0;
 uniform ivec2 light_origin;
 uniform ivec2 light_size;
 uniform ivec2 origin;
@@ -28,15 +31,12 @@ const float TILE = 16.0;
 const float ACCENT_CHANCE = 0.1;
 const float WOBBLE = 7.0;
 const float WOBBLE_SCALE = 9.0;
-// The light (the user's, 2026-11-07: "only around the nodes and paths, and not too far out"): every seen
-// corridor tile within two tiles adds a soft bump, (1 - (d/R)^2)^2 out to LIGHT_REACH pixels, a node's
-// NODE_GLOW times as strong, each scaled by how far it has opened; land shows where the sum passes a half. A
-// run of tiles sums to a band about LIGHT_REACH * 0.7 each side of the path, a node to a round patch a little
-// wider, and noise frays the edge: no grid shows through.
-const float LIGHT_REACH = 34.0;
-const float NODE_GLOW = 1.5;
-const float LIGHT_WANDER = 0.3;
-const float LIGHT_SOFT = 0.12;
+// Land shows where the light passes a half, the edge pushed in and out by noise and dithered over LIGHT_SOFT:
+// round what is seen it reaches about half ChartView.SEEN_REACH and fills between the paths, as Delve's chart
+// does (the user's, 2026-11-07). New land opens over LIFT_TIME, the half growing from the tile out.
+const float LIGHT_WANDER = 0.12;
+const float LIGHT_SOFT = 0.06;
+const float LIFT_TIME = 0.6;
 const vec3 GREY = vec3(0.471, 0.463, 0.549);
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
@@ -78,24 +78,12 @@ void fragment() {
 	float b = BAYER[int(mod(px.y, 4.0)) * 4 + int(mod(px.x, 4.0))] / 16.0 - 0.5;
 	vec2 at = to_chart(px + 0.5);
 
-	// Lit, seen or neither: the bumps of the seen corridor tiles round this pixel.
-	vec2 here = (at - TILE * 0.5) / TILE;
-	ivec2 nearest = ivec2(floor(here + 0.5));
-	vec2 field = vec2(0.0);
-	for (int dx = -2; dx <= 2; dx++) {
-		for (int dy = -2; dy <= 2; dy++) {
-			ivec2 t = nearest + ivec2(dx, dy) - light_origin;
-			if (t.x < 0 || t.y < 0 || t.x >= light_size.x || t.y >= light_size.y) {
-				continue;
-			}
-			vec4 glow = texelFetch(light_map, t, 0);
-			float d = length(here - vec2(nearest + ivec2(dx, dy))) * TILE / LIGHT_REACH;
-			float bump = max(0.0, 1.0 - d * d);
-			field += glow.rg * bump * bump * (1.0 + glow.b * (NODE_GLOW - 1.0));
-		}
-	}
+	// Lit, seen or neither: the light read between the tiles, the edge opening as the clock runs.
+	vec4 lit = texture(light_map, (at / TILE - vec2(light_origin)) / vec2(light_size));
+	vec2 since = clamp((vec2(now) - lit.ab) / LIFT_TIME, 0.0, 1.0);
+	vec2 open = 1.0 - (1.0 - since) * (1.0 - since);
 	float wander = (noise(px / 16.0) * 0.75 + noise(px / 6.0 + 9.1) * 0.25) * LIGHT_WANDER * 1.4;
-	vec2 light = clamp((field + wander - 0.5) / LIGHT_SOFT + 0.5, 0.0, 1.0);
+	vec2 light = clamp((lit.rg + wander - (1.0 - 0.5 * open.yx)) / LIGHT_SOFT + 0.5, 0.0, 1.0);
 	float wobble = 0.0;
 	if (light.g * 1.4 - 0.2 + wobble < b + 0.5) {
 		discard;

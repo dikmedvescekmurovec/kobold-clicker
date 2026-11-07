@@ -27,8 +27,14 @@ const PATH_INK := Color8(58, 37, 33)
 const PATH_HALF := 4.0
 ## Between the dots of a path seen but not charted.
 const DOT_STEP := 7.0
-## Seconds a newly seen or charted point's patch of land takes to open out of the fog (none at `Anim.NONE`).
+## Seconds newly seen or charted land takes to open out of the fog (none at `Anim.NONE`): the shader's too.
 const LIFT_TIME := 0.6
+## How far, in tiles, land shows round what is seen and what is charted: the light falls off to nothing over
+## this and the land shows where it is past a half, so seen land reaches about SEEN_REACH / 2 tiles off the
+## paths and fills the pockets between them, as Delve's chart shows the ground round its tunnels (the user's,
+## 2026-11-07); charted land is a narrower band in colour inside it.
+const SEEN_REACH := 10
+const CHARTED_REACH := 4
 var chart: Chart
 var tall := false
 var charted: Dictionary[Vector2i, bool] = {}
@@ -44,14 +50,22 @@ var _paths_picture: Sprite2D
 var _marks: Node2D
 var _towns: Node2D
 var _legend: Array[String] = []
-## When each point was first seen and first charted (msec), so its patch opens; -1 for one shown at once (a
-## load, a new chart). Cleared with a new chart.
-var _seen_at: Dictionary[Vector2i, int] = {}
-var _charted_at: Dictionary[Vector2i, int] = {}
+## The light, kept as the chart is uncovered rather than worked out again: per tile how near the nearest seen
+## (charted) tile is, 1 on it falling to 0 at SEEN_REACH (CHARTED_REACH), and when that tile was uncovered
+## (seconds since `_epoch`, -1000 for at once). Only new tiles are spread out from (`_spread`).
+var _seen_light: Dictionary[Vector2i, float] = {}
+var _seen_when: Dictionary[Vector2i, float] = {}
+var _charted_light: Dictionary[Vector2i, float] = {}
+var _charted_when: Dictionary[Vector2i, float] = {}
+var _fed_seen: Dictionary[Vector2i, bool] = {}
+var _fed_charted: Dictionary[Vector2i, bool] = {}
+var _dirty: Dictionary[Vector2i, bool] = {}
 var _lit_chart: Chart
 var _light_low := Vector2i.ZERO
 var _light_size := Vector2i.ZERO
-var _lifting := false
+var _light_image: Image
+var _light_texture: ImageTexture
+var _epoch := Time.get_ticks_msec()
 var _town_boxes: Dictionary[String, Rect2] = {}
 
 
@@ -101,8 +115,8 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_follow_camera()
-	if _lifting:
-		_upload_light()
+	if _ground != null:
+		(_ground.material as ShaderMaterial).set_shader_parameter("now", _clock())
 
 
 ## Where a lattice point's middle is drawn.
@@ -179,46 +193,77 @@ func _draw_ground() -> void:
 	material.set_shader_parameter("wall_at", line * TILE + TILE / 2.0 if made else -1.0)
 
 
-## Stamps when each point was first seen and charted: a new chart's are all shown at once.
+## Spreads the light out from what is newly seen and charted: a new chart's all at once.
 func _note_shown() -> void:
-	var at_once := _lit_chart != chart
-	if at_once:
-		_seen_at.clear()
-		_charted_at.clear()
-		_lit_chart = chart
-	var now := -1 if at_once or Settings.animations == Settings.Anim.NONE else Time.get_ticks_msec()
-	for point in seen:
-		if not _seen_at.has(point):
-			_seen_at[point] = now
-	for point in charted:
-		if not _charted_at.has(point):
-			_charted_at[point] = now
+	if _lit_chart != chart:
+		for book: Dictionary in [_seen_light, _seen_when, _charted_light, _charted_when, _fed_seen, _fed_charted]:
+			book.clear()
+		_light_image = null
+	var when := -1000.0 if _lit_chart != chart or Settings.animations == Settings.Anim.NONE else _clock()
+	_lit_chart = chart
+	_spread(seen, _fed_seen, _seen_light, _seen_when, SEEN_REACH, when)
+	_spread(charted, _fed_charted, _charted_light, _charted_when, CHARTED_REACH, when)
 
 
-## The light the shader reads, a texel a corridor tile: how far its glow has opened, charted in r and seen in
-## g (0 to 1), and b set on a node, whose glow reaches further. Only what is seen is lit: the land uncovered
-## hugs the paths and nodes and reaches a little way off them (the user's, 2026-11-07), never a square of grid.
+func _clock() -> float:
+	return (Time.get_ticks_msec() - _epoch) / 1000.0
+
+
+## From every tile of `points` not yet `fed`, the light outward over `reach` tiles (eight ways, a diagonal
+## step 1.41), kept where it is brighter than what is there, with `when` beside it: a search that stops where
+## nothing brightens, so the cost is the new land's, never the whole chart's.
+func _spread(points: Dictionary[Vector2i, bool], fed: Dictionary[Vector2i, bool],
+		light: Dictionary[Vector2i, float], when_of: Dictionary[Vector2i, float], reach: int, when: float) -> void:
+	var heap := Chart._Heap.new()
+	for point in points:
+		if fed.has(point):
+			continue
+		fed[point] = true
+		if light.get(point, 0.0) < 1.0:
+			light[point] = 1.0
+			when_of[point] = when
+			_dirty[point] = true
+		heap.push(-1.0, point)
+	var step := 1.0 / reach
+	while not heap.is_empty():
+		var at: Vector2i = heap.pop()
+		var here: float = light[at]
+		for dx: int in [-1, 0, 1]:
+			for dy: int in [-1, 0, 1]:
+				if dx == 0 and dy == 0:
+					continue
+				var next := at + Vector2i(dx, dy)
+				var value := here - step * (1.41 if dx != 0 and dy != 0 else 1.0)
+				if value > light.get(next, 0.0):
+					light[next] = value
+					when_of[next] = when_of[at]
+					_dirty[next] = true
+					heap.push(-value, next)
+
+
+## The light the shader reads, a texel a tile, read smoothly between them: charted light in r, seen in g, and
+## when each was uncovered in a and b, so the shader opens new land out of the fog as the clock runs. Only the
+## tiles that changed are written, but for a chart grown past the picture, which is made again.
 func _upload_light() -> void:
-	var light := Image.create(_light_size.x, _light_size.y, false, Image.FORMAT_RGBA8)
-	var now := Time.get_ticks_msec()
-	_lifting = false
-	for point in seen:
-		var seen_open := _opened(_seen_at.get(point, -1), now)
-		var lit := charted.has(point)
-		var charted_open := _opened(_charted_at.get(point, -1), now) if lit else 0.0
-		_lifting = _lifting or seen_open < 1.0 or (lit and charted_open < 1.0)
+	var fresh := _light_image == null or _light_image.get_size() != _light_size
+	if fresh:
+		_light_image = Image.create(_light_size.x, _light_size.y, false, Image.FORMAT_RGBAF)
+		_light_image.fill(Color(0, 0, -1000, -1000))
+		_dirty.clear()
+		for point in _seen_light:
+			_dirty[point] = true
+	for point in _dirty:
 		var at := point - _light_low
 		if at.x >= 0 and at.y >= 0 and at.x < _light_size.x and at.y < _light_size.y:
-			light.set_pixelv(at, Color(charted_open, seen_open, 1.0 if chart.is_node(point) else 0.0, 1.0))
-	(_ground.material as ShaderMaterial).set_shader_parameter("light_map", ImageTexture.create_from_image(light))
-
-
-## 0 to 1 over LIFT_TIME from `since`, eased out so the fog gives way fast and settles.
-static func _opened(since: int, now: int) -> float:
-	if since < 0:
-		return 1.0
-	var t := clampf((now - since) / 1000.0 / LIFT_TIME, 0.0, 1.0)
-	return 1.0 - (1.0 - t) * (1.0 - t)
+			_light_image.set_pixelv(at, Color(_charted_light.get(point, 0.0), _seen_light.get(point, 0.0),
+					_seen_when.get(point, -1000.0), _charted_when.get(point, -1000.0)))
+	_dirty.clear()
+	if fresh or _light_texture == null:
+		_light_texture = ImageTexture.create_from_image(_light_image)
+		(_ground.material as ShaderMaterial).set_shader_parameter("light_map", _light_texture)
+	else:
+		_light_texture.update(_light_image)
+	(_ground.material as ShaderMaterial).set_shader_parameter("now", _clock())
 
 
 ## Each environment tile's top-left in the atlas, in the shader's order: legend index * 6 + variant.
