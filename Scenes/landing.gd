@@ -372,6 +372,7 @@ func _waitlist_form() -> VBoxContainer:
 	var row := BoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var email := UITheme.text_field("Your email", 254, FIELD_WIDTH)
+	email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
 	var join := UITheme.button("Join the waiting list", UITheme.GO_BUTTON, "")
 	row.add_child(email)
 	row.add_child(join)

@@ -177,6 +177,14 @@ The user took the bosses out of the towns' fights and gave each land one boss, m
   Their numbers (10% a digit, three times, three bites, the lines each carries) are mine, for the user to tune.
 - **Stonebreaker's rank IV line moved from bosses to elites** in the mountains: a boss's unique is certain now, so a second chance at it would never fire. **The Hourglass Amulet's rank IV line** (a boss kill puts 5 seconds back) is left as it was and now almost never fires -- a lair and the wall are one body, and the dungeon pays nothing; the user has not ruled on it.
 
+## A lair's three lives (2026-11-08)
+After a run on a phone the user found the bosses "way too easy. Should be special": a lair's boss was a boss body of its land (16.8 to 24 bodies), where the wall is several hundred. Their rulings, from a grilling the same day:
+
+- **Three lives, each a share of the next wall** (`for_lair(cell, env, boss, lives, roll)`, `next_wall_hp`, `LAIR_SHARE`): the wall that closes the lair's circle as its fight would begin under no curse, times a share between 0.20 and 0.30 ("approx 1/4 of the wall, with some random variation"). The share is seeded by the lair and the life (`MapBuilder.lair_roll`), so a Retry meets the same number and each life another. Nothing of the land's health (tile modifiers, the circle's tuning, the curses) reaches it; a base line's `less_health` still does. The clock stays `LAIR`'s 60 seconds, as the wall's.
+- **The lives before the last pay a boss's loot** (the user: "experience, gold and a roll for items", "loot significantly better than a basic mob", then "no guarantees"): `_pay`'s own path at the boss tier -- one gear roll that may come up empty and rolls again past the chance, the purse, the experience, the orb and the node -- but never the ordinary unique chance and never his own.
+- **The last pays his unique, his purse and his experience** ("Just exp, gold and unique", `_pay_lair`): the purse is new beside the 2026-10-29 rule; there is still no gear, orb or node.
+- Between lives he runs (`MapBuilder.lair_won`): the map's side is `Scenes/Map/DESIGN.md`, "A lair's boss runs (2026-11-08)".
+
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 
 ### Files in full

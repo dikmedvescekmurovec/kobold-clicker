@@ -267,7 +267,7 @@ func _test_stock_rolls() -> bool:
 	_check(not body.is_empty(), "there is an ordinary body to read the shelf against")
 	var shelf_rarity := 0
 	var shelf_level := 0
-	var ceiling := MapBuilder.level_of(TOWN_CELL) + int(LootTable.TIER_LEVEL[EnemyRoster.Tier.BOSS])
+	var ceiling := MapBuilder.item_level_of(TOWN_CELL) + int(LootTable.TIER_LEVEL[EnemyRoster.Tier.BOSS])
 	for i in ROLLS:
 		var piece := VendorStock.roll_item(TownWorld.Tier.MEDIUM, TOWN_CELL, rng)
 		shelf_rarity += piece.rarity
@@ -278,13 +278,13 @@ func _test_stock_rolls() -> bool:
 		# no counter deals a material the ground under it could not.
 		var row: Dictionary = LootTable.ITEMS[piece.type]
 		var levels: Array = LootTable.KINDS[row["kind"]].get("tier_levels", LootTable.TIER_MIN_LEVEL)
-		_check(MapBuilder.level_of(TOWN_CELL) >= int(levels[int(row["tier"])]),
+		_check(MapBuilder.item_level_of(TOWN_CELL) >= int(levels[int(row["tier"])]),
 				"a %s is past what a level-%d town deals (%d)"
-						% [piece.type, MapBuilder.level_of(TOWN_CELL), levels[row["tier"]]])
+						% [piece.type, MapBuilder.item_level_of(TOWN_CELL), levels[row["tier"]]])
 	var drop_rarity := 0
 	var drop_level := 0
 	for i in ROLLS:
-		var piece := LootTable.roll(body, rng, true, MapBuilder.level_of(TOWN_CELL))
+		var piece := LootTable.roll(body, rng, true, MapBuilder.item_level_of(TOWN_CELL))
 		drop_rarity += piece.rarity
 		drop_level += piece.level
 	_check(shelf_rarity > drop_rarity, "the shelf out-rarities the ground (%d over %d)"
@@ -306,7 +306,7 @@ func _test_stock_rolls() -> bool:
 func _test_smith() -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED
-	var cap := MapBuilder.level_of(TOWN_CELL) + int(LootTable.TIER_LEVEL[EnemyRoster.Tier.BOSS])
+	var cap := MapBuilder.item_level_of(TOWN_CELL) + int(LootTable.TIER_LEVEL[EnemyRoster.Tier.BOSS])
 	_check(cap > 2, "the ground out here allows more than a level or two (%d)" % cap)
 	# Two streams, found by asking rather than by pinning a magic number: setting `seed` rewinds, so
 	# the draw that was probed is the draw the upgrade will make.
@@ -611,13 +611,19 @@ func _test_bounties() -> bool:
 	_check(not BountyBoard.accept(state, second), "a second cannot be taken on beside it")
 	_check(not BountyBoard.is_active(second), "and stays unaccepted")
 	# Only on land as deep as the town that asked: the doorstep does not count towards a deep board.
-	var depth := int(first[BountyBoard.LEVEL])
-	_check(depth == MapBuilder.level_of(TOWN_CELL), "a posting carries its town's level (%d)" % depth)
-	first[BountyBoard.LEVEL] = 4
-	_check(not BountyBoard.count_kill(state, target, 1, 3), "a kill on shallower land does not count")
-	_check(BountyBoard.count_kill(state, target, 1, 4), "one on land of the town's level does")
-	_check(BountyBoard.count_kill(state, target, 1, 9), "and so does one deeper")
-	first[BountyBoard.LEVEL] = depth
+	var depth := int(first[BountyBoard.NODE_LEVEL])
+	_check(depth == MapBuilder.level_of(TOWN_CELL), "a posting carries its town's node level (%d)" % depth)
+	first[BountyBoard.NODE_LEVEL] = 10
+	_check(BountyBoard.floor_of(first) == 10 - BountyBoard.SLACK, "a kill may fall SLACK levels shallower")
+	_check(not BountyBoard.count_kill(state, target, 1, 6), "a kill on shallower land does not count")
+	_check(BountyBoard.count_kill(state, target, 1, 7), "one SLACK levels under the town's does")
+	_check(BountyBoard.count_kill(state, target, 1, 15), "and so does one deeper")
+	first[BountyBoard.NODE_LEVEL] = depth
+	# A posting saved before node levels holds its band: read as the band's first column.
+	var saved_before := {BountyBoard.LEVEL: 4}
+	_check(BountyBoard.floor_of(saved_before) == maxi(1, MapBuilder.first_step(4) - BountyBoard.SLACK),
+			"an old posting's band reads as its first column (%d)" % BountyBoard.floor_of(saved_before))
+	_check(BountyBoard.floor_of({BountyBoard.NODE_LEVEL: 2}) == 1, "and the floor is never under 1")
 	# Giving work up puts it back on the board with nothing done, and frees the player for another.
 	_check(BountyBoard.abandon(first), "the accepted bounty can be given up")
 	_check(BountyBoard.active(state).is_empty() and _have(town, 0) == 0,
@@ -724,7 +730,7 @@ func _test_board_tiers() -> bool:
 
 	# What is offered, over many clears: each option the kind it is, no two of a kind, and orbs only as
 	# far as the walls have unlocked them.
-	var ceiling := maxi(1, MapBuilder.level_of(TOWN_CELL) + int(LootTable.TIER_LEVEL[EnemyRoster.Tier.BOSS]))
+	var ceiling := maxi(1, MapBuilder.item_level_of(TOWN_CELL) + int(LootTable.TIER_LEVEL[EnemyRoster.Tier.BOSS]))
 	var seen := {}
 	for walls: int in [0, 1, 2]:
 		for tier: int in [1, 2, 3]:
@@ -824,7 +830,7 @@ func _test_bounty_kills() -> bool:
 	_check(_have(Inventory.load_from(TEST_PATH).towns.visit(spot), 0) == 1, "and writes it down at once")
 
 	# The ledger carries the tile's level to the board, both ways in.
-	BountyBoard.bounties(drawer)[0][BountyBoard.LEVEL] = 5
+	BountyBoard.bounties(drawer)[0][BountyBoard.NODE_LEVEL] = 5 + BountyBoard.SLACK
 	var shallow := FightLedger.new(inventory, TEST_PATH)
 	hear.call(shallow)
 	shallow.tile_level = 4

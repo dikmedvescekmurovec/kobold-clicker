@@ -113,7 +113,23 @@ if (reloadedAt) note('m', ['Reloaded after losing WebGL ' + new Date(reloadedAt)
 window.addEventListener('webglcontextlost', ev => {
 	ev.preventDefault();
 	ev.stopImmediatePropagation();
-	note('w', ['WebGL context lost ' + clock()]);
+	lost('WebGL context lost ' + clock());
+}, true);
+// A phone back from another app can hand the page a lost context without ever firing the event: the engine
+// runs on (the music plays) into a black canvas. So check on coming back, and resize once, which gives the
+// canvas a fresh buffer for the browsers that only drop the picture.
+document.addEventListener('visibilitychange', () => {
+	if (document.hidden || stopped) return;
+	setTimeout(() => {
+		if (stopped) return;  // the event came after all and the reload is under way
+		const canvas = document.getElementById('canvas');
+		const gl = canvas && canvas.getContext('webgl2');
+		if (gl && gl.isContextLost()) lost('WebGL context lost unannounced ' + clock());
+		else window.dispatchEvent(new Event('resize'));
+	}, 500);
+});
+function lost(why) {
+	note('w', [why]);
 	if (stopped || Date.now() - reloadedAt < RELOAD_GAP) return stop('gl');
 	try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch (_) { return stop('gl'); }
 	stopped = true;  // no badge for whatever the dying engine prints before the reload
@@ -121,7 +137,7 @@ window.addEventListener('webglcontextlost', ev => {
 	// Reload once the player is back, not in a background tab the browser may throttle or discard.
 	if (document.hidden) document.addEventListener('visibilitychange', reload, { once: true });
 	else reload();
-}, true);
+}
 
 function whenReady(fn) {
 	if (document.body) fn();

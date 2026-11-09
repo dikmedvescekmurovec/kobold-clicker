@@ -21,6 +21,7 @@ func _run() -> void:
 	_check(await _test_reset_and_transcend_leave_no_map() == true, "leftover map tests ran to the end")
 	_check(await _test_a_run_is_kept_as_it_goes() == true, "mid-run save tests ran to the end")
 	_check(await _test_the_cloud_waits_out_a_camp_and_a_walk() == true, "calm tests ran to the end")
+	_check(await _test_a_second_tap_presses_the_main_button() == true, "second tap tests ran to the end")
 	_check(await _test_a_runes_last_body_is_paid_under_it() == true, "rune tests ran to the end")
 	_check(await _test_a_tip_already_up_holds_a_new_fight() == true, "held fight tests ran to the end")
 	_check(await _test_a_first_run_opens_on_the_comic() == true, "comic tests ran to the end")
@@ -268,6 +269,26 @@ func _test_a_run_is_kept_as_it_goes() -> bool:
 	await process_frame
 	_check(main.inventory.dungeon_floors == 2 and main.inventory.dungeon_depth == 0,
 			"and are the same floors when it ends, with no depth won short of Gollux")
+	main.free()
+	await process_frame
+	return true
+
+
+## The selected tile tapped again presses the panel's main button, the one drawn green (the user's,
+## 2026-11-08): an uncharted door's is Chart, which sets off for it.
+func _test_a_second_tap_presses_the_main_button() -> bool:
+	_clear()
+	var main := await _launch()
+	_read_tips(main)
+	var door := _next_door(main.view)
+	main.map.select_cell(door)
+	var main_button: Button = main.tile_panel.main_button()
+	_check(main_button == main.tile_panel.chart_button and main_button.theme_type_variation == UITheme.GO_BUTTON
+			and main.tile_panel.move_button.theme_type_variation == "LightButton",
+			"an uncharted door's main button is Chart, the green one")
+	_check(not main.view.walking, "one tap only selects it")
+	main._on_tile_reclicked(door)
+	_check(main.view.walking or main._combat != null, "the second sets off to chart it")
 	main.free()
 	await process_frame
 	return true
@@ -533,8 +554,8 @@ func _test_the_corner_stands_in_groups() -> bool:
 		for button: Button in group:
 			_check(button.position.x == main._character.position.x and button.position.y >= main._fight_top()
 					and button.position.y + button.size.y * main.ui_scale < bar_top
-					and button.size.y < MAIN.NAV_HEIGHT,
-					"%s stands in the column with its own face" % button.tooltip_text)
+					and UITheme._halves.has(button.icon),
+					"%s stands in the column with its own face, its mark doubled for a thumb" % button.tooltip_text)
 	var column_y: float = main._settings_button.position.y
 	for button: Button in groups[0]:
 		button.visible = false

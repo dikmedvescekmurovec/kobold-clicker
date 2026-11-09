@@ -36,7 +36,7 @@ static func why_not_upgrade(item: Item, cap: int) -> String:
 		return BROKEN
 	if item.level < item.safe_level:
 		return "It climbs to level %d on its own" % item.safe_level
-	return "Level %d is the most here" % maxi(cap, 1)
+	return "Item level %d is the most here" % maxi(cap, 1)
 
 
 ## One blow. True when the piece came out a level higher, false when it broke -- and **the caller pays

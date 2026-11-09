@@ -47,8 +47,9 @@ func _ready() -> void:
 	_field.text_changed.connect(func(now: String) -> void: _go.disabled = now.strip_edges().is_empty())
 	_go.disabled = _text.strip_edges().is_empty()
 	Juice.popup(self, _panel, _ui_scale)
-	_field.edit()
+	# Selected first: a phone's keyboard is handed the selection only as `edit` opens it, so typing replaces.
 	_field.select_all()
+	_field.edit()
 
 
 func _submit() -> void:

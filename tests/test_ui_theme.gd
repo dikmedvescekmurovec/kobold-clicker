@@ -1181,10 +1181,17 @@ func _test_fingers() -> bool:
 	Cursors.touched = true
 	_check(card.hovered(Vector2(110, 110), true) == null, "a finger down shows no card, as a press never did")
 	_check(card.hovered(Vector2(110, 110), false) == square, "but lifted, the square it tapped has its card")
+	# A shelf's orb is only picked by its press, Buy spending (the user's, 2026-11-08): one tap presses it.
 	orb._gui_input(down)
-	_check(presses.is_empty(), "a first tap on an orb puts its card up and spends nothing")
-	orb._gui_input(down)
-	_check(presses.size() == 1, "the second presses it")
+	_check(presses.size() == 1, "a tap on a shelf's orb presses it at once")
+	# A second tap on the square whose card is up puts the card away (the user's, 2026-11-08).
+	card._shown = square
+	card.visible = true
+	_check(card.hovered(Vector2(110, 110), true) == null, "a second tap down on it shows no card")
+	_check(card.hovered(Vector2(110, 110), false) == null, "and lifted it leaves the card down")
+	card.hide()  # As `_process` would on the null.
+	_check(card.hovered(Vector2(110, 110), true) == null and card.hovered(Vector2(110, 110), false) == square,
+			"a third tap brings it back")
 
 	# What a finger taps is selected first, and applied by the next tap on the same thing.
 	_check(not Cursors.applies("a"), "a finger's first tap on a thing only selects it")

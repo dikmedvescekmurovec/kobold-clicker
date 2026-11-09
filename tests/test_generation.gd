@@ -139,36 +139,39 @@ func _test_who_names_whom() -> bool:
 	return true
 
 
-## A tile's level, in even bands of `LEVEL_TILES` rings. It is what the panel shows and the ceiling on
-## what can drop on a tile.
+## A node's level is its column, never under 1; its item level comes in even bands of `LEVEL_TILES`
+## columns, the ceiling on what can drop there.
 func _test_tile_levels() -> bool:
-	_check(MapBuilder.level_of(MapBuilder.CENTER) == 1, "the middle of the map is level 1")
+	_check(MapBuilder.level_of(MapBuilder.CENTER) == 1, "the start is level 1")
+	for steps in range(1, 40):
+		_check(MapBuilder.level_of(Vector2i(steps * TILES, 5)) == steps, "column %d is level %d" % [steps, steps])
+	_check(MapBuilder.item_level_of(MapBuilder.CENTER) == 1, "the start deals item level 1")
 
 	# Band n starts exactly at `first_step(n)` and is exactly LEVEL_TILES wide. This is the whole curve:
 	# if it holds out to level 10 it holds everywhere, because the formula has no other moving part.
 	for n in range(1, 11):
 		var starts := MapBuilder.first_step(n)
 		for steps in range(starts, starts + MapBuilder.LEVEL_TILES):
-			_check(MapBuilder.level_of(Vector2i(steps * TILES, 0)) == n,
-					"%d steps out is level %d, not %d" % [steps, n, MapBuilder.level_of(Vector2i(steps * TILES, 0))])
-		_check(MapBuilder.level_of(Vector2i((starts - 1) * TILES, 0)) == n - 1 if n > 1 else true,
+			_check(MapBuilder.item_level_of(Vector2i(steps * TILES, 0)) == n,
+					"%d steps out is level %d, not %d" % [steps, n, MapBuilder.item_level_of(Vector2i(steps * TILES, 0))])
+		_check(MapBuilder.item_level_of(Vector2i((starts - 1) * TILES, 0)) == n - 1 if n > 1 else true,
 				"the tile before band %d belongs to the one under it" % n)
 
 	# The same answer anywhere across a column, because it is a function of depth and nothing else.
 	for lateral in [-40, -3, 0, 7, 55]:
 		for steps in range(0, 30):
-			_check(MapBuilder.level_of(Vector2i(steps * TILES, lateral)) == MapBuilder.level_of(Vector2i(steps * TILES, 0)),
+			_check(MapBuilder.item_level_of(Vector2i(steps * TILES, lateral)) == MapBuilder.item_level_of(Vector2i(steps * TILES, 0)),
 					"depth %d is one level across the chart (lateral %d)" % [steps, lateral])
 
 	# Never falls as the walk gets longer, and never jumps: one step can cost at most one level, which
 	# is what lets the number on the panel mean anything as the player moves.
 	for steps in range(1, 60):
-		var here := MapBuilder.level_of(Vector2i(steps * TILES, 0))
-		var back := MapBuilder.level_of(Vector2i((steps - 1) * TILES, 0))
+		var here := MapBuilder.item_level_of(Vector2i(steps * TILES, 0))
+		var back := MapBuilder.item_level_of(Vector2i((steps - 1) * TILES, 0))
 		_check(here == back or here == back + 1, "step %d went from level %d to %d" % [steps, back, here])
 	for cell: Vector2i in [Vector2i(4, 4), Vector2i(7, 0), Vector2i(-3, 6)]:
 		for next in HexGrid.neighbors(cell):
-			_check(absi(MapBuilder.level_of(cell) - MapBuilder.level_of(next)) <= 1,
+			_check(absi(MapBuilder.item_level_of(cell) - MapBuilder.item_level_of(next)) <= 1,
 					"%s and its neighbour %s are more than one level apart" % [cell, next])
 	return true
 

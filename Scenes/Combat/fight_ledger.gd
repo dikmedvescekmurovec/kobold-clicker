@@ -69,7 +69,7 @@ func add_kill(enemy: String) -> void:
 		# Its monster, and not filled: only the tile's level can have refused it.
 		var wanted := BountyBoard.active(_inventory.towns)
 		if BountyBoard.takes(wanted, enemy) and not BountyBoard.ready(wanted):
-			bounty_too_low.emit(enemy, int(wanted.get(BountyBoard.LEVEL, 0)))
+			bounty_too_low.emit(enemy, BountyBoard.floor_of(wanted))
 		return
 	_write()
 	var bounty := BountyBoard.active(_inventory.towns)

@@ -59,6 +59,7 @@ func _test_items() -> bool:
 		if icon != null:
 			_check(icon.get_size() == Vector2(32, 32), "%s is %s, not 32x32" % [item, icon.get_size()])
 		_check(int(LootTable.ITEMS[item]["weight"]) > 0 or item in [LootTable.FIRST_DROP, LootTable.BROKEN_TORCH]
+				or LootTable.ITEMS[item]["kind"] in ["shield", "buckler"]
 				or LootTable.slot_of(item) == SkillTree.SLOT, item + " can come up at all")
 		var stats := LootTable.stats_of(item)
 		_check(not stats.is_empty(), item + " is worth something")

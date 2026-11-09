@@ -7,6 +7,8 @@ extends Node2D
 ## Nothing listens yet; its `info` is worked out only while something does (`_set_hovered`).
 signal tile_hovered(cell: Vector2i, info: Dictionary)
 signal tile_clicked(cell: Vector2i, info: Dictionary)
+## The tile already selected was clicked again, after `tile_clicked` (the main scene presses its main button).
+signal tile_reclicked(cell: Vector2i)
 ## Mouse movement, in screen pixels, while dragging the map. Whoever owns the camera moves it.
 signal dragged(relative: Vector2)
 ## A cell was clicked while the map was being aimed at (`aim_radius`), drawn or not.
@@ -140,7 +142,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif click_out.is_valid() and bool(click_out.call()):
 					get_viewport().set_input_as_handled()
 				elif _answers(cell):
+					var again := cell == selected_cell
 					select_cell(cell)
+					if again:
+						tile_reclicked.emit(cell)
 					get_viewport().set_input_as_handled()
 			_pressing = false
 			_dragging = false

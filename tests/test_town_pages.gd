@@ -231,50 +231,50 @@ func _test_buying() -> bool:
 	var drawer := inventory.towns.visit(Vector2i(130, 128))
 	_check(VendorStock.items(drawer).size() == VendorStock.SIZE, "with six pieces on its shelf")
 
-	# A piece off the shelf opens the way a piece in the bag does, with a price on the button.
+	# A piece off the shelf is picked, never bought, by its press: the shelf stays, the square marked and
+	# its card kept up, and Buy at the counter's foot is the only way it is had (the user's, 2026-11-08).
 	var offered: Item = VendorStock.items(drawer)[0]
-	# The card beside a hovered square goes away with the press and stays away. Every redraw makes
-	# new squares and `VendorStock.items` makes new pieces, so it is the place that is remembered.
 	var card := ItemCard.new(1.0)
 	root.add_child(card)
 	# Asked by hand below: left running, it would ask about the real cursor every frame and forget.
 	card.set_process(false)
 	await process_frame
+	var picked := func() -> Array:
+		return get_nodes_in_group(ItemSlot.GROUP).filter(func(square: ItemSlot) -> bool:
+			return page.is_ancestor_of(square) and square.has_meta(ItemCard.PINNED))
 	var spot := Vector2.ZERO
 	for square: ItemSlot in get_nodes_in_group(ItemSlot.GROUP):
 		if page.is_ancestor_of(square):
 			spot = square.get_global_rect().get_center()
 			break
 	_check(card.hovered(spot, false) != null, "a shelf square has its card")
-	card.hovered(spot, true)
-	page._on_shelf_input(_press(), 0)
-	await process_frame
-	_check(card.hovered(spot, false) == null, "and a press on it puts the card away")
-	page._close_offer(true)
-	await process_frame
-	_check(card.hovered(spot + Vector2.ONE, false) == null, "even with the shelf back under the cursor")
 	card.queue_free()
+	var buy := _deep_button(page._rows, "Buy")
+	_check(buy != null and buy.disabled and picked.call().is_empty(), "with nothing picked Buy stands greyed")
 	page._on_shelf_input(_press(), 0)
-	_check(page._offer != null and page._offer.type == offered.type, "pressing a square opens the piece")
+	_check(page._offer != null and page._offer.type == offered.type and inventory.total() == 0,
+			"pressing a square picks the piece and buys nothing")
+	_check(picked.call().size() == 1 and page._scroll.visible, "the shelf stays up, the picked square's card kept")
+	page._on_shelf_input(_press(), 0)
+	_check(page._offer == null and picked.call().is_empty(), "pressed again it is put back")
+	page._on_shelf_input(_press(), 0)
 	var price := TownPrices.buy_price(offered)
 	_check(price > TownPrices.sell_price(offered),
 			"a vendor asks more than it pays (%d over %d)" % [price, TownPrices.sell_price(offered)])
-	var buy := _deep_button(page._rows, "Buy")
+	buy = _deep_button(page._rows, "Buy")
 	_check(buy != null and buy.text == "Buy" and UITheme.price_of(buy) == BigNumber.format(price),
 			"the button carries the price (%s)"
 			% [buy.text if buy != null else "no button"])
 
-	# The lines scroll and the buttons under them do not, the way the bag's stat block works: an elite
-	# off a deep shelf carries six modifiers and is taller than a counter three squares wide, and a
-	# Buy pushed off the foot of the page cannot be pressed.
+	# The shelf scrolls and the buttons under it do not: a Buy pushed off the foot of the page cannot be pressed.
 	var block: ScrollContainer = null
 	for child: Node in page._rows.get_children():
 		if child is ScrollContainer:
 			block = child
 	_check(block != null and block.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED,
-			"an open offer's lines scroll")
-	_check(block != null and buy != null and buy.get_parent().get_index() > block.get_index(),
-			"with the Buy button pinned under them")
+			"the shelf scrolls")
+	_check(block != null and buy != null and buy.get_index() > block.get_index(),
+			"with the Buy button pinned under it")
 
 	# A short purse buys nothing, and the button says so rather than letting the press through.
 	_check(buy != null and buy.disabled, "with an empty purse the button is dead")
@@ -309,7 +309,7 @@ func _test_buying() -> bool:
 	_check(inventory.items[inventory.total() - 1].type == offered.type, "and it is the piece bought")
 	_check(VendorStock.items(drawer)[0] == null, "the square it stood on is empty")
 	_check(VendorStock.items(drawer).size() == VendorStock.SIZE, "and the shelf still has six squares")
-	_check(page._offer == null, "the shelf is back up")
+	_check(page._offer == null and page._pick.is_empty(), "and nothing is picked any more")
 	_check(Inventory.load_from(TEST_PATH).gold == price * 3, "and the purchase was saved")
 
 	# The orb counter: a count rather than a thing, so a full bag has nothing to say about it.
@@ -331,6 +331,15 @@ func _test_buying() -> bool:
 	page._on_buy_orb(orb, 0)
 	_check(inventory.orb_count(orb) == 0 and not VendorStock.orbs(drawer)[0].is_empty(),
 			"a short purse buys no orb either")
+	# Picked as a piece is: a press marks it, and Buy is what buys.
+	inventory.gold = orb_price
+	page._fill()
+	(page._rows.find_children("*", "OrbSlot", true, false)[0] as OrbSlot).pressed.emit(orb)
+	_check(page._pick == "shelf:0" and inventory.orb_count(orb) == 0, "a press on a shelf orb picks it, buying nothing")
+	var buy_orb := _deep_button(page._rows, "Buy")
+	_check(buy_orb != null and not buy_orb.disabled and UITheme.price_of(buy_orb) == BigNumber.format(orb_price),
+			"and Buy carries its price")
+	inventory.gold = 0
 	# Made taller than the page, so there is somewhere to scroll to.
 	page._scroll_lines.custom_minimum_size.y = 4000
 	await process_frame
@@ -403,7 +412,7 @@ func _test_smithing() -> bool:
 	_check(page._upgrade_cap() == MapBuilder.circle_level(TOWN_CELL),
 			"the cap is this circle's deepest land (%d)" % page._upgrade_cap())
 	# Every tile in a circle shares it: the first circle's deepest land is its outer ring.
-	_check(MapBuilder.circle_level(Vector2i(1 * TILES, 0)) == MapBuilder.level_of(
+	_check(MapBuilder.circle_level(Vector2i(1 * TILES, 0)) == MapBuilder.item_level_of(
 			Vector2i((MapBuilder.START_LAND_RADIUS) * TILES, 0)), "the first circle is gated by its outer ring")
 	var price := TownPrices.upgrade_price(piece)
 	var upgrade := _button(page._rows, "Upgrade")
@@ -836,7 +845,7 @@ func _test_entering() -> bool:
 	_check(_deep_button(main.town_page._rows, "Info") == null, "and have no Info")
 	# The longest common name at a tier III board's count, with a two-figure level badge beside it.
 	var widest := BountyList.row({BountyBoard.ENEMY: "Skeleton Warrior", BountyBoard.NEED: 12,
-			BountyBoard.LEVEL: 99}, main.view, TownPage.BODY_WIDTH)
+			BountyBoard.NODE_LEVEL: 99 + BountyBoard.SLACK}, main.view, TownPage.BODY_WIDTH)
 	main.town_page._rows.add_child(widest)
 	await process_frame
 	var name_width: float = widest.find_child(BountyList.LEVEL_NAME, true, false).get_parent() \
@@ -880,7 +889,7 @@ func _test_entering() -> bool:
 	_check(_deep_button(main.bounty_page, "Show") == null, "nor has a Show to take the map to one")
 	var out: Dictionary = BountyBoard.active(main.inventory.towns)
 	var chip: Node = main.bounty_page.find_child(BountyList.LEVEL_NAME, true, false)
-	_check(chip != null and _said(chip).strip_edges() == "Lv %d" % int(out[BountyBoard.LEVEL])
+	_check(chip != null and _said(chip).strip_edges() == "Lv %d" % BountyBoard.floor_of(out)
 			and not _said(main.bounty_page).contains("On level"),
 			"the level a kill must fall on is a badge by the name, not a sentence")
 	_check(_deep_button(main.bounty_page, "Claim at") == null, "an unfinished bounty has nothing to claim")

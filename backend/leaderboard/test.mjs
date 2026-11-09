@@ -179,7 +179,7 @@ async function signIn(subject, key = "google", legacy = undefined) {
 function save({ kills = 10, play = 1000, floors = 0, walls = 0, deepest = 0, uniques = ["headsman"],
   achievements = { headsman: 1 } } = {}) {
   return JSON.stringify({
-    version: 32, level: 20, saved_at: Date.now() / 1000, kills, play_seconds: play,
+    version: 38, level: 20, saved_at: Date.now() / 1000, kills, play_seconds: play,
     dungeon_depth: Math.floor(floors / 15), dungeon_floors: floors, farthest_land: 5, deepest_level: deepest,
     uniques_found: uniques, achievements, tally: { clicks: 5, walls }, items: [],
   });
@@ -415,6 +415,16 @@ test("the board is signed-in players with a name, by floors then by who got ther
   assert.ok(!top.some((row) => row.name === "Oldtimer" || row.name === null), "no anonymous or nameless rows");
 });
 
+test("an older save's deepest level is its band's first column", async () => {
+  const token = await signIn("google-banded");
+  await read("/me/name", { method: "PUT", token, body: { name: "Banded" } });
+  const old = JSON.parse(save({ deepest: 3 }));
+  old.version = 37;
+  assert.equal((await upload(token, 0, JSON.stringify(old))).status, 200);
+  const { top } = (await read("/leaderboard?board=deepest")).data;
+  assert.equal(top.find((row) => row.name === "Banded")?.score, 8);
+});
+
 test("the walls and deepest boards rank by their own score, each only rising", async () => {
   const token = await signIn("google-boards-climber");
   await read("/me/name", { method: "PUT", token, body: { name: "Climber" } });
@@ -463,6 +473,19 @@ test("the badge goes to every account the migration finds, and none made after",
   assert.equal(top.find((row) => row.name === "After")?.beta, 0, "one from after has not");
   assert.equal(me.beta, 1, "and the player's own row says so");
   assert.match(marks, /WHERE linked = 1;/, "and an anonymous player from before accounts is not one of them");
+});
+
+// Run after every test that reads the deepest board: it turns every score held.
+test("the deepest migration turns each banded score into its band's first column", async () => {
+  const token = await signIn("google-band-migrated");
+  await read("/me/name", { method: "PUT", token, body: { name: "Migrated" } });
+  assert.equal((await upload(token, 0, save({ deepest: 6 }))).status, 200);
+  const sql = readFileSync(new URL("migrations/0008_deepest_nodes.sql", import.meta.url), "utf8");
+  const turn = sql.match(/^UPDATE players SET deepest[^;]*;/m)?.[0];
+  assert.ok(turn, "the migration turns the scores");
+  execSync(`npx wrangler d1 execute DB --local --persist-to ${STATE} --command "${turn}"`, { stdio: "ignore" });
+  const { me } = (await read("/leaderboard?board=deepest", { token })).data;
+  assert.equal(me.score, 20, "level 6 is column 20");
 });
 
 test("signing out and deleting the account end the session", async () => {

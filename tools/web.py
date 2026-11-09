@@ -42,6 +42,9 @@ def export() -> None:
     version = re.search(r"^## (v\S+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M).group(1)
     report = (ROOT / "backend" / "web" / "crash_report.js").read_text(encoding="utf-8")
     (OUT / "crash_report.js").write_text(report.replace("__VERSION__", version), encoding="utf-8")
+    # The loading page's pictures, which export_presets.cfg's head_include names: the cover, wide and tall.
+    shutil.copy(ROOT / "store" / "cover.png", OUT / "splash.png")
+    shutil.copy(ROOT / "store" / "cover_tall.png", OUT / "splash_tall.png")
     for file in sorted(OUT.iterdir()):
         print(f"{file.name:32} {file.stat().st_size / 1e6:8.1f} MB")
 

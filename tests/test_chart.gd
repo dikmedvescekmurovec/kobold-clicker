@@ -4,12 +4,12 @@ extends "res://tests/harness.gd"
 ## cap -- and to the game's own: walls crossed only at their nodes, the strip, towns, the land, sight, the
 ## save, and the view's turn.
 
-## sha256 of a chart's nodes, corridors and towns, spelt out, for two seeds, as the generator stood on 2026-11-06
-## (the user's spec). A chart is made again from its seed on every load, so a digest that moves is a world that
-## moved under its player: put the generator back, never the digest.
+## sha256 of a chart's nodes, corridors and towns, spelt out, for two seeds, as the generator stood on 2026-11-09
+## (cells of 5 tiles, 20 across, every node beside a wall running to it: the user's, moved on purpose). A chart is made again from its seed on every load, so a digest that moves
+## is a world that moved under its player: put the generator back, never the digest.
 const GOLDEN := {
-	7: "fe1adb1b6a5bac8cd2c799d4c1a9c7745d040bf99e620f976c5cd64fc954f604",
-	12345: "5324a3f2b6030b76bed33359a9a8d88d7dbea43a201eabca5311138eda2b45c1",
+	7: "2d6d02226efb5ff9f5fe1b2055333e41ae1b29d4f9e7da6ef56b4ff68282af8b",
+	12345: "ac5ba8750220a37f8fd12723b910cfe345fbe2bab4535cb3c8895636338ac6e1",
 }
 const SEEDS: Array[int] = [7, 12345, 3]
 
@@ -160,7 +160,44 @@ func _test_walls_and_strip() -> bool:
 		_check(chart.stops.has(node) != chart.is_wall(Chart.depth_of(node)),
 				"a node is a stop or a piece of a wall (%s)" % node)
 	_check(crossings >= 2, "at least two ways through the first wall (%d)" % crossings)
+	# Every node in a column beside a wall reaches the wall's line, on either side (the user's, 2026-11-09),
+	# without leaving the columns between them: its own corridor, or one through a junction beside it.
+	for seed_value in SEEDS:
+		var grown := _grown(seed_value)
+		var beside := 0
+		for node in grown.nodes:
+			var depth := Chart.depth_of(node)
+			var wall_depth := depth + 1 if grown.is_wall(depth + 1) else depth - 1 if grown.is_wall(depth - 1) else -1
+			# A node stands only in a chunk made, which lays the wall's nodes on both its borders.
+			if wall_depth < 0:
+				continue
+			beside += 1
+			_check(_reaches_wall(grown, node, wall_depth),
+					"seed %d: %s beside the wall at %d runs to it" % [seed_value, node, wall_depth])
+			_check(not grown.is_wall(Chart.depth_of(node)) or node.x == Chart.depth_of(node) * TILES,
+					"a node in a wall's column stands on its line (%s)" % node)
+		_check(beside > 0, "seed %d: nodes stand beside a wall" % seed_value)
 	return true
+
+
+## Whether a corridor from `node` reaches the line of the wall at `wall_depth`, never leaving the columns from
+## the node's to the wall's.
+static func _reaches_wall(chart: Chart, node: Vector2i, wall_depth: int) -> bool:
+	var low := mini(Chart.depth_of(node), wall_depth)
+	var high := maxi(Chart.depth_of(node), wall_depth)
+	var seen: Dictionary[Vector2i, bool] = {node: true}
+	var queue: Array[Vector2i] = [node]
+	while not queue.is_empty():
+		var at: Vector2i = queue.pop_back()
+		for next: Vector2i in chart.paths.get(at, []):
+			var depth := Chart.depth_of(next)
+			if seen.has(next) or depth < low or depth > high:
+				continue
+			if next.x == wall_depth * TILES:
+				return true
+			seen[next] = true
+			queue.append(next)
+	return false
 
 
 ## Towns stand on stops, none near the start but the start village, and every chunk has a fortress.

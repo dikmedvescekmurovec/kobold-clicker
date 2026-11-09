@@ -29,6 +29,9 @@ const LEVEL_UP_TIME := 1.6
 const LEVEL_UP_FONT := 48
 const LEVEL_UP_SOUND := preload("res://Sounds/Sfx/level_up.ogg")
 
+## The metas of an achievement's block of lines: the unique's specimen, and whether the log holds one.
+const ACHIEVEMENT := "achievement"
+const FOUND := "found"
 ## The banner that is up, or null, and its heading row, the X at its end.
 var panel: Control
 var head: HBoxContainer
@@ -44,6 +47,8 @@ var _waits: Callable
 var _left := 0.0
 ## `raise`'s four arguments for the latest banner raised under a pop-up; empty with none waiting.
 var _held: Array = []
+## The square whose unique's card a tap on an achievement's lines pinned up, or null (`_pin`).
+var _pinned: ItemSlot
 
 
 func _init(ui_scale: float, top: Callable, waits: Callable) -> void:
@@ -67,8 +72,41 @@ func tick(delta: float) -> void:
 ## Every event, before the interface has it: a press off a banner whose time is up puts it down, and
 ## still lands on whatever it was for.
 func press(event: InputEvent) -> void:
-	if _left <= 0.0 and event is InputEventMouseButton and event.pressed and not over(event.position):
-		close()
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
+		return
+	if not over(event.position):
+		_unpin()
+		if _left <= 0.0:
+			close()
+		return
+	# A tap on an achievement's lines shows the unique it unlocks or strengthens (the user's, 2026-11-08).
+	for block: Control in panel.find_children("*", "VBoxContainer", true, false):
+		if block.has_meta(ACHIEVEMENT) and block.get_global_rect().has_point(event.position):
+			_pin(block)
+			panel.get_viewport().set_input_as_handled()
+			return
+
+
+## `block`'s unique pinned up beside it as the collection log writes it, or put away when it was the one up.
+func _pin(block: Control) -> void:
+	var was := _pinned
+	_unpin()
+	if was != null and was.get_parent() == block:
+		return
+	var piece: Item = block.get_meta(ACHIEVEMENT)
+	_pinned = ItemSlot.make(piece)
+	_pinned.hint = CollectionPage.write_hint.bind(piece, true, block.get_meta(FOUND))
+	_pinned.set_meta(ItemCard.PINNED, true)
+	# Drawn as nothing: the card stands beside the lines tapped, not over a second square.
+	_pinned.custom_minimum_size = Vector2.ZERO
+	_pinned.modulate = Color.TRANSPARENT
+	block.add_child(_pinned)
+
+
+func _unpin() -> void:
+	if is_instance_valid(_pinned):
+		_pinned.queue_free()
+	_pinned = null
 
 
 ## Whether `at` (window pixels) is on the banner.
@@ -81,7 +119,7 @@ func over(at: Vector2) -> bool:
 func unique(item: Item) -> void:
 	var lines: Array[Control] = [
 		ItemDetails.line(item.display_name(), item.text_color(), WIDTH),
-		ItemDetails.line("%s · Level %d" % [item.rarity_label(), item.level], Palette.TEXT_SOFT, WIDTH, true),
+		ItemDetails.line("%s · Item level %d" % [item.rarity_label(), item.level], Palette.TEXT_SOFT, WIDTH, true),
 		ItemDetails.line(item.effect_text(), Palette.SLOT_TAN_DK, WIDTH, true),
 	]
 	if not item.peak_text().is_empty():
@@ -115,16 +153,22 @@ func achievements(ids: Array[String], inventory: Inventory) -> void:
 		var rank := Achievements.rank(inventory, id)
 		var named := str(Achievements.ACHIEVEMENTS[id]["name"])
 		var gear := str(UniqueTable.UNIQUES[id]["name"])
-		lines.append(ItemDetails.line(named if rank <= 1 else "%s %s" % [named, Achievements.RANK_NAMES[rank]],
-				Palette.TEXT, WIDTH))
-		lines.append(ItemDetails.line(Achievements.text(id, rank), Palette.SLOT_TAN_DK, WIDTH, true))
+		# Each achievement's lines one block, which a tap reads its unique off (`press`).
+		var block := UITheme.vbox(2, WIDTH)
+		block.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		block.set_meta(ACHIEVEMENT, CollectionPage.specimen(id))
+		block.set_meta(FOUND, inventory.uniques_found.has(id))
+		block.add_child(ItemDetails.line(named if rank <= 1
+				else "%s %s" % [named, Achievements.RANK_NAMES[rank]], Palette.TEXT, WIDTH))
+		block.add_child(ItemDetails.line(Achievements.text(id, rank), Palette.SLOT_TAN_DK, WIDTH, true))
 		if rank <= 1:
-			lines.append(ItemDetails.line("Unlocks %s" % gear, Palette.TEXT_SOFT, WIDTH, true))
+			block.add_child(ItemDetails.line("Unlocks %s" % gear, Palette.TEXT_SOFT, WIDTH, true))
 		else:
-			lines.append(ItemDetails.line("Strengthens %s" % gear, Palette.TEXT_SOFT, WIDTH, true))
-			lines.append(ItemDetails.line(UniqueTable.effect_text(id, rank), Palette.SLOT_TAN_DK, WIDTH, true))
+			block.add_child(ItemDetails.line("Strengthens %s" % gear, Palette.TEXT_SOFT, WIDTH, true))
+			block.add_child(ItemDetails.line(UniqueTable.effect_text(id, rank), Palette.SLOT_TAN_DK, WIDTH, true))
 			if rank >= UniqueTable.PEAK:
-				lines.append(ItemDetails.line(UniqueTable.peak_text(id), Palette.SLOT_TAN_DK, WIDTH, true))
+				block.add_child(ItemDetails.line(UniqueTable.peak_text(id), Palette.SLOT_TAN_DK, WIDTH, true))
+		lines.append(block)
 	var title := "%d Achievements" % ids.size()
 	if ids.size() == 1:
 		title = "Achievement" if Achievements.rank(inventory, ids[0]) <= 1 else "Rank up"
@@ -255,6 +299,7 @@ func raise(title: String, colour: Color, square: Control, lines: Array[Control])
 
 ## The one way a banner goes down: its timer, its X, a press off it once its time is up, another banner.
 func close() -> void:
+	_unpin()
 	if panel == null:
 		return
 	var card := panel

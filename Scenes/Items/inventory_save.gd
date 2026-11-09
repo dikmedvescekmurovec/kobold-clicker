@@ -35,6 +35,8 @@ extends RefCounted
 ##     base (`_retired_sockets`), and every other helmet or body piece is named in `lost`
 ## 37  `loadout`, the player's and the heirlooms', and an item's `loadouts` (`Item._read_loadouts`): an older
 ##     save wears loadout 1 and remembers no other
+## 38  `deepest_level` is a node level, the column: an older save's banded level reads as its band's first
+##     column (`MapBuilder.first_step`), and start-up raises it off this world's map
 
 
 ## Writes `inventory` to `path`, whole or not at all (`SafeFile`), stamped `stamp` (unix time). Whether
@@ -184,6 +186,8 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 	# Before the tree, which keeps a stone only in a slot the root has.
 	SkillTree.root_slots = WallUnlocks.root_branches(inventory.walls_ever())
 	inventory.deepest_level = _whole_of(data, "deepest_level", 1)
+	if version < 38:
+		inventory.deepest_level = maxi(1, MapBuilder.first_step(inventory.deepest_level))
 	var called: Variant = data.get("name", "")
 	if typeof(called) == TYPE_STRING:
 		inventory.rename(called)

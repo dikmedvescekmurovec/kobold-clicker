@@ -951,7 +951,8 @@ func _test_kinds() -> bool:
 	# What each slot was worth before there were kinds. Widening the table must not quietly change
 	# which socket the player is filling -- only which of that socket's pieces turns up.
 	# The bags and the three new offhands took what the helmets and the body armour left (2026-11-05).
-	var was := {"bag": 2, "boots": 4, "weapon": 3, "offhand": 9, "ring": 2, "amulet": 1}
+	# Weapon, then offhand, rings, amulets and boots alike, bag last; no shield or buckler (the user's, 2026-11-08).
+	var was := {"bag": 2, "boots": 3, "weapon": 12, "offhand": 9, "ring": 4, "amulet": 3}
 	var weights := {}
 	var total := 0
 	var was_total := 0
@@ -962,7 +963,7 @@ func _test_kinds() -> bool:
 		var weight := int(LootTable.KINDS[kind]["weight"])
 		if slot == SkillTree.SLOT:
 			continue
-		_check(weight > 0 or kind in ["broken_sword", "broken_torch"], "%s can come up at all" % kind)
+		_check(weight > 0 or kind in ["broken_sword", "broken_torch", "shield", "buckler"], "%s can come up at all" % kind)
 		weights[slot] = int(weights.get(slot, 0)) + weight
 		total += weight
 	_check(weights.size() == was.size(), "there are six slots (%s)" % [weights.keys()])

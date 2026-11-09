@@ -798,6 +798,9 @@ func _test_a_finger_selects_first() -> bool:
 	rng.seed = 99
 	var sword := Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng, 4)
 	main.inventory.add(sword)
+	# Another kind on another level, so it is never the sword's square mistaken for it.
+	var second := Item.rolled("Leather Boots", ItemRarity.Rarity.COMMON, rng, 2)
+	main.inventory.add(second)
 	main.inventory.add_orb("Orb of Transmutation", 2)
 	main.inventory.add_rune(RuneTable.UNREST)
 	main._on_bag_pressed()
@@ -817,6 +820,19 @@ func _test_a_finger_selects_first() -> bool:
 	tap.call()
 	_check(sword.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 1,
 			"the next tap on it spends it")
+	# Or a tap on its card, which the first tap put up (the user's, 2026-11-08). The craft redrew the bag.
+	await process_frame
+	var second_square: ItemSlot = _bag_squares(main).filter(func(sq: ItemSlot) -> bool: return sq.item == second)[0]
+	Cursors.taps += 1
+	bag._on_clicked(_square_spot(second_square))
+	_check(second.rarity == ItemRarity.Rarity.COMMON, "a first tap on another piece only selects it")
+	# The card stands by the square the redraw made.
+	second_square = _bag_squares(main).filter(func(sq: ItemSlot) -> bool: return sq.item == second)[0]
+	Cursors.taps += 1
+	_check(main._item_card.tap.call(second_square, false), "a tap on its card is the bag's to answer")
+	main._item_card.tap.call(second_square, true)
+	_check(second.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 0,
+			"and spends the orb on it as a second tap on the piece would")
 
 	var ground: Vector2i = main.view.best_farm()
 	bag._on_orb_pressed(RuneTable.UNREST)

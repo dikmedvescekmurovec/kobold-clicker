@@ -24,6 +24,9 @@ uniform bool tall = false;
 // The standing wall's line, in chart pixels of depth; negative while none stands in made land.
 uniform float wall_at = -1.0;
 uniform sampler2D waste : filter_nearest, repeat_enable;
+// Past the strip's first and last rows of tiles (`strip`, Chart.STRIP_TOP and STRIP_BOTTOM), barren land.
+uniform sampler2D barren : filter_nearest, repeat_enable;
+uniform ivec2 strip;
 uniform sampler2D band_down : filter_nearest, repeat_enable;
 uniform sampler2D band_across : filter_nearest, repeat_enable;
 
@@ -95,10 +98,13 @@ void fragment() {
 	if (point.x < 0 || point.y < 0 || point.x >= map_size.x || point.y >= map_size.y) {
 		discard;
 	}
+	int row = point.y + origin.y;
+	bool outside = row < strip.x || row > strip.y;
 	int env = int(round(texelFetch(env_map, point, 0).r * 255.0)) - 1;
-	if (env < 0) {
+	if (env < 0 && !outside) {
 		discard;
 	}
+	env = max(env, 0);
 
 	// The hex of the lattice under the pixel, and the pixel in its tile (hexlib.wrap).
 	vec2 p = px + 4000.0;
@@ -136,6 +142,9 @@ void fragment() {
 				colour = band.rgb;
 			}
 		}
+	}
+	if (outside) {
+		colour = texelFetch(barren, ivec2(mod(px, vec2(textureSize(barren, 0)))), 0).rgb;
 	}
 	if (light.r * 1.4 - 0.2 + wobble < b + 0.5) {
 		colour = mix(colour, GREY, 0.45);   // seen, not charted: greyed as FogOverlay greys an uncharted hex

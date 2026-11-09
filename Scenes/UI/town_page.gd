@@ -13,6 +13,8 @@ signal tab_changed(service: String)
 ## The piece open off the shelf, or null for the shelf itself. Null again after every deed: that is how
 ## the bag hears the purse, the grid or the tray moved, and it keeps what it has open.
 signal offer_changed(item: Item)
+## A piece of the player's let go over the smith's counter: the bag opens it, as a press on it would.
+signal piece_dropped(item: Item)
 ## The fortuneteller was paid to put the star over the chest on `cell`. The star is the main scene's.
 signal chest_bought(cell: Vector2i)
 ## A bounty or a cleared board paid this piece, said before the bag or the log hears of it, so the main
@@ -149,7 +151,11 @@ var _near_chest := HexMap.NO_CELL
 ## The counters with a tab, in `TownServices.ORDER`, and which of them is open.
 var _tabs: PackedStringArray = []
 var _open_tab := ""
-## The piece off the shelf the page has open, and the square it stands on there.
+## The square picked off the open shelf, "" for none: `"shelf:<at>"` on either vendor's, `"trade:<orb>"`
+## a trade-up. A tap picks it, its card up beside it, the same tap again puts it back, and only Buy (or
+## Trade) at the counter's foot spends (the user's, 2026-11-08: a tap bought).
+var _pick := ""
+## The gear piece picked, and the square it stands on there.
 var _offer: Item
 var _offer_at := -1
 ## What the bag has open, carried or worn (`bag_changed`): the piece the smith works on.
@@ -180,6 +186,8 @@ var _banish_press := Vector2.INF
 ## seeds it.
 var _stock_rng := RandomNumberGenerator.new()
 var _smith_rng := RandomNumberGenerator.new()
+## Where the counter's scroll stood as `_fill` began (`_keep_scroll`).
+var _kept_scroll := 0
 
 
 func _init(player_inventory: Inventory, save_path: String, ui_scale: float) -> void:
@@ -204,6 +212,10 @@ func _ready() -> void:
 			_close_told())
 	_scroll = UITheme.scroll()
 	_rows.add_child(_scroll)
+	# A piece dragged out of the bag or off the doll onto the smith's counter is held up to him (the user's,
+	# 2026-11-08): whatever of the panel is under it takes it, its frame, its body or its scroll.
+	for target: Control in [_panel, _panel.get_child(1), _scroll]:
+		target.set_drag_forwarding(Callable(), _can_drop_on_smith, _drop_on_smith)
 	_scroll_lines = UITheme.vbox(0, BODY_WIDTH)
 	# At least as tall as the scroll, so a row that asks to expand (an accepted bounty's card) can.
 	_scroll_lines.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -265,13 +277,22 @@ func bag_changed(open_piece: Item) -> void:
 		return
 	_bag_piece = open_piece
 	_smith_note = ""
-	_refresh()
+	# The board reads neither the bag's selection nor the held orb: drawn again under a finger mid-scroll,
+	# it jumped (the user's, 2026-11-08).
+	if _open_tab != TownServices.BOUNTIES:
+		_refresh()
 
 
 ## The bag picked an orb up or put it down: the shelf greys what it cannot go into.
 func orb_held(orb: String) -> void:
 	_held = orb if craft_held.is_valid() else ""
-	redraw()
+	# An orb picked up puts the shelf's pick back, as it shuts the bag's selection.
+	if not _held.is_empty():
+		_pick = ""
+		_offer = null
+		_offer_at = -1
+	if _open_tab != TownServices.BOUNTIES:
+		redraw()
 
 
 ## Draws the open counter again, for a change made off this page (a bounty given up on the journal).
@@ -281,7 +302,7 @@ func redraw() -> void:
 
 
 func layout() -> void:
-	UITheme.dock(_panel, area, _ui_scale, UITheme.Dock.RIGHT, layout)
+	UITheme.dock(_panel, area, _ui_scale, UITheme.Dock.RIGHT, layout, false, false, true)
 	_place_told()
 
 
@@ -300,6 +321,14 @@ func _deed_done() -> void:
 	inventory.save(_save_path)
 	_refresh()
 	offer_changed.emit(null)
+
+
+func _can_drop_on_smith(_at: Vector2, data: Variant) -> bool:
+	return _open_tab == TownServices.SMITH and data is Item and not (data as Item).is_stone()
+
+
+func _drop_on_smith(_at: Vector2, data: Variant) -> void:
+	piece_dropped.emit(data)
 
 
 ## A new town or another counter puts away what the last one was saying.
@@ -321,6 +350,7 @@ func _why_not(price: float, needs_room: bool) -> String:
 
 
 func _fill() -> void:
+	_kept_scroll = _scroll.scroll_vertical
 	UITheme.clear(_rows, _scroll)
 	UITheme.clear(_scroll_lines)
 	_scroll.hide()
@@ -340,10 +370,7 @@ func _fill() -> void:
 		TownServices.FORTUNE:
 			_fill_fortune()
 		TownServices.GEAR, TownServices.ORBS:
-			if _offer != null:
-				_fill_offer()
-			else:
-				_fill_vendor()
+			_fill_vendor()
 		_:
 			# A service this page was never taught: said, never drawn as a gear shelf with a Restock.
 			push_error("TownPage has no counter for \"%s\"" % _open_tab)
@@ -388,10 +415,26 @@ func _scrolled(gap: int) -> VBoxContainer:
 	_rows.move_child(_scroll, _rows.get_child_count() - 1)
 	_scroll.show()
 	_scroll_lines.add_theme_constant_override("separation", gap)
-	if [_open_tab, _offer, _banishing] != _scroll_for:
-		_scroll_for = [_open_tab, _offer, _banishing]
+	if [_open_tab, _banishing] != _scroll_for:
+		_scroll_for = [_open_tab, _banishing]
 		_scroll.scroll_vertical = 0
+	else:
+		_keep_scroll()
 	return _scroll_lines
+
+
+## The same screen drawn again stays where it was scrolled to: rebuilt, its rows are shorter until they
+## have laid out (a flow measures itself a frame late), and the scroll would clamp to the top meanwhile.
+## Put back as the frame's layout ends and once more the next frame, after `dock`'s second pass.
+func _keep_scroll() -> void:
+	if not is_inside_tree():
+		return
+	var kept := _kept_scroll
+	var put := func() -> void:
+		if is_instance_valid(_scroll):
+			_scroll.scroll_vertical = kept
+	put.call_deferred()
+	get_tree().process_frame.connect(put, CONNECT_ONE_SHOT)
 
 
 ## The foot of a screen standing in a counter's place: the arrow back, then its one verb. Returns the arrow.
@@ -488,7 +531,7 @@ static func _left_press(event: InputEvent) -> bool:
 
 # ---- the vendors' shelves
 
-## A vendor's counter: the shelf in the scroll -- the orb vendor's trades under it -- and Restock
+## A vendor's counter: the shelf in the scroll -- the orb vendor's trades under it -- and Buy over Restock
 ## pinned at the foot.
 func _fill_vendor() -> void:
 	var body := _scrolled(ROW_GAP)
@@ -498,6 +541,7 @@ func _fill_vendor() -> void:
 		body.add_child(_upscales())
 	else:
 		body.add_child(_item_shelf())
+	_rows.add_child(_buy_button())
 	var price := _reroll_price()
 	_rows.add_child(_priced("Restock", price, "LightButton", _why_not(price, false),
 			"Clear this shelf for new stock. Each time costs twice the last", _on_reroll_pressed))
@@ -512,8 +556,13 @@ func _item_shelf() -> GridContainer:
 		if item == null:
 			grid.add_child(_sold_square())
 			continue
-		# A bag square takes no mouse, so the cell round it is what is pressed.
-		var cell := _price_cell(ItemSlot.make(item), TownPrices.buy_price(item))
+		# A bag square takes no mouse, so the cell round it is what is pressed. The picked one keeps its card
+		# up with the cursor gone, so the piece and what it would replace stay read while Buy is pressed.
+		var picked := _pick == "shelf:%d" % at
+		var square := ItemSlot.make(item, picked)
+		if picked:
+			square.set_meta(ItemCard.PINNED, true)
+		var cell := _price_cell(square, TownPrices.buy_price(item))
 		# Grey, as the bag's grid greys, where the orb in the player's hand has nothing to do.
 		if _held != "" and not OrbTable.can_apply(_held, item):
 			cell.get_child(0).modulate = OrbSlot.DIM
@@ -536,7 +585,8 @@ func _orb_shelf() -> GridContainer:
 		var price := TownPrices.orb_value(orb, _cell)
 		var short := _why_not(price, false)
 		var note := "%s gold%s" % [BigNumber.format(price), "" if short.is_empty() else ". " + short]
-		grid.add_child(_price_cell(_orb_square(orb, short.is_empty(), note, _on_buy_orb.bind(at)), price))
+		grid.add_child(_price_cell(_orb_square(orb, short.is_empty(), note,
+				func(_orb: String) -> void: _pick_on("shelf:%d" % at), _pick == "shelf:%d" % at), price))
 	return grid
 
 
@@ -550,16 +600,18 @@ func _upscales() -> GridContainer:
 		if from.is_empty():
 			continue
 		var enough := inventory.orb_count(from) >= OrbTable.UPSCALE_COST
-		var square := _orb_square(orb, enough, "Trade %d %s for one" % [OrbTable.UPSCALE_COST, from], _on_upscale)
+		var square := _orb_square(orb, enough, "Trade %d %s for one" % [OrbTable.UPSCALE_COST, from],
+				func(_orb: String) -> void: _pick_on("trade:" + orb), _pick == "trade:" + orb)
 		grid.add_child(_cost_cell(square, str(OrbTable.UPSCALE_COST), OrbTable.icon(from), enough, OrbSlot.ICON))
 	return grid
 
 
 ## One orb on a shelf, as the tray's own square at an item's size: lit while `ok` and grey otherwise,
 ## though a grey one still takes the cursor. Hovered, it shows the orb's card as the bag does, with
-## `note` as its last line where the bag says how to use one. Pressed, it calls `on_press(orb)`.
-func _orb_square(orb: String, ok: bool, note: String, on_press: Callable) -> OrbSlot:
-	var square := OrbSlot.make(orb, 1, ok, false, ItemSlot.SIDE)
+## `note` as its last line where the bag says how to use one. Pressed, it calls `on_press(orb)`;
+## `picked` darkens its socket as the bag's held orb's is.
+func _orb_square(orb: String, ok: bool, note: String, on_press: Callable, picked := false) -> OrbSlot:
+	var square := OrbSlot.make(orb, 1, ok, picked, ItemSlot.SIDE)
 	square.hovered.connect(func(which: String) -> void:
 		_orb_card.fill(which, inventory.orb_count(which), note, Palette.TEXT_SOFT if ok else Palette.RUST)
 		_orb_card.show()
@@ -629,13 +681,51 @@ static func _sold_square() -> VBoxContainer:
 	return cell
 
 
-## The piece picked up off the shelf, written out as the bag writes one, over Back and Buy.
-func _fill_offer() -> void:
-	ItemDetails.fill(_scrolled(2), _offer, BODY_WIDTH)
-	var price := TownPrices.buy_price(_offer)
-	_back_row("Back to what the vendor has", _close_offer.bind(true),
-			_priced("Buy", price, UITheme.GO_BUTTON, _why_not(price, true),
-			"Buy this and put it in your bag for %s gold" % BigNumber.format(price), _on_buy_item))
+## The counter's one verb for the pick: Buy, priced, greyed with nothing picked; Trade for a trade-up.
+func _buy_button() -> Button:
+	if _pick.begins_with("trade:"):
+		var orb := _pick.get_slice(":", 1)
+		var from := OrbTable.upscale_from(orb)
+		var short := inventory.orb_count(from) < OrbTable.UPSCALE_COST
+		var trade := UITheme.button("Trade", UITheme.GO_BUTTON,
+				"Not enough %s" % from if short else "Trade %d %s for one" % [OrbTable.UPSCALE_COST, from])
+		trade.disabled = short
+		trade.pressed.connect(_on_upscale.bind(orb))
+		return trade
+	var price := 0.0
+	var refused := "Pick something off the shelf"
+	var tooltip := ""
+	if _offer != null:
+		price = TownPrices.buy_price(_offer)
+		refused = _why_not(price, true)
+		tooltip = "Buy this and put it in your bag for %s gold" % BigNumber.format(price)
+	elif _pick.begins_with("shelf:"):
+		var orb := VendorStock.orbs(_drawer)[int(_pick.get_slice(":", 1))]
+		price = TownPrices.orb_value(orb, _cell)
+		refused = _why_not(price, false)
+		tooltip = "Buy this orb for %s gold" % BigNumber.format(price)
+	return _priced("Buy", price, UITheme.GO_BUTTON, refused, tooltip, _on_buy_pressed)
+
+
+## A tap on a shelf square: picks it, or puts it back when it was the one picked. A gear piece is
+## handed to the bag (`offer_changed`) as an open piece always was.
+func _pick_on(key: String) -> void:
+	_pick = "" if key == _pick else key
+	_offer = null
+	_offer_at = -1
+	if _pick.begins_with("shelf:") and _open_tab == TownServices.GEAR:
+		_offer_at = int(_pick.get_slice(":", 1))
+		_offer = VendorStock.items(_drawer)[_offer_at]
+	_refresh()
+	offer_changed.emit(_offer)
+
+
+func _on_buy_pressed() -> void:
+	if _open_tab == TownServices.ORBS:
+		var at := int(_pick.get_slice(":", 1))
+		_on_buy_orb(VendorStock.orbs(_drawer)[at], at)
+	else:
+		_on_buy_item()
 
 
 ## Which of the drawer's two shelves the open tab is.
@@ -666,15 +756,13 @@ func _on_shelf_input(event: InputEvent, at: int) -> void:
 				VendorStock.put(_drawer, at, shelf[at])
 				redraw())
 		return
-	_offer = shelf[at]
-	_offer_at = at
-	_refresh()
-	offer_changed.emit(_offer)
+	_pick_on("shelf:%d" % at)
 
 
 ## Back to the shelf. `tell` is false while `open` rebuilds the page: whoever opened it is about to
 ## point the bag at this counter anyway.
 func _close_offer(tell: bool) -> void:
+	_pick = ""
 	_offer = null
 	_offer_at = -1
 	_refresh()
@@ -685,7 +773,11 @@ func _close_offer(tell: bool) -> void:
 ## One piece over the counter, paid for and taken off the shelf together. The grey button's refusals
 ## are checked again here, for a caller that cannot see the button.
 func _on_buy_item() -> void:
-	var price := TownPrices.buy_price(_offer)
+	if _offer == null:
+		return
+	# Off the shelf as it stands now, never the piece as it was picked: an orb may have gone into it since.
+	_offer = VendorStock.items(_drawer)[_offer_at]
+	var price := TownPrices.buy_price(_offer) if _offer != null else 0.0
 	if _offer == null or not _why_not(price, true).is_empty():
 		return
 	inventory.gold -= price
@@ -705,6 +797,7 @@ func _on_buy_orb(orb: String, at: int) -> void:
 	inventory.add_orb(orb)
 	VendorStock.take(_drawer, VendorStock.ORBS, at)
 	print("Bought %s for %s gold" % [orb, BigNumber.format(price)])
+	_pick = ""
 	_deed_done()
 
 
@@ -728,6 +821,9 @@ func _on_reroll_pressed() -> void:
 		return
 	inventory.gold -= price
 	VendorStock.reroll(_drawer, _shelf_key(), _tier, _cell, _stock_rng, inventory.walls_ever())
+	_pick = ""
+	_offer = null
+	_offer_at = -1
 	print("Restocked the %s shelf for %s gold" % [_shelf_key(), BigNumber.format(price)])
 	_deed_done()
 
@@ -938,7 +1034,7 @@ func _fill_smith() -> void:
 	# Only while the blow can be struck: the level it goes from and to, and the risk in a loss's colour.
 	if up_why.is_empty():
 		var odds := HBoxContainer.new()
-		var step := UITheme.label("Level %d → %d of %d" % [_bag_piece.level, _bag_piece.level + 1, cap],
+		var step := UITheme.label("Item level %d → %d of %d" % [_bag_piece.level, _bag_piece.level + 1, cap],
 				Palette.TEXT_SOFT, true)
 		step.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		odds.add_child(step)

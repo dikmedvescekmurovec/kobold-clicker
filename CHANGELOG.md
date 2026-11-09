@@ -7,6 +7,60 @@ written for players. A section may hold a two-column table instead (`| left | ri
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
 Words between `**` are drawn bold.
 
+## v0.11.0 (2026-11-09)
+
+### The map
+- The chart is rebuilt: winding corridors with a bend or two, loops and dead ends, and about 30% more stops than before.
+- Every stop beside an ice wall has a path straight to it, on both sides of the wall.
+- The fog lifts as one region round everything you've seen, and the light comes only from the paths.
+- The map has edges now. Past the top and bottom lies barren land, and the way goes no further.
+- A stop's level is now how deep it is: one level for every column. Items show their own **Item level**, which still sets what drops and what things cost.
+
+### Bosses
+- Bosses are no pushover any more.
+- You have to beat a boss three times. After the first and second time he runs off two stops deeper, and his footprints show the way.
+- The tile panel shows his lives as three skulls.
+
+### Towns
+- On a phone, the bag and the counter each keep half the screen and stop jumping in size.
+- Tapping an item in a shop no longer buys it. Tap to pick it, then press **Buy**. Tap it again to put it back.
+- A picked item shows its card, with what you're wearing in its place under it.
+- Drag an item from your bag onto the blacksmith to work on it.
+- The bounty board scrolls smoothly.
+- A bounty kill now counts on stops up to 3 levels shallower than the town that posted it.
+
+### Taps and buttons
+- Tap a selected item again to close it.
+- Tap a selected stop on the map again to do its main action. That button is green now.
+- Holding an orb, tap an item, then tap the item or its card to use the orb. The same goes for putting a point in a skill node.
+- On a phone, hold an item for a moment, then drag it.
+- Every list scrolls with your finger.
+- During a fight on a phone, tapping beside an open page closes it and doesn't swing.
+- On a phone, the side buttons, the fight's buttons, and Sell all, Discard and Auto are bigger.
+- Typing on a phone works better: the text is selected as you start, and the email field gets the email keyboard.
+
+### Skill tree
+- A skill node in your bag has a **Place** button. It opens the skill tree with the node ready to place.
+- The skill tree only opens from its own button.
+- Tapping an empty slot tells you to find a skill node for it.
+
+### Loot
+- Shields and bucklers no longer drop. The ones you have still work.
+- Weapons and amulets drop more often, and boots and bags less.
+
+### Progress
+- **Farm** now unlocks when you first lose a fight, break your first ice wall or take on a bounty.
+- A camp only starts once the game has been closed for 5 minutes.
+- Tap an achievement's banner to see the unique it unlocks.
+- The **Deepest** leaderboard counts how deep you've charted, stop by stop. Scores already on it were converted.
+
+### The web game
+- A new loading screen and a new app icon.
+- If the graphics go black after you come back from another app, the game reloads by itself.
+
+### Your save
+- The map was rebuilt again, so you start on a fresh chart one more time. Your hero, gear, gold and every wall you ever broke stay with you.
+
 ## v0.10.0 (2026-11-06)
 
 ### A new map

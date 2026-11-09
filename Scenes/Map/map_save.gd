@@ -8,12 +8,13 @@ extends RefCounted
 ## the casting, and a test pins the two lists against each other.
 
 const SAVE_PATH := "user://map.json"
-## 6 is the chart made to the user's maze spec (2026-11-07): `Chart.to_dict` is its seed and chunks. A save of
-## 1-4 is the hex map, and 5 the first chart (a lattice, its land and paths written out, only ever in
-## development builds); no chart can be made of either, so each is read as `old_hex` and dropped once (the
+## 8 is the chart in cells of 5 tiles, 20 across, every node beside a wall running to it (2026-11-09):
+## `Chart.to_dict` is its seed and chunks. A save of 1-4 is the hex map, 5 the first chart (a lattice, its land
+## and paths written out), 6 the spec's chart 32 cells across and 7 its 16 cells of 6 (5 to 7 only ever in
+## development builds); the same seed makes other paths now, so each is read as `old_hex` and dropped once (the
 ## user's, 2026-11-06), the inventory kept.
-const VERSION := 6
-const FIRST_CHART := 6
+const VERSION := 8
+const FIRST_CHART := 8
 
 ## MapBuilder.State by name, lowest value first. Written into every save as the legend its states index,
 ## so reordering the enum can never quietly reinterpret a file already on disk.
@@ -35,6 +36,10 @@ var chart: Dictionary = {}
 var names: Dictionary[Vector2i, String] = {}
 ## MapBuilder.State per point, as its raw value; HIDDEN is the absence of an entry.
 var states: Dictionary[Vector2i, int] = {}
+## Every lair a boss has fled (`MapBuilder.fled`): the stop it was first rolled on -> [the stop he stands on
+## now, the lives taken, the points he ran along]. Added 2026-11-08: a save without it holds no boss that ever
+## ran.
+var lairs: Dictionary[Vector2i, Array] = {}
 ## A hex map's save (version 1-4): nothing but this is read, and the caller drops it.
 var old_hex := false
 
@@ -77,7 +82,20 @@ func save(path := SAVE_PATH) -> bool:
 		"names": _name_dict(),
 		"state_names": STATE_NAMES,
 		"states": state_list,
+		"lairs": _lair_list(),
 	}))
+
+
+## `lairs` as numbers: per lair [first x, y, now x, y, lives, the points run along as x, y, ...].
+func _lair_list() -> Array:
+	var out := []
+	for first: Vector2i in lairs:
+		var at: Vector2i = lairs[first][0]
+		var way := []
+		for point: Vector2i in lairs[first][2]:
+			way.append_array([point.x, point.y])
+		out.append([first.x, first.y, at.x, at.y, int(lairs[first][1]), way])
+	return out
 
 
 ## The map in `path`, or null. Two different nulls, which the caller has to tell apart:
@@ -157,6 +175,19 @@ static func load_from(path := SAVE_PATH, problem: Array = [], expect_sheet := ""
 			return _refuse(problem, "it records a state this build has no name for")
 		if state_of[index] != 0:
 			read.states[Vector2i(int(state_list[i]), int(state_list[i + 1]))] = state_of[index]
+
+	var saved_lairs: Variant = data.get("lairs", [])
+	if typeof(saved_lairs) != TYPE_ARRAY:
+		return _refuse(problem, "where its bosses fled cannot be read")
+	for entry: Variant in saved_lairs:
+		if typeof(entry) != TYPE_ARRAY or (entry as Array).size() != 6:
+			return _refuse(problem, "where its bosses fled cannot be read")
+		if not TownWorld.is_numbers((entry as Array).slice(0, 5)) or not TownWorld.is_numbers(entry[5], 2):
+			return _refuse(problem, "where its bosses fled cannot be read")
+		var way: Array[Vector2i] = []
+		for i in range(0, (entry[5] as Array).size(), 2):
+			way.append(Vector2i(int(entry[5][i]), int(entry[5][i + 1])))
+		read.lairs[Vector2i(int(entry[0]), int(entry[1]))] = [Vector2i(int(entry[2]), int(entry[3])), int(entry[4]), way]
 
 	var saved_names: Variant = data.get("names", {})
 	if typeof(saved_names) != TYPE_DICTIONARY:

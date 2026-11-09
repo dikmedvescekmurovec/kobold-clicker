@@ -60,7 +60,7 @@ static func gold_at_level(level: int) -> float:
 ## The same at the town on `town_cell`: what an orb, a reroll and a reading are pegged to, having no
 ## level of their own.
 static func gold_at_town(town_cell: Vector2i) -> float:
-	return gold_at_level(MapBuilder.level_of(town_cell))
+	return gold_at_level(MapBuilder.item_level_of(town_cell))
 
 
 ## A price in whole coins, never less than one.

@@ -24,6 +24,8 @@ const MARGIN := 8
 ## A slot standing back: an empty one, and on the black screen whatever the stone in the hand cannot go
 ## in, the root too.
 const FAINT := Color(1, 1, 1, 0.45)
+## What an empty slot says, hovered or pressed with no node to put in it (the user's words, 2026-11-08).
+const EMPTY_SLOT := "This node is empty. Find and socket a skill node inside."
 ## A stone on the skills page holding no point: back, but less than an empty slot, so its base's colour
 ## still tells it from one at the smallest the tree is drawn.
 const UNLEARNED := Color(1, 1, 1, 0.7)
@@ -103,8 +105,10 @@ var _hold_left := INF
 var _hold_every := HOLD_DELAY
 ## Whether the press held down has pressed already, so letting go presses nothing more.
 var repeating := false
-## The inert node a press asked about (`tell`), whose words `_get_tooltip` says until the mouse leaves it.
+## The slot a press asked about (`tell`: an inert node, an empty slot), and the words `_get_tooltip` says
+## for it until the mouse leaves it.
 var _told := ""
+var _told_words := ""
 
 
 func _init() -> void:
@@ -560,8 +564,9 @@ func _press(at: Vector2) -> void:
 
 
 ## An inert node was pressed: says why nothing happened, at once, until the mouse leaves it.
-func tell(path: String) -> void:
+func tell(path: String, words := SkillTree.INERT) -> void:
 	_told = path
+	_told_words = words
 	set_meta(TipCard.NOW, true)
 
 
@@ -575,10 +580,10 @@ func _forget_told() -> void:
 func _get_tooltip(at: Vector2) -> String:
 	var path: Variant = slot_at(at)
 	if path != null and path == _told:
-		return SkillTree.INERT
+		return _told_words
 	if path == null or path.is_empty() or _skills.stones.has(path):
 		return ""
-	return "You can socket an activated skill gem here"
+	return EMPTY_SLOT
 
 
 ## Where `TipCard` stands its card: beside the slot under `at`, not the whole tree.

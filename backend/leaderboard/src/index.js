@@ -16,8 +16,13 @@ const MOST_BODY = 4_000_000;
 const BOARDS = {
   gollux: { score: "floors", at: "reached_at", of: (save) => number(save, "dungeon_floors") },
   walls: { score: "walls", at: "walls_at", of: (save) => number(Object(save.tally), "walls") },
-  deepest: { score: "deepest", at: "deepest_at", of: (save) => number(save, "deepest_level") },
+  deepest: { score: "deepest", at: "deepest_at", of: deepestOf },
 };
+// From save version 38 (2026-11-08) `deepest_level` is a node level, the chart's column; before it was the
+// banded level, 1 + column / 4, read as its band's first column (the game's `MapBuilder.first_step`).
+// migrations/0008_deepest_nodes.sql turned the scores already held the same way.
+const NODE_LEVELS_FROM = 38;
+const LEVEL_TILES = 4;
 // The four letters both screens show. No 0/O, 1/I/L, 2/Z, 5/S, 6/G, 8/B to mix up.
 const CHECK_LETTERS = "ACDEFHJKMNPRTUVWXY3479";
 
@@ -363,6 +368,13 @@ async function putSave(request, env, url, player) {
     throw error;
   }
   return json({ revision, ...(await standing(env, player.id)) });
+}
+
+// The deepest board's score: the save's node level, an older save's band turned into its first column.
+function deepestOf(save) {
+  const level = number(save, "deepest_level");
+  if (level === 0 || number(save, "version") >= NODE_LEVELS_FROM) return level;
+  return Math.max(1, (level - 1) * LEVEL_TILES);
 }
 
 // A whole number a save holds, 0 when it holds none or something that is not one.

@@ -282,7 +282,7 @@ func _test_a_shovel_digs_up_a_chest() -> bool:
 func _test_the_map_hands_over_and_takes_back() -> bool:
 	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
 	main.world_seed = WORLD_SEED
-	main.map_seed = 1
+	main.map_seed = 2   # its first door a plain node: a town is never farmed, and the run below farms it
 	# A fight drops loot into whatever inventory the scene was pointed at, so never the player's own.
 	main.inventory_path = SCRATCH_INVENTORY
 	main.map_path = SCRATCH_MAP
@@ -521,7 +521,7 @@ func _test_runes_in_the_fight() -> bool:
 	var body := plain.lineup[0]
 	var ratio := deep._raw_health_of(body) / plain._raw_health_of(body)
 	var want := pow(Encounter.HP_GROWTH, MapBuilder.LEVEL_TILES * 2)
-	_check(absf(ratio - want) / want < 0.02 and deep._level() == MapBuilder.level_of(cell) + 2,
+	_check(absf(ratio - want) / want < 0.02 and deep._level() == MapBuilder.item_level_of(cell) + 2,
 			"two Depths are two levels on: health as eight rings out, drops two levels up (%.2f)" % ratio)
 
 	var juiced := Encounter.farm(cell, "grass", "", ["thick_skinned", "thick_skinned", "elite_ground"])
@@ -780,17 +780,25 @@ func _test_a_chest_is_a_mimic() -> bool:
 	return true
 
 
-## A lair fields its land's boss alone and pays its unique, every time, and nothing else but experience.
+## A lair fields its land's boss alone, each life a share of the next wall's health; the lives before the last
+## pay a boss's loot and never his unique, the last his unique, his purse and his experience (the user's,
+## 2026-11-08).
 func _test_a_lair_is_its_boss() -> bool:
+	var cell := Vector2i(4, 6)
 	for env in _environments():
 		var boss := EnemyRoster.lair_boss(env)
 		_check(EnemyRoster.tier_of(boss) == EnemyRoster.Tier.BOSS, "%s's lair holds %s, a boss" % [env, boss])
 		var id := UniqueTable.lair_unique(boss)
 		_check(UniqueTable.is_lair(id), "and %s drops %s" % [boss, id])
 		for attempt in 4:
-			var fight := Encounter.for_lair(Vector2i(4, 6), env, boss)
+			var last := attempt % 2 == 1
+			var roll := attempt / 4.0
+			var fight := Encounter.for_lair(cell, env, boss, MapBuilder.LAIR_LIVES - 1 if last else 0, roll)
 			_check(fight.lineup == PackedStringArray([boss]) and fight.seconds == float(Encounter.LAIR["seconds"]),
 					"a lair fields its boss alone")
+			var share := lerpf(Encounter.LAIR_SHARE.x, Encounter.LAIR_SHARE.y, roll)
+			_check(fight.hp == roundf(Encounter.next_wall_hp(cell) * share),
+					"his health is %.3f of the next wall's (%s)" % [share, BigNumber.format(fight.hp)])
 			fight.unique_rng.seed = attempt
 			fight.loot_rng.seed = attempt
 			fight.always_drop = true
@@ -799,18 +807,22 @@ func _test_a_lair_is_its_boss() -> bool:
 			fight.unlocked = Achievements.STARTERS
 			fight.uniques_after = 0
 			var found: Array[Item] = []
-			var other := [0]
+			var orbs := [0]
 			fight.loot_dropped.connect(func(_i: int, item: Item) -> void: found.append(item))
-			fight.gold_dropped.connect(func(_i: int, _amount: float) -> void: other[0] += 1)
-			fight.orb_dropped.connect(func(_i: int, _orb: String) -> void: other[0] += 1)
-			fight.damage = 1 << 20
+			fight.orb_dropped.connect(func(_i: int, _orb: String) -> void: orbs[0] += 1)
+			fight.damage = 1.0e30
 			fight.start()
 			fight.advance(Encounter.WALK_IN)
 			fight.hit()
 			fight.advance(Encounter.DEATH)
-			_check(found.size() == 1 and found[0].unique == id, "%s leaves %s and only it (%d finds)" % [boss, id, found.size()])
-			_check(other[0] == 0 and fight.gold == 0.0, "no purse and no orb beside it")
-			_check(fight.xp > 0, "but its experience")
+			_check(fight.gold > 0.0 and fight.xp > 0, "every life pays his purse and his experience")
+			if last:
+				_check(found.size() == 1 and found[0].unique == id,
+						"the last leaves %s and only it (%d finds)" % [id, found.size()])
+				_check(orbs[0] == 0, "and no orb beside it")
+			else:
+				_check(not found.is_empty() and found.all(func(item: Item) -> bool: return item.unique != id),
+						"a life before it leaves a boss's loot, never his unique (%d finds)" % found.size())
 			_check(fight.finished and fight.victory, "beating it takes the tile")
 	_check(UniqueTable.pool_for(UniqueTable.ids()).all(func(id: String) -> bool: return not UniqueTable.is_lair(id)),
 			"no body's pool holds a lair's unique")

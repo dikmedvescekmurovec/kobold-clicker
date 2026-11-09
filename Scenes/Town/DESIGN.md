@@ -582,6 +582,7 @@ so the third hand-in turns the board over there and then.
 **One bounty at a time, and only an accepted one counts.**
 The board's Accept (`BountyBoard.accept`) is refused while any posting anywhere is accepted and not yet **handed in** -- finished is not enough -- and `count_kill` moves that one posting and nothing else.
 A kill reaches it through `FightLedger.add_kill` as it falls, in any fight (`Scenes/CLAUDE.md`), never from the interface.
+It counts on a node no more than `BountyBoard.SLACK` (3) node levels shallower than its town (the user's, 2026-11-08): `floor_of` is that floor, the chip's number and the "Level too low" toast's. A posting holds its town's node level under `NODE_LEVEL`; one saved before then holds a banded `LEVEL`, read as that band's first column (`MapBuilder.first_step`).
 `see` only puts the journal in the corner.
 **A kill counts only on a tile of the town's level or deeper:** the main scene gives `FightLedger.tile_level` the fought tile's level, which the ledger hands to `count_kill`.
 While a bounty is out a board shows that posting first (one taken elsewhere, with where to claim it) and the rest dimmed, Accept grey.

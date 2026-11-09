@@ -217,6 +217,9 @@ var autodiscard := Callable()
 ## Asked as Escape is pressed: whether a page of the main scene's (the bag) stands over the fight. The
 ## key is then the page's, never Terminate.
 var page_up := Callable()
+## Asked before a click swings: true when it only put a page away (held upright, the main scene's; the
+## user's, 2026-11-08), and that click is no swing.
+var click_out := Callable()
 ## Whether a won tile fight takes its loot and leaves by itself, `AUTO_COLLECT_SECONDS` after its
 ## verdict is up, as Collect would: while the Nightwalkers are worn or distant charting is open (the
 ## fourth wall's, the user's 2026-10-09).
@@ -316,6 +319,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		get_viewport().set_input_as_handled()
+		if click_out.is_valid() and bool(click_out.call()):
+			return
 		# Swings whether or not the hand's allowance lets the blow through, so a click past the cap
 		# still feels heard.
 		_swing()
@@ -436,7 +441,7 @@ func _build() -> void:
 
 	# Last in the tree, as it always was: over the arena, the drops and the sounds.
 	move_child(hud, -1)
-	hud.build(fight, MapBuilder.level_of(cell), place, _ui_scale)
+	hud.build(fight, MapBuilder.level_of(cell) + MapBuilder.LEVEL_TILES * fight.deeper, place, _ui_scale)
 	hud.back_pressed.connect(_on_back_pressed)
 	hud.retry_pressed.connect(retry.emit)
 

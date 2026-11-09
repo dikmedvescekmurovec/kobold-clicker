@@ -161,15 +161,17 @@ static func safe_rect(viewport: Viewport) -> Rect2:
 ## trees) measures how tall it is only as it lays out, a frame after it was made wider. `hug` stands it
 ## as tall as it holds across a monitor too, at the top of the room (the tile panel's, 2026-10-29).
 ## `whole` lets a sheet held upright take its whole room, not half the window: the guide, a page to read.
+## `fill` makes a sheet held upright as tall as it may be, whatever it holds: a town's two halves, which
+## jumped with every tab and every sale before (the user's, 2026-11-08).
 static func dock(panel: Control, room: Rect2, ui_scale: float, side := Dock.LEFT,
-		again := Callable(), hug := false, whole := false) -> void:
+		again := Callable(), hug := false, whole := false, fill := false) -> void:
 	if not room.has_area():
 		room = panel.get_viewport_rect()
 	var window := panel.get_viewport_rect().size
 	var width := panel.get_combined_minimum_size().x
 	if narrow(window, ui_scale):
 		var most := (room.size.y if whole else minf(room.size.y, window.y / 2.0)) / ui_scale - 2 * EDGE
-		panel.size = Vector2(width, minf(natural_height(panel), most))
+		panel.size = Vector2(width, most if fill else minf(natural_height(panel), most))
 		panel.position = Vector2(floorf(room.position.x + (room.size.x - width * ui_scale) / 2.0),
 				room.end.y - (panel.size.y + EDGE) * ui_scale)
 		_settle(panel, again)
@@ -500,6 +502,30 @@ static func _tint_price(made: Button) -> void:
 	tail.get_child(-1).modulate = Color(1, 1, 1, 0.5) if made.disabled else Color.WHITE
 
 
+## Each mark `big_mark` doubled, and back: made once a texture, nearest, so a pixel stays square.
+static var _doubled := {}
+static var _halves := {}
+
+
+## Held upright, a button of a mark alone that a thumb must find wears it at twice its size (the user's,
+## 2026-11-08): the corner's column, a fight's loot counter and Terminate, a level's Auto, bin and Sell all.
+## A whole step, so the mark stays crisp, and the button grows round it. Safe to call every frame.
+static func big_mark(button: Button, big: bool) -> void:
+	if button.icon == null:
+		return
+	var small: Texture2D = _halves.get(button.icon, button.icon)
+	if big and not _doubled.has(small):
+		var image := small.get_image()
+		if image.is_compressed():
+			image.decompress()
+		image.resize(image.get_width() * 2, image.get_height() * 2, Image.INTERPOLATE_NEAREST)
+		_doubled[small] = ImageTexture.create_from_image(image)
+		_halves[_doubled[small]] = small
+	var wanted: Texture2D = _doubled[small] if big else small
+	if button.icon != wanted:
+		button.icon = wanted
+
+
 ## A brown face with a mark and no words. It stands on the map with no themed ancestor, so it carries
 ## the theme itself.
 static func icon_button(texture: Texture2D, tooltip: String, ui_scale: float) -> Button:
@@ -575,7 +601,39 @@ static func scroll() -> ScrollContainer:
 ## scrolled on a phone. So whatever enters it stopping presses passes them on instead. A passing button
 ## still presses (BaseButton accepts no mouse event) and is let go as a drag begins
 ## (`NOTIFICATION_SCROLL_BEGIN`), both checked in 4.7; a Control that accepts its press keeps it.
+## A finger's drag is this class's own, not the engine's: Godot's touch drag stuttered on the bounty board
+## (the user's, 2026-11-08), so under a finger the content follows it one to one from where the press
+## began, as the bag's grid always did, and the engine never sees the drag. A mouse is left to Godot.
 class FingerScroll extends ScrollContainer:
+	## Where a finger's press began, in this scroll's space, or `INF` with none down.
+	var _from := Vector2.INF
+	var _start := 0
+	var _dragging := false
+
+	func _gui_input(event: InputEvent) -> void:
+		if not Cursors.touched:
+			return
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_from = event.position
+				_start = scroll_vertical
+			elif _dragging:
+				propagate_notification(NOTIFICATION_SCROLL_END)
+				_dragging = false
+				_from = Vector2.INF
+			else:
+				_from = Vector2.INF
+			accept_event()
+		elif event is InputEventMouseMotion and _from != Vector2.INF and not get_viewport().gui_is_dragging():
+			var travel: float = event.position.y - _from.y
+			if not _dragging and absf(travel) >= Cursors.TOUCH_SLOP:
+				_dragging = true
+				# Lets go of a button the drag began on, as the engine's own drag does.
+				propagate_notification(NOTIFICATION_SCROLL_BEGIN)
+			if _dragging:
+				scroll_vertical = _start - int(travel)
+			accept_event()
+
 	func _enter_tree() -> void:
 		get_tree().node_added.connect(_pass_on)
 

@@ -64,7 +64,7 @@ static func fill(rows: VBoxContainer, item: Item, width: float, against: Array[I
 	# is as much of what it costs as its level) and a unique's rank. In the soft ink for every rarity:
 	# the rarity's own colour at 10 px on cream is too pale to read a line by.
 	var ranked := not item.unique.is_empty() and UniqueTable.is_ranked(item.unique)
-	var rarity := line("%s%s · Level %d%s%s" % [item.rarity_label(),
+	var rarity := line("%s%s · Item level %d%s%s" % [item.rarity_label(),
 			"" if item.nickname.is_empty() else " " + item.base_name(), item.level,
 			" · Two-handed" if LootTable.two_handed(item.type) else "",
 			" · Rank %s" % Achievements.RANK_NAMES[UniqueTable.shown_rank(item.unique)] if ranked else ""],

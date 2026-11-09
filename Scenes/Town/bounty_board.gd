@@ -31,8 +31,12 @@ const ITEM_RARITY := "rarity"
 const ITEM_PLUS := "plus"
 const DONE := "done"
 const ACCEPTED := "accepted"
-## The level of the town that posted it: a kill counts only on land of that level or deeper.
+## The node level of the town that posted it (`MapBuilder.level_of`). Read only through `floor_of`.
+const NODE_LEVEL := "node_level"
+## What a posting saved before 2026-11-08 held instead: its town's banded level, the item scale.
 const LEVEL := "level"
+## How many node levels shallower than its town a kill may fall and still count (the user's, 2026-11-08).
+const SLACK := 3
 
 ## How many of each tier a board posts.
 const COMMONS := 2
@@ -436,12 +440,21 @@ static func count_kill(state: TownState, enemy: String, times := 1, tile_level :
 	return bounty[HAVE] != have
 
 
-## Whether a posting wants this body at all: its monster, fallen on a tile at least as deep as its
-## town. A `tile_level` of -1 is a caller with no tile to speak of, which is asked nothing.
+## Whether a posting wants this body at all: its monster, fallen on a node no shallower than
+## `floor_of`. A `tile_level` of -1 is a caller with no tile to speak of, which is asked nothing.
 static func takes(bounty: Dictionary, enemy: String, tile_level := -1) -> bool:
 	if bounty.is_empty() or str(bounty.get(ENEMY, "")) != enemy:
 		return false
-	return tile_level == -1 or tile_level >= int(bounty.get(LEVEL, 0))
+	return tile_level == -1 or tile_level >= floor_of(bounty)
+
+
+## The shallowest node level a kill counts on: the town's less `SLACK`. An old posting's banded level
+## is read as its band's first column.
+static func floor_of(bounty: Dictionary) -> int:
+	var town := MapBuilder.first_step(int(bounty.get(LEVEL, 1)))
+	if bounty.has(NODE_LEVEL):
+		town = int(bounty[NODE_LEVEL])
+	return maxi(1, town - SLACK)
 
 
 ## Worked off and still waiting to be handed in.
@@ -501,7 +514,7 @@ static func _posting(enemy: String, tier: int, cell: Vector2i,
 		ORB: orbs,
 		ITEM: _item_promise(tier, rng, board),
 		DONE: false,
-		LEVEL: MapBuilder.level_of(cell),
+		NODE_LEVEL: MapBuilder.level_of(cell),
 	}
 
 
@@ -587,7 +600,7 @@ static func reward_item(bounty: Dictionary, cell: Vector2i, rng: RandomNumberGen
 		# The card promised this kind, so it is paid in it: the town's tile level picks the material, and
 		# a kind that begins past the plainest (the greaves) is lifted to its first.
 		var kind := str(promise[ITEM_KIND])
-		var material := maxi(MapBuilder.level_of(cell), LootTable.first_level(kind))
+		var material := maxi(MapBuilder.item_level_of(cell), LootTable.first_level(kind))
 		item = Item.rolled(LootTable.tier_at(kind, material, rng), rarity, rng, level)
 	for i in int(promise[ITEM_PLUS]):
 		item.ascend()

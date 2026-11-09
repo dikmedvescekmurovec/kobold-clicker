@@ -75,10 +75,14 @@ static func _in_hex(x: int, y: int) -> bool:
 
 
 
-## The sheet's pixels, read once: the source PNG, which reads under --headless too.
+## The sheet's pixels, read once: the source PNG where it is (it reads under --headless too), else the imported
+## texture's, since an export carries only that and the tile panel's swatches failed on the web without it.
 func _sheet() -> Image:
 	if _sheet_image == null:
-		_sheet_image = Image.load_from_file(_sheet_path)
+		if FileAccess.file_exists(_sheet_path):
+			_sheet_image = Image.load_from_file(_sheet_path)
+		else:
+			_sheet_image = (load(_sheet_path) as Texture2D).get_image()
 		if _sheet_image.is_compressed():
 			_sheet_image.decompress()
 	return _sheet_image

@@ -807,7 +807,7 @@ func _test_gold() -> bool:
 func _test_experience() -> bool:
 	var far := Vector2i(12 * TILES, 0)
 	for cell: Vector2i in [MapBuilder.CENTER, far]:
-		_check(Encounter.base_xp(cell) == maxi(1, roundi(Encounter.XP_PER_LEVEL * MapBuilder.level_of(cell))),
+		_check(Encounter.base_xp(cell) == maxi(1, roundi(Encounter.XP_PER_LEVEL * MapBuilder.item_level_of(cell))),
 				"a body is worth so much experience a level of its tile (%s)" % cell)
 	for enemy in EnemyRoster.names():
 		_check(Encounter.xp_of(enemy, MapBuilder.CENTER) >= 1, "%s is never worth less than one" % enemy)

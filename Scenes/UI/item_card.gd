@@ -69,6 +69,19 @@ var _alt := false
 ## `Item`s too (`VendorStock.items`), so nothing pressed is still there to be compared with.
 var _muted := Rect2()
 var _pressed_at := Vector2.INF
+## Under a finger: whether one is down, where the square whose card was up as it came down stood
+## (`Rect2()` for none), and whether the tap that lifted there put that card away -- a second tap on a
+## piece shuts it (the user's, 2026-11-08), and the card stays down until the next tap.
+var _finger_down := false
+var _up_at := Rect2()
+var _tapped_away := false
+## Under a finger, a tap on the card itself is a tap on its square where the page under it says so
+## (the user's, 2026-11-08: an orb in hand, a point to spend): `tap.call(slot, false)` asks, and
+## `tap.call(slot, true)` does it. Set by the main scene.
+var tap: Callable
+## Where the square a tap on the card was for stands, by place since the deed redraws it, until the next
+## press lands anywhere else: the card stays on it, where the result is read.
+var _card_at := Vector2.INF
 ## Whether an orb was in the hand as the press under way began. The press that spends the last orb
 ## puts it down before the button is let go of, and its card is still where the result is read.
 var _orb_press := false
@@ -133,6 +146,22 @@ func _exit_tree() -> void:
 	_worn.queue_free()
 
 
+## Before every page's `_input` (the card is drawn last), so a held orb is not put down by the press.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
+		return
+	var on_card := Cursors.touched and visible and is_instance_valid(_shown) \
+			and (get_global_transform() * Rect2(Vector2.ZERO, size)).has_point(event.position)
+	if not on_card or not tap.is_valid() or not bool(tap.call(_shown, false)):
+		_card_at = Vector2.INF
+		return
+	get_viewport().set_input_as_handled()
+	# The main scene's `_input`, which counts a finger's taps (`Cursors.applies`), never hears this press.
+	Cursors.feel(event)
+	_card_at = _shown.get_global_rect().get_center()
+	tap.call(_shown, true)
+
+
 func _process(_delta: float) -> void:
 	var slot := hovered(get_viewport().get_mouse_position(),
 			Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
@@ -189,12 +218,25 @@ func _process(_delta: float) -> void:
 ## A finger has no hover: its tap is how a piece is asked about, so the card comes up as it lifts and
 ## stays until the next tap lands somewhere else.
 func hovered(at: Vector2, pressed: bool) -> ItemSlot:
+	if _card_at != Vector2.INF:
+		return slot_at(_card_at)
 	var slot := slot_at(at)
 	# A press that stays on a `STAYS` square the card was already on keeps it (a finger held down there
 	# is spending points the card counts); a tree dragged about under the press says nothing.
 	var stays := slot != null and slot == _shown and slot.has_meta(STAYS)
 	if pressed and Cursors.touched:
+		if not _finger_down:
+			_finger_down = true
+			_tapped_away = false
+			_up_at = _shown.get_global_rect() if is_instance_valid(_shown) and visible else Rect2()
 		return slot if stays else null
+	if Cursors.touched and _finger_down:
+		_finger_down = false
+		# By place, as `_muted` is: the tap that shut the piece redrew its square.
+		_tapped_away = slot != null and _up_at.has_point(at) and not Cursors.holding() \
+				and not slot.has_meta(STAYS)
+	if Cursors.touched and _tapped_away:
+		return null
 	if not pressed:
 		_orb_press = Cursors.holding()
 	if _orb_press or Cursors.holding():

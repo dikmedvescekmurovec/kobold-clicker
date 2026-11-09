@@ -34,6 +34,9 @@ const LIFT_TIME := 0.6
 ## paths and fills the pockets between them, as Delve's chart shows the ground round its tunnels (the user's,
 ## 2026-11-07); charted land is a narrower band in colour inside it.
 const SEEN_REACH := 10
+## Rows of barren land drawn past each edge of the strip (the user's, 2026-11-08: a dead land telling the player
+## the map ends there), as far as light from the edge row can reach.
+const BARREN_ROWS := SEEN_REACH
 const CHARTED_REACH := 4
 var chart: Chart
 var tall := false
@@ -65,6 +68,9 @@ var _light_low := Vector2i.ZERO
 var _light_size := Vector2i.ZERO
 var _light_image: Image
 var _light_texture: ImageTexture
+## The clock reading the light map's times are written from: half floats keep 1/32 s only below 64, so it moves
+## up to the clock (every texel written again) once a minute has passed.
+var _light_base := 0.0
 var _epoch := Time.get_ticks_msec()
 var _town_boxes: Dictionary[String, Rect2] = {}
 
@@ -84,6 +90,8 @@ func _ready() -> void:
 	material.shader = GROUND_SHADER
 	material.set_shader_parameter("atlas", load(ATLAS))
 	material.set_shader_parameter("waste", load("res://Assets/Chart/waste.png"))
+	material.set_shader_parameter("barren", load("res://Assets/Chart/barren.png"))
+	material.set_shader_parameter("strip", Vector2i(Chart.STRIP_TOP, Chart.STRIP_BOTTOM))
 	material.set_shader_parameter("band_down", load("res://Assets/Chart/band_down.png"))
 	material.set_shader_parameter("band_across", load("res://Assets/Chart/band_across.png"))
 	_ground.material = material
@@ -116,7 +124,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_follow_camera()
 	if _ground != null:
-		(_ground.material as ShaderMaterial).set_shader_parameter("now", _clock())
+		(_ground.material as ShaderMaterial).set_shader_parameter("now", _clock() - _light_base)
 
 
 ## Where a lattice point's middle is drawn.
@@ -168,6 +176,8 @@ func _draw_ground() -> void:
 		var rect := chart.block_rect(block)
 		low = low.min(rect.position)
 		high = high.max(rect.end)
+	low.y -= BARREN_ROWS
+	high.y += BARREN_ROWS
 	var size := high - low
 	var envs := Image.create(size.x, size.y, false, Image.FORMAT_R8)
 	for point in chart.envs:
@@ -260,10 +270,14 @@ func _spread(points: Dictionary[Vector2i, bool], fed: Dictionary[Vector2i, bool]
 ## when each was uncovered in a and b, so the shader opens new land out of the fog as the clock runs. Only the
 ## tiles that changed are written, but for a chart grown past the picture, which is made again.
 func _upload_light() -> void:
+	# Half floats, not RGBAF: WebGL 2 cannot filter 32-bit float textures, so the web build turned them to half
+	# behind ImageTexture's back and every update() after that was refused for its format (2026-11-08).
 	var fresh := _light_image == null or _light_image.get_size() != _light_size
 	if fresh:
-		_light_image = Image.create(_light_size.x, _light_size.y, false, Image.FORMAT_RGBAF)
+		_light_image = Image.create(_light_size.x, _light_size.y, false, Image.FORMAT_RGBAH)
 		_light_image.fill(Color(0, 0, -1000, -1000))
+	if fresh or _clock() - _light_base > 60.0:
+		_light_base = _clock()
 		_dirty.clear()
 		for point in _seen_light:
 			_dirty[point] = true
@@ -271,14 +285,15 @@ func _upload_light() -> void:
 		var at := point - _light_low
 		if at.x >= 0 and at.y >= 0 and at.x < _light_size.x and at.y < _light_size.y:
 			_light_image.set_pixelv(at, Color(_charted_light.get(point, 0.0), _seen_light.get(point, 0.0),
-					_seen_when.get(point, -1000.0), _charted_when.get(point, -1000.0)))
+					maxf(_seen_when.get(point, -1000.0) - _light_base, -1000.0),
+					maxf(_charted_when.get(point, -1000.0) - _light_base, -1000.0)))
 	_dirty.clear()
 	if fresh or _light_texture == null:
 		_light_texture = ImageTexture.create_from_image(_light_image)
 		(_ground.material as ShaderMaterial).set_shader_parameter("light_map", _light_texture)
 	else:
 		_light_texture.update(_light_image)
-	(_ground.material as ShaderMaterial).set_shader_parameter("now", _clock())
+	(_ground.material as ShaderMaterial).set_shader_parameter("now", _clock() - _light_base)
 
 
 ## Each environment tile's top-left in the atlas, in the shader's order: legend index * 6 + variant.

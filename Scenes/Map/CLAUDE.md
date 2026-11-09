@@ -7,7 +7,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 | File | What it is for |
 |---|---|
 | `chart.gd` (`Chart`) | The chart, to the user's maze spec: chunks of a jittered cell grid, a spanning tree plus loops, routed corridors, stubs, towns, noise land; sight along the corridors (`along`); its save (the seed and the chunks) |
-| `chart_view.gd` (`ChartView`) / `chart_ground.gdshader` | Draws a `Chart`: the fog, the ground shader (the atlas's environment tiles on a hidden hex lattice), Mario paths in a camera-sized SubViewport, stop dots, towns; `tall` swaps the axes |
+| `chart_view.gd` (`ChartView`) / `chart_ground.gdshader` | Draws a `Chart`: the fog, the ground shader (the atlas's environment tiles on a hidden hex lattice, barren land past the strip), Mario paths in a camera-sized SubViewport, stop dots, towns; `tall` swaps the axes |
 | `map_builder.gd` (`MapBuilder`) | The game's side of the chart: what is charted and seen, charting and walks along the paths (`next_nodes`), the wall's fall, chests, lairs and trails, the cave |
 | `hex_map.tscn` / `hex_map.gd` (`HexMap`) | The chart on screen: its `ChartView`, the chests layer, the token, hover, selection, clicks and drags; `set_tall` turns it; `near` is an aimed spell's patch |
 | `map_save.gd` (`MapSave`) | `user://map.json`, version 5: the chart, what is charted and seen, names; a hex save (1-4) reads as `old_hex` and is dropped once |
@@ -38,7 +38,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 - **Pass the Ring of Walls' step to `MapBuilder.create`:** the chart's paths are laid for its walls before any land is made. (DESIGN.md: "The chart (2026-11-06)")
 
 ### The chart in play
-- **A cell is a 16 px tile; its depth (`MapBuilder.steps_of`, the cell column) is what the hex map's rings were:** every growth, level band and wall reads it. (DESIGN.md: "The chart's maze (2026-11-06)")
+- **A cell is a 16 px tile; its depth (`MapBuilder.steps_of`, the cell column) is what the hex map's rings were:** every growth, level band and wall reads it. A node's level is its column (`level_of`), its item level the old band (`item_level_of`), which everything paced reads. (DESIGN.md: "Node level and item level (2026-11-08)")
 - **Charting, sight and walking go along the paths:** `next_nodes` (a full search, the same from either end) is what neighbours are; bends are walked through and charted with the node past them, never fought. (DESIGN.md: "The chart (2026-11-06)")
 - **Paths cross a wall's column, never run along it,** so a wall node stands wherever one crosses; breaking any brings the whole line down (`_break_wall`). (DESIGN.md: "The chart (2026-11-06)")
 - **Sight stops at the standing wall** (`Chart.along`'s `deepest`): nothing past it is seen until it falls. (DESIGN.md: "The chart (2026-11-06)")
@@ -66,7 +66,9 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 - **Run `_on_player_arrived` from `jump_to(cell)`,** so an arrival's every consequence follows. (DESIGN.md: "map_builder.gd")
 
 ### Derived, never saved
-- **Derive chests and lairs** (`has_chest`, `boss_at`, `trail_of`): per-stop rolls on open land that hold until the stop is charted; lairs never within `LAIR_SPACING` of a shallower one, trails along the paths. (DESIGN.md: "Derive chests", "Boss lairs on the map (2026-10-29)")
+- **Derive chests and lairs** (`has_chest`, `boss_at`, `trail_of`): per-stop rolls on open land that hold until the stop is charted; lairs never within `LAIR_SPACING` of a shallower one, trails along the paths.
+  A boss who falls runs two nodes on (`lair_won`), saved in `fled`, the one lair state a map keeps.
+- **Run every node beside a wall to it, on both sides** (`Chart._wall_links`, in the tree first; a node in every row of the line). Keep no two nodes of one border column a candidate edge, and join what the tree leaves apart (`_join_up`). (DESIGN.md: "The chart's denser cells (2026-11-09)") (DESIGN.md: "Derive chests", "Boss lairs on the map (2026-10-29)", "A lair's boss runs (2026-11-08)")
 - **Derive `mods_of`** off `env_seed` and `ring_of`, and `[]` for anything but open land, any wall's column included. (DESIGN.md: "Derive `mods_of`")
 - **Never scan per frame:** `nearest_chest()` and `envs_within` go through every stop or point, so ask on arrival and when a town is walked into. (DESIGN.md: "Never scan per frame")
 - **Keep `can_farm` blind to where the player stands,** and refusing every settlement; `best_farm()` is the farmable node deepest in. (DESIGN.md: "Keep `can_farm` blind to where the player stands")

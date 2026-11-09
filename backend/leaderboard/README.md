@@ -263,7 +263,7 @@ Three boards, each a column of `players` and the column of when it last rose (`B
 |---|---|---|---|
 | `gollux` | `floors` | `dungeon_floors` | `reached_at` |
 | `walls` | `walls` | `tally.walls` (ice walls broken, every world) | `walls_at` |
-| `deepest` | `deepest` | `deepest_level` (the deepest tile's land level, any world) | `deepest_at` |
+| `deepest` | `deepest` | `deepest_level` (the deepest node's level, its chart column, any world; a save before version 38 held the banded level, `1 + column / 4`, read as its band's first column, `deepestOf`) | `deepest_at` |
 
 A walls or deepest score fills in at a player's first upload after migration `0003_boards.sql`.
 
@@ -396,6 +396,7 @@ erDiagram
 - **`migrations/0002_accounts.sql`**: accounts and saves. It rebuilds `players` (a name may be NULL,
   the token moved to `sessions`) and keeps every old row.
 - **`migrations/0003_boards.sql`**: the walls and deepest boards' columns on `players`.
+- **`migrations/0008_deepest_nodes.sql`**: the deepest scores held turned from banded levels into node levels (each band's first column, as `deepestOf` reads an older save), 2026-11-08.
 - **`migrations/0007_beta.sql`**: `beta` on `players`, set for every account signed in as it ran: the one deploy that takes it decides who has the badge, and an account made after never does.
 - **`migrations/0004_waitlist.sql`**: the waiting list, apart from everything else.
 - **`migrations/0005_login_pages.sql`**: a login's page id and its `done`; empties `logins` (§12).

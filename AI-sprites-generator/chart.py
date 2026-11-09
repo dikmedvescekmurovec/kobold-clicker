@@ -574,6 +574,41 @@ def _waste_image():
     return Image.fromarray(np.where(lit[..., None], RGB[C["ice_lt"]], RGB[C["snow"]]).astype(np.uint8))
 
 
+BARREN = 192   # square and periodic in both axes, so it tiles
+
+
+def _barren_image():
+    """The dead land past the strip's edges: cracked grey ground, its plates parted by dark fissures, a few
+    pale stones. Periodic noise and a wrapped Voronoi, so it tiles every BARREN px both ways."""
+    rng = np.random.default_rng(1607)
+    sy, sx = np.mgrid[0:BARREN, 0:BARREN].astype(float)
+    t = 2 * np.pi / BARREN
+    tone = np.zeros_like(sx)
+    for f in range(1, 6):
+        a, b, ph = rng.integers(-f, f + 1), rng.integers(-f, f + 1), rng.uniform(0, 2 * np.pi)
+        tone += np.sin((a * sx + b * sy) * t + ph) / f
+    tone = (tone - tone.min()) / (tone.max() - tone.min())
+    pts = rng.uniform(0, BARREN, (11, 2))
+    d = np.full((2,) + sx.shape, 1e9)
+    for px, py in pts:
+        for ox in (-BARREN, 0, BARREN):
+            for oy in (-BARREN, 0, BARREN):
+                dist = np.hypot(sx - px - ox, sy - py - oy)
+                d[1] = np.minimum(d[1], np.maximum(d[0], dist))
+                d[0] = np.minimum(d[0], dist)
+    edge = d[1] - d[0]
+    dither = _BAYER[sy.astype(int) % 4, sx.astype(int) % 4]
+    out = np.where((tone + dither * 0.3 > 0.6)[..., None], RGB[C["stone"]], RGB[C["slate"]])
+    out = np.where((edge < 2.6)[..., None] & (edge >= 1.0)[..., None], RGB[C["slate_dk"]], out)
+    out = np.where((edge < 1.0)[..., None], RGB[C["ink"]], out)
+    for _ in range(40):
+        x, y = rng.integers(0, BARREN, 2)
+        if edge[y, x] > 6:
+            out[y, x:x + 2] = RGB[C["stone_lt"]]
+            out[(y + 1) % BARREN, x:x + 2] = RGB[C["slate_dk"]]
+    return Image.fromarray(out.astype(np.uint8))
+
+
 def _stop_image(fill, r=5):
     """A stop's dot as the previews draw it: a shadow, the ink, the colour, a glint. 15 px, centred."""
     img = Image.new("RGBA", (15, 15), (0, 0, 0, 0))
@@ -590,7 +625,8 @@ def build(out="../Assets/Chart"):
     """Writes the chart's pictures into Assets/Chart/ and reads each back."""
     import os
     os.makedirs(out, exist_ok=True)
-    pictures = {"band_down.png": _band_image(False), "band_across.png": _band_image(True), "waste.png": _waste_image()}
+    pictures = {"band_down.png": _band_image(False), "band_across.png": _band_image(True), "waste.png": _waste_image(),
+                "barren.png": _barren_image()}
     for name, fill in STOP_COLOURS.items():
         pictures[f"stop_{name}.png"] = _stop_image(fill, 6 if name == "lair" else 5)
     for name, img in pictures.items():

@@ -20,8 +20,23 @@ func _run() -> void:
 	_check(_test_effects_are_read() == true, "effect id tests ran to the end")
 	_check(_test_each_orb_and_rune_acts() == true, "orb and rune branch tests ran to the end")
 	_check(_test_rule_numbers() == true, "rule number tests ran to the end")
+	_check(_test_farm_unlocks() == true, "farm unlock tests ran to the end")
 	_clear_save()
 	_report("inventory: tables")
+
+
+## Farm stands after the first lost tile, the first wall down in any world, or a bounty taken on (the
+## user's, 2026-11-08), and never on a fresh save.
+func _test_farm_unlocks() -> bool:
+	_check(not Inventory.new().farm_unlocked(), "a fresh save has no Farm")
+	for id: String in [Inventory.FIRST_DEATH, "first_accept", "first_farm"]:
+		var hero := Inventory.new()
+		hero.tips.append(id)
+		_check(hero.farm_unlocked(), "%s stands Farm up" % id)
+	var walled := Inventory.new()
+	walled.farthest_land = MapBuilder.START_LAND_RADIUS + MapBuilder.WALL_STEP
+	_check(walled.walls_ever() > 0 and walled.farm_unlocked(), "and so does a wall down in any world")
+	return true
 
 
 ## Every weighted pick -- a kind of gear, a modifier, an orb, a rarity, a rune, a tile's modifier, a

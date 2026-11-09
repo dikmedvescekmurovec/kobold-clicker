@@ -210,6 +210,12 @@ func _test_saving() -> bool:
 	_check(kept.farthest_land == MapBuilder.START_LAND_RADIUS,
 			"a save from before it has been no further than the start's land")
 	_check(kept.deepest_level == 1, "nor charted deeper than the start's tile")
+	file = FileAccess.open(TEST_PATH, FileAccess.WRITE)
+	file.store_string('{"version": 37, "items": [], "deepest_level": 11}')
+	file.close()
+	kept = Inventory.load_from(TEST_PATH)
+	_check(kept.deepest_level == MapBuilder.first_step(11),
+			"a banded deepest level reads as its band's first column (%d)" % kept.deepest_level)
 	_check(kept.hero() == Inventory.DEFAULT_NAME, "and an unnamed character, as a save before names is")
 
 	# The character's name: trimmed, cut to its most, never nothing, kept and carried like the kills.
@@ -446,7 +452,7 @@ func _test_the_map_keeps_what_dropped() -> bool:
 	for line: Node in _labels_under(combat.hud._result_drops):
 		lines.append((line as Label).text)
 	_check(dropped.display_name() in lines, "which names the item")
-	_check("%s · Level %d" % [dropped.rarity_label(), dropped.level] in lines,
+	_check("%s · Item level %d" % [dropped.rarity_label(), dropped.level] in lines,
 			"and its rarity and level")
 	for text in dropped.mod_lines():
 		_check(text in lines, "and every modifier it carries: " + text)
@@ -827,7 +833,7 @@ func _test_a_rule_keeps_finds_off_the_screen() -> bool:
 	# Everything this tile can drop is at a level the player has finished with. A tile's ceiling is
 	# its level, so ruling out every level up to it rules out the lot.
 	var here := MapBuilder.CENTER
-	for level in range(1, MapBuilder.level_of(here) + LootTable.TIER_LEVEL.values().max() + 1):
+	for level in range(1, MapBuilder.item_level_of(here) + LootTable.TIER_LEVEL.values().max() + 1):
 		main.inventory.set_autodiscard(level, true)
 	# And the bag is full, so the warning has something to say.
 	for i in Inventory.CAPACITY:
@@ -983,7 +989,8 @@ func _test_key_clicks() -> bool:
 	return true
 
 
-## The ordinary bag's tree, during a run: there under the nodes' tab or for a node open, never at a counter;
+## The ordinary bag's tree, during a run: there only under the star, never at a counter, a node open wearing
+## Place instead (the user's, 2026-11-08);
 ## a node let go on it is placed inert and saved; an orb lands on an inert node alone; and a press on one with
 ## nothing in hand says why it does nothing.
 func _test_tree_in_run() -> bool:
@@ -1004,22 +1011,29 @@ func _test_tree_in_run() -> bool:
 	root.add_child(page)
 	await process_frame
 	_check(page._doll != null and page._tree == null, "the bag opens on its doll")
+	var asked: Array = []
+	page.place_asked.connect(func(item: Item) -> void: asked.append(item))
 	page._select_item(run.items.find(found))
-	_check(page._tree != null and page._doll == null, "a node opened on any tab puts the tree in its place")
+	_check(page._tree == null and page._doll != null, "a node opened keeps the doll")
+	var place := _deep_button(page._actions, "Place")
+	_check(place != null, "and wears Place")
+	if place != null:
+		place.pressed.emit()
+	_check(asked == [found], "which asks for the star's tree with that node")
+	page._filter = SkillTree.SLOT
+	page.refresh()
+	_check(page._tree == null, "the nodes' tab keeps the doll too")
+	page.tree_open = true
+	page.refresh()
+	_check(page._tree != null and page._open_piece() == found, "under the star the tree stands, the node still open")
 	_check(page._tree._rings.has("0.0") and not page._tree._rings.has("0"),
 			"ringing an empty slot, and never a node already working")
 	page._select_item(-1)
-	_check(page._doll != null and page._tree == null, "and shut, the doll comes back")
 	page._doll_hidden = true
-	page._filter = SkillTree.SLOT
 	page.refresh()
-	_check(page._tree != null and page._worn_panel.visible, "the nodes' tab shows the tree, even with the doll folded")
-	# The view, its scroll, the box the − and + float in, and then the sheet itself.
-	_check(page._tree.get_parent().get_parent().get_parent() == page._worn_body,
-			"bare on the sheet's wood, in no panel of its own")
+	_check(page._tree != null and page._worn_panel.visible, "the star's tree stands even with the doll folded")
 	page._filter = ""
 	page._doll_hidden = false
-	page.tree_open = true
 	page.refresh()
 	_check(page._squares().size() == 1 and page._squares()[0].get_meta("bag_index") == run.items.find(found)
 			and not page._filter_tabs.visible, "the star's tree: the bag beside it holds only the nodes, with no filter")
@@ -1032,7 +1046,7 @@ func _test_tree_in_run() -> bool:
 	page.tree_open = false
 	page.refresh()
 	_check(page._panel.get_child(0).visible and page._squares().size() == 2, "and back, every item under its bar")
-	page._filter = SkillTree.SLOT
+	page.tree_open = true
 	page.shop(PackedStringArray([TownServices.GEAR]))
 	_check(page._tree == null and page._doll != null, "but a counter keeps its doll")
 	page.shop(PackedStringArray())
@@ -1064,6 +1078,9 @@ func _test_tree_in_run() -> bool:
 	page._on_tree_pressed("0.0")
 	_check(page._tree._told == "0.0" and page._tree.has_meta(TipCard.NOW),
 			"a press on it with nothing in hand says why it does nothing")
+	page._on_tree_pressed("0.1")
+	_check(page._tree._told == "0.1" and page._tree._told_words == SkillTreeView.EMPTY_SLOT,
+			"and one on an empty slot says to find a node for it")
 
 	# Spending on the star's tree: a point a press, the head and the Reset following, on the same squares.
 	run.level = 5

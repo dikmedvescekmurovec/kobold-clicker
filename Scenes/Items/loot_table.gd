@@ -32,7 +32,7 @@ const BASE_AFFIXES := ["tile_ward", "less_health", "extra_enemies"]
 const KINDS := {
 	# --- Boots
 	"boot": {
-		"slot": "boots", "weight": 24, "needs": "dexterity",
+		"slot": "boots", "weight": 9, "needs": "dexterity",
 		"stats": {"move_speed": 5},
 		"affixes": ["dexterity", "orb_find", "xp_more", "crit_chance"],
 		"tiers": ["Leather Boots", "Studded Boots", "Ranger's Boots", "Shadow Boots", "Masterwork Boots"],
@@ -40,7 +40,7 @@ const KINDS := {
 	# No first material (the Bronze Greaves went: the user's, 2026-09-24), so a greaves roll under level 3
 	# is dealt as the Leather Boots (`tier_at`).
 	"greaves": {
-		"slot": "boots", "weight": 24, "needs": "strength",
+		"slot": "boots", "weight": 9, "needs": "strength",
 		"stats": {"move_speed": 4},
 		"affixes": ["strength", "orb_find", "xp_more", "crit_damage"],
 		"tier_levels": [3, 5, 7, 9],
@@ -49,14 +49,14 @@ const KINDS := {
 	# --- Weapons: one base damage and a `power` factor apiece. Every number of the mace's sits between
 	# the sword's and the greatsword's (the user's ruling, 2026-09-24; DESIGN.md).
 	"sword": {
-		"slot": "weapon", "weight": 12, "needs": "strength",
+		"slot": "weapon", "weight": 24, "needs": "strength",
 		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 50, "attack_speed": 1.0},
 		"affixes": ["strength",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
 		"tiers": ["Wooden Sword", "Iron Sword", "Steel Sword", "Golden Sword", "Masterwork Sword"],
 	},
 	"dagger": {
-		"slot": "weapon", "weight": 9, "needs": "dexterity",
+		"slot": "weapon", "weight": 18, "needs": "dexterity",
 		"stats": {"damage": 1, "crit_chance": 8, "crit_damage": 50, "attack_speed": 1.8},
 		"affixes": ["dexterity",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
@@ -64,7 +64,7 @@ const KINDS := {
 		"tiers": ["Bone Knife", "Iron Dagger", "Steel Stiletto", "Golden Kris", "Masterwork Dagger"],
 	},
 	"mace": {
-		"slot": "weapon", "weight": 9, "needs": "strength",
+		"slot": "weapon", "weight": 18, "needs": "strength",
 		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 60, "attack_speed": 0.75, "bleed": 20},
 		"affixes": ["strength",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
@@ -72,7 +72,7 @@ const KINDS := {
 		"tiers": ["Wooden Club", "Iron Mace", "Steel Morningstar", "Golden Sceptre", "Masterwork Mace"],
 	},
 	"greatsword": {
-		"slot": "weapon", "weight": 6, "needs": "strength", "two_handed": true,
+		"slot": "weapon", "weight": 12, "needs": "strength", "two_handed": true,
 		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 75, "attack_speed": 0.5},
 		"affixes": ["strength",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
@@ -87,15 +87,15 @@ const KINDS := {
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
 		"tiers": ["Broken Sword"],
 	},
-	# --- Offhand
+	# --- Offhand. Shield and buckler weigh 0, never dropped (the user's, 2026-11-08); their pieces still load.
 	"shield": {
-		"slot": "offhand", "weight": 30, "needs": "strength",
+		"slot": "offhand", "weight": 0, "needs": "strength",
 		"stats": {"crit_damage": 15},
 		"affixes": ["strength", "crit_chance", "xp_more", "orb_find"],
 		"tiers": ["Wooden Shield", "Iron Shield", "Steel Kite Shield", "Golden Aegis", "Masterwork Shield"],
 	},
 	"buckler": {
-		"slot": "offhand", "weight": 24, "needs": "dexterity",
+		"slot": "offhand", "weight": 0, "needs": "dexterity",
 		"stats": {"crit_chance": 3},
 		"affixes": ["dexterity", "crit_damage", "xp_more", "orb_find"],
 		"tiers": ["Hide Buckler", "Iron Buckler", "Steel Targe", "Golden Buckler", "Masterwork Buckler"],
@@ -147,7 +147,7 @@ const KINDS := {
 	},
 	# --- Bags: squares in the bag (`Inventory.capacity`), stated a material as Sight is, on no attribute.
 	"bag": {
-		"slot": "bag", "weight": 24,
+		"slot": "bag", "weight": 12,
 		"tier_levels": [1, 5, 9],
 		"tier_stats": [{"bag_slots": 10}, {"bag_slots": 20}, {"bag_slots": 40}],
 		"affixes": BASE_AFFIXES + ["camp_earnings", "gold_find", "orb_find", "salvage_share", "unburdened"],
@@ -199,7 +199,7 @@ const KINDS := {
 	},
 	# The amulets: the widest pools in the table.
 	"ruby_amulet": {
-		"slot": "amulet", "weight": 4,
+		"slot": "amulet", "weight": 6,
 		"stats": {"crit_damage": 10},
 		"affixes": ["crit_chance", "damage", "drop_rate", "strength", "dexterity",
 			"intelligence", "item_rarity", "all_attributes"],
@@ -207,7 +207,7 @@ const KINDS := {
 		"tiers": ["Ruby Amulet"],
 	},
 	"gold_amulet": {
-		"slot": "amulet", "weight": 4,
+		"slot": "amulet", "weight": 6,
 		"stats": {"drop_rate": 5},
 		"affixes": ["crit_chance", "crit_damage", "damage", "strength",
 			"dexterity", "intelligence", "item_rarity", "all_attributes"],
@@ -215,7 +215,7 @@ const KINDS := {
 		"tiers": ["Gold Amulet"],
 	},
 	"emerald_amulet": {
-		"slot": "amulet", "weight": 4,
+		"slot": "amulet", "weight": 6,
 		"stats": {"crit_chance": 3},
 		"affixes": ["crit_damage", "damage", "drop_rate", "strength",
 			"dexterity", "intelligence", "item_rarity", "all_attributes"],

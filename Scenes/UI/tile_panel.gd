@@ -30,6 +30,8 @@ var title: Label
 ## "Village · Level 4": how hard the tile fights and the ceiling on what drops there.
 var level_label: Label
 var env_rows := UITheme.vbox(GAP)
+## A lair's lives, a boss's skull each, struck as he falls (the user's, 2026-11-08).
+var lair_rows := UITheme.vbox(GAP)
 var service_rows := UITheme.vbox(GAP)
 var mod_rows := UITheme.vbox(GAP)
 var rune_rows := UITheme.vbox(GAP)
@@ -37,9 +39,9 @@ var unlock_rows := UITheme.vbox(GAP)
 var chart_button := UITheme.button("Chart", "LightButton", CHART_TIP)
 var move_button := UITheme.button("Move here", "LightButton", "Walk to the selected tile")
 var farm_button := UITheme.button("Farm", "LightButton", FARM_TIP)
-## Green (`UITheme.GO_BUTTON`, as in town): of the panel's presses, the ones a place is for.
-var town_button := UITheme.button("Enter town", UITheme.GO_BUTTON, "Go inside and see what is traded here")
-var cave_button := UITheme.button("Enter cave", UITheme.GO_BUTTON, "")
+## Green (`UITheme.GO_BUTTON`, as in town) is the main press alone (`main_button`), whichever it is.
+var town_button := UITheme.button("Enter town", "LightButton", "Go inside and see what is traded here")
+var cave_button := UITheme.button("Enter cave", "LightButton", "")
 ## Where the pages stand, in window pixels (`main_scene._pages_room`): the panel docks in it.
 var room: Callable
 ## What the land on a cell does to its own fight (`main_scene._mods_of`).
@@ -79,7 +81,7 @@ func _init(layer: Node, map: HexMap, view: MapBuilder, inventory: Inventory, ui_
 	rows.add_child(scroll)
 	var scrolled := UITheme.vbox(GAP * 2, MOD_WIDTH)
 	scroll.add_child(scrolled)
-	for part: VBoxContainer in [env_rows, service_rows, mod_rows, rune_rows, unlock_rows]:
+	for part: VBoxContainer in [lair_rows, env_rows, service_rows, mod_rows, rune_rows, unlock_rows]:
 		scrolled.add_child(part)
 	var buttons := UITheme.vbox(GAP)
 	rows.add_child(buttons)
@@ -111,6 +113,10 @@ func fill(cell: Vector2i, info: Dictionary) -> void:
 	var kind := SETTLEMENT_KINDS[tier] if tier != -1 else "Cave" if _is_cave(cell) \
 			else "%s's Lair" % boss if boss != "" else ""
 	level_label.text = ("%s · " % kind if kind != "" else "") + "Level %d" % _view.level_of(cell)
+	var lives: Array[Control] = []
+	if boss != "":
+		lives = _lives(cell)
+	_put(lair_rows, lives)
 	_put(env_rows, _lands(weights))
 	_put(service_rows, _services(cell))
 	_put(mod_rows, _mods(cell))
@@ -139,7 +145,19 @@ func update_buttons() -> void:
 	town_button.visible = _view.can_visit(cell) or (move_button.visible and _view.town_tier(cell) != -1)
 	cave_button.visible = _view.can_enter_cave(cell)
 	cave_button.tooltip_text = CAVE_TIP % (_inventory.dungeon_depth + 1)
+	var main := main_button()
+	for button: Button in [chart_button, move_button, farm_button, town_button, cave_button]:
+		button.theme_type_variation = UITheme.GO_BUTTON if button == main else "LightButton"
 	place()
+
+
+## The press a second tap on the selected tile makes, drawn green (the user's, 2026-11-08): the first
+## shown and live of Enter town or cave, Chart, Move here, Farm. Null for none.
+func main_button() -> Button:
+	for button: Button in [town_button, cave_button, chart_button, move_button, farm_button]:
+		if button.visible and not button.disabled:
+			return button
+	return null
 
 
 ## Every frame: the bag is emptied from several pages (a discard, a sale, Clear level), so the cap is
@@ -184,6 +202,14 @@ func _lands(weights: Dictionary) -> Array[Control]:
 
 ## What the settlement on a tile trades in, for any town tile the player can see, taken or not: which
 ## town has a smith decides where to walk next. Each counter wears the mark its tab does in town.
+## The lair's lives as boss skulls, one spent for each time he has fallen.
+func _lives(cell: Vector2i) -> Array[Control]:
+	var pips := KillPips.new(MapBuilder.LAIR_LIVES)
+	for i in MapBuilder.LAIR_LIVES:
+		(pips.get_child(i) as TextureRect).texture = KillPips.texture(EnemyRoster.Tier.BOSS, i < _view.lives_taken(cell))
+	return [pips]
+
+
 func _services(cell: Vector2i) -> Array[Control]:
 	var rows: Array[Control] = []
 	var tier := _view.town_tier(cell) if _view.seen(cell) else -1

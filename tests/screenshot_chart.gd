@@ -5,12 +5,13 @@ extends "res://tests/harness.gd"
 ##   Godot_v4.7.2-stable_win64_console.exe --path . -s res://tests/screenshot_chart.gd
 
 const SEED := 7
-## [file, window size, zoom, tall, how far toward the wall the camera looks (0 = the hero)].
+## [file, window size, zoom, tall, where the camera looks (0 the hero, 1 toward the wall, 2 the strip's top edge)].
 const SHOTS := [
 	["chart_wide", Vector2i(1152, 648), 3, false, 0],
 	["chart_wide_far", Vector2i(1152, 648), 1, false, 1],
 	["chart_tall", Vector2i(360, 780), 2, true, 0],
 	["chart_tall_far", Vector2i(360, 780), 1, true, 1],
+	["chart_edge", Vector2i(1152, 648), 1, false, 2],
 ]
 
 
@@ -38,7 +39,7 @@ func _run() -> void:
 		camera.zoom = Vector2.ONE * shot[2]
 		view.tall = shot[3]
 		view.show_chart(chart, charted, seen)
-		var aim := Vector2i(10, 0) if shot[4] else hero - Vector2i(2, 0)
+		var aim: Vector2i = [hero - Vector2i(2, 0), Vector2i(10, 0), Vector2i(36, Chart.STRIP_TOP + 8)][shot[4]]
 		camera.position = view.place(aim)
 		for i in 4:
 			await process_frame

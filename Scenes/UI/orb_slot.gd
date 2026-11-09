@@ -32,9 +32,6 @@ var picks_up := false
 
 var _icon: TextureRect
 var _live := false
-## Under a finger (`Cursors.touched`): whether the tap that put this square's card up has been had, so
-## the next one presses it. Forgotten as the finger goes elsewhere.
-var _read := false
 ## How long a finger has been down on an orb that `picks_up`, in seconds, or -1 with none on it.
 var _held := -1.0
 
@@ -85,7 +82,6 @@ func setup(which: String, count: int, usable: bool, armed := false, side := SIDE
 		if not (picks_up and Cursors.touched):
 			hovered.emit(orb))
 	mouse_exited.connect(func() -> void:
-		_read = false
 		# A finger that slid off it is no longer held on it, and lifts on nothing.
 		_held = -1.0
 		set_process(false)
@@ -116,10 +112,8 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		accept_event()  # Before the emit, which may redraw this slot out of the tree.
-		# A finger has no hover: its first tap is what puts the card up, and only the next presses.
-		if Cursors.touched and not _read:
-			_read = true
-			return
+		# A shelf's press only picks the orb, its card up from the tap's hover, so one tap is enough under a
+		# finger too: Buy is what spends (the user's, 2026-11-08).
 		pressed.emit(orb)
 
 

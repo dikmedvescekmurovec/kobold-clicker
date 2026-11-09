@@ -21,9 +21,10 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Treat `TownPage.BODY_WIDTH`, `ROW_GAP` and `TranscendPage`'s `CURSE_*_WIDTH` as budgets,** not taste. (DESIGN.md: "town_page.gd", "transcend_page.gd")
   - **Keep the left pages at `BagPage.WIDTH`:** the skill tree never narrower than the bag, and a zoomed tree scrolling in its box, never widening the page. Only the roster is wider. (DESIGN.md: "skills_page.gd")
 - **Fit three panels in a town's 576 panel pixels:** the bag's grid and the town page's width never move, and the doll stands between them. (DESIGN.md)
-  - **Keep `TownPage` as tight down the page as across:** all under the counter's name in `_scrolled`, the tabs and name pinned above, an offer's Buy below. Measure anything added both ways (`Scenes/Town/DESIGN.md`).
+  - **Keep `TownPage` as tight down the page as across:** all under the counter's name in `_scrolled`, the tabs and name pinned above, Buy and Restock below. Measure anything added both ways (`Scenes/Town/DESIGN.md`).
   - **Held upright, take `BagPage.least_height()` from the counter** (`LEAST_ROWS` of the grid, and the doll). (DESIGN.md: "bag_page.gd")
   - **Held upright, pin the bag to the top over the counter, the doll its Equipment tab in the grid's place** (`BagPage.tabbed`, set in `_layout_ui`; the user's sketch, 2026-10-29). Either tab asks the counter for the same room. (DESIGN.md: "The bag over the counter, the doll a tab (2026-10-29)")
+  - **Held upright, stand a town's two sheets at a fixed height** (`dock`'s `fill`): the bag and the counter fill their halves whatever they hold, the rest scrolling. (DESIGN.md: "The mobile pass (2026-11-08)")
 - **Assemble bars from parts with no separation,** each blown up through its minimum size, not the node's `scale`; `HealthBar._init` and `KillPips._init` assert the sprites still measure what the consts say. (DESIGN.md)
   - **Show at most `KillPips.SHOWN` (10) pips,** so `width_for(slots)` is `mini(slots, SHOWN) * WIDTH`; `HealthBar.TROUGH` is the same width in every tier. (DESIGN.md: "kill_pips.gd")
 
@@ -105,7 +106,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Set `Input.set_default_cursor_shape` where no Control lies under the mouse** (`HexMap._point`, `CombatScene`).
 
 ### Drag and drop
-- **Keep drag and drop a mouse's alone** (the user's ask, 2026-10-09): a travelling press lifts a bag or worn piece (`BagPage._lifts`, `_lift`: `force_drag`), while a finger's drag, and a mouse's from bare panel, still scroll. (DESIGN.md)
+- **Lift a piece by a mouse's travelling press or a finger held `LIFT_HOLD` first** (`BagPage._lifts`, `_finger_lift`, `_lift`: `force_drag`; the finger the user's, 2026-11-08), while a finger's quick drag, and a mouse's from bare panel, still scroll. The smith's counter takes a drop too (`TownPage.piece_dropped`). (DESIGN.md: "Keep drag and drop a mouse's alone", "The mobile pass (2026-11-08)")
   - **Drag the item itself, never an index:** loot arriving mid-drag moves every index.
   - **Call the button's own handler at a drop** (`_on_equip_pressed`, `_on_unequip_pressed`, `_place`, through `set_drag_forwarding`), so every refusal is the button's.
   - **Open nothing at a lift** (the user's), and dim what cannot take the piece (`Inventory.can_equip`, `SkillTree.can_place`) while `_lifted` is set; `NOTIFICATION_DRAG_END` clears it.
@@ -114,13 +115,16 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 
 ### Touch
 - **Let a finger's drag reach every scroll:** `UITheme.scroll()` turns whatever STOPs a press inside it to PASS (`FingerScroll`), so a button or card no longer hides the drag. A Control that accepts its own press still keeps it. (DESIGN.md)
+  - **Move a finger's scroll with the finger, never Godot's touch drag** (`FingerScroll._gui_input`, from where the press began). (DESIGN.md: "The mobile pass (2026-11-08)")
 - **Give a finger a tap for everything hover, Alt and a right click do** (`Cursors.touched`): what hover shows a tap shows, a tooltip is a held finger, and what only Escape or a right click undoes needs a tap too. (DESIGN.md)
   - **Let a tap select and the next tap on the same thing apply** (the user's rule, 2026-10-10): every press that spends, a new one too, asks `Cursors.applies(what)` first, and leaves the thing's card or panel to come up.
-  - **Treat an orb or a rune in the bag's trays as the tool, not the thing:** a tap picks it up and says nothing, a held finger reads it (`OrbSlot.picks_up`). A vendor's orb is the thing: read on the first tap, pressed on the next.
+  - **Treat an orb or a rune in the bag's trays as the tool, not the thing:** a tap picks it up and says nothing, a held finger reads it (`OrbSlot.picks_up`).
+  - **Let a tap on a shelf square only pick it, and only Buy (or Trade) spend** (`TownPage._pick`, its card pinned, Buy greyed with none; the same tap again puts it back). (DESIGN.md: "The mobile pass (2026-11-08)")
+  - **Let a tap on a card do its square's deed where the page says so** (`ItemCard.tap` -> `BagPage.card_tap`): an orb in hand, or a point on a node. (DESIGN.md: "The mobile pass (2026-11-08)")
   - **Keep a held orb's card up under a finger, centred at the window's top** (`BagPage._show_held_card`; the user's, 2026-10-29), clear of the pieces it is pressed on.
   - **In a test, set `Cursors.touched` yourself** and add one to `Cursors.taps` between two taps: a test's events are a mouse's.
 - **Let a finger held on a skill node go on spending** once its second tap has learned (`SkillTreeView.repeating`). (DESIGN.md: "skills_page.gd")
-- **Show the item card at a tap and keep it until the next tap lands elsewhere;** the worn card is always the second, and no key row is written. (DESIGN.md: "item_card.gd")
+- **Show the item card at a tap and keep it until the next tap lands elsewhere,** or on its own square, which puts it away (`_tapped_away`); the worn card is always the second, and no key row is written. (DESIGN.md: "item_card.gd")
 - **Bring a tooltip up under a finger held `TipCard.DELAY`:** a button held to be read is disabled and enabled again, which drops its press. (DESIGN.md: "tip_card.gd")
 - **Let the X answer in `UITheme.TOUCH_TARGET` round it on a touchscreen** (`_widen_for_fingers`); a finger may wobble `Cursors.TOUCH_SLOP` and still tap. (DESIGN.md: "ui_theme.gd", "cursors.gd")
 
@@ -164,7 +168,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 ### The skill tree (DESIGN.md: "skill_tree_view.gd", "skills_page.gd")
 - **Build the squares only when the root's slots or the stones change** (`SkillTreeView.fill`, `_shape`): rebuilding hundreds a point froze a grown tree.
 - **Fade, never darken** (`FAINT`, `UNLEARNED`): a dimmed disc lost its base's colour. (DESIGN.md: "The skill tree's look (2026-10-09)")
-- **Stand the tree in the ordinary bag's doll's place, bare on the wood, once the star is pressed, under the nodes' filter tab or with a node open or lifted, never at a counter** (`BagPage.tree_open`, `_shows_tree`; the user's, 2026-11-05). Under the star the tree is the main panel, at most `TREE_MOST` across, and the bag beside it shows only the nodes (`tree_first`). With nothing held it spends points; across a window a node's buttons keep to the bag, or they would hide the slots it is open for. (DESIGN.md: "The skill tree during a run (2026-11-05)")
+- **Stand the tree in the ordinary bag's doll's place only once the star is pressed, never at a counter** (`BagPage.tree_open`, `_shows_tree`; the user's, 2026-11-05, 2026-11-08): a node open wears Place, which opens it there (`place_asked`). Under the star the tree is the main panel, at most `TREE_MOST` across, and the bag beside it shows only the nodes (`tree_first`). With nothing held it spends points; across a window a node's buttons keep to the bag, or they would hide the slots it is open for. (DESIGN.md: "The skill tree during a run (2026-11-05)")
 - **Grey an inert node at full strength with `-` on its corner** (`ItemSlot.grey`, `INERT_MARK`; the user's pick over the fade), but not on the black screen, where it is about to wake. Its card says Inert, and a press on it says why (`tell`), its card going so the two never overlap. (DESIGN.md: "The skill tree during a run (2026-11-05)")
 - **Mark what something can go into (`_rings`) with a light where points are spent** (`_light`, `node_glow.gdshader`; the user's, 2026-10-10) **and a gold ring on the black screen** (`RING`); the light shows at every animation level.
   - **Breathe the root's light until the player's first point ever is spent** (`teaching`, `Inventory.FIRST_POINT`), still at `Anim.NONE`.

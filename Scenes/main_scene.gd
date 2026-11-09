@@ -37,8 +37,8 @@ const HEADLESS_MAP := "user://headless_map.json"
 const COMBAT_SCENE := "res://Scenes/Combat/combat_scene.tscn"
 ## What the dungeon is called over its fight.
 const DUNGEON_NAME := "The Descent"
-## How long the game has to have been shut for a camp to be worth a screen, in seconds.
-const CAMP_LEAST := 60.0
+## How long the game has to have been shut before a camp pays at all, in seconds (the user's, 2026-11-08).
+const CAMP_LEAST := 300.0
 
 ## The corner buttons' marks.
 const CHEST_ICON := "res://Assets/UI/ui_icon_chest.png"
@@ -300,6 +300,8 @@ var _combat: CombatScene
 ## Whether a save on disk was refused, which stops every write: a refused save is never written over.
 var _save_blocked := false
 var _ui_layer: CanvasLayer
+## Debug: the player's cell, at the window's bottom right.
+var _coords_label: Label
 ## Set as the files are replaced under the scene (Reset, a cloud download, a transcension): it keeps
 ## `_exit_tree` from writing the old ones back.
 var _resetting := false
@@ -475,6 +477,7 @@ func _ready() -> void:
 			"Loaded" if save else "New", used_world_seed, towns.towns().size(), used_map_seed,
 			view.start_town - map_origin])
 	map.tile_clicked.connect(_on_tile_clicked)
+	map.tile_reclicked.connect(_on_tile_reclicked)
 	map.click_out = _click_out
 	map.dragged.connect(_on_map_dragged)
 	map.cell_aimed.connect(_on_cell_aimed)
@@ -660,6 +663,8 @@ func _process(delta: float) -> void:
 	if tile_panel != null:
 		tile_panel.watch_bag()
 	_refresh_bag_room()
+	if _coords_label != null and view != null:
+		_coords_label.text = str(view.player_cell)
 	if view != null and view.walking:
 		camera.position = _clamp_to_map(map.player.position)
 	if _hero_pointer != null:
@@ -700,6 +705,13 @@ func _build_ui() -> void:
 	layer.layer = 3
 	add_child(layer)
 	_ui_layer = layer
+	_coords_label = Label.new()
+	_coords_label.theme_type_variation = &"SmallLabel"
+	_coords_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coords_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
+	_coords_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_coords_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	layer.add_child(_coords_label)
 	# First on the layer, so the map's pointers stand over its light as the panels do.
 	_cave_sense = CaveSense.new(map, view)
 	layer.add_child(_cave_sense)
@@ -976,6 +988,7 @@ func _build_pages(layer: CanvasLayer) -> void:
 		page.selection_changed.connect(town_page.bag_changed)
 		page.held_changed.connect(town_page.orb_held)
 		page.laid_out.connect(_place_corner)
+	town_page.piece_dropped.connect(func(item: Item) -> void: _counter_page().select_piece(item))
 	settings_page.laid_out.connect(_place_corner)
 	leaderboard_page = LeaderboardPage.new(cloud, func() -> int: return inventory.dungeon_floors, ui_scale)
 	roster_page = RosterPage.new(inventory, inventory_path, ui_scale)
@@ -994,6 +1007,8 @@ func _build_pages(layer: CanvasLayer) -> void:
 	var top := _character.get_parent()
 	_item_card = ItemCard.new(ui_scale)
 	_item_card.equipment = inventory.equipment
+	_item_card.tap = func(slot: ItemSlot, act: bool) -> bool:
+		return bag_page.card_tap(slot, act) or heirloom_page.card_tap(slot, act)
 	top.add_child(_item_card)
 	for page: BagPage in [bag_page, heirloom_page]:
 		page.crafted.connect(_item_card.shine)
@@ -1012,6 +1027,10 @@ func _build_pages(layer: CanvasLayer) -> void:
 	skills_page.learned.connect(_item_card.flash)
 	bag_page.learned.connect(_item_card.flash)
 	bag_page.points_moved.connect(func() -> void: _pulse(_skills_button, "skill_point", _skill_point_free()))
+	# A node's Place: the star's tree, the node still open for a slot to be tapped.
+	bag_page.place_asked.connect(func(item: Item) -> void:
+		_open_bag(true)
+		bag_page.select_piece(item))
 	# A rune in the bag's hand goes on a tile: the map is aimed at while one is held (`_rune_on`).
 	bag_page.held_changed.connect(func(orb: String) -> void:
 		if _aiming.is_empty():
@@ -1119,6 +1138,16 @@ func _on_tile_clicked(cell: Vector2i, info: Dictionary) -> void:
 	_keep_above_sheet(cell)
 
 
+## The selected tile tapped again presses the panel's main button (the user's, 2026-11-08), the panel
+## being up: never in a town, nor while a rune aims the map (that tap is `_on_cell_aimed`'s).
+func _on_tile_reclicked(_cell: Vector2i) -> void:
+	if not tile_panel.panel.visible or _town_cell != HexMap.NO_CELL:
+		return
+	var main := tile_panel.main_button()
+	if main != null:
+		main.pressed.emit()
+
+
 ## A click on the map with a page or a town over it only puts them away, as their X would, and selects
 ## nothing (the user's, 2026-10-30); the tile panel alone is no page, so a click there picks the next tile.
 func _click_out() -> bool:
@@ -1195,7 +1224,7 @@ func _on_chart_pressed() -> void:
 	var boss := view.boss_at(cell)
 	if not boss.is_empty():
 		print("%s waits in its lair on %s" % [boss, cell])
-		_open_fight(Encounter.for_lair(cell, env, boss), cell, false)
+		_open_fight(Encounter.for_lair(cell, env, boss, view.lives_taken(cell), view.lair_roll(cell)), cell, false)
 		return
 	var chest := view.has_chest(cell) or view.dug_chest(cell, float(inventory.stats().get("chest_chance", 0.0)))
 	if chest:
@@ -1459,6 +1488,12 @@ func _stage(fight: Encounter, cell: Vector2i, place: String, variant := "plain")
 func _let_bag_over() -> void:
 	_combat.hud.panel_up.connect(_on_left_page_closed)
 	_combat.page_up = _left_page_up
+	# Held upright a page covers half the fight, and a tap beside it is a tap out of it, not a swing.
+	_combat.click_out = func() -> bool:
+		if not _narrow() or not _left_page_up():
+			return false
+		_on_left_page_closed()
+		return true
 
 
 ## A piece put on, taken off or crafted in the bag mid-fight counts from the next blow. Effects and
@@ -1602,7 +1637,13 @@ func _on_combat_finished(won: bool, cell: Vector2i, retrying := false) -> void:
 ## A tile's fight won: the tile charted with what it shows behind it, and what that brought down or put
 ## down paid and placed (`_credit_walls`).
 func _chart_won(cell: Vector2i) -> void:
+	# Asked before the stop is charted, which puts its boss out of `boss_at`: a lair's win takes a life.
+	var lair := not view.boss_at(cell).is_empty()
 	print("Charted %s, showing %d tile(s) behind it" % [cell, view.chart(cell, _sight())])
+	if lair:
+		view.lair_won(cell)
+		# The arrival saved the map before he ran: a game shut now must not find him back on his old stop.
+		_save_map()
 	_credit_walls()
 
 
@@ -1621,8 +1662,8 @@ func _credit_walls() -> void:
 	if climbed and bag_page != null and bag_page.is_inside_tree():
 		bag_page.refresh()
 		heirloom_page.refresh()
-	# The deepest tile ever charted is a leaderboard's score.
-	var deeper := inventory.chart(charted)
+	# The deepest node level ever charted is a leaderboard's score.
+	var deeper := inventory.chart(view.charted_depth())
 	# How far the land has ever reached is the cave's bound in every world after this one.
 	if inventory.reach(view.land_radius) or paid or climbed or deeper:
 		_save_inventory()
@@ -1930,6 +1971,8 @@ func _place_corner() -> void:
 		return
 	var narrow := _narrow()
 	var groups := _corner_groups()
+	for button: Button in groups[0]:
+		UITheme.big_mark(button, false)
 	if narrow:
 		_place_corner_row(groups[0])
 		groups = groups.slice(1)
@@ -1937,6 +1980,7 @@ func _place_corner() -> void:
 		_nav_bar.hide()
 	for group: Array in groups:
 		for button: Button in group:
+			UITheme.big_mark(button, narrow)
 			_fit_cell(button, 0.0)
 	var at := Vector2(_character.position.x, _character.position.y + (_character.size.y + 4) * ui_scale)
 	var page := _left_page()

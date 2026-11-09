@@ -21,7 +21,7 @@
 		"homeland",
 		"forgotten"
 	],
-	"deepest_level": 11,
+	"deepest_level": 40,
 	"dungeon_depth": 2,
 	"dungeon_floors": 37,
 	"equipped": {
@@ -53,6 +53,30 @@
 				"crit_damage": 50.0
 			},
 			"type": "Ruby Amulet"
+		},
+		"bag": {
+			"broken": false,
+			"level": 5,
+			"mods": [
+				{
+					"id": "added_tile_ward",
+					"under": 1,
+					"value": 19
+				},
+				{
+					"id": "added_intelligence",
+					"value": 22
+				},
+				{
+					"id": "added_camp_earnings",
+					"value": 31
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"bag_slots": 20.0
+			},
+			"type": "Travel Satchel"
 		},
 		"boots": {
 			"broken": false,
@@ -173,43 +197,19 @@
 				"damage": 17.0
 			},
 			"type": "Iron Claymore"
-		},
-		"bag": {
-			"broken": false,
-			"level": 5,
-			"mods": [
-				{
-					"id": "added_tile_ward",
-					"under": 1,
-					"value": 19
-				},
-				{
-					"id": "added_intelligence",
-					"value": 22
-				},
-				{
-					"id": "added_camp_earnings",
-					"value": 31
-				}
-			],
-			"rarity": "rare",
-			"stats": {
-				"bag_slots": 20.0
-			},
-			"type": "Travel Satchel"
 		}
 	},
 	"farthest_land": 47,
 	"first_orb_taken": true,
 	"first_sword_taken": true,
 	"fortunes": {
-		"banish_paid": 1,
+		"banish_paid": 1.0,
 		"banished": [
 			"magpies_band"
 		],
 		"chest": [
-			140,
-			133
+			140.0,
+			133.0
 		]
 	},
 	"gold": 123456.0,
@@ -231,6 +231,7 @@
 						"bound": true,
 						"id": "added_strength",
 						"peak": 6,
+						"under": 1,
 						"value": 8
 					},
 					{
@@ -723,70 +724,70 @@
 					"done": false,
 					"enemy": "Grass Slime",
 					"gold": 400.0,
-					"have": 2,
+					"have": 2.0,
 					"item": {},
-					"level": 2,
-					"need": 5,
+					"level": 2.0,
+					"need": 5.0,
 					"orb": [
 						"Orb of Chaos"
 					],
-					"xp": 50
+					"xp": 50.0
 				},
 				{
 					"done": false,
 					"enemy": "Forest Slime",
 					"gold": 400.0,
-					"have": 0,
+					"have": 0.0,
 					"item": {
 						"kind": "shield",
-						"plus": 0,
+						"plus": 0.0,
 						"rarity": "uncommon"
 					},
-					"level": 2,
-					"need": 5,
+					"level": 2.0,
+					"need": 5.0,
 					"orb": [
 						"Orb of Exaltation"
 					],
-					"xp": 50
+					"xp": 50.0
 				},
 				{
 					"done": false,
 					"enemy": "Baby Dragon",
 					"gold": 480.0,
-					"have": 0,
+					"have": 0.0,
 					"item": {
 						"kind": "shield",
-						"plus": 1,
+						"plus": 1.0,
 						"rarity": "uncommon"
 					},
-					"level": 2,
-					"need": 1,
+					"level": 2.0,
+					"need": 1.0,
 					"orb": [
 						"Orb of Chaos",
 						"Orb of Alchemy",
 						"Orb of Divinity"
 					],
-					"xp": 60
+					"xp": 60.0
 				}
 			],
 			"fortune_roads": true,
 			"items": [
 				{
 					"broken": false,
-					"level": 3,
+					"level": 3.0,
 					"mods": [
 						{
 							"id": "added_crit",
-							"value": 6
+							"value": 6.0
 						},
 						{
 							"id": "added_intelligence",
-							"under": 1,
-							"value": 4
+							"under": 1.0,
+							"value": 4.0
 						},
 						{
 							"id": "added_spawn_speed",
-							"value": 7
+							"value": 7.0
 						}
 					],
 					"rarity": "rare",
@@ -797,20 +798,20 @@
 				},
 				{
 					"broken": false,
-					"level": 5,
+					"level": 5.0,
 					"mods": [
 						{
 							"id": "global_increased_crit",
-							"under": 3,
-							"value": 7
+							"under": 3.0,
+							"value": 7.0
 						},
 						{
 							"id": "added_spawn_speed",
-							"value": 7
+							"value": 7.0
 						},
 						{
 							"id": "added_crit",
-							"value": 10
+							"value": 10.0
 						}
 					],
 					"rarity": "rare",
@@ -821,7 +822,7 @@
 				},
 				{
 					"broken": false,
-					"level": 2,
+					"level": 2.0,
 					"mods": [],
 					"rarity": "common",
 					"stats": {
@@ -831,21 +832,21 @@
 				},
 				{
 					"broken": false,
-					"level": 3,
+					"level": 3.0,
 					"mods": [
 						{
 							"id": "added_damage",
-							"value": 3
+							"value": 3.0
 						},
 						{
 							"id": "added_experience",
-							"under": 2,
-							"value": 6
+							"under": 2.0,
+							"value": 6.0
 						},
 						{
 							"id": "global_increased_attack_speed",
-							"under": 2,
-							"value": 7
+							"under": 2.0,
+							"value": 7.0
 						}
 					],
 					"rarity": "rare",
@@ -856,17 +857,17 @@
 				},
 				{
 					"broken": false,
-					"level": 5,
+					"level": 5.0,
 					"mods": [
 						{
 							"id": "added_item_rarity",
-							"under": 3,
-							"value": 6
+							"under": 3.0,
+							"value": 6.0
 						},
 						{
 							"id": "added_dexterity",
-							"under": 1,
-							"value": 15
+							"under": 1.0,
+							"value": 15.0
 						}
 					],
 					"rarity": "uncommon",
@@ -877,36 +878,36 @@
 				},
 				{
 					"broken": false,
-					"level": 5,
+					"level": 5.0,
 					"mods": [
 						{
 							"id": "added_move_speed",
-							"under": 1,
-							"value": 11
+							"under": 1.0,
+							"value": 11.0
 						},
 						{
 							"id": "increased_move_speed",
-							"under": 1,
-							"value": 17
+							"under": 1.0,
+							"value": 17.0
 						},
 						{
 							"id": "added_dexterity",
-							"under": 2,
-							"value": 16
+							"under": 2.0,
+							"value": 16.0
 						},
 						{
 							"id": "added_item_rarity",
-							"under": 1,
-							"value": 19
+							"under": 1.0,
+							"value": 19.0
 						},
 						{
 							"id": "added_spawn_speed",
-							"value": 14
+							"value": 14.0
 						},
 						{
 							"id": "added_orb_find",
-							"under": 2,
-							"value": 13
+							"under": 2.0,
+							"value": 13.0
 						}
 					],
 					"rarity": "elite",
@@ -940,7 +941,7 @@
 		"knucklebone_ring",
 		"worry_stone"
 	],
-	"version": 36,
+	"version": 38,
 	"walls_credited": 3,
 	"xp": 41
 }

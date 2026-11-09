@@ -149,7 +149,7 @@ static func row(bounty: Dictionary, map_view: MapBuilder, width: float, note := 
 		heading.add_child(icon(skull, skull.get_width()))
 	heading.add_child(UITheme.label(enemy if taken or need <= 1 else "%s x%d" % [enemy, need]))
 	# The level of land a kill has to fall on, or deeper.
-	var level := UITheme.chip("Lv %d" % int(bounty.get(BountyBoard.LEVEL, 0)))
+	var level := UITheme.chip("Lv %d" % BountyBoard.floor_of(bounty))
 	level.name = LEVEL_NAME
 	heading.add_child(level)
 	lines.add_child(heading)

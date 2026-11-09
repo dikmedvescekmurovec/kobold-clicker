@@ -47,6 +47,9 @@ const WALL := {"enemies": 1, "seconds": 60.0, "elite_every": 1, "boss_last": tru
 const WALL_NAME := "The Ice Wall"
 ## The first three walls' health over a boss body's: the dial for how hard a wall is.
 const WALL_HP := 28.0
+## A lair's boss has this share of the next wall's health a life, picked within it per lair and life (the
+## user's "approx 1/4 of the wall, with some random variation", 2026-11-08).
+const LAIR_SHARE := Vector2(0.20, 0.30)
 ## What every wall already fallen multiplies the health behind it by: WALL_GROWTH for the next wall
 ## (`hp_of(.., WALL_GROWTH)`), LAND_GROWTH for the land's bodies (the user's, 2026-09-27). Why the land
 ## steps at all, and what the dials were tried at: DESIGN.md, "encounter.gd".
@@ -92,7 +95,7 @@ const BASE_GOLD := 1.0
 const GOLD_PER_STEP := 1.0
 const GOLD_GROWTH := 1.12
 
-## Experience of an ordinary body per level of its tile. Linear in the banded `MapBuilder.level_of` on
+## Experience of an ordinary body per level of its tile. Linear in the banded `MapBuilder.item_level_of` on
 ## purpose: the bands widen, so an exponent per hex step would compound with the square of the level
 ## and soon pay a whole level a body. `PlayerLevel.xp_to_next` paces it.
 const XP_PER_LEVEL := 1.0
@@ -174,7 +177,11 @@ var env := ""             ## the terrain: it picks the enemies and the backdrop
 var endless := false      ## a farm run: no count and no clock. False in the dungeon
 var dungeon := false
 var first_floor := 0      ## the floor the dungeon's first body stands on, from 0; nought in any other fight
-var lair := false         ## a boss's lair: it pays its unique and its experience, nothing else
+var lair := false         ## a boss's lair: three lives, a boss's loot for the first two, his unique last
+## How many of a lair's `MapBuilder.LAIR_LIVES` were taken before this fight, and the share of the next wall's
+## health this life has (`for_lair`).
+var lair_lives := 0
+var _lair_share := 0.0
 
 var index := 0            ## which enemy is out, from 0: how many are slain
 var hp := 0.0             ## the current enemy's
@@ -362,16 +369,27 @@ static func for_tile(cell: Vector2i, env: String, variant := "", chest := false,
 
 
 ## The boss of a lair alone (`MapBuilder.boss_at`), with no tile modifiers.
-static func for_lair(cell: Vector2i, env: String, boss: String) -> Encounter:
+## A lair's boss, `lives` of his `MapBuilder.LAIR_LIVES` already taken: his health this life is the next
+## wall's (`next_wall_hp`) at a share of `LAIR_SHARE` picked by `roll` in [0, 1) (the user's, 2026-11-08).
+static func for_lair(cell: Vector2i, env: String, boss: String, lives := 0, roll := 0.5) -> Encounter:
 	var fight := Encounter.new()
 	fight.env = env
 	fight.cell = cell
 	fight.lair = true
+	fight.lair_lives = lives
+	fight._lair_share = lerpf(LAIR_SHARE.x, LAIR_SHARE.y, roll)
 	fight._take_profile(LAIR)
 	fight.lineup.append(boss)
 	fight.health.append(fight._health_of(boss))
 	fight.hp = fight.health[0]
 	return fight
+
+
+## The health of the wall that closes `cell`'s circle as its fight would begin under no curse: what a lair's
+## boss is measured against.
+static func next_wall_hp(cell: Vector2i) -> float:
+	var depth := MapBuilder.START_LAND_RADIUS + 1 + walls_inside(cell) * MapBuilder.WALL_STEP
+	return for_wall(Vector2i(depth * Chart.CELL_TILES, cell.y)).hp
 
 
 ## The ice wall alone, fought on the ice whatever land lies under it.
@@ -478,6 +496,10 @@ func _raw_health_of(enemy: String, position := -1) -> float:
 			return roundf(gollux_hp() * pow(DUNGEON_GROWTH, floor_at - (enemies - 1)))
 		return maxf(1.0, roundf(BASE_HP * pow(DUNGEON_GROWTH, floor_at)
 				* float(DUNGEON_TIER_HP[EnemyRoster.tier_of(enemy)])))
+	if lair:
+		# A lair's boss is a share of the wall ahead, as the wall is, with nothing of the land's (the user's,
+		# 2026-11-08: a boss's own health made him far too easy).
+		return maxf(1.0, roundf(next_wall_hp(cell) * _lair_share))
 	if enemy == WALL_NAME:
 		# No growth term of its own: `hp_of` at WALL_GROWTH already steps for every wall inside this one.
 		var walls := walls_inside(cell)
@@ -503,7 +525,7 @@ func _size_again(from: int) -> void:
 
 ## The level of what drops here and what a body's experience is counted at.
 func _level() -> int:
-	return MapBuilder.level_of(cell) + deeper
+	return MapBuilder.item_level_of(cell) + deeper
 
 
 ## A rune's modifier has worn off mid-run (`RuneTable.count_kill`): one listing of `id` -- a tier --
@@ -689,7 +711,7 @@ static func walls_inside(cell: Vector2i) -> int:
 
 
 ## What an ordinary common body on this tile is carrying. Off the smooth distance and not the banded
-## `MapBuilder.level_of`: two tiles at opposite ends of one level band are not worth the same.
+## `MapBuilder.item_level_of`: two tiles at opposite ends of one level band are not worth the same.
 static func base_gold(cell: Vector2i) -> float:
 	return gold_at_steps(MapBuilder.steps_of(cell))
 
@@ -707,7 +729,7 @@ static func gold_of(enemy_name: String, cell: Vector2i) -> float:
 
 
 static func base_xp(cell: Vector2i) -> int:
-	return maxi(1, roundi(XP_PER_LEVEL * MapBuilder.level_of(cell)))
+	return maxi(1, roundi(XP_PER_LEVEL * MapBuilder.item_level_of(cell)))
 
 
 static func xp_of(enemy_name: String, cell: Vector2i) -> int:
@@ -1194,7 +1216,8 @@ func _kill(swung := false) -> void:
 ## generators are drawn in and their signals go out. Nothing is rolled when the clock runs out, which
 ## is why drops survive a loss for free.
 func _pay() -> void:
-	if lair:
+	# A lair's last life is his unique; the lives before it are a boss's loot, as on a tile.
+	if lair and lair_lives >= MapBuilder.LAIR_LIVES - 1:
 		_pay_lair()
 		return
 	var mimic := lineup[index] == MIMIC
@@ -1222,11 +1245,13 @@ func _pay() -> void:
 	# Hard Lessons is a "less": what is left once every "more" has been added. A Depth rune's level
 	# counts the way the tile's own does: experience is so much a level.
 	var lessons := LESSONS_XP if _cursed_with(Curses.HARD_LESSONS) else 1.0
-	var worth := maxi(1, roundi(xp_of(lineup[index], cell) * float(_level()) / MapBuilder.level_of(cell)
+	var worth := maxi(1, roundi(xp_of(lineup[index], cell) * float(_level()) / MapBuilder.item_level_of(cell)
 			* (1.0 + xp_more / 100.0) * lessons))
 	xp += worth
 	xp_dropped.emit(index, worth)
-	_drop_unique(mimic, big, chest_unique)
+	# A lair's unique is his last life's alone.
+	if not lair:
+		_drop_unique(mimic, big, chest_unique)
 	# The Hourglass: its rank's seconds back for anything but a boss -- and at IV a boss's own -- and
 	# never past what the fight began with, so the clock can be held but not banked. A run has none.
 	if "hourglass" in effects and not endless:
@@ -1238,9 +1263,10 @@ func _pay() -> void:
 	_drop_stone()
 
 
-## A lair's boss: its own unique, every time, at a level rolled as any boss's drop is, and its
-## experience -- no gear, purse, orb or stone (the user's, 2026-10-29).
+## A lair's boss at his last life: his own unique, every time, at a level rolled as any boss's drop is, his
+## purse and his experience -- no gear, orb or stone (the user's, 2026-10-29, the purse 2026-11-08).
 func _pay_lair() -> void:
+	_drop_purse(false)
 	var lessons := LESSONS_XP if _cursed_with(Curses.HARD_LESSONS) else 1.0
 	var worth := maxi(1, roundi(xp_of(lineup[index], cell) * (1.0 + xp_more / 100.0) * lessons))
 	xp += worth

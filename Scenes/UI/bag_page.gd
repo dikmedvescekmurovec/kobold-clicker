@@ -19,6 +19,8 @@ signal laid_out
 ## The orb in hand changed, "" for none.
 signal held_changed(orb: String)
 signal heirloom_made(item: Item)
+## Place pressed on a node: the main scene opens the star's tree with it still selected (`select_piece`).
+signal place_asked(item: Item)
 
 ## Four to a row is the narrowest a level's heading fits beside its two marks; the gutter is the pack's
 ## own 7:1 square to gutter.
@@ -120,6 +122,9 @@ const ORB_COLS := 6
 const ORB_GAP := (WIDTH - ORB_COLS * OrbSlot.SIDE) / (ORB_COLS - 1)
 ## How far a press may travel, in panel pixels, and still be a click rather than a drag.
 const DRAG_THRESHOLD := 4.0
+## How long a finger sits still on a piece before moving it lifts it, in seconds: under `TipCard.DELAY`, which
+## reads it instead (the user's ask, 2026-11-08).
+const LIFT_HOLD := 0.3
 ## The outline round the square a dragged piece would drop into (`_process`), a pixel outside it, and
 ## its node name: how a test finds it.
 const DROP_MARK := Palette.GOLD
@@ -235,6 +240,10 @@ var _side_tabs: Array[Button] = []
 var _drag_from := Vector2.ZERO
 var _drag_scroll := 0
 var _dragged := 0.0
+## When the press under way came down (`Time.get_ticks_msec`), and whether it is a finger held still past
+## `LIFT_HOLD` before it moved, which lifts the piece as a mouse's drag does (the user's, 2026-11-08).
+var _pressed_ms := 0
+var _finger_lift := false
 
 var _worn_panel: PanelContainer
 var _worn_body: VBoxContainer
@@ -519,7 +528,7 @@ func _sheet(room: Rect2) -> void:
 	var over := _beside()
 	var lift := 0.0 if over == null else (over.size.y + WORN_GAP) * _ui_scale
 	UITheme.dock(_panel, Rect2(room.position.x, room.position.y + lift, room.size.x, room.size.y - lift),
-			_ui_scale, UITheme.Dock.LEFT, layout)
+			_ui_scale, UITheme.Dock.LEFT, layout, false, false, tabbed)
 	# Over a counter it is pinned to the top of the window (the user's, 2026-10-29), not along its room's foot.
 	if tabbed:
 		_panel.position.y = room.position.y + UITheme.EDGE * _ui_scale
@@ -707,7 +716,10 @@ func _section_heading(level: int) -> HBoxContainer:
 	auto.button_pressed = ruled
 	auto.toggled.connect(_on_autodiscard_toggled.bind(level))
 	row.add_child(auto)
-	row.add_child(_clear_button(level))
+	var clear := _clear_button(level)
+	row.add_child(clear)
+	for mark: Button in [auto, clear]:
+		UITheme.big_mark(mark, UITheme.narrow(get_viewport_rect().size, _ui_scale))
 	return row
 
 
@@ -951,17 +963,31 @@ func _on_grid_input(event: InputEvent) -> void:
 		if event.pressed:
 			_drag_from = event.position
 			_drag_scroll = _scroll.scroll_vertical
-			_dragged = 0.0
+			_pressed()
 		elif _dragged < _slop():
 			_on_clicked(event.position + Vector2(0.0, _scroll.scroll_vertical),
 					event.shift_pressed, event.ctrl_pressed)
 	elif _travelling(event):
-		_dragged += event.relative.length()
+		_moved(event)
 		var index := _index_at(_drag_from + Vector2(0.0, _drag_scroll)) if _lifts() else -1
 		if index < 0:
 			_scroll.scroll_vertical = _drag_scroll - int(event.position.y - _drag_from.y)
-		elif _dragged >= DRAG_THRESHOLD:
+		elif _dragged >= DRAG_THRESHOLD or _finger_lift:
 			_lift(inventory.items[index])
+
+
+## A press came down: nothing travelled yet, and the clock a finger's hold is read on starts.
+func _pressed() -> void:
+	_dragged = 0.0
+	_pressed_ms = Time.get_ticks_msec()
+	_finger_lift = false
+
+
+## The press under way travelled by `event`: a finger that sat still `LIFT_HOLD` first lifts what it is on.
+func _moved(event: InputEventMouseMotion) -> void:
+	if Cursors.touched and _dragged < _slop() and Time.get_ticks_msec() - _pressed_ms >= LIFT_HOLD * 1000.0:
+		_finger_lift = true
+	_dragged += event.relative.length()
 
 
 ## Whether `event` is the mouse moving with its left button down and nothing on the cursor yet.
@@ -1008,11 +1034,11 @@ func _index_at(at: Vector2) -> int:
 	return -1
 
 
-## Whether a press that travels from a piece lifts it (`_lift`) rather than scrolls: a mouse's alone,
-## a finger's drag being the only scroll it has; never with an orb in hand, nor on the bag a
-## transcension only chooses from, where a piece has nowhere to go.
+## Whether a press that travels from a piece lifts it (`_lift`) rather than scrolls: a mouse's, or a
+## finger's held still first (`_finger_lift`), a finger's quick drag being the only scroll it has; never with
+## an orb in hand, nor on the bag a transcension only chooses from, where a piece has nowhere to go.
 func _lifts() -> bool:
-	return not Cursors.touched and _armed == "" and not _choosing()
+	return (_finger_lift or not Cursors.touched) and _armed == "" and not _choosing()
 
 
 ## `item` onto the cursor, its square centred under it, for the doll, the bag or the stones page's tree
@@ -1145,6 +1171,44 @@ func _select_item(index: int) -> void:
 	_select(index, -1)
 
 
+## A finger's tap on the card of `slot` (`ItemCard.tap`): with an orb in hand it is a tap on that piece,
+## carried, worn or a node of the tree; with nothing in hand, on a node's card, a point spent. Whether it
+## does anything there; only `act` does it.
+func card_tap(slot: ItemSlot, act: bool) -> bool:
+	if not is_visible_in_tree() or _confirm != null or slot == null:
+		return false
+	var path: Variant = null
+	if _tree != null and _tree.is_visible_in_tree():
+		for at: String in _tree.squares:
+			if _tree.squares[at] == slot:
+				path = at
+	if _armed != "":
+		if slot.item == null or path == null and not (slot.item in inventory.items
+				or slot.item in inventory.equipment.worn.values()):
+			return false
+		if act:
+			if path != null:
+				_on_tree_pressed(path)
+			else:
+				_orb_on(slot.item)
+		return true
+	var piece := _open_piece()
+	if path == null or _stones or (piece != null and piece.is_stone()):
+		return false
+	if act:
+		_on_tree_pressed(path)
+	return true
+
+
+## Opens `item` as a press on its square would, carried or worn.
+func select_piece(item: Item) -> void:
+	for socket: int in inventory.equipment.worn:
+		if inventory.equipment.worn[socket] == item:
+			_select_socket(socket)
+			return
+	_select_item(inventory.items.find(item))
+
+
 ## -1 shuts whatever is open.
 func _select_socket(socket: int) -> void:
 	_select(-1, socket)
@@ -1166,6 +1230,10 @@ func _show_item(index: int) -> void:
 		return
 	var item := inventory.items[index]
 	_add_equip(item)
+	if item.is_stone() and not tree_first() and _services.is_empty() and not (_heirlooms or _transcending):
+		var place := UITheme.button("Place", "LightButton", "")
+		place.pressed.connect(place_asked.emit.bind(item))
+		_add_action(place)
 	# One button, Sell or Discard, never both. Neither asks (but an heirloom's Discard, every time):
 	# two clicks deep already, and asking twice teaches clicking through.
 	if _buys(TownServices.GEAR):
@@ -1390,8 +1458,9 @@ func _shows_tree() -> bool:
 		return true
 	if _heirlooms or _transcending or tabbed or not _services.is_empty():
 		return false
-	var piece := _lifted if _lifted != null else _open_piece()
-	return tree_open or _filter == SkillTree.SLOT or (piece != null and piece.is_stone())
+	# Only under the star: a node selected, lifted or filtered for left the doll standing (the user's,
+	# 2026-11-08), and its Place is the way to the tree.
+	return tree_open
 
 
 ## Whether the star's tree is the main panel, standing where the bag does, with the bag beside it showing only
@@ -1609,6 +1678,10 @@ func _on_tree_pressed(path: String) -> void:
 			_orb_on(placed)
 		return
 	var piece := _open_piece()
+	# An empty slot pressed with no node to put in it says so at once (the user's, 2026-11-08).
+	if placed == null and not path.is_empty() and (piece == null or not piece.is_stone()):
+		_tree.tell(path, SkillTreeView.EMPTY_SLOT)
+		return
 	if not _stones and (piece == null or not piece.is_stone()):
 		if SkillsPage.learn(_purse, path, _tree, _save):
 			_dress_tree()
@@ -1638,9 +1711,9 @@ func _place(stone: Item, path: String) -> void:
 func _on_doll_input(event: InputEvent) -> void:
 	Cursors.over_squares(_doll, event, _armed != "")
 	if _travelling(event):
-		_dragged += event.relative.length()
+		_moved(event)
 		var lifted := _doll.worn_at(_drag_from)
-		if lifted >= 0 and _lifts() and _dragged >= DRAG_THRESHOLD:
+		if lifted >= 0 and _lifts() and (_dragged >= DRAG_THRESHOLD or _finger_lift):
 			_lift(inventory.equipment.item_at(lifted))
 		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
@@ -1651,7 +1724,7 @@ func _on_doll_input(event: InputEvent) -> void:
 	var press := event as InputEventMouseButton
 	if press.pressed:
 		_drag_from = press.position
-		_dragged = 0.0
+		_pressed()
 		return
 	var socket := _doll.worn_at(press.position)
 	if socket < 0 or _dragged >= _slop():

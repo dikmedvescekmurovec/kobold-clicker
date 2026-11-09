@@ -66,6 +66,14 @@ The fight's side, and the user's rulings, are `Scenes/Combat/DESIGN.md`, "Boss l
 - **Drawing.** The boss is a `CombatActor` in its idle, `LAIR_TALL` map pixels tall, on `HexMap.chests` -- over the fog, as a chest is, so it reads on uncharted land. The prints (`tools/boss_tracks.py`) are `TRACK_PRINTS` a tile from its middle toward the next tile (the lair, for the last), feet in turn along the whole trail, a print a hex direction pre-drawn (the sheet's rule: no sprite is rotated in the engine). Both are drawn on seen tiles only, so a trail found at the fog's edge leads into it. Winning the lair takes the boss off and draws its trail again, which then shows nothing.
 - **What was tried:** the first prints were 7 px and alpha 0.6; at the map's zoom they read as the ground's own stones. They are drawn half again as large, at 0.85, with a light lip under each.
 
+## A lair's boss runs (2026-11-08)
+The fight's side is `Scenes/Combat/DESIGN.md`, "A lair's three lives (2026-11-08)". The user: "It should run away 2 nodes after killing him once. You should kill him 3 times."
+
+- **`lair_won(cell)`**, from the main scene's `_chart_won` once the stop is charted (it asks `boss_at` before charting, which is how it knows the fight was a lair's): a life taken, and while one is left he runs `FLEE_STEPS` node steps on along the paths (`_flight`) to an uncharted stop with nothing on it (no settlement, chest, cave, wall ring, other boss), never out of his band of land (`ring_of`), the deepest of those open, one picked off the seed. None at two steps, the nearest beyond, up to `FLEE_MOST`; none at all, he stays down where he fell. The stop and the way there are uncovered (seen, not charted) and his prints drawn along the way he ran, so he can be followed. The map is written at once after (`_save_map`): the arrival had already saved the stop charted.
+- **Saved, unlike the rest of a lair** (`fled`, `MapSave.lairs`: a save without it holds no boss that ever ran): the stop his lair was rolled on -> where he stands, the lives taken, the way he ran. `_standing` maps where each boss stands back to his lair's stop; `boss_at` and the tracks read it, and he stays his own land's boss wherever he runs. A lair is still rolled where it always was, so `LAIR_SPACING` holds for the rolls, not for where a boss has run to.
+- **The tile panel shows his lives** as three boss skulls under his lair's name, one struck a fall (`TilePanel._lives`).
+- This undoes the 2026-10-29 note above that a lair "never moves or vanishes but by being won".
+
 ## The chart (2026-11-06)
 The user is replacing the hex map with a chart like Path of Exile's Delve, its paths drawn like a Super Mario World map. Five rounds of questions and three rounds of mock-ups settled it on 2026-11-06. The plan, in phases with the user's approval after each, is the Claude plan file `i-want-to-create-humming-mango.md`. Phase 2, which this note covers, is the model alone (`chart.gd`), built beside the hex map: nothing in the game reads it yet.
 
@@ -166,21 +174,36 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
     - The harness's `_doors`, `_next_door`, `_other_door`, `_steps_out` and `_wall_node` stand in for "the tile east of the start". They prefer plain nodes, since a chest is fought apart.
   - **Left for the user:** `tests/reels.gd` and `tests/trailer.gd` stage their shots on the hex map and no longer parse. A reel is the user's to change (the user's rule), so they are untouched.
 
+## The chart's denser cells (2026-11-09)
+The user: "When generating nodes on map, you can create about 30% more. And make sure every node close to the wall has a connection to the wall." A cell holds one node at most and about 85% of them held one, so filling every cell would have given only about 18% more; the user picked smaller cells over stops along the corridors, and both sides of a wall over the near side alone.
+
+- **Cells of 5 tiles, 20 across** (`CELL_TILES`, `MAP_H_CELLS`): 100 tiles, about the 96 of 16 cells of 6, and `EMPTY_RATE` 0.10 (was 0.15). Stops a column of depth went from 16.1 to 21.1 (+31%), measured over five seeds and three wall bands; the tuning is the user's to move.
+- **A node in every row of a wall's line** (`BORDER_RATE` 1.0; the start's column, no wall, keeps half, `START_COLUMN_RATE`, or the map's first edge was a comb), so each node in a column beside a wall has one in its own row, and **its corridor to it is in the tree first and laid first** (`_wall_links`, `_choose_edges`'s `forced`), on both sides of the wall but the start's column, which is none. Laid first they run straight; laid last they found their lines taken and crossed into chains of junctions.
+- **No two nodes of one border column are a candidate edge:** no corridor may run along a wall's line, and with a node in every row Kruskal picked such pairs, whose corridors could never be laid, and the network came apart.
+- **What the tree still leaves apart is joined up** (`_join_up`): a tree edge no corridor could be laid for leaves a group apart; each smaller group is joined to the largest by the nearest pair of nodes within two cells that a corridor can be laid between.
+- **No stub ends beside a wall** (a dead end there could not run to it), **no crossing in a wall's column** (its junction stood as a piece of the wall, off its line), and **no stub end past the strip** (`_Made.open` let a corridor's own ends through before the strip; a stub's end is one).
+- `test_chart` holds it: every node beside a wall reaches the wall's line without leaving the columns between (its own corridor, or through a junction beside it), and every node in a wall's column stands on its line. The `GOLDEN` digests moved on purpose, and `MapSave` version 8 drops a version 7 chart once.
+
 ## The chart's maze (2026-11-06)
 The user had another AI write a spec for the maze ("Delve-Style Maze Generation: Node Placement & Connection Spec", 2026-11-06) and asked for the chart to be made to it. That replaced the least-new-path generator in "The chart (2026-11-06)" above. Its blocks, its stops on every lattice point, its shortcuts and its land grown per lattice point are history. Its rulings on depth, walls, sight, set pieces and the look still hold.
 
 - **The user's answers to the spec's open points.**
-  - The map is a fixed strip, `MAP_H_CELLS` 32 cells across (the spec's default was 8), endless only in depth.
+  - The map is a fixed strip, `MAP_H_CELLS` 20 cells of 5 tiles across (the spec's default was 8; 32 until the
+    user's 16 on 2026-11-08, then 20 smaller cells on 2026-11-09 -- "The chart's denser cells (2026-11-09)" --
+    each change moving every seed's paths, so older map saves are dropped once), endless only in depth.
+    Past its first and last rows the ground shader draws barren land (`Assets/Chart/barren.png`, cracked grey
+    plates out of `chart.py`'s `_barren_image`, a stand-in) over `ChartView.BARREN_ROWS` rows the light can reach,
+    so the player sees the map ends there: the user asked for a new land saying the way goes no further.
   - Depth is the cell column, not the chunk.
   - Corridors are routed as the spec says and drawn as Mario paths: `ChartView._curve` rounds each run's corners with Chaikin, without the old random nudges.
   - Land is the spec's noise, not region growing.
 - **Coordinates.**
-  - A point is a tile, 16 px, a terrain cell. Cell (cx, cy) is centred on tile (6 cx, 6 cy) (`CELL_TILES` 6), so the start is tile (0, 0).
+  - A point is a tile, 16 px, a terrain cell. Cell (cx, cy) is centred on tile (5 cx, 5 cy) (`CELL_TILES` 5), so the start is tile (0, 0).
   - `Chart.depth_of` is the cell column, which is `MapBuilder.steps_of`. Everything that grew with the hex map's rings reads it.
   - The suites turn a depth into a tile column with `TILES` (the harness's `Chart.CELL_TILES`).
 - **Chunks are walls.** A chunk is `wall_step` columns wide (12, or 6 under the Ring of Walls). Its border column, the shared one the spec stitches on, is the wall's line, so the border nodes are the wall's crossings.
   - Corridors never stand on a border column but at its nodes: `_Made.open` shuts it, and so does the forced route.
-  - A junction a forced route makes inside a wall column's cell is a piece of the wall too (`stops` against `is_wall`). Charting it breaks the wall like any other, and the border node behind it is reached once the wall is down.
+  - A forced route never crosses a corridor inside a wall's column (since 2026-11-09), so every node there stands on the wall's line.
 - **Made from the seed alone.** A chunk reads only its own seed and the two border columns' seeds, so chunks come out the same in any order.
   - The save keeps the seed and the chunk numbers only, and `from_dict` makes them again.
   - `test_chart` holds the spec's acceptance criteria and a `GOLDEN` digest of two seeds.
@@ -203,6 +226,9 @@ The user had another AI write a spec for the maze ("Delve-Style Maze Generation:
   - The token times a step by its length (`PlayerToken.STEP_PX` 48), so 16 px corridor tiles go by at the hex map's pace.
   - The light stays a 48 px grid (`ChartView.LIGHT_TILES` 3), so the blob and the shader's metaballs read as they did.
   - Lairs are found once a growth (`MapBuilder._find_lairs` into `_lairs`). A spacing check on every draw went through every stop for every stop.
+
+## Node level and item level (2026-11-08)
+The user's: a node's level is its column (`MapBuilder.level_of`, never under 1), and item levels are no longer the node's. Every column plays as it did, so the old banded level, `1 + column / LEVEL_TILES`, lives on as `item_level_of`: the drop level and its ceiling, the materials unlocked, vendor shelves, a bounty's reward piece, town prices, experience a body, the smith's cap (`circle_level`) and the heirlooms' climb (`charted_level`) all read it. Only the tile panel, the fight's level (plus `LEVEL_TILES` a Depth rune), a bounty's chip and the Deepest leaderboard (`charted_depth` into `Inventory.deepest_level`, save version 38; an older save's and the board's scores read as their band's first column, `backend/leaderboard`'s `deepestOf` and `0008_deepest_nodes.sql`) show the node level. Enemy health and gold were already per column and did not move. On screen a piece says "Item level", a node "Level".
 
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 The text `CLAUDE.md` carried until it was cut down to short rules, word for word. Its rules point here by heading.

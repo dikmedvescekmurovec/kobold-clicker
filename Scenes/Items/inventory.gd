@@ -6,7 +6,7 @@ extends RefCounted
 
 const SAVE_PATH := "user://inventory.json"
 ## The save's shape. `InventorySave` lists what each step changed and reads every older one.
-const VERSION := 37
+const VERSION := 38
 
 ## How many loadouts each doll has (`WallUnlocks.LOADOUTS`, the user's, 2026-11-06).
 const LOADOUTS := 3
@@ -315,9 +315,11 @@ func walk_speed() -> float:
 	return speed
 
 
-## Whether Farm stands: once a tile fight has been lost, or on a save that farmed before it waited for one.
+## Whether Farm stands: once a tile fight has been lost, a wall has fallen in any world or a bounty has been
+## taken on (the user's, 2026-11-08), or on a save that farmed before it waited for one.
 func farm_unlocked() -> bool:
-	return FIRST_DEATH in tips or "first_farm" in tips
+	return FIRST_DEATH in tips or "first_farm" in tips or "first_accept" in tips or walls_ever() > 0 \
+			or not BountyBoard.active(towns).is_empty()
 
 
 ## The order the bag is read in, as indices into `items`: level, highest first, then rarity, best
@@ -1015,7 +1017,7 @@ func walls_ever() -> int:
 	return maxi(0, (farthest_land - MapBuilder.START_LAND_RADIUS) / MapBuilder.WALL_STEP)
 
 
-## A tile of land level `level` is charted: remembered if it is the deepest in any world. Whether that
+## A node of level `level` (its column) is charted: remembered if it is the deepest in any world. Whether that
 ## was news.
 func chart(level: int) -> bool:
 	if level <= deepest_level:

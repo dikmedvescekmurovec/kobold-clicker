@@ -112,15 +112,15 @@ const SECTIONS: Array[Dictionary] = [
 			["res://Assets/Gear/Iron Shovel.png", "Shovel", "Chest Chance"],
 			"### Materials",
 			"Most gear comes in five **materials**. Each is stronger than the last, and the better ones only drop "
-					+ "on higher-level tiles.",
+					+ "on deeper tiles.",
 			["Material", "Drops from"],
-			["res://Assets/Gear/Wooden Sword.png", "Wooden", "Level 1"],
-			["res://Assets/Gear/Iron Sword.png", "Iron", "Level 3"],
-			["res://Assets/Gear/Steel Sword.png", "Steel", "Level 5"],
-			["res://Assets/Gear/Golden Sword.png", "Golden", "Level 7"],
-			["res://Assets/Gear/Masterwork Sword.png", "Masterwork", "Level 9"],
+			["res://Assets/Gear/Wooden Sword.png", "Wooden", "Item level 1"],
+			["res://Assets/Gear/Iron Sword.png", "Iron", "Item level 3"],
+			["res://Assets/Gear/Steel Sword.png", "Steel", "Item level 5"],
+			["res://Assets/Gear/Golden Sword.png", "Golden", "Item level 7"],
+			["res://Assets/Gear/Masterwork Sword.png", "Masterwork", "Item level 9"],
 			"Boots, bucklers and daggers use other names for the same steps. Torches, books, parrying daggers, "
-					+ "shovels and bags come in three materials, from levels 1, 5 and 9. Rings and amulets come in one.",
+					+ "shovels and bags come in three materials, from item levels 1, 5 and 9. Rings and amulets come in one.",
 			"### Attributes",
 			"Gear above item level 5 needs **Strength**, **Dexterity** or **Intelligence** to equip. "
 					+ "Rings, amulets and bags need none.",
@@ -134,7 +134,7 @@ const SECTIONS: Array[Dictionary] = [
 		"text": [
 			"Every item has an **item level**, a **rarity** and **modifiers**: the extra lines under its base stats.",
 			"### Item level",
-			"- An item's level is rolled up to the level of the tile it dropped on. Elites can drop items up to "
+			"- An item's level is rolled up to the item level of the tile it dropped on. Elites can drop items up to "
 					+ "2 levels higher, and bosses up to 3.",
 			"- The rarer an item, the closer its level is to that limit.",
 			"- A higher item level means higher base stats and stronger modifiers.",
@@ -149,7 +149,8 @@ const SECTIONS: Array[Dictionary] = [
 			"### Tiers",
 			"Most modifiers roll a **tier**, from 1 up to the item's level. Higher tiers roll higher values.",
 			"### Orbs",
-			"Click an orb in your bag to pick it up, then click an item to use it. Right-click or press Escape to "
+			"Click an orb in your bag to pick it up, then click an item to use it. On a phone, tap the item, then "
+					+ "tap it or its card again. Each tap after that uses another orb. Right-click or press Escape to "
 					+ "put it down.",
 			["Orb", "Effect"],
 			["res://Assets/Orbs/Orb of Transmutation.png", "Transmutation", "To uncommon"],
@@ -191,6 +192,8 @@ const SECTIONS: Array[Dictionary] = [
 	{"id": "tree", "title": "Skill Tree", "group": "Gear", "open": true,
 		"text": [
 			"Every level after the first gives one **skill point**. Spend points in the **Skill tree** `K`.",
+			"Click a node to put a point in it. On a phone, tap it, then tap it or its card again. Hold to keep "
+					+ "spending.",
 			"### The root",
 			"The **root** takes as many points as you like. Each point adds +1 damage and 1% increased damage.",
 			"The root starts with one **skill branch**, a slot for a node below it. Ice walls add more.",
@@ -207,6 +210,8 @@ const SECTIONS: Array[Dictionary] = [
 			"### Capstones",
 			"**Capstones** are rare nodes with a special effect. They have no connectors, and orbs can't change them.",
 			"### Placing nodes",
+			"Open a skill node in your bag and press **Place**. The skill tree opens with the node in hand. Click or "
+					+ "tap an empty slot to put it there.",
 			"A skill node you place during a run remains **inert** and can't accept skill points until you transcend. "
 					+ "During a run you can only place nodes in empty slots or over inert nodes.",
 			"When you transcend, you can rearrange the whole tree. Nodes you take out go to your bag, which you "
@@ -264,8 +269,9 @@ const SECTIONS: Array[Dictionary] = [
 			["env:mountains", "Mountains", ""],
 			["env:ice", "Ice", ""],
 			"### Tile level",
-			"Every tile has a **level**, shown when you select it. Tiles gain a level every four steps out from the "
-					+ "middle of the map. Higher levels mean tougher enemies, better loot and more gold.",
+			"Every tile has a **level**, shown when you select it: how many steps out from the start it lies. Higher "
+					+ "levels mean tougher enemies and more gold.",
+			"Every four levels, a tile's **item level** goes up by one. It decides how good the loot there is.",
 			"### Fog",
 			"Charting a tile clears the fog for 2 tiles around it. A torch clears more.",
 			"### Tile modifiers",
@@ -298,11 +304,11 @@ const SECTIONS: Array[Dictionary] = [
 			"- **Upgrade** raises an item's level by one and improves its base stats. Its modifiers stay as they are.",
 			"- Every upgrade has a 5% chance to break the item instead, and you pay either way. A broken item "
 					+ "can't be upgraded, crafted or locked, and sells for less.",
-			"- A blacksmith can upgrade items up to the level of the land just inside the next ice wall.",
+			"- A blacksmith can upgrade items up to the item level of the land just inside the next ice wall.",
 			"- **Lock** fixes one random modifier on an item. No orb can change it. An item can only have one lock.",
 			"### Bounty board",
 			"- The board posts three bounties, each asking you to kill a number of one enemy.",
-			"- You can accept one bounty at a time. Kills only count on tiles of the town's level or higher.",
+			"- You can accept one bounty at a time. Kills only count on tiles of the level on its card or higher.",
 			"- Return to the same town and press **Claim** for gold, experience and orbs, and sometimes an item.",
 			"- Claim all three to clear the board and pick one of three rewards. **Skip** gives the reward up for "
 					+ "good. Closing it any other way keeps it waiting in that town.",
@@ -412,7 +418,7 @@ const SECTIONS: Array[Dictionary] = [
 			[RuneTable.STILLNESS, "Stillness", "Removes a modifier"],
 			[RuneTable.SHIFTING, "Shifting", "Rerolls tiers"],
 			[RuneTable.UPHEAVAL, "Upheaval", "Rerolls modifiers"],
-			[RuneTable.DEPTH, "Depth", "Enemies +1 level"],
+			[RuneTable.DEPTH, "Depth", "Enemies +4 levels"],
 			[RuneTable.ASCENT, "Ascent", "Ascended drops"],
 			"Runes never change a tile's own modifiers, only the ones runes added."]},
 	{"id": "curses", "title": "Curses", "group": "Endgame",

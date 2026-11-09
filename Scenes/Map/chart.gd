@@ -4,7 +4,7 @@ extends RefCounted
 ## 2026-11-06; Scenes/Map/DESIGN.md: "The chart's maze (2026-11-06)"). Nodes sit on a jittered grid of cells,
 ## one at most a cell; corridors are orthogonal runs of tiles between them, at most two bends, never merging;
 ## a spanning tree keeps every node reachable and some edges come back as loops; short stubs end in dead
-## ends. A point is a tile (depth, lateral), 16 px; cell (cx, cy) is centred on tile (6 cx, 6 cy), so the
+## ends. A point is a tile (depth, lateral), 16 px; cell (cx, cy) is centred on tile (5 cx, 5 cy), so the
 ## start is tile (0, 0). Depth is the cell column (`depth_of`). The map is MAP_H_CELLS cells across and
 ## endless in depth, made in chunks `wall_step` columns wide that meet only at the border nodes on the
 ## column between them -- the wall's line -- so a chunk is made from the seed alone, in any order.
@@ -14,11 +14,12 @@ const NO_POINT := Vector2i(-99999, -99999)
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## Columns a chunk is wide under the plain walls (`WALL_STEP`): one wall band.
 const BAND := 12
-## The spec's numbers (its "starting values; tune them by eye"); MAP_H_CELLS is the user's 32.
-const CELL_TILES := 6
-const MAP_H_CELLS := 32
+## The spec's numbers (its "starting values; tune them by eye"). Cells of 5 tiles, 20 across (about the 96 tiles
+## the user's 16 cells of 6 were), and fewer left empty: about 30% more nodes a column (the user's, 2026-11-09).
+const CELL_TILES := 5
+const MAP_H_CELLS := 20
 const JITTER := 0.35
-const EMPTY_RATE := 0.15
+const EMPTY_RATE := 0.10
 const EDGE_EMPTY := 0.1     # added on the first and last rows, so the map's edge is ragged
 const DIAG_RATE := 0.25
 const H_BIAS := 0.6
@@ -30,7 +31,10 @@ const STUB_MIN := 2
 const STUB_MAX := 4
 const STUB_BEND := 0.3
 const TURN_COST := 3.0
-const BORDER_RATE := 0.5
+## Every row of a wall's line holds a node, so every node in a column beside a wall has one in its own row to run
+## to (`_wall_links`; the user's, 2026-11-09). The start's column, no wall, keeps about half its rows, as before.
+const BORDER_RATE := 1.0
+const START_COLUMN_RATE := 0.5
 ## What a tree edge that cannot route clear pays to cross a laid corridor (each crossing becomes a junction),
 ## and more for a tile beside one: so it crosses square-on rather than running alongside.
 const CROSS_COST := 25.0
@@ -201,7 +205,9 @@ func make_block(block: Vector2i) -> void:
 		made.add_node(node)
 	_place_nodes(k, made, rng)
 	# Steps 2 and 3: candidate edges, a spanning tree of them, some loops back.
-	var chosen := _choose_edges(made, _candidates(k, made, rng), rng)
+	# Every node beside a wall runs to it, those links in the tree before any other edge and laid first, so
+	# they run straight and the rest go round them.
+	var chosen := _choose_edges(made, _candidates(k, made, rng), rng, _wall_links(k, made))
 	# Step 4: corridors, tree edges first.
 	var low := k * wall_step * CELL_TILES
 	var high := (k + 1) * wall_step * CELL_TILES
@@ -209,6 +215,7 @@ func make_block(block: Vector2i) -> void:
 		var route := _route(edge[0], edge[1], made, low, high, rng, edge[2])
 		if not route.is_empty():
 			made.lay(route)
+	_join_up(made, low, high, rng)
 	# Step 5: stubs that lead nowhere.
 	_add_stubs(made, low, high, rng)
 	# Into the chart: corridors join the neighbours' only at the shared border nodes.
@@ -230,8 +237,8 @@ func make_block(block: Vector2i) -> void:
 		_plant_start_town()
 
 
-## The border column between chunk `k - 1` and chunk `k` (column `k * wall_step`): about BORDER_RATE of its
-## rows hold a node, at least two, made from its own seed so both chunks find the same. Column 0 is the start
+## The border column between chunk `k - 1` and chunk `k` (column `k * wall_step`): BORDER_RATE of its rows
+## hold a node (START_COLUMN_RATE of the start's), at least two, made from its own seed so both chunks find the same. Column 0 is the start
 ## column, and always holds the start at tile (0, 0).
 @warning_ignore("integer_division")
 func _border_nodes(k: int) -> Array[Vector2i]:
@@ -243,7 +250,7 @@ func _border_nodes(k: int) -> Array[Vector2i]:
 	for cy in range(-MAP_H_CELLS / 2, MAP_H_CELLS / 2):
 		var roll := rng.randf()
 		var oy := rng.randi_range(-reach, reach)
-		if (k == 0 and cy == 0) or roll < BORDER_RATE:
+		if (k == 0 and cy == 0) or roll < (START_COLUMN_RATE if k == 0 else BORDER_RATE):
 			out.append(Vector2i(x, cy * CELL_TILES + (0 if k == 0 and cy == 0 else oy)))
 	while out.size() < 2:   # always two crossings at least
 		var cy := rng.randi_range(-MAP_H_CELLS / 2, MAP_H_CELLS / 2 - 1)
@@ -301,13 +308,79 @@ func _candidates(k: int, made: _Made, rng: RandomNumberGenerator) -> Array[Array
 			for step: int in [1, 2]:
 				var other_cell: Vector2i = cell + dir * step
 				if by_cell.has(other_cell):
-					if _inside(k, other_cell):
+					# Never two nodes of one border column: no corridor runs along a wall's line.
+					if _inside(k, other_cell) and not (dir.x == 0 and cell.x % wall_step == 0):
 						out.append([node, by_cell[other_cell], rng.randf() * (H_BIAS if dir.x != 0 else 1.0)])
 					break
 		for dir: Vector2i in [Vector2i(1, 1), Vector2i(1, -1)]:
 			if rng.randf() < DIAG_RATE and by_cell.has(cell + dir) and _inside(k, cell + dir):
 				out.append([node, by_cell[cell + dir], rng.randf() * DIAG_BIAS])
 	return out
+
+
+## Every node in a column beside a wall reaches it (the user's, 2026-11-09): [node, the border node in its own
+## row] for each node of the chunk's first and last inner columns. The start's column is no wall, so chunk 0's
+## first column is left alone.
+func _wall_links(k: int, made: _Made) -> Array[Array]:
+	var rows: Dictionary[Vector2i, Vector2i] = {}
+	for border in _border_nodes(k) + _border_nodes(k + 1):
+		rows[cell_of(border)] = border
+	var out: Array[Array] = []
+	var order := made.nodes.keys()
+	order.sort()
+	for node: Vector2i in order:
+		var cell := cell_of(node)
+		var side := 0
+		if cell.x == k * wall_step + 1 and k > 0:
+			side = -1
+		elif cell.x == (k + 1) * wall_step - 1:
+			side = 1
+		var wall: Variant = rows.get(cell + Vector2i(side, 0)) if side != 0 else null
+		if wall != null:
+			out.append([node, wall])
+	return out
+
+
+## Whatever the corridors left apart -- a tree edge no corridor could be laid for, now that a wall's every row
+## holds a node -- joined to the largest group: for each smaller group, the nearest pair of nodes within two cells,
+## one in it and one out, that a corridor can be laid between, crossing what it must. A group with none stays
+## apart (a wall's node may be joined from the chunk past it).
+func _join_up(made: _Made, low: int, high: int, rng: RandomNumberGenerator) -> void:
+	var given_up: Dictionary[int, bool] = {}
+	for attempt in made.nodes.size():
+		var group := made.groups()
+		var sizes: Dictionary[int, int] = {}
+		for node in group:
+			sizes[group[node]] = sizes.get(group[node], 0) + 1
+		var largest := -1
+		for id: int in sizes:
+			if largest < 0 or sizes[id] > sizes[largest] or (sizes[id] == sizes[largest] and id < largest):
+				largest = id
+		var apart := sizes.keys().filter(func(id: int) -> bool: return id != largest and not given_up.has(id))
+		if apart.is_empty():
+			return
+		apart.sort()
+		var lone: int = apart[0]
+		var pairs: Array[Array] = []
+		for a: Vector2i in group:
+			if group[a] != lone:
+				continue
+			for b: Vector2i in group:
+				var cells := cell_of(b) - cell_of(a)
+				var across := absi(cells.x) + absi(cells.y)
+				# Never two nodes of one border column: no corridor runs along a wall's line.
+				if group[b] != lone and across <= 2 and not (cells.x == 0 and cell_of(a).x % wall_step == 0):
+					pairs.append([gap(a, b), a, b])
+		pairs.sort()
+		var joined := false
+		for pair: Array in pairs:
+			var route := _route(pair[1], pair[2], made, low, high, rng, true)
+			if not route.is_empty():
+				made.lay(route)
+				joined = true
+				break
+		if not joined:
+			given_up[lone] = true
 
 
 ## Whether a cell is the chunk's: its columns, both border columns included.
@@ -317,7 +390,9 @@ func _inside(k: int, cell: Vector2i) -> bool:
 
 ## Kruskal's tree over the candidates, lowest weight first, then LOOP_RATE of the rest back as loops -- none
 ## to a node already with four ways out, none that only closes a short square. Tree edges first: [a, b, tree].
-func _choose_edges(made: _Made, candidates: Array[Array], rng: RandomNumberGenerator) -> Array[Array]:
+## `forced` ([a, b]) go in the tree before any candidate, whatever they join.
+func _choose_edges(made: _Made, candidates: Array[Array], rng: RandomNumberGenerator,
+		forced: Array[Array] = []) -> Array[Array]:
 	candidates.sort_custom(func(p: Array, q: Array) -> bool: return p[2] < q[2])
 	var parent: Dictionary[Vector2i, Vector2i] = {}
 	for node in made.nodes:
@@ -325,6 +400,14 @@ func _choose_edges(made: _Made, candidates: Array[Array], rng: RandomNumberGener
 	var tree: Array[Array] = []
 	var extras: Array[Array] = []
 	var tree_adjacency: Dictionary[Vector2i, Array] = {}
+	for edge in forced:
+		var ra := _root(parent, edge[0])
+		var rb := _root(parent, edge[1])
+		if ra != rb:
+			parent[ra] = rb
+		tree.append([edge[0], edge[1], true])
+		tree_adjacency.get_or_add(edge[0], []).append(edge[1])
+		tree_adjacency.get_or_add(edge[1], []).append(edge[0])
 	for edge in candidates:
 		var ra := _root(parent, edge[0])
 		var rb := _root(parent, edge[1])
@@ -480,7 +563,9 @@ func _astar(a: Vector2i, b: Vector2i, made: _Made, low: int, high: int, cross: b
 			if passable[next_tile] == 0:
 				if made.open(next, a, b, low, high):
 					passable[next_tile] = 1
+				# Never a crossing in a wall's column, where its junction would stand as a piece of the wall.
 				elif cross and not (made.nodes.has(next) and next != b) and next.x > low and next.x < high \
+						and not (made.taken.has(next) and is_wall(depth_of(next))) \
 						and next.y >= STRIP_TOP and next.y <= STRIP_BOTTOM:
 					passable[next_tile] = 2 if made.taken.has(next) else 4
 				else:
@@ -524,7 +609,10 @@ func _add_stubs(made: _Made, low: int, high: int, rng: RandomNumberGenerator) ->
 					heading = Vector2i(heading.y, heading.x)
 				stub.append(stub.back() + heading)
 			var end: Vector2i = stub.back()
-			if made.clear(stub, node, end, low, high) and not is_wall(depth_of(end)) and not made.nodes.has(end):
+			# Nor beside a wall, where every node runs to it (`_wall_links`) and a dead end could not.
+			var near_wall := is_wall(depth_of(end) - 1) or is_wall(depth_of(end) + 1)
+			if made.clear(stub, node, end, low, high) and not is_wall(depth_of(end)) and not near_wall \
+					and not made.nodes.has(end):
 				made.lay(stub)
 				made.add_node(end)
 				break
@@ -643,6 +731,9 @@ class _Made:
 	## A tile a new corridor from a to b may take: free, inside the chunk, and not beside another corridor,
 	## but by its own ends, which it has to reach.
 	func open(at: Vector2i, a: Vector2i, b: Vector2i, low: int, high: int) -> bool:
+		# The strip before the ends: a stub's end is one of them, and could stand past its edge.
+		if at.y < Chart.STRIP_TOP or at.y > Chart.STRIP_BOTTOM:
+			return false
 		if at == a or at == b:
 			return true
 		# A border column (low, high) is the wall's line: only its border nodes stand there, never a corridor.
@@ -654,6 +745,45 @@ class _Made:
 			if taken.has(at + step) and at + step != a and at + step != b:
 				return false
 		return true
+
+	## Each node -> the group of nodes its corridors join it to, numbered from 0 in the nodes' sorted order.
+	func groups() -> Dictionary[Vector2i, int]:
+		var out: Dictionary[Vector2i, int] = {}
+		var order := nodes.keys()
+		order.sort()
+		var id := 0
+		for start: Vector2i in order:
+			if out.has(start):
+				continue
+			var seen: Dictionary[Vector2i, bool] = {start: true}
+			var queue: Array[Vector2i] = [start]
+			while not queue.is_empty():
+				var at: Vector2i = queue.pop_back()
+				if nodes.has(at):
+					out[at] = id
+				for next: Vector2i in adjacency.get(at, []):
+					if not seen.has(next):
+						seen[next] = true
+						queue.append(next)
+			id += 1
+		return out
+
+	## The nodes a corridor laid from `node` reaches with no node between.
+	func next_nodes(node: Vector2i) -> Array[Vector2i]:
+		var out: Array[Vector2i] = []
+		var seen: Dictionary[Vector2i, bool] = {node: true}
+		var queue: Array[Vector2i] = [node]
+		while not queue.is_empty():
+			var at: Vector2i = queue.pop_back()
+			for next: Vector2i in adjacency.get(at, []):
+				if seen.has(next):
+					continue
+				seen[next] = true
+				if nodes.has(next):
+					out.append(next)
+				else:
+					queue.append(next)
+		return out
 
 	func clear(route: Array[Vector2i], a: Vector2i, b: Vector2i, low: int, high: int) -> bool:
 		return route.all(func(at: Vector2i) -> bool: return open(at, a, b, low, high))

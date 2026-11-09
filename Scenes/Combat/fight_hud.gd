@@ -501,6 +501,9 @@ func _place_corners(view: Vector2) -> void:
 	if UITheme.narrow(view, _ui_scale):
 		plate_y = view.y * CombatScene.GROUND_UPRIGHT + PLATE_UNDER * _ui_scale
 	_enemy_panel.position = Vector2((view.x - plate.x) / 2.0, plate_y)
+	for button: Button in [_loot_button, _terminate]:
+		UITheme.big_mark(button, UITheme.narrow(view, _ui_scale))
+		button.reset_size()
 	var loot := _loot_button.get_combined_minimum_size() * _ui_scale
 	_loot_button.position = Vector2(safe.end.x - loot.x - HUD_MARGIN,
 			minf(safe.end.y, hud_foot) - loot.y - HUD_MARGIN)

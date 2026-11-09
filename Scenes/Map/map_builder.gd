@@ -44,6 +44,11 @@ const LAIR_MIN_DISTANCE := 5
 const LAIR_SPACING := 30
 ## Tiles of footprints leading in to a lair (`trail_of`): the user's eight hexes (2026-10-29), as tiles.
 const TRAIL_LENGTH := 24
+## A lair's boss falls this many times before he is won, running `FLEE_STEPS` nodes on after every fall but
+## the last (the user's, 2026-11-08); the furthest a run looks for an open stop, in node steps.
+const LAIR_LIVES := 3
+const FLEE_STEPS := 2
+const FLEE_MOST := 12
 ## A lair's boss stands this many map pixels tall on its stop, a head over the hero (`PlayerToken.TALL`),
 ## its feet this far under the stop's middle.
 const LAIR_TALL := 40.0
@@ -112,6 +117,11 @@ var _states: Dictionary[Vector2i, State] = {}
 var _tracks: Dictionary[Vector2i, Array] = {}
 ## Every lair standing or won on the made land (`_find_lairs`); `boss_at` says whether it still stands.
 var _lairs: Dictionary[Vector2i, bool] = {}
+## Every lair whose boss has fallen at least once: the stop it was rolled on -> [the stop he stands on now, the
+## lives taken, the points he ran along to it]. Saved (`MapSave.lairs`); everything else of a lair is derived.
+var fled: Dictionary[Vector2i, Array] = {}
+## Where each lair's boss stands now -> the stop his lair was rolled on (`_find_lairs`).
+var _standing: Dictionary[Vector2i, Vector2i] = {}
 
 
 static func create(map: HexMap, towns: TownWorld, origin: Vector2i, env_seed: int, step := WALL_STEP) -> MapBuilder:
@@ -145,6 +155,7 @@ func to_save() -> MapSave:
 	save.towns = towns.to_dict()
 	save.chart = lattice.to_dict()
 	save.names = _names
+	save.lairs = fled.duplicate(true)
 	for cell in _states:
 		save.states[cell] = _states[cell]
 	return save
@@ -163,6 +174,7 @@ static func restore(map: HexMap, towns: TownWorld, save: MapSave, _step := WALL_
 	builder.start_town = save.origin + builder.lattice.start_town
 	builder.cave = save.cave
 	builder._names = save.names
+	builder.fled = save.lairs
 	for cell in save.states:
 		builder._states[cell] = save.states[cell]
 	builder.land_radius = maxi(save.land_radius, START_LAND_RADIUS)
@@ -235,13 +247,19 @@ func walls_fallen() -> int:
 	return maxi(0, (land_radius - START_LAND_RADIUS) / wall_step)
 
 
-## The level of the deepest charted land. A scan: ask once a node is charted.
+## The item level of the deepest charted land, what the heirlooms climb to. A scan: ask once a node is
+## charted.
 func charted_level() -> int:
-	var deepest := 0
+	return _level_at(charted_depth())
+
+
+## The deepest charted column: its node level, never under 1, the Deepest leaderboard's score. A scan.
+func charted_depth() -> int:
+	var deepest := 1
 	for cell: Vector2i in _states:
 		if _states[cell] == State.CHARTED:
 			deepest = maxi(deepest, steps_of(cell))
-	return _level_at(deepest)
+	return deepest
 
 
 ## The hex map's charted tiles off its roads, for the tip that said paths lead to roads. The chart has no
@@ -250,9 +268,15 @@ func charted_off_road() -> int:
 	return 0
 
 
-## What the tile panel shows and the ceiling on what can drop there. Banded, while enemy health is smooth
-## in the depth: two stops at the ends of one band read alike and do not fight alike.
+## A node's level: its column (the user's, 2026-11-08). What the tile panel, the fight and a bounty show.
+## Nothing paces off it: drops, prices, experience and the smith read `item_level_of`.
 static func level_of(cell: Vector2i) -> int:
+	return maxi(1, steps_of(cell))
+
+
+## The item level a node deals: banded, `LEVEL_TILES` columns a level, the scale every item curve, price
+## and experience figure was tuned on. Not the node's level (the user's, 2026-11-08).
+static func item_level_of(cell: Vector2i) -> int:
 	return _level_at(steps_of(cell))
 
 
@@ -354,9 +378,86 @@ func dug_chest(cell: Vector2i, chance: float) -> bool:
 ## The boss whose lair is on `cell` (`EnemyRoster.LAIRS`, its land's), or "": one of `_lairs`, which holds
 ## until the stop is charted, and never on a chest or the cave.
 func boss_at(cell: Vector2i) -> String:
-	if not _lairs.has(cell) or charted(cell) or has_chest(cell) or cell == cave:
+	if not _standing.has(cell) or charted(cell) or has_chest(cell) or cell == cave \
+			or lives_taken(cell) >= LAIR_LIVES:
 		return ""
-	return EnemyRoster.lair_boss(lattice.envs[cell])
+	# His own land's boss wherever he has run to.
+	return EnemyRoster.lair_boss(lattice.envs[_standing[cell]])
+
+
+## How many times the boss standing on `cell` has fallen (0 to `LAIR_LIVES`).
+func lives_taken(cell: Vector2i) -> int:
+	return int(fled.get(_standing.get(cell, cell), [cell, 0])[1])
+
+
+## Where in [0, 1) the boss on `cell` falls in his health's span this life (`Encounter.for_lair`): seeded by
+## his lair and the life, so a Retry meets the same.
+func lair_roll(cell: Vector2i) -> float:
+	return _seeded([env_seed, "lair life", _standing.get(cell, cell), lives_taken(cell)]).randf()
+
+
+## A life of the boss on `cell` won, the stop already charted: he runs `FLEE_STEPS` nodes on (`_flight`), the
+## stop he stops on and the way there uncovered, or at his last life is won for good. Where he stands now.
+func lair_won(cell: Vector2i) -> Vector2i:
+	var first: Vector2i = _standing.get(cell, cell)
+	var lives := lives_taken(cell) + 1
+	var way: Array[Vector2i] = []
+	if lives < LAIR_LIVES:
+		way = _flight(cell, first, lives)
+	var to: Vector2i = cell if way.is_empty() else way[-1]
+	fled[first] = [to, lives, way]
+	print("%s fell (%d of %d) and %s" % [EnemyRoster.lair_boss(lattice.envs[first]), lives, LAIR_LIVES,
+			"ran to %s" % to if to != cell else "stays down"])
+	for point: Vector2i in way:
+		if not seen(point):
+			_show(point, State.UNCHARTED)
+	_find_lairs()
+	_redraw()
+	return to
+
+
+## The points a boss on `cell` runs along, the stop he lands on last, or none for nowhere to go: the nearest
+## open stops `FLEE_STEPS` node steps on or further, in his own band of land, the deepest of them, one picked
+## off the seed.
+func _flight(cell: Vector2i, first: Vector2i, lives: int) -> Array[Vector2i]:
+	var rng := _seeded([env_seed, "flee", first, lives])
+	var band := ring_of(cell)
+	var came: Dictionary[Vector2i, Array] = {cell: [cell, []]}
+	var ring: Array[Vector2i] = [cell]
+	for steps in range(1, FLEE_MOST + 1):
+		var next_ring: Array[Vector2i] = []
+		for at: Vector2i in ring:
+			var nexts := next_nodes(at)
+			for near: Vector2i in nexts:
+				if came.has(near) or not is_land(near) or ring_of(near) != band:
+					continue
+				came[near] = [at, nexts[near]]
+				next_ring.append(near)
+		ring = next_ring
+		var open := ring.filter(_may_flee_to) if steps >= FLEE_STEPS else []
+		if open.is_empty():
+			continue
+		var deepest: int = open.map(steps_of).max()
+		open = open.filter(func(stop: Vector2i) -> bool: return steps_of(stop) == deepest)
+		var to: Vector2i = open[rng.randi() % open.size()]
+		var way: Array[Vector2i] = [to]
+		var at := to
+		while at != cell:
+			var back: Array = came[at]
+			var between: Array = back[1]
+			for i in range(between.size() - 1, -1, -1):
+				way.push_front(between[i])
+			at = back[0]
+			if at != cell:
+				way.push_front(at)
+		return way
+	return []
+
+
+## Whether a fleeing boss may stand on `stop`: an uncharted stop of the land with nothing on it.
+func _may_flee_to(stop: Vector2i) -> bool:
+	return lattice.is_node(stop) and not charted(stop) and not lattice.towns.has(stop) and not has_chest(stop) \
+			and stop != cave and stop != CENTER and not on_wall_ring(stop) and not _standing.has(stop)
 
 
 ## `cell`'s lair roll, or 1.0 where none may stand: only what never changes once the land is made (the cave,
@@ -415,14 +516,21 @@ func _find_lairs() -> void:
 		var stop: Vector2i = entry[2]
 		if _lairs.keys().all(func(other: Vector2i) -> bool: return Chart.gap(stop, other) > LAIR_SPACING):
 			_lairs[stop] = true
-	_tracks.clear()
+	_standing.clear()
 	for lair in _lairs:
-		if boss_at(lair).is_empty():
+		_standing[fled[lair][0] if fled.has(lair) else lair] = lair
+	_tracks.clear()
+	for at in _standing:
+		if boss_at(at).is_empty():
 			continue
-		var way := trail_of(lair)
+		# One that has run leaves his prints along the way he ran, from the stop he fell on.
+		var first := _standing[at]
+		var way: Array[Vector2i] = trail_of(first)
+		if fled.has(first):
+			way.assign(fled[first][2].slice(0, -1))
 		for step in way.size():
-			var toward := way[step + 1] if step + 1 < way.size() else lair
-			_tracks.get_or_add(way[step], []).append([lair, toward, step])
+			var toward := way[step + 1] if step + 1 < way.size() else at
+			_tracks.get_or_add(way[step], []).append([at, toward, step])
 
 
 ## The footprint sheet of `boss` (`tools/boss_tracks.py`'s `path_of`).

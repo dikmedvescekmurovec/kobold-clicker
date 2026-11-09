@@ -176,6 +176,35 @@ func _test_chests_and_lairs() -> bool:
 		for k in range(way.size() - 1, -1, -1):
 			_check((view.lattice.paths[at] as Array).has(way[k]), "its trail follows the paths")
 			at = way[k]
+	# A lair's boss falls three times, running two nodes on after each fall but the last, along the paths,
+	# onto open land in his own band; where he went is saved (the user's, 2026-11-08).
+	_check(not lairs.is_empty(), "a lair stands on the grown land")
+	if lairs.is_empty():
+		return true
+	var lair := lairs[0]
+	var boss := view.boss_at(lair)
+	var at := lair
+	for life in MapBuilder.LAIR_LIVES - 1:
+		view._show(at, MapBuilder.State.CHARTED)
+		var to := view.lair_won(at)
+		_check(to != at and view.boss_at(to) == boss and view.lives_taken(to) == life + 1,
+				"he falls and runs on, %s still (%s to %s)" % [boss, at, to])
+		_check(not view.charted(to) and view.seen(to) and view.ring_of(to) == view.ring_of(at)
+				and view.town_tier(to) == -1 and not view.has_chest(to), "to an open stop in his band, uncovered")
+		var way: Array = view.fled[lair][2]
+		var from := at
+		for point: Vector2i in way:
+			_check((view.lattice.paths[from] as Array).has(point), "along the paths")
+			from = point
+		at = to
+	_check(view.to_save().save(SCRATCH), "where he ran is written")
+	var save := MapSave.load_from(SCRATCH)
+	var back := MapBuilder.restore(_map, TownWorld.from_dict(save.towns), save)
+	_check(back.boss_at(at) == boss and back.lives_taken(at) == MapBuilder.LAIR_LIVES - 1
+			and back.boss_at(lair).is_empty(), "and read back where he stands")
+	view._show(at, MapBuilder.State.CHARTED)
+	_check(view.lair_won(at) == at and view.boss_at(at).is_empty() and view.lives_taken(at) == MapBuilder.LAIR_LIVES,
+			"his last fall wins the lair for good")
 	return true
 
 

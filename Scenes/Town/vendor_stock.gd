@@ -69,13 +69,13 @@ static func roll_item(tier: int, cell: Vector2i, rng: RandomNumberGenerator) -> 
 	var carried := EnemyRoster.Tier.ELITE if tier == TownWorld.Tier.SMALL else EnemyRoster.Tier.BOSS
 	var rarity := ItemRarity.roll(carried, rng)
 	var level := roll_level(rarity, ceiling(cell, carried), rng)
-	return Item.rolled(LootTable.weighted(rng, MapBuilder.level_of(cell)), rarity, rng, level)
+	return Item.rolled(LootTable.weighted(rng, MapBuilder.item_level_of(cell)), rarity, rng, level)
 
 
 ## The highest level a body of `tier` (an `EnemyRoster.Tier`) could drop a piece at on `cell`: what a
 ## counter rolls under, the shelf's and the board's alike.
 static func ceiling(cell: Vector2i, tier: int) -> int:
-	return maxi(1, MapBuilder.level_of(cell) + int(LootTable.TIER_LEVEL[tier]))
+	return maxi(1, MapBuilder.item_level_of(cell) + int(LootTable.TIER_LEVEL[tier]))
 
 
 ## A level for a piece off a counter: the better of two rolls under `top`.
