@@ -77,6 +77,7 @@ A rule's old text is in `DESIGN.md` under "Rules in full", headed by the rule's 
 - **Keep writing what a pixellab piece replaced** to the `Old/` folders (`BASE_OLD`, `UNIQUE_OLD`, `UNIQUE_OLD_DRAWN`), for the dev tick "Show old icons". (DESIGN.md: "ui_kit.py")
 - **Name a base's icon by `LootTable.KINDS`' tier name, apostrophes and all,** and a unique's by its `UniqueTable` id. (DESIGN.md: "ui_kit.py")
 - **Tint a capstone's badge by its node's base** (`SKILLS`, `SKILL_TINTS`; since 2026-10-09). (DESIGN.md: "ui_kit.py")
+- **Round a capstone's badge in `skills()`** (`_rounded`, `CAPSTONE_RINGS`): the round ones were made by hand once, and every run wrote them square again until 2026-12-04. (DESIGN.md: "The kobold's prompt (2026-11-05)")
 
 ### Pixellab prompts
 - **Write a pixellab prompt in `tools/pixellab_prompts.py`,** the source of every base prompt, after reading `DESIGN.md`'s "Pixellab prompts for gear icons (2026-09-23)".

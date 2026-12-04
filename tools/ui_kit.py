@@ -19,6 +19,7 @@ import argparse
 import colorsys
 import io
 import json
+import math
 import os
 import sys
 import zipfile
@@ -1177,6 +1178,12 @@ SKILLS = {
 SKILL_PIXELLAB = "Skills/"
 SKILL_FRAME = SKILL_PIXELLAB + "frame"
 SKILL_BADGE = 32
+# A capstone's disc (`_rounded`), radii from the badge's centre: its picture, a dark ring, a lit band, the dark edge.
+# Measured off the round badges of 7ba24a9b, which were made by hand; the two colours are the tinted frame's at
+# these points, its outer ring and its lit bevel.
+CAPSTONE_RINGS = (12.3, 13.1, 15.0, 16.0)
+CAPSTONE_DARK_AT = (17, 0)
+CAPSTONE_LIGHT_AT = (19, 1)
 # The frame's lightness, measured: its outer ring ~0.06, the field ~0.15, the border's shade ~0.45 and light ~0.73.
 # Each base maps those onto its own colours, so the bevel keeps its light and shade and only the hue moves: strength
 # the old power tree's red, intelligence and dexterity off the user's carved stones' own ramps
@@ -2084,11 +2091,13 @@ def orb_preview(cut):
 
 
 def skills():
-    """The nine capstones' badges. The tree's root is the user's grey stone (`tools/skill_stones.py`)."""
+    """The nine capstones' badges, round like the tree's other stones. The tree's root is the user's grey stone
+    (`tools/skill_stones.py`)."""
     out = {}
     frame = _corners_cut(_cut((SKILL_FRAME, 0, 0, SKILL_BADGE, SKILL_BADGE, 1), trim=False))
     for name, tree in SKILLS.items():
-        out[name] = _badge(frame, tree, _cut((SKILL_PIXELLAB + name, 0, 0, SKILL_BADGE, SKILL_BADGE, 1)))
+        badge = _badge(frame, tree, _cut((SKILL_PIXELLAB + name, 0, 0, SKILL_BADGE, SKILL_BADGE, 1)))
+        out[name] = _rounded(badge, _badge(frame, tree, Image.new("RGBA", (1, 1))))
     for name, image in out.items():
         if image.size != (SKILL_BADGE, SKILL_BADGE):
             raise SystemExit("%s is %dx%d, not %d square" % (name, image.width, image.height, SKILL_BADGE))
@@ -2144,6 +2153,21 @@ def _badge(frame, tree, symbol):
     return out
 
 
+def _rounded(badge, frame):
+    """`badge` cut to a disc (2026-11-06, the user's): its picture to CAPSTONE_RINGS[0] from the centre, then a dark
+    ring, a lit band and a dark edge in the tinted `frame`'s own outer ring and lit bevel, clear past the last."""
+    dark, light = frame.getpixel(CAPSTONE_DARK_AT), frame.getpixel(CAPSTONE_LIGHT_AT)
+    out = badge.copy()
+    middle = (SKILL_BADGE - 1) / 2
+    inner, dark_to, light_to, edge = CAPSTONE_RINGS
+    for y in range(out.height):
+        for x in range(out.width):
+            r = math.hypot(x - middle, y - middle)
+            if r >= inner:
+                out.putpixel((x, y), (0, 0, 0, 0) if r >= edge else light if dark_to <= r < light_to else dark)
+    return out
+
+
 def skill_preview(cut):
     """The nine capstones in a row on the cream panel, at 2x."""
     cream, pad = (0xE5, 0xD6, 0xA1, 0xFF), 8
@@ -2159,7 +2183,9 @@ def skill_preview(cut):
 # relief and loses its colours and its contrast, which a backdrop behind translucent sockets must -- and stretched
 # to DOLL_SIDE high, nearest-neighbour (x1.13), so its shield, head, body and feet sit under the sockets. It is
 # drawn at 1x (Doll.SCALE), the icons' own pixel size.
-DOLL_SOURCE = "doll-pixellab.png"
+# The user's kobold (2026-12-04, first of a 16-up pixellab sheet, 59x60) took the knight's place: drawn at x2, so
+# its pixels are twice the icons'. The knight is still `doll-pixellab.png`.
+DOLL_SOURCE = "doll-kobold.png"
 DOLL_SIDE = 128
 DOLL_RAMP = [(0x51, 0x2C, 0x24), (0x58, 0x31, 0x26), (0x60, 0x39, 0x28),
              (0x67, 0x40, 0x28), (0x70, 0x49, 0x2A), (0x78, 0x51, 0x2C)]
@@ -2176,9 +2202,11 @@ def doll():
         figure.putpixel(spot, DOLL_RAMP[i * len(DOLL_RAMP) // len(spots)] + (255,))
     figure = figure.crop(figure.getbbox())
     factor = DOLL_SIDE / figure.height
-    figure = figure.resize((round(figure.width * factor), DOLL_SIDE), Image.NEAREST)
+    if factor >= 2:  # a small source at a whole factor: x2.13 would make some rows 2 px and others 3
+        factor = int(factor)
+    figure = figure.resize((round(figure.width * factor), round(figure.height * factor)), Image.NEAREST)
     out = Image.new("RGBA", (DOLL_SIDE, DOLL_SIDE), (0, 0, 0, 0))
-    out.alpha_composite(figure, ((DOLL_SIDE - figure.width) // 2, 0))
+    out.alpha_composite(figure, ((DOLL_SIDE - figure.width) // 2, (DOLL_SIDE - figure.height) // 2))
     return out
 
 
