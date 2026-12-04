@@ -44,11 +44,9 @@ const CHANCE := {
 	EnemyRoster.Tier.ELITE: 0.2,
 	EnemyRoster.Tier.BOSS: 1.0,
 }
-## The stand-in every rune wears until it has art of its own (`icon`).
-const CRYSTAL := "res://Assets/UI/ui_icon_crystal.png"
+## Each rune's picture, `<its name>.png`, drawn by `tools/runes.py` at the orb tray's 16 px, pixel for pixel.
+const ICON_DIR := "res://Assets/Runes/"
 const ICON_SIDE := 16
-
-static var _icons := {}
 
 
 static func names() -> Array:
@@ -59,24 +57,8 @@ static func has(rune: String) -> bool:
 	return RUNES.has(rune)
 
 
-## The crystal mark multiplied by the rune's colour, its dark edge kept, in a 16 px square so the orb
-## tray's 16 px icon draws it pixel for pixel. Made once.
 static func icon(rune: String) -> Texture2D:
-	if not _icons.has(rune):
-		var mark := (load(CRYSTAL) as Texture2D).get_image()
-		if mark.is_compressed():
-			mark.decompress()
-		mark.convert(Image.FORMAT_RGBA8)
-		var tint: Color = RUNES[rune]["glow"]
-		var square := Image.create_empty(ICON_SIDE, ICON_SIDE, false, Image.FORMAT_RGBA8)
-		var at := (Vector2i(ICON_SIDE, ICON_SIDE) - mark.get_size()) / 2
-		for y in mark.get_height():
-			for x in mark.get_width():
-				var pixel := mark.get_pixel(x, y)
-				square.set_pixel(at.x + x, at.y + y,
-						Color(pixel.r * tint.r, pixel.g * tint.g, pixel.b * tint.b, pixel.a))
-		_icons[rune] = ImageTexture.create_from_image(square)
-	return _icons[rune]
+	return load(ICON_DIR + rune + ".png")
 
 
 ## A body in the cave: the rune it carries, or "".

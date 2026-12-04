@@ -18,6 +18,7 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `frozen_golem.py` | Recolours the Stone Golem's sheets into ice for the Frost's Frozen Golem (snow caps, icicles). |
 | `pips.py` | Draws the pips of the fight's kill bar and the bounty boards, lit and spent (the user's design, 2026-10-03). |
 | `skill_stones.py` | Carves numerals I to IX into the user's three pixellab stones; draws the tree's 16 px nodes and its root. |
+| `runes.py` | Draws the six rune icons, 16 px: a tumbled labradorite stone with a gold Futhark glyph. |
 | `npc_portraits.py` | Cuts the dialogue portraits out of the NPC pack, each speaker's idle as one strip for `DialogueBox`. |
 | `characters.py` | Cuts the other heroes out of the CraftPix packs: each one's idle, walk and attack, its dialogue portrait, corner face and map badge; prints the rows for `Characters.ROSTER`. |
 | `seeing_stone.py` | Draws the Seeing Stone: **unused since 2026-10-03**, when `CaveSense` replaced the stone, and nothing loads its files. |
@@ -37,7 +38,7 @@ A rule's old text is in `DESIGN.md` under "Rules in full", headed by the rule's 
 
 ### Running and writing
 - **Take `--help` and refuse an unknown argument** in every script (`argparse`): a typo must never start an export, a recording or a deploy. `web.py` exports only; `--deploy` is what uploads and deploys.
-- **Write only the preview without `--export`** in `item_frames.py`, `cave_dungeon.py`, `frozen_golem.py`, `boss_tracks.py`, `characters.py`, `pips.py`, `skill_stones.py`, `seeing_stone.py`, `pixel_flatten.py`, `app_icon.py` and `landing_media.py` (its preview is `build/landing/`). (DESIGN.md: "Files in full")
+- **Write only the preview without `--export`** in `item_frames.py`, `cave_dungeon.py`, `frozen_golem.py`, `boss_tracks.py`, `characters.py`, `pips.py`, `skill_stones.py`, `runes.py`, `seeing_stone.py`, `pixel_flatten.py`, `app_icon.py` and `landing_media.py` (its preview is `build/landing/`). (DESIGN.md: "Files in full")
 - **After cutting, run the Godot import** and commit the `.import` files.
 - **Write `Assets/` last:** `ui_kit.py`'s `main` holds every write (`writes`) until all that can refuse a sprite has run; only `tools/qa/` previews are written as it goes.
 - **Never read what the build writes:** every source is under `Assets/Potential/` or drawn, so two runs leave `Assets/` byte for byte the same; one read back out of `Assets/Gear` would be outlined again on each run.

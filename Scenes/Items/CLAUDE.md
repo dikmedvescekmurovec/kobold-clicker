@@ -200,4 +200,3 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Never ask the pool what a unique carries:** it may carry a line its base could never roll, and `effective_stats` applies by kind. (DESIGN.md: "Make a unique an `Item` with `unique` set")
 - **Draw no border on the slot's `StyleBoxFlat`:** it is the socket only; the frame is `ItemRarity.frame(rarity, rank)`, null for common. (DESIGN.md: "item_rarity.gd")
 - **Expect `LootTable.icon` to cache by path,** so the `Settings.show_old_icons()` tick shows at the next draw. (DESIGN.md: "loot_table.gd")
-- **Treat `RuneTable.icon(rune)` as a stand-in:** the crystal mark tinted its `glow`, made once. (DESIGN.md: "rune_table.gd")
