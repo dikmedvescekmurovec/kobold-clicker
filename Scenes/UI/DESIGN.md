@@ -191,6 +191,8 @@ asks can be ticked away. So Sell all and the bin take the filter's slot, and the
 shown. Auto stays a rule about the whole level: it decides what is picked up at all, not what is looked at. The filter
 is kept while the game runs and never saved, the way a folded section is.
 
+**Held upright the filter is tabs down the bag's left edge** (the user's, 2026-11-11: `_filter_side`, `BagPage._dress_tab` mirrored), in the faces of a counter's Items and Equipment, which keep the right edge. They stand on the panel's foot rather than hanging from its title: at a counter the bag is pinned to the window's top, where the character strip covers its top-left corner, and the foot is nearer a thumb. The grid is kept tall enough for all eight (`_tabs_foot`), and `least_height` asks it of a counter whichever side tab is open. On the narrowest upright window (324 across) at a counter the corner column's red pips touch the shut tabs.
+
 ## The skill tree during a run (2026-11-05)
 
 The rules of it are `Scenes/Skills/DESIGN.md`, "Building the tree during a run". On the screen:
@@ -407,7 +409,7 @@ The user played a whole run on a phone and listed what got in the way; each was 
 - **The tree only under the star.** A node opened in the bag used to swap the doll for the tree; now the doll stays and the node wears Place, which opens the star's tree with it still in hand (`place_asked`, `select_piece`). The nodes' filter tab and a lifted node no longer bring the tree either. An empty slot pressed with no node says "This node is empty. Find and socket a skill node inside." at once (the user's words; `SkillTreeView.EMPTY_SLOT`, `tell`), as an inert node says why.
 - **The achievement banner shows its unique:** a tap on an achievement's lines pins that unique's card as the collection log writes it (`Banner._pin`); a second tap, a tap elsewhere or the banner going puts it away.
 - **A tap beside a page during a fight closes it,** held upright, and does not swing (`CombatScene.click_out`). Across a window the fight stands beside the bag and a click on it is how the game is played, so it still swings there.
-- **Bigger marks for a thumb.** Held upright, the corner's column, the fight's loot counter and Terminate, and a level's Auto, bin and Sell all wear their marks at twice their size (`UITheme.big_mark`, nearest, made once a texture): 36 px with the brown face, 32 bare. The bar's own cells are unchanged.
+- **Bigger marks for a thumb.** Held upright, the corner's column, the fight's loot counter and Terminate, and a level's Auto, bin and Sell all wear their marks at twice their size (`UITheme.big_mark`, nearest, made once a texture): 36 px with the brown face, 32 bare. The bar's own cells kept theirs until 2026-11-11, when the user found them too small: they double too (28 px in the 36 px bar), and a red pip doubles with whatever mark it stands on (`UITheme.is_big`).
 
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 
@@ -628,7 +630,7 @@ It changes nothing and saves nothing: **the pencil beside the name** (the brown 
 
 #### item_details.gd
 One item written into a `VBoxContainer` (`fill`; the bar a plussed piece wore over its name, toward the next Orb of Ascension, went with the super orbs, 2026-10-30;
-**a modifier is one row, its whole sentence**, with only its tier, under detailed descriptions, as the row's value), `line` (`small` for everything under a name), and `deltas(item, against)` as a plain Dictionary.
+**a modifier is one row, its whole sentence**, with only its tier, under detailed descriptions, as the row's value, which never drops under the sentence (`can_stack` false; the user's, 2026-11-11: a tier on a row of its own made each modifier three rows on a phone)), `line` (`small` for everything under a name), and `deltas(item, against)` as a plain Dictionary.
 `against` is an `Array[Item]` -- everything a swap takes off, added up -- because a greatsword costs the offhand as well as the weapon. The rarity line is the Label named `RARITY_LINE` (the bar stands before the name on some pieces, so it is no fixed child).
 A ranked unique's ends "· Rank n" (`UniqueTable.shown_rank`), and its rank IV line (`Item.peak_text`) stands under its rule once reached.
 **A unique's rule is set between two gold lines** (`_gold_rule`: the frame's top edge in `Palette.FRAME_GOLD` / `FRAME_GOLD_DK`), the first with the crest cut off its square's frame at the player's rank (`CREST_REGION`) standing on it, the second in place of the first table's rule; the rule and the rank IV line in `TEXT` ink.
@@ -662,7 +664,7 @@ Alt's word in its `KEYS`); a square carrying `NO_COMPARE` (the character page's 
 **While the orb in hand could go into the hovered piece** (`held`, from `BagPage.held_changed`; `lights(slot)`) the same light stands behind the card still and faint (`HOVER_LIFE`, no rays), a second `Node2D` under `shine`'s.
 **At the card's foot, under a rule, the keys a press or a hold would answer** (`hints_for(slot, alt)` -> `key_row`, an `HFlowContainer` of `HBoxContainer` pairs, the key's picture at its own size beside a `TEXT_SOFT` body-font word, a pair wrapping whole):
 `[ALT] compare` while Alt is not held and the second card would say something, then whatever the square carries in its `KEYS` meta (`{"shift": "equip", "ctrl": "sell"}`, set by the page that drew the square).
-The pictures are `KEY_ICONS`, cut by `tools/ui_kit.py` from the keyboard pack **Where neither side has room** (held upright) `beside` puts a card `under` its anchor, or over it near the foot, and the worn card stands beside or under the first (`_place_under`).
+The pictures are `KEY_ICONS`, cut by `tools/ui_kit.py` from the keyboard pack **Where neither side has room** (held upright) `beside` puts a card `under` its anchor, or over it near the foot, and the worn card stands beside or under the first (`_place_under`). **Held upright both cards are padded only by their frame** (`_tight`: `PANEL_MARGIN` cut to the texture's margins; the user's, 2026-11-11), so the worn card fits beside the first across 324 panel pixels.
 **Under a finger** (`Cursors.touched`) a press does not mute the card, so a tap is what shows it and it stays until the next tap lands elsewhere; the worn card is always the second (a finger has no Alt) and no key row is written; a `STAYS` square the card is already on keeps it through a finger's press too, so points going in under a held finger are read.
 Both cards are dressed by `_dress` (cream, notched, scaled, deaf to the mouse) and both lights made by `_light`; `_glow_of(orb)` is an orb's or a super orb's `glow`.
 

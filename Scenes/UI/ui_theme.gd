@@ -526,6 +526,11 @@ static func big_mark(button: Button, big: bool) -> void:
 		button.icon = wanted
 
 
+## Whether `big_mark` has the button's mark doubled.
+static func is_big(button: Button) -> bool:
+	return _halves.has(button.icon)
+
+
 ## A brown face with a mark and no words. It stands on the map with no themed ancestor, so it carries
 ## the theme itself.
 static func icon_button(texture: Texture2D, tooltip: String, ui_scale: float) -> Button:

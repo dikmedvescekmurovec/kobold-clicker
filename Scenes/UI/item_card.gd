@@ -434,6 +434,14 @@ static func under(anchor: Rect2, card: Vector2, window: Vector2, gap: float) -> 
 func _place(anchor: Rect2) -> void:
 	if not visible:
 		return
+	# Held upright the cards are padded only by their frame (the user's, 2026-11-11), which is what lets
+	# the worn card stand beside the first across 324 panel pixels.
+	var tight := UITheme.narrow(get_viewport_rect().size, _ui_scale)
+	for panel: PanelContainer in [self, _worn]:
+		if tight:
+			panel.add_theme_stylebox_override("panel", _tight())
+		else:
+			panel.remove_theme_stylebox_override("panel")
 	reset_size()
 	var card := get_combined_minimum_size() * _ui_scale
 	var window := get_viewport_rect().size
@@ -454,6 +462,18 @@ func _place(anchor: Rect2) -> void:
 	# One top for both, the taller card's: whichever the window's foot pushes up takes the other with it.
 	position.y = clampf(anchor.position.y, 0.0, maxf(window.y - maxf(card.y, worn.y), 0.0))
 	_worn.position = Vector2(clampf(worn_x, 0.0, maxf(window.x - worn.x, 0.0)), position.y)
+
+
+static var _tight_box: StyleBoxTexture
+
+
+## The cream panel with its lines straight inside the frame: `PANEL_MARGIN` cut to the texture's margins.
+static func _tight() -> StyleBoxTexture:
+	if _tight_box == null:
+		_tight_box = UITheme.theme().get_stylebox("panel", "TextPanel").duplicate()
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			_tight_box.set_content_margin(side, _tight_box.get_texture_margin(side))
+	return _tight_box
 
 
 ## Neither side of the square has room for the two cards (a phone held upright): they stand under it

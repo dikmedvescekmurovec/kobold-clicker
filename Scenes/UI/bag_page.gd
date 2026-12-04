@@ -235,6 +235,9 @@ var _tree_points: Label
 var _tree_reset: Button
 ## Items and Equipment (`SIDE_TABS`), shown only while `tabbed`.
 var _side_tabs: Array[Button] = []
+## Held upright the filter's tabs, one a `FILTERS` key in its order, hang down the panel's left edge in the
+## side tabs' faces instead of the row over the grid (the user's, 2026-11-11).
+var _filter_side: Array[Button] = []
 ## The press being followed, the grid's or the doll's: where it began, the grid's scroll then, and how
 ## far it has travelled.
 var _drag_from := Vector2.ZERO
@@ -343,6 +346,15 @@ func _ready() -> void:
 		button.pressed.connect(_open_side_tab.bind(tab == SIDE_TABS[1]))
 		add_child(button)
 		_side_tabs.append(button)
+	for slot: String in FILTERS:
+		var button := UITheme.button("", UITheme.BARE_BUTTON, FILTERS[slot][1])
+		button.scale = Vector2(_ui_scale, _ui_scale)
+		button.pressed.connect(func() -> void:
+			_filter = slot
+			refresh())
+		button.hide()
+		add_child(button)
+		_filter_side.append(button)
 
 	# Tree order is draw order: the buttons over whichever panel holds the selected square, then the
 	# orb card, which overhangs the sheet.
@@ -474,6 +486,13 @@ func refresh_gold() -> void:
 
 func layout() -> void:
 	var room := _room()
+	# Turned between upright and across, the filter changes from the row to the edge's tabs.
+	if (_filter_tabs.visible != (_filters_shown() and not _narrow())
+			or _filter_side[0].visible != (_filters_shown() and _narrow())):
+		_fill_tabs()
+	# The grid kept at least as tall as the tabs down the edge reach, or they would hang past the panel's foot.
+	_sections.custom_minimum_size.y = (maxf(0.0, _tabs_foot() - _panel.get_combined_minimum_size().y)
+			if _filter_side[0].visible else 0.0)
 	_worn_panel.size = _worn_panel.get_combined_minimum_size()
 	_show_button.size = _show_button.get_combined_minimum_size()
 	if _narrow():
@@ -539,7 +558,8 @@ func _sheet(room: Rect2) -> void:
 			(_panel.size.x - _show_button.size.x) * _ui_scale, -lift)
 
 
-## The tabs down the panel's right edge under its title bar, the open one over the frame.
+## The tabs down the panel's right edge under its title bar, the open one over the frame; the filter's on
+## its left edge the same way, standing on its foot.
 func _place_side_tabs() -> void:
 	var at := _panel.position + Vector2(_panel.size.x - FRAME,
 			(_panel.get_child(0) as Control).size.y + TAB_DROP) * _ui_scale
@@ -548,6 +568,24 @@ func _place_side_tabs() -> void:
 		tab.reset_size()
 		tab.position = at + Vector2(0.0 if lit else FRAME - 1.0, 0.0) * _ui_scale
 		at.y += (tab.size.y + TAB_GAP) * _ui_scale
+	# Up from the foot, by a thumb and clear of the character strip over the top-left corner at a counter.
+	at.x = _panel.position.x
+	at.y = _panel.position.y + (_panel.size.y - TAB_DROP
+			- _filter_side.size() * (TownPage.TAB_SIDE + TAB_GAP) + TAB_GAP) * _ui_scale
+	for i in _filter_side.size():
+		var tab := _filter_side[i]
+		tab.reset_size()
+		tab.position = at + Vector2((FRAME if FILTERS.keys()[i] == _filter else 1.0) - tab.size.x, 0.0) * _ui_scale
+		at.y += (tab.size.y + TAB_GAP) * _ui_scale
+
+
+## How far down the panel the filter's tabs down its edge reach, and the air under them, in panel pixels:
+## nothing where there are none. Either side tab open, so a turn of them never asks the counter for more.
+func _tabs_foot() -> float:
+	if _stones or tree_first() or not _narrow():
+		return 0.0
+	return ((_panel.get_child(0) as Control).get_combined_minimum_size().y + 2 * TAB_DROP
+			+ _filter_side.size() * (TownPage.TAB_SIDE + TAB_GAP))
 
 
 ## The least height, in window pixels, the page needs held upright: `LEAST_ROWS` of the grid, and the
@@ -556,11 +594,9 @@ func least_height() -> float:
 	var rows := float(LEAST_ROWS * (ItemSlot.SIDE + SLOT_GAP))
 	if tabbed:
 		# What either tab needs, so a turn of them never asks the counter for more: the doll stands in the
-		# grid's place and the filter's.
-		var filter := (_filter_tabs.get_combined_minimum_size().y
-				+ UITheme.body_of(_panel).get_theme_constant("separation"))
-		rows = maxf(rows, Doll.extent().y - filter) + (filter if _wearing() else 0.0)
-	var tall := _panel.get_combined_minimum_size().y + rows + 2 * UITheme.EDGE
+		# grid's place, the filter being down the edge held upright.
+		rows = maxf(rows, Doll.extent().y)
+	var tall := maxf(_panel.get_combined_minimum_size().y + rows, _tabs_foot()) + 2 * UITheme.EDGE
 	if _worn_panel.visible:
 		tall += _worn_panel.get_combined_minimum_size().y + WORN_GAP
 	return tall * _ui_scale
@@ -669,11 +705,20 @@ func _shows(item: Item) -> bool:
 	return _filter.is_empty() or LootTable.slot_of(item.type) == _filter
 
 
-## Built again with the grid: the open tab's face and mark change with it. None on the stones page,
-## which is one kind already; hidden, but built, over the doll (`least_height` measures them).
+## None on the stones page, which is one kind already, beside the star's tree, or over the doll.
+func _filters_shown() -> bool:
+	return not _stones and not tree_first() and not _wearing()
+
+
+## Built again with the grid: the open tab's face and mark change with it. Held upright the tabs down the
+## panel's left edge instead of the row.
 func _fill_tabs() -> void:
 	UITheme.clear(_filter_tabs)
-	_filter_tabs.visible = not _stones and not tree_first() and not _wearing()
+	var keys := FILTERS.keys()
+	for i in _filter_side.size():
+		_filter_side[i].visible = _filters_shown() and _narrow()
+		_dress_tab(_filter_side[i], FILTERS[keys[i]][0], keys[i] == _filter, true)
+	_filter_tabs.visible = _filters_shown() and not _narrow()
 	if not _filter_tabs.visible:
 		return
 	for slot: String in FILTERS:
@@ -1754,32 +1799,38 @@ func _open_side_tab(equipment: bool) -> void:
 	_select(-1, -1)
 
 
-## The tabs' faces and marks for which is open (`TAB_OPEN`, `TAB_SHUT`), a shut one lit cream under the mouse.
 func _dress_side_tabs() -> void:
 	for i in _side_tabs.size():
-		var tab := _side_tabs[i]
-		tab.visible = tabbed
-		var lit := (i == 1) == _equipment_tab
-		tab.icon = load(FILTER_MARK % [SIDE_TABS[i][0], "green" if lit else "brown"])
-		var wide := FRAME + TAB_OUT if lit else 1 + TAB_SHUT_OUT
-		# The mark in the middle of what stands past the frame, short of the right edge's two columns.
-		var left := (FRAME if lit else 1) + floorf((wide - (FRAME if lit else 1) - 2 - tab.icon.get_width()) / 2.0)
-		var top := floorf((TownPage.TAB_SIDE - tab.icon.get_height()) / 2.0)
-		for state: String in UITheme.STATES:
-			var rows := TAB_OPEN if lit else TAB_SHUT
-			var face := StyleBoxTexture.new()
-			face.texture = ImageTexture.create_from_image(UITheme.stamp(rows, {"a": Palette.TEXT,
-					"d": Palette.TEXT_SOFT, "c": Palette.PANEL_CREAM,
-					"f": Palette.PANEL_CREAM if state == "hover" else Palette.SLOT_TAN}))
-			face.texture_margin_left = rows[0].length() - 3
-			face.texture_margin_right = 2
-			face.texture_margin_top = 1
-			face.texture_margin_bottom = 2
-			face.content_margin_left = left
-			face.content_margin_right = wide - left - tab.icon.get_width()
-			face.content_margin_top = top
-			face.content_margin_bottom = TownPage.TAB_SIDE - top - tab.icon.get_height()
-			tab.add_theme_stylebox_override(state, face)
+		_side_tabs[i].visible = tabbed
+		_dress_tab(_side_tabs[i], SIDE_TABS[i][0], (i == 1) == _equipment_tab)
+
+
+## A tab's face and mark for whether it is open (`TAB_OPEN`, `TAB_SHUT`), a shut one lit cream under the mouse;
+## drawn for the right edge, or mirrored for the left (`left_edge`).
+func _dress_tab(tab: Button, mark: String, lit: bool, left_edge := false) -> void:
+	tab.icon = load(FILTER_MARK % [mark, "green" if lit else "brown"])
+	var wide := FRAME + TAB_OUT if lit else 1 + TAB_SHUT_OUT
+	# The mark in the middle of what stands past the frame, short of the outer edge's two columns.
+	var inner := (FRAME if lit else 1) + floorf((wide - (FRAME if lit else 1) - 2 - tab.icon.get_width()) / 2.0)
+	var outer := wide - inner - tab.icon.get_width()
+	var top := floorf((TownPage.TAB_SIDE - tab.icon.get_height()) / 2.0)
+	var rows := TAB_OPEN if lit else TAB_SHUT
+	for state: String in UITheme.STATES:
+		var image := UITheme.stamp(rows, {"a": Palette.TEXT, "d": Palette.TEXT_SOFT, "c": Palette.PANEL_CREAM,
+				"f": Palette.PANEL_CREAM if state == "hover" else Palette.SLOT_TAN})
+		if left_edge:
+			image.flip_x()
+		var face := StyleBoxTexture.new()
+		face.texture = ImageTexture.create_from_image(image)
+		face.texture_margin_left = 2 if left_edge else rows[0].length() - 3
+		face.texture_margin_right = rows[0].length() - 3 if left_edge else 2
+		face.texture_margin_top = 1
+		face.texture_margin_bottom = 2
+		face.content_margin_left = outer if left_edge else inner
+		face.content_margin_right = inner if left_edge else outer
+		face.content_margin_top = top
+		face.content_margin_bottom = TownPage.TAB_SIDE - top - tab.icon.get_height()
+		tab.add_theme_stylebox_override(state, face)
 
 
 ## The piece the bag has open, bag item or worn, or null.

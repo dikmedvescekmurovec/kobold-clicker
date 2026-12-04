@@ -170,8 +170,10 @@ static func fill(rows: VBoxContainer, item: Item, width: float, against: Array[I
 				if found != null:
 					value = found.get_string(1)
 					text = text.substr(0, found.get_start())
+			# A tier never drops under its sentence (the user's, 2026-11-11): it stands beside the first
+			# line, the sentence wrapping in what it leaves. A stat's long number still drops under its name.
 			table.add_child(UITheme.table_row(text, value, table.get_child_count() % 2 == 1, width,
-					entry[1], entry[1]))
+					entry[1], entry[1], index < 2))
 
 
 ## What wearing `item` instead of `against` would change: stat -> the signed difference. `against` is

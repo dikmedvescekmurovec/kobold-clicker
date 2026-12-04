@@ -201,6 +201,19 @@ func _test_table_rows() -> bool:
 	fits.free()
 	long.free()
 	mod.free()
+	# Through `ItemDetails.fill` a tier never drops under its sentence, whatever the card's width.
+	var detailed := Settings.item_details
+	Settings.item_details = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED
+	var rows := VBoxContainer.new()
+	ItemDetails.fill(rows, Item.rolled("Wooden Sword", ItemRarity.Rarity.RARE, rng), ItemCard.WIDTH)
+	Settings.item_details = detailed
+	var tiers := rows.find_children(UITheme.TABLE_VALUE, "Label", true, false).filter(
+			func(value: Label) -> bool: return value.text.begins_with("T"))
+	_check(not tiers.is_empty() and tiers.all(func(value: Label) -> bool: return value.get_parent() is HBoxContainer),
+			"a modifier's tier stays on its sentence's line")
+	rows.free()
 	return true
 
 

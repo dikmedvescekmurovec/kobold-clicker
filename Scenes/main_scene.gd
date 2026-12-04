@@ -1971,8 +1971,10 @@ func _place_corner() -> void:
 		return
 	var narrow := _narrow()
 	var groups := _corner_groups()
-	for button: Button in groups[0]:
-		UITheme.big_mark(button, false)
+	# Held upright every mark is doubled, the bar's too (the user's, 2026-11-11).
+	for group: Array in groups:
+		for button: Button in group:
+			UITheme.big_mark(button, narrow)
 	if narrow:
 		_place_corner_row(groups[0])
 		groups = groups.slice(1)
@@ -1980,7 +1982,6 @@ func _place_corner() -> void:
 		_nav_bar.hide()
 	for group: Array in groups:
 		for button: Button in group:
-			UITheme.big_mark(button, narrow)
 			_fit_cell(button, 0.0)
 	var at := Vector2(_character.position.x, _character.position.y + (_character.size.y + 4) * ui_scale)
 	var page := _left_page()
@@ -2082,8 +2083,12 @@ func _fit_cell(button: Button, width: float, here := false, dim := false) -> voi
 			button.remove_theme_color_override(color)
 	# Clamped up to the button's minimum, so a zero width is its own size again.
 	button.size = cell if width > 0.0 else Vector2.ZERO
-	# Where it stood off the face's top-right corner, face or none.
-	(button.get_node(^"New") as Control).position = (pad + PIP_AT
+	# Where it stood off the face's top-right corner, face or none, grown with a doubled mark (the user's,
+	# 2026-11-11).
+	var pip := button.get_node(^"New") as Control
+	var grown := 2.0 if UITheme.is_big(button) else 1.0
+	pip.scale = Vector2.ONE * grown
+	pip.position = (pad + PIP_AT * grown
 			+ Vector2(mark.x + UITheme.ICON_FACE_MARGIN, -UITheme.ICON_FACE_MARGIN))
 
 
