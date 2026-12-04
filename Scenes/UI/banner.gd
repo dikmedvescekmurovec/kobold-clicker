@@ -12,6 +12,8 @@ const HOLD := 5.0
 const WIDTH := ItemCard.WIDTH * 1.5
 const FADE := 0.4
 const GAP := 12.0
+## The panel pixels between two cards stacked in one banner (achievements earned together).
+const STACK_GAP := 4
 ## The toast: how long it hangs, how far it rises, and how tall the monster's picture stands, small for
 ## a common and the bounty card's own for an elite or a boss.
 const TOAST_TIME := 5.0
@@ -32,7 +34,10 @@ const LEVEL_UP_SOUND := preload("res://Sounds/Sfx/level_up.ogg")
 ## The metas of an achievement's block of lines: the unique's specimen, and whether the log holds one.
 const ACHIEVEMENT := "achievement"
 const FOUND := "found"
-## The banner that is up, or null, and its heading row, the X at its end.
+## The meta on a banner's card holding its heading row.
+const HEAD := "head"
+## The banner that is up, or null: a column of one card or more, and its first card's heading row, the X at
+## its end.
 var panel: Control
 var head: HBoxContainer
 ## The toast over the last counted bounty kill, while it is up. The next one puts it down.
@@ -45,8 +50,8 @@ var _top: Callable
 var _waits: Callable
 ## Seconds until the banner may go.
 var _left := 0.0
-## `raise`'s four arguments for the latest banner raised under a pop-up; empty with none waiting.
-var _held: Array = []
+## The cards of the latest banner raised under a pop-up; empty with none waiting.
+var _held: Array[Control] = []
 ## The square whose unique's card a tap on an achievement's lines pinned up, or null (`_pin`).
 var _pinned: ItemSlot
 
@@ -62,7 +67,7 @@ func tick(delta: float) -> void:
 	if not _held.is_empty() and not _waits.call():
 		var held := _held
 		_held = []
-		raise(held[0], held[1], held[2], held[3])
+		_show(held)
 	if panel != null:
 		_left -= delta
 		if _left <= 0.0 and not Cursors.touched and not over(get_viewport().get_mouse_position()):
@@ -144,11 +149,11 @@ func bounty(enemy: String, tier: EnemyRoster.Tier, have: int, need: int, town: S
 	raise("Bounty filled", colour, _bounty_face(enemy, tier, true), lines)
 
 
-## Achievements earned or climbed: the first one's unique in the square, and for each what was done and
-## what it did, "Unlocks" the unique at rank I and past it the unique's rule at its new numbers.
+## Achievements earned or climbed, a card each stacked in one banner (the user's, 2026-12-04): headed by
+## its name (and rank past I), its unique in the square, what was done, and "Unlocks" or "Strengthens" the
+## unique -- never what a climb makes it do, which is the page's to say.
 func achievements(ids: Array[String], inventory: Inventory) -> void:
-	var piece := CollectionPage.specimen(ids[0])
-	var lines: Array[Control] = []
+	var cards: Array[Control] = []
 	for id: String in ids:
 		var rank := Achievements.rank(inventory, id)
 		var named := str(Achievements.ACHIEVEMENTS[id]["name"])
@@ -156,23 +161,24 @@ func achievements(ids: Array[String], inventory: Inventory) -> void:
 		# Each achievement's lines one block, which a tap reads its unique off (`press`).
 		var block := UITheme.vbox(2, WIDTH)
 		block.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		block.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		block.set_meta(ACHIEVEMENT, CollectionPage.specimen(id))
 		block.set_meta(FOUND, inventory.uniques_found.has(id))
-		block.add_child(ItemDetails.line(named if rank <= 1
-				else "%s %s" % [named, Achievements.RANK_NAMES[rank]], Palette.TEXT, WIDTH))
+		if rank > 1:
+			named = "%s %s" % [named, Achievements.RANK_NAMES[rank]]
 		block.add_child(ItemDetails.line(Achievements.text(id, rank), Palette.SLOT_TAN_DK, WIDTH, true))
-		if rank <= 1:
-			block.add_child(ItemDetails.line("Unlocks %s" % gear, Palette.TEXT_SOFT, WIDTH, true))
-		else:
-			block.add_child(ItemDetails.line("Strengthens %s" % gear, Palette.TEXT_SOFT, WIDTH, true))
-			block.add_child(ItemDetails.line(UniqueTable.effect_text(id, rank), Palette.SLOT_TAN_DK, WIDTH, true))
-			if rank >= UniqueTable.PEAK:
-				block.add_child(ItemDetails.line(UniqueTable.peak_text(id), Palette.SLOT_TAN_DK, WIDTH, true))
-		lines.append(block)
-	var title := "%d Achievements" % ids.size()
-	if ids.size() == 1:
-		title = "Achievement" if Achievements.rank(inventory, ids[0]) <= 1 else "Rank up"
-	raise(title, piece.text_color(), _square(piece), lines)
+		# Down at the square's foot, where the lines are shorter than it (the user's, 2026-12-04).
+		var push := Control.new()
+		push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		push.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		block.add_child(push)
+		# Bold (the user's, 2026-12-04): the body font has none, so the guide's own strike.
+		var gift := Changelog.rich("**%s %s**" % ["Unlocks" if rank <= 1 else "Strengthens", gear], WIDTH)
+		gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		block.add_child(gift)
+		var piece: Item = block.get_meta(ACHIEVEMENT)
+		cards.append(_build(named, piece.text_color(), _square(piece), [block] as Array[Control]))
+	_show(cards)
 
 
 ## A counted kill short of filling the bounty: "+1" beside the monster's picture, up for a moment. The
@@ -245,15 +251,18 @@ func level_up(level: int) -> void:
 	tween.chain().tween_callback(label.queue_free)
 
 
-## `square` beside `lines` under a heading, on the cards' cream, its X up at once. Under a pop-up it
-## waits instead, and the latest one waiting goes up once the window is clear (`tick`).
+## `square` beside `lines` under a heading, on the cards' cream, its X up at once.
 func raise(title: String, colour: Color, square: Control, lines: Array[Control]) -> void:
+	_show([_build(title, colour, square, lines)] as Array[Control])
+
+
+## `cards` stacked as the banner. Under a pop-up they wait instead, and the latest waiting go up once the
+## window is clear (`tick`).
+func _show(cards: Array[Control]) -> void:
 	if _waits.call():
-		if not _held.is_empty():
-			(_held[2] as Control).queue_free()
-			for line: Control in _held[3]:
-				line.queue_free()
-		_held = [title, colour, square, lines]
+		for card: Control in _held:
+			card.queue_free()
+		_held = cards
 		return
 	close()
 	# The banner says more than the toast before it did, and stands where it stood.
@@ -262,20 +271,42 @@ func raise(title: String, colour: Color, square: Control, lines: Array[Control])
 	if Settings.animations == Settings.Anim.DEFAULT:
 		# Added before the card, so it washes the fight behind it and not the words.
 		_wash()
-	var card := _card()
+	var stack := UITheme.vbox(STACK_GAP)
+	stack.theme = UITheme.theme()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.scale = Vector2(_ui_scale, _ui_scale)
+	for card: Control in cards:
+		stack.add_child(card)
+	head = cards[0].get_meta(HEAD)
+	get_parent().add_child(stack)
+	panel = stack
+	# Placed now, again once the labels have laid out (with the sparks thrown from where it actually
+	# landed) and again whenever it settles at another size.
+	stack.resized.connect(_place)
+	_place()
+	_place.call_deferred(Settings.animations == Settings.Anim.DEFAULT)
+	if Settings.animations != Settings.Anim.NONE:
+		_spring(stack)
+	_left = HOLD
+
+
+## One card of a banner: `square` beside `lines` under `title`, its X putting down only itself.
+func _build(title: String, colour: Color, square: Control, lines: Array[Control]) -> PanelContainer:
+	var card := _card(false)
 	var body := UITheme.vbox(4)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(body)
-	head = _row()
-	body.add_child(head)
+	var head_row := _row()
+	card.set_meta(HEAD, head_row)
+	body.add_child(head_row)
 	var heading := UITheme.label(title, colour)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(heading)
+	head_row.add_child(heading)
 	var shut := UITheme.button("", "CloseButton", "Close")
 	shut.custom_minimum_size = Vector2(UITheme.icon_size("CloseButton"))
 	shut.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	shut.pressed.connect(close)
-	head.add_child(shut)
+	shut.pressed.connect(_shut.bind(card))
+	head_row.add_child(shut)
 	var row := _row()
 	body.add_child(row)
 	square.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -285,16 +316,20 @@ func raise(title: String, colour: Color, square: Control, lines: Array[Control])
 	row.add_child(rows)
 	for line: Control in lines:
 		rows.add_child(line)
-	get_parent().add_child(card)
-	panel = card
-	# Placed now, again once the labels have laid out (with the sparks thrown from where it actually
-	# landed) and again whenever it settles at another size.
-	card.resized.connect(_place)
-	_place()
-	_place.call_deferred(Settings.animations == Settings.Anim.DEFAULT)
-	if Settings.animations != Settings.Anim.NONE:
-		_spring(card)
-	_left = HOLD
+	return card
+
+
+## A card's X: the card gone from its stack, or the whole banner with it the last.
+func _shut(card: Control) -> void:
+	if panel == null or card.get_parent() != panel or panel.get_child_count() == 1:
+		close()
+		return
+	_unpin()
+	if head == card.get_meta(HEAD):
+		head = panel.get_child(1).get_meta(HEAD)
+	panel.remove_child(card)
+	card.queue_free()
+	_place.call_deferred()
 
 
 ## The one way a banner goes down: its timer, its X, a press off it once its time is up, another banner.
@@ -351,12 +386,14 @@ func _hang(card: Control, top: float) -> Vector2:
 	return corner
 
 
-func _card() -> PanelContainer:
+## `scaled` false for a card in the banner's stack, which is scaled whole.
+func _card(scaled := true) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.theme = UITheme.theme()
 	card.theme_type_variation = "TextPanel"
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.scale = Vector2(_ui_scale, _ui_scale)
+	if scaled:
+		card.scale = Vector2(_ui_scale, _ui_scale)
 	return card
 
 

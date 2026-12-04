@@ -705,15 +705,24 @@ func _test_achievements() -> bool:
 	_check(UniqueTable.ranks == {"duelists_buckler": 1}, "and the cards write its unique at that rank")
 	_check(main._achievements_button.visible and main._flashes.has("opened_achievements"), "its button comes on, pulsing")
 	main.banner.close()
-	# The next rank is a banner of its own: the rank reached, and the unique's rule at its new numbers.
+	# The next rank is a banner of its own: the rank reached and the unique it strengthens, not what it now does.
 	main.inventory.tick("crits", int(Achievements.need_at("duelists_buckler", 2)) - asked)
 	main.inventory.save(TEST_PATH)
 	await process_frame
 	await process_frame
 	var risen := _said_by(main.banner.panel) if main.banner.panel != null else ""
-	_check(Achievements.rank(main.inventory, "duelists_buckler") == 2 and risen.contains("Rank up")
-			and risen.contains("Sharp Eye II") and risen.contains(UniqueTable.effect_text("duelists_buckler", 2)),
+	_check(Achievements.rank(main.inventory, "duelists_buckler") == 2 and risen.contains("Sharp Eye II")
+			and risen.contains("Strengthens Duelist's Buckler")
+			and not risen.contains(UniqueTable.effect_text("duelists_buckler", 2)),
 			"a rank climbed raises its own banner (%s)" % risen)
+	# Several at once: a card each, stacked, each one's X putting down only itself.
+	main.banner.achievements(["duelists_buckler", "knucklebone_ring"] as Array[String], main.inventory)
+	_check(main.banner.panel != null and main.banner.panel.get_child_count() == 2
+			and _said_by(main.banner.panel.get_child(1)).contains("Unlocks Knucklebone Ring"),
+			"two earned at once stack two cards")
+	(main.banner.head.get_child(1) as BaseButton).pressed.emit()
+	_check(main.banner.panel != null and main.banner.panel.get_child_count() == 1
+			and _said_by(main.banner.panel).contains("Drumroll"), "the first card's X puts down only the first")
 	_check(UniqueTable.ranks == {"duelists_buckler": 2}, "and the cards follow it")
 	main.banner.close()
 	main._on_achievements_pressed()
