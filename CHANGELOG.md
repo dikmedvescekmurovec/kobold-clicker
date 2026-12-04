@@ -7,6 +7,34 @@ written for players. A section may hold a two-column table instead (`| left | ri
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
 Words between `**` are drawn bold.
 
+## v0.12.0 (2026-12-04)
+
+### Orbs
+- **Transmutation** makes a common item magic, or rerolls a magic item's modifiers. It no longer works on rare or epic items.
+- **Alchemy** raises an item's rarity one step, from common up to epic. It keeps the modifiers the item has and adds new ones to match.
+- **Divinity** rerolls the tier and value of every modifier, keeping the modifiers themselves.
+- **Chaos** replaces every modifier with new ones, keeping the item's rarity.
+- **Exaltation** raises a random modifier one tier, and its value rises with it. It never makes an item worse.
+- **Augmentation** still adds one more modifier.
+- Uniques take only Divinity and Exaltation.
+
+### Items
+- Uncommon items are now called **Magic**.
+
+### The map
+- The map starts as a single path and widens as you go deeper, up to the first ice wall.
+- Stops are kept further apart, so they no longer crowd each other.
+- Tap or click near a stop to pick it. You don't have to hit it exactly.
+- A charted path is one thin line.
+
+### Achievements
+- Improved achievement pop up user experience
+
+### On a phone
+- The bag's filter tabs run down its left side.
+- The buttons along the bottom and their red dots are bigger.
+- Two item cards fit side by side, so you can compare an item with what you're wearing.
+
 ## v0.11.0 (2026-11-09)
 
 ### The map
