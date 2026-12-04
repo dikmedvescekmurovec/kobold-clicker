@@ -40,6 +40,9 @@ func _test_the_start() -> bool:
 	for door in _doors(view):
 		_check(view.seen(door) and not view.charted(door) and view.can_chart(door), "%s is seen and can be fought" % door)
 		_check(view.shown(door) and _map.has_tile(door), "and answers the mouse")
+		var middle := _map.view.to_global(_map.view.place(door))
+		_check(_map.cell_at(middle + Vector2(HexMap.PICK_REACH - 1, 0)) == door, "and a press a tile off it too")
+		_check(_map.cell_at(middle + Vector2(HexMap.PICK_REACH + 1, 0)) != door, "but not one past its reach")
 	_check(view.town_tier(view.start_town - ORIGIN) == TownWorld.Tier.SMALL, "the start village stands")
 	_check(view.walls_fallen() == 0 and view.is_wall(Vector2i((MapBuilder.START_LAND_RADIUS + 1) * TILES, 0)),
 			"the first wall stands on column %d" % (MapBuilder.START_LAND_RADIUS + 1))
@@ -155,7 +158,9 @@ func _test_the_cave() -> bool:
 
 func _test_chests_and_lairs() -> bool:
 	var view := _new()
-	view.lattice.grow_around(Vector2i(10, 0))
+	# The first band is a funnel of few stops (2026-12-04): open the second too, so lairs stand on the land.
+	view.land_radius += Chart.BAND
+	view.lattice.grow_around(Vector2i(view.land_radius * TILES, 0))
 	view._land_grew()
 	var chests := 0
 	var lairs: Array[Vector2i] = []

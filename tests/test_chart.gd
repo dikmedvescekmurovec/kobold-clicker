@@ -4,12 +4,13 @@ extends "res://tests/harness.gd"
 ## cap -- and to the game's own: walls crossed only at their nodes, the strip, towns, the land, sight, the
 ## save, and the view's turn.
 
-## sha256 of a chart's nodes, corridors and towns, spelt out, for two seeds, as the generator stood on 2026-11-09
-## (cells of 5 tiles, 20 across, every node beside a wall running to it: the user's, moved on purpose). A chart is made again from its seed on every load, so a digest that moves
+## sha256 of a chart's nodes, corridors and towns, spelt out, for two seeds, as the generator stood on 2026-12-04
+## (cells of 5 tiles, 20 across, every node beside a wall running to it, junctions and stub ends MIN_GAP off every
+## node, the first band a funnel: the user's, moved on purpose). A chart is made again from its seed on every load, so a digest that moves
 ## is a world that moved under its player: put the generator back, never the digest.
 const GOLDEN := {
-	7: "2d6d02226efb5ff9f5fe1b2055333e41ae1b29d4f9e7da6ef56b4ff68282af8b",
-	12345: "ac5ba8750220a37f8fd12723b910cfe345fbe2bab4535cb3c8895636338ac6e1",
+	7: "d225249d851c3050e3d1f264115b8bd709fad9c282c8692ffa2af1f87c616707",
+	12345: "8b5a5d4ab119c6b5c1fcede4691141e261d0c0615ed31a65e612f7e42f9b3d8a",
 }
 const SEEDS: Array[int] = [7, 12345, 3]
 
@@ -21,6 +22,7 @@ func _run() -> void:
 	_check(_test_loops_and_dead_ends() == true, "loops ran")
 	_check(_test_seams_match() == true, "seams ran")
 	_check(_test_walls_and_strip() == true, "walls ran")
+	_check(_test_funnel() == true, "funnel ran")
 	_check(_test_towns() == true, "towns ran")
 	_check(_test_land() == true, "land ran")
 	_check(_test_sight_counts_nodes() == true, "sight ran")
@@ -49,6 +51,24 @@ static func _spell(chart: Chart) -> String:
 	for town: Vector2i in towns:
 		parts.append("T%s%d" % [town, chart.towns[town]])
 	return "\n".join(parts)
+
+
+## The first band is a funnel (the user's sketch, 2026-12-04): the start alone in its column, and rows that only
+## widen, to the whole strip at the first wall.
+func _test_funnel() -> bool:
+	for seed_value in SEEDS:
+		var chart := _grown(seed_value)
+		var mouth := chart.nodes.keys().filter(func(at: Vector2i) -> bool: return Chart.depth_of(at) == 0)
+		_check(mouth == [Chart.START], "seed %d: the start stands alone in its column (%s)" % [seed_value, mouth])
+		var last := 0
+		for column in chart.wall_step + 1:
+			var rows := chart._rows(column)
+			var count := rows.y - rows.x + 1
+			_check(count >= last and rows.x <= 0 and rows.y >= 0, "column %d's rows widen round the start's" % column)
+			last = count
+		_check(chart._rows(0).x == chart._rows(0).y, "one row at the mouth")
+		_check(last == Chart.MAP_H_CELLS, "and the whole strip at the first wall")
+	return true
 
 
 func _test_golden_seeds() -> bool:
@@ -103,6 +123,13 @@ func _test_orthogonal_and_unmerged() -> bool:
 		@warning_ignore("integer_division")
 		var pairs := bad / 2   # each place is seen from both its tiles
 		_check(pairs <= 6 * chart.blocks.size(), "seed %d: corridors keep apart (%d places beside)" % [seed_value, pairs])
+		# Only `_join_up`'s last resort may crowd a node, where nothing else joins a part of the chart.
+		var crowded := 0
+		for a: Vector2i in chart.nodes:
+			for b: Vector2i in chart.nodes:
+				if a < b and Chart.gap(a, b) < Chart.MIN_GAP:
+					crowded += 1
+		_check(crowded <= 2 * chart.blocks.size(), "seed %d: nodes keep apart (%d pairs crowd)" % [seed_value, crowded])
 	return true
 
 
@@ -311,10 +338,12 @@ func _test_the_view_turns() -> bool:
 	_check(view.get_node("Stops").get_child_count() == dots, "a dot on every seen node but a town")
 	_check(view.get_node("Towns").get_child_count() == chart.towns.size(), "every seen town drawn")
 	var circles := view._town_circles()
-	for line in view._paths_root.get_children():
-		if line is Line2D:
-			for at: Vector2 in (line as Line2D).points:
-				for circle: Array in circles:
-					_check(at.distance_to(circle[0]) >= circle[1] - 0.01, "no path inside a town's circle")
+	var drawn := 0
+	for dotted: Node in view._paths_root.get_children():
+		for at: Vector2 in dotted.get("dots"):
+			drawn += 1
+			for circle: Array in circles:
+				_check(at.distance_to(circle[0]) >= circle[1] - 0.01, "no path inside a town's circle")
+	_check(drawn > 0, "the charted paths are drawn as dots")
 	view.queue_free()
 	return true

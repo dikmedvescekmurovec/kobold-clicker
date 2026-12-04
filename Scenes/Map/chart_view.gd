@@ -20,12 +20,10 @@ const TOWN_UNCHARTED := Color(0.78, 0.76, 0.84)
 ## Pixels the paths stop short of a settlement, round the circle its buildings fill (the user's, 2026-11-06).
 const TOWN_CLEAR := 2.0
 const STOP_ART := "res://Assets/Chart/stop_%s.png"
-## A Super Mario World map's path: cream, a dark outline, a shade along its foot (chart.py's PATH colours).
+## A path's dots: a cream middle in a dark outline (chart.py's PATH colours); a charted path's touch, one line.
 const PATH := Color8(248, 224, 160)
-const PATH_SHADE := Color8(214, 176, 112)
 const PATH_INK := Color8(58, 37, 33)
-const PATH_HALF := 4.0
-## Between the dots of a path seen but not charted.
+## Between the dots of a seen path.
 const DOT_STEP := 7.0
 ## Seconds newly seen or charted land takes to open out of the fog (none at `Anim.NONE`): the shader's too.
 const LIFT_TIME := 0.6
@@ -309,36 +307,21 @@ func _tile_spots() -> PackedVector2Array:
 	return out
 
 
-## The paths, run by run from stop to stop (a node, or where paths meet or end): solid where both ends are
-## charted, dotted where both are seen, cut round every settlement shown.
+## The paths, run by run from stop to stop (a node, or where paths meet or end): dots where both ends are
+## seen, the dots run into one thin line where both are charted (the user's, 2026-11-29: not the old wide road),
+## cut round every settlement shown.
 func _draw_paths() -> void:
 	for child in _paths_root.get_children():
 		child.free()
 	var circles := _town_circles()
 	var dots := PackedVector2Array()
-	var solid: Array[PackedVector2Array] = []
 	for run in _runs():
 		var first: Vector2i = run[0]
 		var last: Vector2i = run[-1]
 		if not (seen.has(first) and seen.has(last)):
 			continue
 		for curve in _trim(_curve(run), circles):
-			if charted.has(first) and charted.has(last):
-				solid.append(curve)
-			else:
-				dots.append_array(_dots(curve))
-	for layer: Array in [[PATH_INK, PATH_HALF * 2 + 3, Vector2.ZERO], [PATH_SHADE, PATH_HALF * 2, Vector2(0, 1)],
-			[PATH, PATH_HALF * 2 - 2, Vector2.ZERO]]:
-		for curve in solid:
-			var line := Line2D.new()
-			line.default_color = layer[0]
-			line.width = layer[1]
-			line.position = layer[2]
-			line.joint_mode = Line2D.LINE_JOINT_ROUND
-			line.begin_cap_mode = Line2D.LINE_CAP_ROUND
-			line.end_cap_mode = Line2D.LINE_CAP_ROUND
-			line.points = curve
-			_paths_root.add_child(line)
+			dots.append_array(_dots(curve, 1.0 if charted.has(first) and charted.has(last) else DOT_STEP))
 	var dotted := _Dots.new()
 	dotted.dots = dots
 	_paths_root.add_child(dotted)
@@ -449,7 +432,8 @@ static func _exit(a: Vector2, b: Vector2, centre: Vector2, radius: float) -> flo
 	return clampf((-qb + sqrt(maxf(qb * qb - 4.0 * qa * qc, 0.0))) / (2.0 * qa), 0.0, 1.0)
 
 
-static func _dots(curve: PackedVector2Array) -> PackedVector2Array:
+## Points along a curve every `step` pixels: a pixel apart they draw one unbroken line.
+static func _dots(curve: PackedVector2Array, step: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var carry := 0.0
 	for i in curve.size() - 1:
@@ -457,8 +441,10 @@ static func _dots(curve: PackedVector2Array) -> PackedVector2Array:
 		var t := carry
 		while t < seg:
 			out.append(curve[i].lerp(curve[i + 1], t / seg))
-			t += DOT_STEP
+			t += step
 		carry = t - seg
+	if step == 1.0:
+		out.append(curve[curve.size() - 1])
 	return out
 
 
@@ -500,7 +486,8 @@ func _follow_camera() -> void:
 	_paths_picture.position = corner
 
 
-## Every dot of a seen path, ink round a cream middle, drawn a world pixel to a pixel.
+## Every dot of a path, ink round a cream middle, drawn a world pixel to a pixel: all the ink first, so a
+## line's dots side by side never ink over each other's middles.
 class _Dots:
 	extends Node2D
 	var dots := PackedVector2Array()
@@ -510,4 +497,5 @@ class _Dots:
 			var p := at.floor()
 			draw_rect(Rect2(p - Vector2(2, 1), Vector2(4, 2)), PATH_INK)
 			draw_rect(Rect2(p - Vector2(1, 2), Vector2(2, 4)), PATH_INK)
-			draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), PATH)
+		for at in dots:
+			draw_rect(Rect2(at.floor() - Vector2(1, 1), Vector2(2, 2)), PATH)

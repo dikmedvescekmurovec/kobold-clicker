@@ -8,13 +8,13 @@ extends RefCounted
 ## the casting, and a test pins the two lists against each other.
 
 const SAVE_PATH := "user://map.json"
-## 8 is the chart in cells of 5 tiles, 20 across, every node beside a wall running to it (2026-11-09):
+## 10 is the chart whose first band is a funnel (2026-12-04):
 ## `Chart.to_dict` is its seed and chunks. A save of 1-4 is the hex map, 5 the first chart (a lattice, its land
-## and paths written out), 6 the spec's chart 32 cells across and 7 its 16 cells of 6 (5 to 7 only ever in
-## development builds); the same seed makes other paths now, so each is read as `old_hex` and dropped once (the
-## user's, 2026-11-06), the inventory kept.
-const VERSION := 8
-const FIRST_CHART := 8
+## and paths written out), 6 the spec's chart 32 cells across, 7 its 16 cells of 6, 8 its 20 cells of 5 with
+## crowded junctions and 9 those kept apart (5 to 7 and 9 only ever in development builds); the same seed makes other paths now, so each is
+## read as `old_hex` and dropped once (the user's, 2026-11-06), the inventory kept.
+const VERSION := 10
+const FIRST_CHART := 10
 
 ## MapBuilder.State by name, lowest value first. Written into every save as the legend its states index,
 ## so reordering the enum can never quietly reinterpret a file already on disk.

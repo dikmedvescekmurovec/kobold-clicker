@@ -32,13 +32,21 @@ const STUB_MAX := 4
 const STUB_BEND := 0.3
 const TURN_COST := 3.0
 ## Every row of a wall's line holds a node, so every node in a column beside a wall has one in its own row to run
-## to (`_wall_links`; the user's, 2026-11-09). The start's column, no wall, keeps about half its rows, as before.
+## to (`_wall_links`; the user's, 2026-11-09).
 const BORDER_RATE := 1.0
-const START_COLUMN_RATE := 0.5
+## The first band is a funnel (the user's sketch, 2026-12-04): the start alone in its column, then a column's rows
+## held to MAP_H_CELLS * (column / wall_step) ^ FUNNEL_POWER round the start's, so one line splits and widens to
+## the whole strip at the first wall and the player is drawn deeper. A column of FUNNEL_FULL rows or fewer leaves
+## no cell empty, so the line never breaks. The power is mine, unplayed.
+const FUNNEL_POWER := 2.0
+const FUNNEL_FULL := 2
 ## What a tree edge that cannot route clear pays to cross a laid corridor (each crossing becomes a junction),
 ## and more for a tile beside one: so it crosses square-on rather than running alongside.
 const CROSS_COST := 25.0
 const BESIDE_COST := 40.0
+## Tiles a junction made at a crossing, or a stub's end, keeps from every other node: the least two neighbouring
+## cells' nodes keep (a cell less a tile of jitter each), so no two stops crowd (the user's, 2026-11-11).
+const MIN_GAP := 3
 ## A stop's chance of each tier, the fortress rolled first: the hex map's per-spot chances times the hexes of
 ## land a node stands for (a 96 px cell is about 3.4 hexes). Mine, unplayed.
 const TIER_CHANCES := {TownWorld.Tier.FORTRESS: 0.0035, TownWorld.Tier.MEDIUM: 0.017, TownWorld.Tier.SMALL: 0.034}
@@ -212,7 +220,7 @@ func make_block(block: Vector2i) -> void:
 	var low := k * wall_step * CELL_TILES
 	var high := (k + 1) * wall_step * CELL_TILES
 	for edge: Array in chosen:
-		var route := _route(edge[0], edge[1], made, low, high, rng, edge[2])
+		var route := _route(edge[0], edge[1], made, low, high, rng, edge[2], false)
 		if not route.is_empty():
 			made.lay(route)
 	_join_up(made, low, high, rng)
@@ -238,10 +246,12 @@ func make_block(block: Vector2i) -> void:
 
 
 ## The border column between chunk `k - 1` and chunk `k` (column `k * wall_step`): BORDER_RATE of its rows
-## hold a node (START_COLUMN_RATE of the start's), at least two, made from its own seed so both chunks find the same. Column 0 is the start
-## column, and always holds the start at tile (0, 0).
+## hold a node, at least two, made from its own seed so both chunks find the same. Column 0, the funnel's mouth,
+## holds the start alone at tile (0, 0).
 @warning_ignore("integer_division")
 func _border_nodes(k: int) -> Array[Vector2i]:
+	if k == 0:
+		return [START]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, "border", k])
 	var x := k * wall_step * CELL_TILES
@@ -250,8 +260,8 @@ func _border_nodes(k: int) -> Array[Vector2i]:
 	for cy in range(-MAP_H_CELLS / 2, MAP_H_CELLS / 2):
 		var roll := rng.randf()
 		var oy := rng.randi_range(-reach, reach)
-		if (k == 0 and cy == 0) or roll < (START_COLUMN_RATE if k == 0 else BORDER_RATE):
-			out.append(Vector2i(x, cy * CELL_TILES + (0 if k == 0 and cy == 0 else oy)))
+		if roll < BORDER_RATE:
+			out.append(Vector2i(x, cy * CELL_TILES + oy))
 	while out.size() < 2:   # always two crossings at least
 		var cy := rng.randi_range(-MAP_H_CELLS / 2, MAP_H_CELLS / 2 - 1)
 		var at := Vector2i(x, cy * CELL_TILES)
@@ -265,8 +275,17 @@ func _max_offset() -> int:
 	return mini(floori(JITTER * CELL_TILES), CELL_TILES / 2 - 1)
 
 
-## One node at most a cell of the chunk's inner columns, jittered off the cell's middle; some cells empty
-## (more on the first and last rows), and no 2x2 block of cells left empty.
+## The first and last cell rows a column's nodes may stand in: the whole strip but in the first band's funnel.
+@warning_ignore("integer_division")
+func _rows(cx: int) -> Vector2i:
+	var count := MAP_H_CELLS
+	if cx < wall_step:
+		count = clampi(roundi(MAP_H_CELLS * pow(cx / float(wall_step), FUNNEL_POWER)), 1, MAP_H_CELLS)
+	return Vector2i(-count / 2, -count / 2 + count - 1)
+
+
+## One node at most a cell of the chunk's inner columns (inside the funnel), jittered off the cell's middle; some
+## cells empty (more on the first and last rows), and no 2x2 block of cells left empty.
 @warning_ignore("integer_division")
 func _place_nodes(k: int, made: _Made, rng: RandomNumberGenerator) -> void:
 	var reach := _max_offset()
@@ -276,8 +295,11 @@ func _place_nodes(k: int, made: _Made, rng: RandomNumberGenerator) -> void:
 	var bottom := MAP_H_CELLS / 2 - 1
 	var filled: Dictionary[Vector2i, bool] = {}
 	for cx in range(first, last + 1):
-		for cy in range(top, bottom + 1):
+		var rows := _rows(cx)
+		for cy in range(rows.x, rows.y + 1):
 			var empty := EMPTY_RATE + (EDGE_EMPTY if cy == top or cy == bottom else 0.0)
+			if rows.y - rows.x + 1 <= FUNNEL_FULL:
+				empty = 0.0
 			var skip := rng.randf() < empty
 			var offset := Vector2i(rng.randi_range(-reach, reach), rng.randi_range(-reach, reach))
 			if not skip:
@@ -287,7 +309,9 @@ func _place_nodes(k: int, made: _Made, rng: RandomNumberGenerator) -> void:
 		for cy in range(top, bottom):
 			var square: Array[Vector2i] = [Vector2i(cx, cy), Vector2i(cx + 1, cy), Vector2i(cx, cy + 1),
 					Vector2i(cx + 1, cy + 1)]
-			if square.all(func(cell: Vector2i) -> bool: return not filled.has(cell)):
+			var open := func(cell: Vector2i) -> bool:
+				return not filled.has(cell) and cell.y >= _rows(cell.x).x and cell.y <= _rows(cell.x).y
+			if square.all(open):
 				var cell: Vector2i = square[rng.randi_range(0, 3)]
 				made.add_node(cell * CELL_TILES)
 				filled[cell] = true
@@ -373,11 +397,14 @@ func _join_up(made: _Made, low: int, high: int, rng: RandomNumberGenerator) -> v
 					pairs.append([gap(a, b), a, b])
 		pairs.sort()
 		var joined := false
-		for pair: Array in pairs:
-			var route := _route(pair[1], pair[2], made, low, high, rng, true)
-			if not route.is_empty():
-				made.lay(route)
-				joined = true
+		for crowd: bool in [false, true]:   # a junction crowding a node only where nothing else joins
+			for pair: Array in pairs:
+				var route := _route(pair[1], pair[2], made, low, high, rng, true, crowd)
+				if not route.is_empty():
+					made.lay(route)
+					joined = true
+					break
+			if joined:
 				break
 		if not joined:
 			given_up[lone] = true
@@ -469,9 +496,10 @@ static func _hops(adjacency: Dictionary[Vector2i, Array], a: Vector2i, b: Vector
 
 ## A corridor from a to b: the simple shapes first (straight, the two L's, the two Z's) in a random order, then
 ## A* with a price on every turn, both kept clear of the other corridors; a tree edge that still cannot route
-## crosses what it must, and every crossing becomes a junction. Inside the chunk's tiles [low, high] only.
+## crosses what it must, and every crossing becomes a junction, MIN_GAP off every node unless `crowd`. Inside
+## the chunk's tiles [low, high] only.
 func _route(a: Vector2i, b: Vector2i, made: _Made, low: int, high: int, rng: RandomNumberGenerator,
-		tree: bool) -> Array[Vector2i]:
+		tree: bool, crowd := true) -> Array[Vector2i]:
 	var shapes := _shapes(a, b, rng)
 	for i in range(shapes.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -483,11 +511,35 @@ func _route(a: Vector2i, b: Vector2i, made: _Made, low: int, high: int, rng: Ran
 			return shape
 	var found := _astar(a, b, made, low, high, false)
 	if found.is_empty() and tree:
-		found = _astar(a, b, made, low, high, true)
+		found = _astar(a, b, made, low, high, true, true)
+		if found.is_empty() or not _spaced(_crossings(found, a, b, made)):
+			found = _astar(a, b, made, low, high, true) if crowd else ([] as Array[Vector2i])
 		for point in found:
 			if point != a and point != b and made.taken.has(point):
 				made.add_node(point)
 	return found
+
+
+## The tiles of `route` that cross a laid corridor: each becomes a junction.
+static func _crossings(route: Array[Vector2i], a: Vector2i, b: Vector2i, made: _Made) -> Array[Vector2i]:
+	return route.filter(func(at: Vector2i) -> bool: return at != a and at != b and made.taken.has(at))
+
+
+static func _spaced(points: Array[Vector2i]) -> bool:
+	for i in points.size():
+		for j in range(i + 1, points.size()):
+			if gap(points[i], points[j]) < MIN_GAP:
+				return false
+	return true
+
+
+## Whether a node made at `at` would stand closer than MIN_GAP to one already made.
+static func _crowds(at: Vector2i, made: _Made) -> bool:
+	for dx in range(-MIN_GAP + 1, MIN_GAP):
+		for dy in range(-MIN_GAP + 1 + absi(dx), MIN_GAP - absi(dx)):
+			if made.nodes.has(at + Vector2i(dx, dy)):
+				return true
+	return false
 
 
 ## The straight, L and Z corridors from a to b that apply, each a list of tiles.
@@ -520,9 +572,10 @@ static func _polyline(corners: Array[Vector2i]) -> Array[Vector2i]:
 ## corridor at CROSS_COST a tile. Bounded by the box of a and b grown by two cells (the spec's, which keeps a
 ## failing search short), the chunk's tiles and the strip; empty when there is no way. A state is a tile of the
 ## box, an index into flat arrays, and a turn is priced against the way the tile was reached: the exact search
-## (tile and heading, in dictionaries) made a chunk take seconds.
+## (tile and heading, in dictionaries) made a chunk take seconds. `spaced` crosses nowhere within MIN_GAP of a node.
 @warning_ignore("integer_division")
-func _astar(a: Vector2i, b: Vector2i, made: _Made, low: int, high: int, cross: bool) -> Array[Vector2i]:
+func _astar(a: Vector2i, b: Vector2i, made: _Made, low: int, high: int, cross: bool,
+		spaced := false) -> Array[Vector2i]:
 	var grow := 2 * CELL_TILES
 	var x0 := maxi(low, mini(a.x, b.x) - grow)
 	var x1 := mini(high, maxi(a.x, b.x) + grow)
@@ -568,9 +621,19 @@ func _astar(a: Vector2i, b: Vector2i, made: _Made, low: int, high: int, cross: b
 						and not (made.taken.has(next) and is_wall(depth_of(next))) \
 						and next.y >= STRIP_TOP and next.y <= STRIP_BOTTOM:
 					passable[next_tile] = 2 if made.taken.has(next) else 4
+					if passable[next_tile] == 2 and spaced and _crowds(next, made):
+						passable[next_tile] = 3
 				else:
 					passable[next_tile] = 3
 			if passable[next_tile] == 3:
+				continue
+			# Spaced, a corridor is only crossed square-on: up to it, over it and away all one straight line, never
+			# alongside it -- with crossings kept off the nodes, routes otherwise slid along corridors to cross.
+			if spaced and heading != Vector2i.ZERO and heading != DIRS[d] and (passable[tile] == 2
+					or (passable[tile] == 4 and passable[came[tile]] != 2)):
+				continue
+			if spaced and passable[next_tile] == 4 and (passable[tile] == 4
+					or (passable[tile] != 2 and not made.taken.has(next + DIRS[d]))):
 				continue
 			var turn := TURN_COST if heading != Vector2i.ZERO and heading != DIRS[d] else 0.0
 			var over := CROSS_COST if passable[next_tile] == 2 else BESIDE_COST if passable[next_tile] == 4 else 0.0
@@ -612,7 +675,7 @@ func _add_stubs(made: _Made, low: int, high: int, rng: RandomNumberGenerator) ->
 			# Nor beside a wall, where every node runs to it (`_wall_links`) and a dead end could not.
 			var near_wall := is_wall(depth_of(end) - 1) or is_wall(depth_of(end) + 1)
 			if made.clear(stub, node, end, low, high) and not is_wall(depth_of(end)) and not near_wall \
-					and not made.nodes.has(end):
+					and not _crowds(end, made):
 				made.lay(stub)
 				made.add_node(end)
 				break

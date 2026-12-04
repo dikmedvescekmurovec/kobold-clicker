@@ -97,7 +97,9 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
   - The look:
     - The fog is the map's own shader.
     - Paths are cream with a dark outline, and run in curves.
-    - An unseen path is dotted.
+    - A seen path is cream dots; once both ends are charted the dots touch, one thin cream line in the same
+      ink. The charted path was a wide three-layer road until the user found it ugly; green dots (too like the
+      cream ones) and green stitches came between (2026-11-29).
     - Stops are round dots.
 - **Blocks.** Land is made `BAND` (12) columns deep and `BLOCK_WIDTH` (12) across at a time, the blocks within `REACH` of a point nearest first (`grow_around`).
   - A block's stops join the paths of the blocks made before it, so a chart depends on the order its blocks were made in. Everything is saved and nothing is ever made again: the hex map's rule, for the same reason.
@@ -174,11 +176,31 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
     - The harness's `_doors`, `_next_door`, `_other_door`, `_steps_out` and `_wall_node` stand in for "the tile east of the start". They prefer plain nodes, since a chest is fought apart.
   - **Left for the user:** `tests/reels.gd` and `tests/trailer.gd` stage their shots on the hex map and no longer parse. A reel is the user's to change (the user's rule), so they are untouched.
 
+## The first band a funnel (2026-12-04)
+The user, with a sketch of one line of stops that splits in two, then three, then five: "I want the map to start with as few options as possible, then gradually widen ... so that the player is nudged into exploring harder zones". Deeper is harder, so a start with no room sideways sends the player forward.
+
+- **Column 0 holds the start alone** (`_border_nodes(0)`; it kept half its rows before, `START_COLUMN_RATE`, gone).
+- **A first-band column's nodes stand only in its funnel rows** (`Chart._rows`): `MAP_H_CELLS * (column / wall_step) ^ FUNNEL_POWER` rows (2.0, mine, unplayed) round the start's row, at least one, so columns 0-11 hold 1, 1, 1, 1, 2, 3, 5, 7, 9, 11, 14, 17 rows and the first wall the whole strip (a node in every row, as every wall). Under the Ring of Walls the funnel fills its 6 columns.
+- **A column of `FUNNEL_FULL` (2) rows or fewer leaves no cell empty,** so the single line never breaks; the 2x2 filler counts only squares wholly inside the funnel.
+- Corridors and stubs are not held to it: they may bend a little past its edge, as the sketch's do.
+- The start village is the one stop of column 2, so the line runs through it.
+- `test_chart_map`'s lairs open the second band: the first holds a third of the stops it did (about 70), too few to be sure of a lair.
+- The `GOLDEN` digests moved on purpose, and `MapSave` version 10 drops a version 9 chart once.
+
+## Nodes kept apart, presses that reach (2026-11-11)
+The user, over a screenshot of two stops a tile or two apart: "The nodes bottom right are too close to each other. And add a wider touch/click area for nodes". Jittered cells keep their nodes 3 tiles apart at least; the crowding was the junctions made where a forced corridor crosses another, and stub ends, about 1,100 pairs closer than 3 over five seeds.
+
+- **A crossing keeps `Chart.MIN_GAP` (3) off every node and off the route's other crossings,** and is made square-on (straight up to the corridor, over it and away), searched first (`_astar`'s `spaced`). Without the square-on rule the search slid alongside corridors to reach a legal crossing, and `test_chart`'s "corridors keep apart" failed.
+- **A crowded crossing only as `_join_up`'s last resort,** when no pair can join a part of the chart otherwise (a node boxed in by corridors 2 tiles off it, as the start was on seed 1): about one pair a chunk, against leaving land unreachable; `test_chart` allows two. The tree's own edges never crowd; one they cannot lay is left to `_join_up`.
+- **A stub's end keeps `MIN_GAP` off every node** (`_crowds`).
+- **A press snaps to the nearest answering node within `HexMap.PICK_REACH`** (a tile and a half) of it, in `cell_at`; an aimed spell still takes the bare square.
+- The `GOLDEN` digests moved on purpose, and `MapSave` version 9 drops a version 8 chart once.
+
 ## The chart's denser cells (2026-11-09)
 The user: "When generating nodes on map, you can create about 30% more. And make sure every node close to the wall has a connection to the wall." A cell holds one node at most and about 85% of them held one, so filling every cell would have given only about 18% more; the user picked smaller cells over stops along the corridors, and both sides of a wall over the near side alone.
 
 - **Cells of 5 tiles, 20 across** (`CELL_TILES`, `MAP_H_CELLS`): 100 tiles, about the 96 of 16 cells of 6, and `EMPTY_RATE` 0.10 (was 0.15). Stops a column of depth went from 16.1 to 21.1 (+31%), measured over five seeds and three wall bands; the tuning is the user's to move.
-- **A node in every row of a wall's line** (`BORDER_RATE` 1.0; the start's column, no wall, keeps half, `START_COLUMN_RATE`, or the map's first edge was a comb), so each node in a column beside a wall has one in its own row, and **its corridor to it is in the tree first and laid first** (`_wall_links`, `_choose_edges`'s `forced`), on both sides of the wall but the start's column, which is none. Laid first they run straight; laid last they found their lines taken and crossed into chains of junctions.
+- **A node in every row of a wall's line** (`BORDER_RATE` 1.0; the start's column, no wall, kept half, `START_COLUMN_RATE`, or the map's first edge was a comb, until the funnel of 2026-12-04 left the start alone in it), so each node in a column beside a wall has one in its own row, and **its corridor to it is in the tree first and laid first** (`_wall_links`, `_choose_edges`'s `forced`), on both sides of the wall but the start's column, which is none. Laid first they run straight; laid last they found their lines taken and crossed into chains of junctions.
 - **No two nodes of one border column are a candidate edge:** no corridor may run along a wall's line, and with a node in every row Kruskal picked such pairs, whose corridors could never be laid, and the network came apart.
 - **What the tree still leaves apart is joined up** (`_join_up`): a tree edge no corridor could be laid for leaves a group apart; each smaller group is joined to the largest by the nearest pair of nodes within two cells that a corridor can be laid between.
 - **No stub ends beside a wall** (a dead end there could not run to it), **no crossing in a wall's column** (its junction stood as a piece of the wall, off its line), and **no stub end past the strip** (`_Made.open` let a corridor's own ends through before the strip; a stub's end is one).

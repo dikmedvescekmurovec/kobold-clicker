@@ -20,6 +20,9 @@ const NO_CELL := Vector2i(-99999, -99999)
 ## A press that travels further than this many panel pixels (`ui_scale` screen pixels each) drags the
 ## map instead of selecting a tile -- a finger's, further (`Cursors.TOUCH_SLOP`).
 const DRAG_THRESHOLD := 3.0
+## How far from a node's middle a press still lands on it, in world pixels: a tile and a half, half the least gap
+## two nodes keep (`Chart.MIN_GAP`); the nearest node wins where two reaches meet.
+const PICK_REACH := 1.5 * ChartView.TILE
 ## The sprite pixel that sits on a town's point (`towns.ANCHOR` in the generator).
 const TOWN_ANCHOR := ChartView.TOWN_ANCHOR
 const TOWN_UNCHARTED := ChartView.TOWN_UNCHARTED
@@ -221,9 +224,24 @@ func world_position(viewport_point: Vector2) -> Vector2:
 	return get_canvas_transform().affine_inverse() * viewport_point
 
 
-## The lattice point whose square holds a point in global coordinates (e.g. the mouse).
+## The lattice point a press at a global point (e.g. the mouse) means: the square under it, or else the nearest
+## node that answers within PICK_REACH of it, so a finger need not land on a node's own 16 px (the user's,
+## 2026-11-11). An aimed press takes the bare square: a spell may aim anywhere.
 func cell_at(global_point: Vector2) -> Vector2i:
-	return view.point_at(view.to_local(global_point))
+	var local := view.to_local(global_point)
+	var cell := view.point_at(local)
+	if aim_radius >= 0 or _answers(cell):
+		return cell
+	var best := cell
+	var best_gap := PICK_REACH
+	for dx in range(-2, 3):
+		for dy in range(-2, 3):
+			var at := cell + Vector2i(dx, dy)
+			var gap := view.place(at).distance_to(local)
+			if gap <= best_gap and _answers(at):
+				best = at
+				best_gap = gap
+	return best
 
 
 ## Lattice points within `radius` steps of `center`, `center` among them: what an aimed spell takes. Row by

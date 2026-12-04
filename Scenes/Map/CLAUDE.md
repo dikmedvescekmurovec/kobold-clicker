@@ -10,7 +10,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 | `chart_view.gd` (`ChartView`) / `chart_ground.gdshader` | Draws a `Chart`: the fog, the ground shader (the atlas's environment tiles on a hidden hex lattice, barren land past the strip), Mario paths in a camera-sized SubViewport, stop dots, towns; `tall` swaps the axes |
 | `map_builder.gd` (`MapBuilder`) | The game's side of the chart: what is charted and seen, charting and walks along the paths (`next_nodes`), the wall's fall, chests, lairs and trails, the cave |
 | `hex_map.tscn` / `hex_map.gd` (`HexMap`) | The chart on screen: its `ChartView`, the chests layer, the token, hover, selection, clicks and drags; `set_tall` turns it; `near` is an aimed spell's patch |
-| `map_save.gd` (`MapSave`) | `user://map.json`, version 5: the chart, what is charted and seen, names; a hex save (1-4) reads as `old_hex` and is dropped once |
+| `map_save.gd` (`MapSave`) | `user://map.json`, version 10: the chart, what is charted and seen, names; a hex save (1-4) reads as `old_hex` and is dropped once |
 | `environment_generator.gd` (`EnvironmentGenerator`) | Random-frontier growth of the environments under the sheet's `env_adjacency`; `square` puts it on the chart's lattice |
 | `sheet_meta.gd` (`SheetMeta`) | Reads `AI-sprites/spritesheet/hex_tileset.json` once and hands out its `meta` block |
 | `hex_tileset.gd` (`HexTileset`) | The sheet's environment tiles as the interface's terrain swatches (`env_icon`, `env_name`) |
@@ -30,6 +30,8 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 
 ### Generation and saves: nothing a seed or a save already holds may change
 - **Make a chunk from the seed alone:** it may read only its own seed and its two border columns' seeds, so any chunk comes out the same in any order and a save keeps only the seed and the chunks; `test_chart`'s `GOLDEN` pins two seeds -- put the generator back, never the digest. (DESIGN.md: "The chart's maze (2026-11-06)")
+- **Hold the first band to a funnel** (`Chart._rows`; the user's sketch, 2026-12-04): the start alone in column 0, one line, then rows widening to the whole strip at the first wall. (DESIGN.md: "The first band a funnel (2026-12-04)")
+- **Keep a crossing's junction and a stub's end `Chart.MIN_GAP` off every node,** crowding one only in `_join_up`'s last resort. (DESIGN.md: "Nodes kept apart, presses that reach (2026-11-11)")
 - **Keep corridors off a wall's border column but at its border nodes** (`_Made.open`, and the forced route): the column is the wall's line. (DESIGN.md: "The chart's maze (2026-11-06)")
 - **Stop on a refused save** and never write over it: `MapSave.load_from` has two nulls -- empty `problem` is a first run, a reason in it a refusal -- and a hex save is neither (`old_hex`). (DESIGN.md: "Stop on a refused save")
 - **Check every saved value's shape before reading it** (`TownWorld.is_numbers`, `typeof`, `Chart.from_dict`): a typed read of the wrong thing stops the function short of its reason. (DESIGN.md: "Stop on a refused save")
@@ -59,6 +61,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 - **Keep `Ambient` a child of `HexMap`,** so it hides with it. (DESIGN.md: "ambient.gd")
 
 ### Pointer, finger and walk
+- **A press means the nearest answering node within `PICK_REACH`** (`cell_at`), but an aimed one its bare square. (DESIGN.md: "Nodes kept apart, presses that reach (2026-11-11)")
 - **Under a finger the hover is the node last tapped, never where a drag went.** `DRAG_THRESHOLD` is in panel pixels, times `ui_scale` (`Cursors.TOUCH_SLOP` under a finger). (DESIGN.md: "hex_map.tscn / hex_map.gd")
 - **While land is being chosen (`aim_radius` not -1) a click emits `cell_aimed`** instead of selecting. (DESIGN.md: "hex_map.tscn / hex_map.gd")
 - **Stop a walk with `PlayerToken.stop_walk()`, never `stop`,** the sprite's own. (DESIGN.md: "player_token.gd")
