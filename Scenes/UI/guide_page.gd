@@ -142,7 +142,7 @@ const SECTIONS: Array[Dictionary] = [
 			"Rarity only decides how many modifiers an item has. An epic sword has the same base stats as a common one.",
 			["Rarity", "Modifiers"],
 			["Common", "0"],
-			["Uncommon", "1-2"],
+			["Magic", "1-2"],
 			["Rare", "3-4"],
 			["Epic", "5-6"],
 			["Unique", "Fixed"],
@@ -153,17 +153,19 @@ const SECTIONS: Array[Dictionary] = [
 					+ "tap it or its card again. Each tap after that uses another orb. Right-click or press Escape to "
 					+ "put it down.",
 			["Orb", "Effect"],
-			["res://Assets/Orbs/Orb of Transmutation.png", "Transmutation", "To uncommon"],
+			["res://Assets/Orbs/Orb of Transmutation.png", "Transmutation", "To magic"],
 			["res://Assets/Orbs/Orb of Augmentation.png", "Augmentation", "+1 modifier"],
-			["res://Assets/Orbs/Orb of Alchemy.png", "Alchemy", "To rare"],
-			["res://Assets/Orbs/Orb of Divinity.png", "Divinity", "New values"],
-			["res://Assets/Orbs/Orb of Chaos.png", "Chaos", "New tiers"],
-			["res://Assets/Orbs/Orb of Exaltation.png", "Exaltation", "To epic"],
-			"- Transmutation, Alchemy and Exaltation replace an item's modifiers with new ones. "
-					+ "They can lower its rarity as well as raise it.",
+			["res://Assets/Orbs/Orb of Alchemy.png", "Alchemy", "+1 rarity"],
+			["res://Assets/Orbs/Orb of Divinity.png", "Divinity", "New tiers"],
+			["res://Assets/Orbs/Orb of Chaos.png", "Chaos", "New modifiers"],
+			["res://Assets/Orbs/Orb of Exaltation.png", "Exaltation", "+1 tier"],
+			"- Transmutation works only on common and magic items.",
+			"- Alchemy keeps an item's modifiers and adds new ones for its new rarity. It stops at epic.",
 			"- Augmentation adds a modifier if the item's rarity has room for one.",
-			"- Divinity rerolls every modifier's value. Chaos rerolls every modifier's tier and value. "
-					+ "Both keep the modifiers themselves, and they are the only orbs that work on uniques.",
+			"- Divinity rerolls every modifier's tier and value, keeping the modifiers themselves. "
+					+ "Chaos replaces every modifier, keeping the rarity.",
+			"- Exaltation raises one random modifier a tier, and its value rises with it.",
+			"- Divinity and Exaltation are the only orbs that work on uniques.",
 			"- You start with Transmutation and Augmentation. The first and second ice walls unlock two more orbs each.",
 			"### Ascended items",
 			"An **ascended** item (+1, +2 and so on) rolls its modifiers as if it were 3 levels higher for each +1. "

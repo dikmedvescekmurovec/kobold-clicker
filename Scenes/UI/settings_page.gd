@@ -35,7 +35,7 @@ const UNIQUES_LABEL := "Uniques when a whole level is sold or discarded"
 ## The loot filter's rows (`_draw_filter`): the least rarity kept, in `ItemRarity.Rarity`'s order from
 ## common; the least material, in the materials' order (`LootTable` `material`); the steps the least
 ## item level moves by.
-const FILTER_RARITIES := ["Any", "Uncommon", "Rare", "Epic"]
+const FILTER_RARITIES := ["Any", "Magic", "Rare", "Epic"]
 const FILTER_MATERIALS := ["Any", "Iron", "Steel", "Gold", "Master"]
 const FILTER_MATERIAL_TIPS := ["Every material", "The second material or better", "The third material or better",
 		"The fourth material or better", "Masterwork only"]

@@ -55,12 +55,14 @@ func _test_unique_items() -> bool:
 	_check(not _piece(ItemRarity.Rarity.RARE, 3).to_dict().has("unique"), "an ordinary piece's save says nothing of it")
 
 	for orb: String in OrbTable.ORBS:
-		_check(OrbTable.can_apply(orb, axe) == (orb in ["Orb of Divinity", "Orb of Chaos"]), "%s on a unique" % orb)
-	_check(not OrbTable.why_not("Orb of Alchemy", axe).is_empty(), "and the refusal is said")
-	OrbTable.apply("Orb of Chaos", axe, rng)
-	_check(axe.mods.map(func(m: Dictionary) -> String: return m["id"]) == ids, "Chaos moves the tiers and nothing else")
+		if orb not in OrbTable.ON_UNIQUES:
+			_check(not OrbTable.can_apply(orb, axe), "%s refuses a unique" % orb)
+	_check(OrbTable.can_apply("Orb of Divinity", axe), "Divinity takes a unique")
+	_check(not OrbTable.why_not("Orb of Chaos", axe).is_empty(), "and the refusal is said")
 	OrbTable.apply("Orb of Divinity", axe, rng)
-	_check(axe.mods.map(func(m: Dictionary) -> String: return m["id"]) == ids, "Divine moves the values and nothing else")
+	_check(axe.mods.map(func(m: Dictionary) -> String: return m["id"]) == ids, "Divinity moves the tiers and nothing else")
+	OrbTable.apply("Orb of Exaltation", axe, rng)
+	_check(axe.mods.map(func(m: Dictionary) -> String: return m["id"]) == ids, "Exaltation moves a tier and nothing else")
 
 	var ring := Item.rolled_unique("the_tithe", rng, 5)
 	_check(ring.effective_stats().get("gold_find", 0.0) > 0.0, "The Tithe's gold find is a stat it is worth")

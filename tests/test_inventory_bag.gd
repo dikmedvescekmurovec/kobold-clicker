@@ -311,13 +311,10 @@ func _test_mod_tiers() -> bool:
 		_check(not ModifierTable.tiered(id) and not ModifierTable.rolled_mod(id, rng, 20).has("under"),
 				"%s has one band, and so no tier" % id)
 
-	# A Divine moves the number and never the tier; the smith moves neither.
+	# A Divinity moves the tier and the number with it; the smith moves neither.
 	var sword := Item.rolled("Wooden Sword", ItemRarity.Rarity.ELITE, rng, 20)
-	var unders := sword.mods.map(func(mod: Dictionary) -> int: return int(mod.get("under", 0)))
 	for i in 10:
 		OrbTable.apply("Orb of Divinity", sword, rng)
-	_check(sword.mods.map(func(mod: Dictionary) -> int: return int(mod.get("under", 0))) == unders,
-			"a Divine keeps every tier")
 	for mod in sword.mods:
 		var band := ModifierTable.band_for(str(mod["id"]), sword.tier_of(mod))
 		_check(int(mod["value"]) >= int(band[0]) and int(mod["value"]) <= int(band[1]),
@@ -669,8 +666,8 @@ func _test_stones() -> bool:
 	var crafted := Item.rolled("Dexterity Node", ItemRarity.Rarity.UNCOMMON, rng, 1)
 	_check(crafted.stone_tier == 1 and crafted.mods.size() == 1, "a stone is tier 1 at the least")
 	_check(not OrbTable.can_apply("Orb of Augmentation", crafted), "an uncommon stone's one line is all it holds")
-	_check(OrbTable.apply("Orb of Exaltation", crafted, rng) and crafted.mods.size() == 3,
-			"an Exaltation makes it epic, with three (%d)" % crafted.mods.size())
+	_check(OrbTable.apply("Orb of Alchemy", crafted, rng) and crafted.mods.size() == 2,
+			"an Alchemy makes it rare, with two (%d)" % crafted.mods.size())
 	_check(OrbTable.apply("Orb of Divinity", crafted, rng), "and a Divine rerolls it")
 
 	# A capstone: a leaf of its base at unique rarity, its row's lines, its old badge, and no orb at all.

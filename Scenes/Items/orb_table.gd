@@ -5,8 +5,9 @@ extends RefCounted
 ##
 ## The rule for each is written once, in `why_not`: `can_apply` is it, empty, and `apply` refuses on
 ## it, so the square that lights, the act and the sentence for a refusal cannot disagree. No orb
-## touches a piece's level or base stats. A broken piece refuses every orb, and a held-fast modifier
-## survives all six (`_reroll_at` fills around it; Divinity and Chaos step over it).
+## touches a piece's level or base stats, and none lowers a rarity (the user's, 2026-12-04). A broken
+## piece refuses every orb, and a held-fast modifier survives all six (`_reroll_at` fills around it;
+## Divinity and Exaltation step over it).
 
 const ROOT := "res://Assets/Orbs/"
 
@@ -32,29 +33,32 @@ static func current(orb: String) -> String:
 const ORBS := {
 	"Orb of Transmutation": {
 		"icon": "Orb of Transmutation.png", "glow": Color("0069aa"), "weight": 24,
-		"does": "Makes an item uncommon with fresh modifiers, or rerolls an uncommon one's.",
+		"does": "Makes a common item magic, or rerolls a magic item's modifiers.",
 	},
 	"Orb of Augmentation": {
 		"icon": "Orb of Augmentation.png", "glow": Color("00cdf9"), "weight": 10,
-		"does": "Adds one more modifier, at any rarity.",
+		"does": "Adds one more modifier.",
 	},
 	"Orb of Alchemy": {
 		"icon": "Orb of Alchemy.png", "glow": Color("c64524"), "weight": 8,
-		"does": "Makes an item rare with fresh modifiers, or rerolls a rare one's.",
+		"does": "Raises an item's rarity one step, adding modifiers to match.",
 	},
 	"Orb of Divinity": {
 		"icon": "Orb of Divinity.png", "weight": 7, "beam": ItemRarity.Rarity.RARE, "glow": Color("b4b4b4"),
-		"does": "Rerolls the value of every modifier, keeping the modifiers and their tiers.",
+		"does": "Rerolls the tier and value of every modifier, keeping the modifiers themselves.",
 	},
 	"Orb of Chaos": {
 		"icon": "Orb of Chaos.png", "weight": 4, "beam": ItemRarity.Rarity.RARE, "glow": Color("ff5000"),
-		"does": "Rerolls the tier and value of every modifier, keeping the modifiers themselves.",
+		"does": "Rerolls every modifier, keeping the item's rarity.",
 	},
 	"Orb of Exaltation": {
 		"icon": "Orb of Exaltation.png", "weight": 3, "beam": ItemRarity.Rarity.ELITE, "glow": Color("ffc825"),
-		"does": "Makes an item epic with fresh modifiers, or rerolls an epic one's.",
+		"does": "Raises a random modifier one tier.",
 	},
 }
+
+## The orbs a unique takes: neither changes which lines it carries, only their tiers and numbers.
+const ON_UNIQUES := ["Orb of Divinity", "Orb of Exaltation"]
 
 ## Lifetime kills before an orb can fall by luck.
 const FIRST_ORB_KILLS := 20
@@ -73,13 +77,6 @@ const TIER_CHANCE := {
 	EnemyRoster.Tier.COMMON: 0.05,
 	EnemyRoster.Tier.ELITE: 0.22,
 	EnemyRoster.Tier.BOSS: 0.50,
-}
-
-## The rarity each of the three rarity orbs makes. UNIQUE must stay unreachable.
-const RARITY_OF := {
-	"Orb of Transmutation": ItemRarity.Rarity.UNCOMMON,
-	"Orb of Alchemy": ItemRarity.Rarity.RARE,
-	"Orb of Exaltation": ItemRarity.Rarity.ELITE,
 }
 
 ## How many orbs each wall unlocks, in tray order, off the deepest wall ever broken in any world
@@ -140,15 +137,18 @@ static func why_not(orb: String, item: Item) -> String:
 	# The user's, 2026-10-08.
 	if not item.capstone.is_empty():
 		return "A capstone cannot be changed"
-	# A unique's modifiers are its row's: only their numbers may move.
-	if item.rarity == ItemRarity.Rarity.UNIQUE and orb not in ["Orb of Divinity", "Orb of Chaos"]:
-		return "Only an Orb of Divinity or Chaos can change a unique"
+	# A unique's modifiers are its row's: only their tiers and numbers may move.
+	if item.rarity == ItemRarity.Rarity.UNIQUE and orb not in ON_UNIQUES:
+		return "Only an Orb of Divinity or Exaltation can change a unique"
 	var piece := "%s %s" % [item.rarity_label().to_lower(), item.display_name()]
 	match orb:
-		"Orb of Transmutation", "Orb of Alchemy", "Orb of Exaltation":
-			# Each makes its own rarity whatever the piece was, lower as well as higher (the user's ruling,
-			# 2026-10-02): an epic transmuted is an uncommon with an uncommon's modifiers.
-			return ""
+		"Orb of Transmutation":
+			if item.rarity <= ItemRarity.Rarity.UNCOMMON:
+				return ""
+			return "Only a common or magic item can be transmuted"
+		"Orb of Alchemy":
+			# UNIQUE must stay unreachable: epic is the top an orb climbs to.
+			return "" if item.rarity < ItemRarity.Rarity.ELITE else "An epic item cannot go any higher"
 		"Orb of Augmentation":
 			if item.mods.size() < room(item):
 				return ""
@@ -157,6 +157,10 @@ static func why_not(orb: String, item: Item) -> String:
 			return "This %s already carries all it can" % piece
 		"Orb of Divinity", "Orb of Chaos":
 			return "" if not item.mods.is_empty() else "This %s has no modifiers to reroll" % piece
+		"Orb of Exaltation":
+			if item.mods.is_empty():
+				return "This %s has no modifiers to raise" % piece
+			return "" if not _raisable(item).is_empty() else "Every modifier on this %s is at its top tier" % piece
 	# An orb the table names and no branch above knows is refused rather than spent on nothing.
 	return "Cannot be used on this %s" % piece
 
@@ -167,8 +171,12 @@ static func apply(orb: String, item: Item, rng: RandomNumberGenerator) -> bool:
 	if not can_apply(orb, item):
 		return false
 	match orb:
-		"Orb of Transmutation", "Orb of Alchemy", "Orb of Exaltation":
-			_reroll_at(item, RARITY_OF[orb], rng)
+		"Orb of Transmutation":
+			_reroll_at(item, ItemRarity.Rarity.UNCOMMON, rng)
+		"Orb of Alchemy":
+			_raise_rarity(item, rng)
+		"Orb of Chaos":
+			_reroll_at(item, item.rarity, rng)
 		"Orb of Augmentation":
 			# The Broken Sword's is a sure thing too (the user's, 2026-10-29): the swing it never had.
 			if item.type == LootTable.FIRST_DROP and not item.mods.any(swings):
@@ -179,9 +187,13 @@ static func apply(orb: String, item: Item, rng: RandomNumberGenerator) -> bool:
 				return false
 			item.mods.append(extra)
 		"Orb of Divinity":
-			reroll_values(item, rng)
-		"Orb of Chaos":
 			reroll_tiers(item, rng)
+		"Orb of Exaltation":
+			var raisable: Array = _raisable(item)
+			var mod: Dictionary = raisable[rng.randi_range(0, raisable.size() - 1)]
+			var tier := item.tier_of(mod)
+			# Its number keeps its place in the band, so the line only ever gets better.
+			item._set_tier(mod, tier, tier + 1)
 	return true
 
 
@@ -189,15 +201,8 @@ static func swings(mod: Dictionary) -> bool:
 	return mod.get("id") == SWORD_SWINGS
 
 
-## Divinity's act: every modifier's number again in its own tier's band (`Item.tier_of`), the ids and
-## the tiers staying.
-static func reroll_values(item: Item, rng: RandomNumberGenerator) -> void:
-	for mod: Dictionary in _rerollable(item):
-		mod["value"] = ModifierTable.reroll_value(str(mod["id"]), rng, item.tier_of(mod))
-
-
-## Chaos's: every modifier's tier again, and its number in the new tier's band. The ids stay, so a
-## unique takes it.
+## Divinity's act: every modifier's tier again, and its number in the new tier's band. The ids stay, so
+## a unique takes it.
 static func reroll_tiers(item: Item, rng: RandomNumberGenerator) -> void:
 	for mod: Dictionary in _rerollable(item):
 		var fresh := ModifierTable.rolled_mod(str(mod["id"]), rng, item.band_level(mod))
@@ -212,6 +217,24 @@ static func reroll_tiers(item: Item, rng: RandomNumberGenerator) -> void:
 static func _rerollable(item: Item) -> Array:
 	return item.mods.filter(func(mod: Dictionary) -> bool:
 		return not (Item.held_fast(mod) or bool(mod.get("perfect", false))))
+
+
+## The lines an Exaltation may lift: rerollable, tiered, and under the top tier their band allows.
+static func _raisable(item: Item) -> Array:
+	return _rerollable(item).filter(func(mod: Dictionary) -> bool:
+		return ModifierTable.tiered(str(mod["id"])) and item.tier_of(mod) < item.band_level(mod))
+
+
+## Alchemy's act: one rarity step up, every line kept, and fresh ones added up to the new step's
+## handful (`ItemRarity.band`, an old Expansion's slot on top).
+static func _raise_rarity(item: Item, rng: RandomNumberGenerator) -> void:
+	item.rarity = (item.rarity + 1) as ItemRarity.Rarity
+	var count := ItemRarity.mod_count(item.rarity, rng, item.type) + int(item.extra_slot)
+	while item.mods.size() < count:
+		var extra := item.extra_mod(item.mods, rng)
+		if extra.is_empty():
+			break
+		item.mods.append(extra)
 
 
 ## Sets the piece to `rarity` with that rarity's fresh handful of modifiers; `ItemRarity.band` alone

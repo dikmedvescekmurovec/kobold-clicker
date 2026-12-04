@@ -1675,7 +1675,7 @@ func _test_tree_builder() -> bool:
 	var found := Item.rolled("Strength Node", ItemRarity.Rarity.UNCOMMON, rng, 3, 2, 2)
 	inventory.add(found)
 	inventory.add(Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng))
-	inventory.add_orb("Orb of Exaltation")
+	inventory.add_orb("Orb of Alchemy")
 	# A stone already standing in the root's one slot, for the new one to push out.
 	var old := Item.new()
 	old.type = "Dexterity Node"
@@ -1714,9 +1714,9 @@ func _test_tree_builder() -> bool:
 		return (holder.get_child(0) as Label).text)
 	_check(numerals == ["II", "II"] and view.call()._rings == ["0"],
 			"a tier-1 stone in the hand rings the one slot it fits, the two too deep for it saying II (%s)" % [numerals])
-	page._on_orb_pressed("Orb of Exaltation")
+	page._on_orb_pressed("Orb of Alchemy")
 	view.call().slot_pressed.emit("0")
-	_check(found.rarity == ItemRarity.Rarity.ELITE and inventory.orb_count("Orb of Exaltation") == 0,
+	_check(found.rarity == ItemRarity.Rarity.RARE and inventory.orb_count("Orb of Alchemy") == 0,
 			"an orb in the hand goes into the stone placed there")
 	black.queue_free()
 	await process_frame

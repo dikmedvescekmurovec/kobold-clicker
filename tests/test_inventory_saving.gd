@@ -1064,10 +1064,8 @@ func _test_tree_in_run() -> bool:
 	_check(page._tree._told.is_empty() and (page._tree.squares["0.0"] as ItemSlot).get_child(0).material != null,
 			"and draws grey")
 
-	# One that lowers no rarity, which would stop to ask first (`BagPage._craft`).
 	var orb: String = OrbTable.orbs().filter(func(which: String) -> bool:
-			return (OrbTable.can_apply(which, found) and OrbTable.can_apply(which, awake)
-					and int(OrbTable.RARITY_OF.get(which, found.rarity)) >= found.rarity))[0]
+			return OrbTable.can_apply(which, found) and OrbTable.can_apply(which, awake))[0]
 	run.add_orb(orb, 2)
 	page._armed = orb
 	page._on_tree_pressed("0")

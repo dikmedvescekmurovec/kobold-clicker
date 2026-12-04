@@ -87,7 +87,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
   - **Leave out a stat's PERCENT mod where the piece may globalize it** (`ModifierTable.pool_for`): the two write the same sentence.
 - **Lift weights with item rarity, never add steps:** UNIQUE has no weight in `TIER_WEIGHTS` and never comes out of `ItemRarity.roll` (a test holds that). (DESIGN.md)
   - **Roll uniques with `UniqueTable.roll`, beside the gear:** item rarity reaches them in `chance_for` (`RARITY_STEP[UNIQUE]`), after the drop rate (the user's ask, 2026-09-28).
-- **Say "Epic" for the elite step** (since 2026-09-30): `ItemRarity.NAMES` is what a save holds, `LABELS` / `label_of` what the screen says. (DESIGN.md: "item_rarity.gd")
+- **Say "Epic" for the elite step and "Magic" for the uncommon** (since 2026-09-30, 2026-12-04): `ItemRarity.NAMES` is what a save holds, `LABELS` / `label_of` what the screen says. (DESIGN.md: "item_rarity.gd")
 - **Gate Equip, and nothing else, on a piece's attribute** (`LootTable.requirement` past `NEEDS_FROM`; `Inventory.why_not_equip`): a worn piece keeps working when the points fall short. (DESIGN.md)
   - **Count the points without what the swap takes off** (`points_without(displaced)`, both dolls), so a piece never lifts itself; the heirlooms reach the player's through `keeper`, a `WeakRef` `stash()` sets.
 
@@ -107,21 +107,21 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 ### Orbs, the smith and held lines
 - **Write an orb's rule once, in `why_not`:** `can_apply` is it, empty, and `apply` refuses on it (`OrbTable`, `RuneTable`). (DESIGN.md: "orb_table.gd")
 - **Pass `Inventory.walls_ever()` to every source of orbs:** `OrbTable.unlocked(walls)` is which exist (the user's, 2026-10-03, permanent 2026-10-09); `EVERY_WALL` is the tests' default. (DESIGN.md: "orb_table.gd")
-- **Reroll with a rarity orb from below or above:** an epic transmuted comes down to uncommon (the user's ruling, 2026-10-02). (DESIGN.md: "orb_table.gd")
+- **Never lower a rarity with an orb** (the user's, 2026-12-04): Transmutation takes only common and magic, Alchemy one step up and never past epic. (DESIGN.md: "The orbs reworked (2026-12-04)")
 - **Lean the shops on the drop rates, not on a table of their own** (`OrbTable.roll_favoured`). (DESIGN.md: "orb_table.gd")
 - **Give every orb a `glow`** off its icon, in ENDESGA 64. (DESIGN.md: "orb_table.gd")
 - **Craft only on a piece the bag page has open, carried or worn,** or, an orb in hand, on one still on a vendor's shelf (`craft_held`); crafted over a fight, it counts from the next blow (`main_scene._rearm`). (DESIGN.md)
 - **Change nothing on a broken piece:** no orb, no upgrade, no lock (the top of `OrbTable.why_not`); broken is final. (DESIGN.md)
-  - **Keep a locked modifier through every orb** (`_reroll_at`, where rarity and count are settled, fills around it; Divine skips it); a lock is one of the rarity's handful, never an extra.
+  - **Keep a locked modifier through every orb** (`_reroll_at`, where rarity and count are settled, fills around it; Divinity and Exaltation skip it); a lock is one of the rarity's handful, never an extra.
   - **Freeze a held-fast line (locked or bound) in number and band** (`Item.hold`, `"at"`): `ascend()` and the smith walk past it, only `transcend()` moves it.
   - **Never make a common with an orb,** so a locked piece is never a common.
 - **Honour what a super orb left on a piece** (gone 2026-10-30; held pieces keep it): `_reroll_at` keeps `held_fast` lines and counts `extra_slot`; `reroll_values` steps over `held_fast` and `"perfect"`. (DESIGN.md)
-  - **Keep the tier on a Divine and at the smith;** a perfected line is the top tier's top.
+  - **Keep the tier at the smith;** a perfected line is the top tier's top, and no orb moves it.
 - **Expect a +n piece as a drop:** `Item.ascend()` is what Lean Pickings does to a find and the Lone Heir to the heirloom made, every modifier but a held-fast one kept in its place. (DESIGN.md)
 
 ### Uniques, achievements and ranks
 - **Make a unique an `Item` with `unique` set:** `type` its base piece, rarity UNIQUE, its row's modifiers in the row's order, only the values rolled (`Item.rolled_unique`). (DESIGN.md)
-  - **Apply only Orbs of Divine and Chaos to a unique** (`OrbTable.why_not`).
+  - **Apply only Orbs of Divinity and Exaltation to a unique** (`OrbTable.ON_UNIQUES`): neither changes which lines it carries.
 - **A lair's unique (`lair`) drops from its boss alone:** `UniqueTable.pool_for` leaves it out of every body's pool, `Achievements.is_unlocked` calls it unlocked, and it has no ranks. The Leafwrap is read in `Inventory._needs_waived`, the Hoardheart in `stats()`. (`Scenes/Combat/DESIGN.md`: "Boss lairs (2026-10-29)")
 - **Drop a unique only once it is unlocked** (`Achievements.unlocked`), and only by luck after `UniqueTable.FIRST_UNIQUE_KILLS` but for the promised `FIRST_UNIQUE`. (DESIGN.md)
   - **Hand every source the list less what a fortuneteller has banished** (`FortuneTeller.dropping`): banished is still unlocked, and ends with the world.

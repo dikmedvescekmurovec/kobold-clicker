@@ -400,6 +400,9 @@ func _said_by(node: Node) -> String:
 	var said := ""
 	for label: Node in node.find_children("*", "Label", true, false):
 		said += (label as Label).text + " "
+	# A bold line is a RichTextLabel (`Changelog.rich`).
+	for rich: Node in node.find_children("*", "RichTextLabel", true, false):
+		said += (rich as RichTextLabel).get_parsed_text() + " "
 	return said
 
 
@@ -430,15 +433,22 @@ func _orb_took(orb: String, item: Item) -> bool:
 		return false
 	if item.broken or not item.capstone.is_empty():
 		return false
-	if item.rarity == ItemRarity.Rarity.UNIQUE and orb not in ["Orb of Divinity", "Orb of Chaos"]:
+	if item.rarity == ItemRarity.Rarity.UNIQUE and orb not in ["Orb of Divinity", "Orb of Exaltation"]:
 		return false
 	match orb:
-		"Orb of Transmutation", "Orb of Alchemy", "Orb of Exaltation":
-			return true
+		"Orb of Transmutation":
+			return item.rarity <= ItemRarity.Rarity.UNCOMMON
+		"Orb of Alchemy":
+			return item.rarity < ItemRarity.Rarity.ELITE
 		"Orb of Augmentation":
 			return item.mods.size() < OrbTable.room(item)
 		"Orb of Divinity", "Orb of Chaos":
 			return not item.mods.is_empty()
+		"Orb of Exaltation":
+			for mod: Dictionary in item.mods:
+				if not Item.held_fast(mod) and not bool(mod.get("perfect", false)) \
+						and ModifierTable.tiered(str(mod["id"])) and item.tier_of(mod) < item.band_level(mod):
+					return true
 	return false
 
 

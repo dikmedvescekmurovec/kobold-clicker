@@ -277,29 +277,43 @@ func _test_orb_verbs() -> bool:
 			and OrbTable.SWORD_SWINGS in ModifierTable.pool_for("Wooden Sword"),
 			"no roll deals the Broken Sword the swing, and a sword may roll it")
 
-	# --- Alchemy: straight to rare from below, a reroll at rare, refused above ---
+	# --- Alchemy: one step up a time, every line kept and the new step's handful filled, never past epic ---
 	var climbing := Item.rolled("Leather Boots", ItemRarity.Rarity.COMMON, rng, 2)
-	_check(OrbTable.apply("Orb of Alchemy", climbing, rng), "alchemy lands on a common")
-	_check(climbing.rarity == ItemRarity.Rarity.RARE, "alchemy makes it rare in one step")
-	_check(OrbTable.apply("Orb of Alchemy", climbing, rng), "alchemy rerolls a rare")
-	_check(climbing.rarity == ItemRarity.Rarity.RARE, "and it stays rare")
-	# Down as well as up (the user's ruling, 2026-10-02): a rarity orb makes its own rarity from above, and
-	# the piece carries what that rarity allows.
-	var falling := Item.rolled("Leather Boots", ItemRarity.Rarity.ELITE, rng, 2)
-	_check(OrbTable.apply("Orb of Transmutation", falling, rng), "transmutation lands on an epic")
-	_check(falling.rarity == ItemRarity.Rarity.UNCOMMON
-			and falling.mods.size() <= int(ItemRarity.MOD_COUNT[ItemRarity.Rarity.UNCOMMON][1]) + int(falling.extra_slot),
-			"and makes it uncommon, with an uncommon's modifiers")
-
-	# --- Exalted: straight to elite, a reroll at elite, and never as far as unique ---
-	_check(OrbTable.apply("Orb of Exaltation", climbing, rng), "exalted lands on a rare")
-	_check(climbing.rarity == ItemRarity.Rarity.ELITE, "exalted makes it elite")
-	_check(OrbTable.apply("Orb of Exaltation", climbing, rng), "exalted rerolls an elite")
-	_check(climbing.rarity == ItemRarity.Rarity.ELITE, "and it stays elite, never unique")
-	_check(OrbTable.apply("Orb of Alchemy", climbing, rng) and climbing.rarity == ItemRarity.Rarity.RARE,
-			"alchemy takes an elite back down to rare")
+	for step: ItemRarity.Rarity in [ItemRarity.Rarity.UNCOMMON, ItemRarity.Rarity.RARE, ItemRarity.Rarity.ELITE]:
+		var kept := climbing.mods.duplicate(true)
+		_check(OrbTable.apply("Orb of Alchemy", climbing, rng), "alchemy lands")
+		var step_band: Array = ItemRarity.MOD_COUNT[step]
+		_check(climbing.rarity == step and climbing.mods.slice(0, kept.size()) == kept
+				and climbing.mods.size() >= int(step_band[0]) and climbing.mods.size() <= int(step_band[1]),
+				"alchemy raises it to %s keeping its lines (%s)" % [ItemRarity.name_of(step), climbing.mods])
+	_check(not OrbTable.can_apply("Orb of Alchemy", climbing), "and stops at epic, never unique")
+	# No orb lowers a rarity (the user's, 2026-12-04): Transmutation is for common and magic alone.
+	var high := Item.rolled("Leather Boots", ItemRarity.Rarity.RARE, rng, 2)
+	_check(not OrbTable.can_apply("Orb of Transmutation", high), "transmutation refuses a rare")
 	var bare := Item.rolled("Iron Greaves", ItemRarity.Rarity.COMMON, rng, 1)
 	_check(not OrbTable.can_apply("Orb of Chaos", bare), "a common has nothing to chaos")
+
+	# --- Exaltation: one line a tier up, its number higher with it, the rest untouched ---
+	var exalted := Item.rolled("Wooden Sword", ItemRarity.Rarity.ELITE, rng, 30)
+	for mod in exalted.mods:
+		if ModifierTable.tiered(str(mod["id"])):
+			mod["under"] = 2
+			mod["value"] = int(ModifierTable.band_for(str(mod["id"]), exalted.tier_of(mod))[0])
+	var before := exalted.mods.duplicate(true)
+	_check(OrbTable.apply("Orb of Exaltation", exalted, rng), "exaltation lands")
+	var raised := 0
+	for i in exalted.mods.size():
+		if exalted.mods[i] == before[i]:
+			continue
+		raised += 1
+		_check(exalted.tier_of(exalted.mods[i]) == exalted.tier_of(before[i]) + 1
+				and int(exalted.mods[i]["value"]) >= int(before[i]["value"]),
+				"the raised %s is one tier up and no lower" % exalted.mods[i]["id"])
+	_check(raised == 1, "exaltation raises exactly one line (%d)" % raised)
+	var topped := Item.rolled("Wooden Sword", ItemRarity.Rarity.RARE, rng, 6)
+	for mod in topped.mods:
+		mod.erase("under")
+	_check(not OrbTable.can_apply("Orb of Exaltation", topped), "a piece all at its top tiers refuses it")
 
 	# --- Augmentation: any rarity with room, and a common has none ---
 	_check(not OrbTable.can_apply("Orb of Augmentation", bare), "a common cannot be augmented")
@@ -311,60 +325,42 @@ func _test_orb_verbs() -> bool:
 		_check(rare.mods.size() == had + 1, "augmentation adds exactly one modifier")
 	_check(not OrbTable.can_apply("Orb of Augmentation", rare), "a full rare refuses an augmentation")
 
-	# --- Chaos: the ids stay, the tiers move, and every number sits in its new tier's band ---
+	# --- Chaos: fresh lines at the same rarity ---
 	var chaos := Item.rolled("Wooden Sword", ItemRarity.Rarity.ELITE, rng, 12)
-	var chaos_ids := PackedStringArray()
-	for mod in chaos.mods:
-		chaos_ids.append(str(mod["id"]))
+	var lines_moved := false
+	for attempt in 20:
+		var before_ids := chaos.mods.map(func(mod: Dictionary) -> String: return mod["id"])
+		_check(OrbTable.apply("Orb of Chaos", chaos, rng), "chaos lands")
+		var chaos_band: Array = ItemRarity.MOD_COUNT[ItemRarity.Rarity.ELITE]
+		_check(chaos.rarity == ItemRarity.Rarity.ELITE and chaos.mods.size() >= int(chaos_band[0])
+				and chaos.mods.size() <= int(chaos_band[1]), "chaos keeps the rarity and its handful")
+		if chaos.mods.map(func(mod: Dictionary) -> String: return mod["id"]) != before_ids:
+			lines_moved = true
+	_check(lines_moved, "chaos changes the lines at least once in twenty tries")
+
+	# --- Divinity: the ids stay, the tiers move, and every number sits in its new tier's band ---
+	var divine := Item.rolled("Wooden Sword", ItemRarity.Rarity.ELITE, rng, 12)
+	var divine_ids := divine.mods.map(func(mod: Dictionary) -> String: return mod["id"])
+	_check(OrbTable.can_apply("Orb of Divinity", divine), "a piece with modifiers can be divined")
 	var tiers_moved := false
 	for attempt in 20:
-		var before_tiers := []
-		for mod in chaos.mods:
-			before_tiers.append(chaos.tier_of(mod))
-		_check(OrbTable.apply("Orb of Chaos", chaos, rng), "chaos lands")
-		for i in chaos.mods.size():
-			if chaos.tier_of(chaos.mods[i]) != int(before_tiers[i]):
-				tiers_moved = true
-	var chaos_after := PackedStringArray()
-	for mod in chaos.mods:
-		chaos_after.append(str(mod["id"]))
-		var chaos_band := ModifierTable.band_for(str(mod["id"]), chaos.tier_of(mod))
-		_check(int(mod["value"]) >= int(chaos_band[0]) and int(mod["value"]) <= int(chaos_band[1]),
-				"a chaosed %s sits in its new band" % mod["id"])
-	_check(chaos_ids == chaos_after, "chaos keeps every modifier it found")
-	_check(tiers_moved, "chaos moves a tier at least once in twenty tries")
-	_check(chaos.rarity == ItemRarity.Rarity.ELITE, "chaos keeps the rarity")
-
-	# --- Divine: the ids stay, the numbers may move, and stay inside the band ---
-	var divine := Item.rolled("Wooden Sword", ItemRarity.Rarity.ELITE, rng, 9)
-	var before_ids := PackedStringArray()
-	for mod in divine.mods:
-		before_ids.append(str(mod["id"]))
-	_check(OrbTable.can_apply("Orb of Divinity", divine), "a piece with modifiers can be divined")
-	var moved := false
-	for attempt in 20:
-		var before_values := []
-		for mod in divine.mods:
-			before_values.append(int(mod["value"]))
+		var before_tiers := divine.mods.map(divine.tier_of)
 		_check(OrbTable.apply("Orb of Divinity", divine, rng), "divine lands")
-		for i in divine.mods.size():
-			if int(divine.mods[i]["value"]) != int(before_values[i]):
-				moved = true
-	var after_ids := PackedStringArray()
-	for mod in divine.mods:
-		after_ids.append(str(mod["id"]))
-	_check(before_ids == after_ids, "divine keeps every modifier it found")
-	_check(moved, "divine moves a value at least once in twenty tries")
+		if divine.mods.map(divine.tier_of) != before_tiers:
+			tiers_moved = true
 	for mod in divine.mods:
 		var mod_band := ModifierTable.band_for(str(mod["id"]), divine.tier_of(mod))
 		_check(int(mod["value"]) >= int(mod_band[0]) and int(mod["value"]) <= int(mod_band[1]),
-				"a divined %s stays in its band" % mod["id"])
+				"a divined %s sits in its new band" % mod["id"])
+	_check(divine.mods.map(func(mod: Dictionary) -> String: return mod["id"]) == divine_ids,
+			"divine keeps every modifier it found")
+	_check(tiers_moved, "divine moves a tier at least once in twenty tries")
 	_check(not OrbTable.can_apply("Orb of Divinity", bare), "a bare common has nothing to divine")
 
 	# `why_not` is the exact complement of `can_apply`, for every orb against every piece the suite
 	# has in hand -- so the card can ask one question rather than two and never go silent.
 	for orb: String in OrbTable.ORBS:
-		for piece: Item in [common, magic, climbing, bare, rare, chaos, divine]:
+		for piece: Item in [common, magic, climbing, high, bare, rare, exalted, topped, chaos, divine]:
 			var quiet := OrbTable.why_not(orb, piece).is_empty()
 			_check(quiet == OrbTable.can_apply(orb, piece),
 					"%s explains itself on a %s %s" % [orb, piece.rarity_name(), piece.type])
@@ -654,27 +650,12 @@ func _test_crafting_from_the_bag() -> bool:
 	_check(sword.rarity == ItemRarity.Rarity.RARE, "divine kept the rarity")
 	_check(main.inventory.orb_count("Orb of Divinity") == 0, "the divine orb was spent")
 
-	# An orb that would take a piece down a rarity asks first, and nothing moves until it is answered:
-	# Cancel keeps the piece and the orb, Use with the tick spends it and stops the asking.
-	main.inventory.add_orb("Orb of Transmutation", 2)
+	# No orb lowers a rarity (the user's, 2026-12-04): a Transmutation on a rare is refused, asks nothing
+	# and costs nothing.
 	main.bag_page._on_orb_pressed("Orb of Transmutation")
 	craft.call(sword)
-	_check(main.bag_page._confirm != null and sword.rarity == ItemRarity.Rarity.RARE
-			and main.inventory.orb_count("Orb of Transmutation") == 3, "transmuting a rare asks first")
-	_check("uncommon" in _confirm_text(main), "and says what it will make of it (%s)" % _confirm_text(main))
-	_confirm_button(main, "Cancel").pressed.emit()
-	_check(sword.rarity == ItemRarity.Rarity.RARE and main.inventory.orb_count("Orb of Transmutation") == 3,
-			"Cancel keeps the piece and the orb")
-	craft.call(sword)
-	(main.bag_page._confirm.find_child(BagPage.TICK_NAME, true, false) as Button).button_pressed = true
-	_confirm_button(main, "Use").pressed.emit()
-	_check(sword.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 2,
-			"Use takes it down and spends the orb")
-	await process_frame
-	sword.rarity = ItemRarity.Rarity.RARE
-	craft.call(sword)
-	_check(main.bag_page._confirm == null and sword.rarity == ItemRarity.Rarity.UNCOMMON
-			and main.inventory.orb_count("Orb of Transmutation") == 1, "and with the tick it is never asked again")
+	_check(main.bag_page._confirm == null and sword.rarity == ItemRarity.Rarity.RARE
+			and main.inventory.orb_count("Orb of Transmutation") == 1, "transmuting a rare is refused, unspent")
 	main.bag_page._on_orb_pressed("Orb of Transmutation")
 	# The tray is drawn again by that, and the card below is placed off its squares.
 	for i in 2:

@@ -1975,15 +1975,9 @@ func _orb_on(item: Item) -> void:
 		_craft(_armed, item)
 
 
-## An orb that would take a piece down a rarity asks first, with a tick to stop asking (the user's,
-## 2026-10-02): one misplaced Transmutation is an epic gone. Anything else is done at once.
+## No orb lowers a rarity since 2026-12-04, so none asks first (the question that guarded an epic
+## from a misplaced Transmutation went with it).
 func _craft(orb: String, item: Item, written := Callable()) -> void:
-	var to: int = OrbTable.RARITY_OF.get(orb, item.rarity)
-	if to < item.rarity and OrbTable.can_apply(orb, item):
-		_ask("lower_rarity", orb, "Make the %s %s %s? It cannot be taken back." % [
-				item.rarity_label().to_lower(), item.display_name(), ItemRarity.label_of(to).to_lower()],
-				"Use", "LightDangerButton", _apply_orb.bind(orb, item, written))
-		return
 	_apply_orb(orb, item, written)
 
 

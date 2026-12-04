@@ -15,10 +15,11 @@ const NAMES := {
 	Rarity.UNIQUE: "unique",
 }
 ## What the screen says (`label_of`). The elite step is "Epic" since 2026-09-30: "elite" is the
-## enemies' word, and "an elite sword" read as one an elite had dropped.
+## enemies' word, and "an elite sword" read as one an elite had dropped. Uncommon is "Magic" since
+## 2026-12-04 (the user's).
 const LABELS := {
 	Rarity.COMMON: "Common",
-	Rarity.UNCOMMON: "Uncommon",
+	Rarity.UNCOMMON: "Magic",
 	Rarity.RARE: "Rare",
 	Rarity.ELITE: "Epic",
 	Rarity.UNIQUE: "Unique",

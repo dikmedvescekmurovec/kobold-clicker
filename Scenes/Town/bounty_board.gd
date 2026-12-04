@@ -577,8 +577,8 @@ static func reward_text(bounty: Dictionary) -> String:
 	var plus := int(promise[ITEM_PLUS])
 	if plus > 0:
 		words += " +%d" % plus
-	# "an epic", "an uncommon" -- and "a unique", which is read with a consonant.
-	return ("an " if rarity in ["epic", "uncommon"] else "a ") + words
+	# "an epic" -- and "a unique", which is read with a consonant.
+	return ("an " if rarity == "epic" else "a ") + words
 
 
 ## The piece a finished posting pays, rolled here and now, or null for a posting that promised none.
