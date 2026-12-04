@@ -83,6 +83,10 @@ func _shoot_main_scene() -> void:
 ## (`ui_cave_sense.png`), then the cave itself, lit, with its tile panel and Enter cave (`ui_cave.png`),
 ## and the pit on its own with the hero beside it (`ui_cave_map.png`).
 func _shoot_cave() -> void:
+	# A world puts its cave down once (`place_cave`): from a map an earlier run left, the old cave would stand.
+	for scratch in [SCRATCH_SAVE, SCRATCH_MAP]:
+		if FileAccess.file_exists(scratch):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
 	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
 	main.world_seed = WORLD_SEED
 	main.map_seed = MAP_SEED
@@ -94,12 +98,13 @@ func _shoot_cave() -> void:
 	var view: MapBuilder = main.view
 	main.inventory.farthest_land = MapBuilder.START_LAND_RADIUS + MapBuilder.WALL_STEP
 	# Beside a breach in the first wall, by hand: Gollux's own unlock is the third wall's (`WallUnlocks.GOLLUX`).
-	view.place_cave(Vector2i(MapBuilder.START_LAND_RADIUS + 1, 0))
+	view.breach = _wall_node(view, false)
+	view.place_cave(view.breach)
 	main._credit_walls()
 	var cave: Vector2i = view.cave
 	# The wall in front of it broken, which is when the hero first feels it.
 	view.land_radius = MapBuilder.START_LAND_RADIUS + MapBuilder.WALL_STEP
-	view._cover()
+	view._land_grew()
 	# Every other tip read, so the hero's about the cave is the one that comes due.
 	for tip: Array in main.TIPS:
 		if tip[0] != "first_sense" and not str(tip[0]) in main.inventory.tips:
