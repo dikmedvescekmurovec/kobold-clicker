@@ -18,7 +18,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 | `camp_scene.gd` (`CampScene`) | The camp on screen, already paid: the tile's own backdrop under the night sky with nobody on it, and a centred panel |
 | `combat_actor.gd` (`CombatActor`) | An `AnimatedSprite2D` built from a sheet at runtime, for both sides |
 | `combat_scene.tscn` / `combat_scene.gd` (`CombatScene`) | The view, a `CanvasLayer` the main scene adds over the hidden map: the parallax backdrop, both fighters, the numbers, what a body throws; it makes the HUD (`hud`) and tells it what happened |
-| `find_turn.gdshader` | A find lying in the arena drawn as a slab of its own picture and turned about its upright; `CombatScene._spin` sets it |
+| `find_turn.gdshader` | A find lying in the arena drawn as a slab of its own picture and swivelled about its upright; `CombatScene._spin` sets it |
 | `fight_hud.gd` (`FightHud`) | Everything over the arena, one Control named "HUD": the place, pips and clock, the nameplate, the loot counter and Terminate, the loot popup, the verdict |
 | `fight_sounds.gd` (`FightSounds`) | A fight's sounds, a player each under one node the view makes: which blow and crit a weapon lands with, which sound a find lands with |
 
