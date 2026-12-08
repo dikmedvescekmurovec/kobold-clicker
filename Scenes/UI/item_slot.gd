@@ -22,6 +22,9 @@ const GROUP := "item_slots"
 const FRAME_NAME := "Frame"
 ## The child `keep_shining` adds.
 const GLINT_NAME := "Glint"
+## The red pip `shine_until_hovered` puts on the top-right corner, the one corner mark no square uses.
+const NEW_PIP := "res://Assets/UI/ui_pip_new.png"
+const PIP_NAME := "New"
 ## What a `shadow` square's icon is multiplied by: dark enough to read as not held, light enough to tell
 ## what it is (the user's, 2026-09-30: at 0.35 every unfound unique was "way too dark").
 const SHADOW := Color(0.65, 0.65, 0.65)
@@ -149,10 +152,17 @@ func still() -> void:
 ## that is the page's to say.
 func shine_until_hovered(seen: Callable) -> void:
 	keep_shining()
+	var pip := _picture(load(NEW_PIP))
+	pip.name = PIP_NAME
+	pip.position = Vector2(SIDE - pip.texture.get_width() - 1, 1)
+	add_child(pip)
 	var write := hint
 	hint = func(rows: VBoxContainer, width: float) -> void:
 		write.call(rows, width)
 		stop_shining()
+		var shown := get_node_or_null(PIP_NAME)
+		if shown != null:
+			shown.queue_free()
 		seen.call()
 
 

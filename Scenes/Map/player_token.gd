@@ -14,8 +14,10 @@ const FOOT_OFFSET := 6
 ## Darker than a fighter's, to read on the map's busy ground.
 const SHADOW_SHARE := 36.0 / 62.0
 const SHADOW_COLOUR := Color(0.06, 0.04, 0.09, 0.5)
-## How long the character takes to cross one tile with no Move Speed.
-const SECONDS_PER_TILE := 2.0
+## How long the character takes to cross one tile with no Move Speed (2.0 until the user's 2026-12-08 ask).
+const SECONDS_PER_TILE := 1.0
+## The run's sheet keeps up with the ground at SECONDS_PER_TILE: drawn for 2 s a tile, so played this fast.
+const RUN_PACE := 2.0
 ## A puff of dust kicked up every DUST_EVERY seconds while walking, drawn under the character.
 const DUST_EVERY := 0.3
 const DUST := Color("c8b48a")
@@ -178,7 +180,7 @@ func walk(path: Array[Vector2i]) -> void:
 	var faster := 1.0 + (float(move_speed.call()) / 100.0 if move_speed.is_valid() else 0.0)
 	_seconds = SECONDS_PER_TILE / faster
 	# The legs keep up with the ground.
-	play("run", faster)
+	play("run", faster * RUN_PACE)
 	_start_step()
 
 

@@ -785,6 +785,7 @@ func _test_achievements() -> bool:
 			"an earned one's says its rank and asks the next (%s)" % said)
 	rows.free()
 	_check(glinting[0].has_node(ItemSlot.GLINT_NAME), "and it glints on until hovered")
+	_check(glinting[0].has_node(ItemSlot.PIP_NAME), "wearing the red pip")
 	# Closed without a hover: the page closing is seeing it.
 	main._on_left_page_closed()
 	await process_frame
@@ -854,6 +855,8 @@ func _test_collection() -> bool:
 			"the log is the starters, then the rest, each by name")
 	var fresh: Array = squares.filter(func(slot: ItemSlot) -> bool: return slot.has_node(ItemSlot.GLINT_NAME))
 	_check(fresh.size() == 1 and fresh[0].item.unique == "metronome", "the new find glints (%d)" % fresh.size())
+	_check(squares.filter(func(slot: ItemSlot) -> bool: return slot.has_node(ItemSlot.PIP_NAME)) == fresh,
+			"and it alone wears the red pip")
 	var shining := 0
 	for square: ItemSlot in squares:
 		var frame := square.get_node_or_null(ItemSlot.FRAME_NAME) as TextureRect
@@ -865,6 +868,8 @@ func _test_collection() -> bool:
 	fresh[0].hint.call(VBoxContainer.new(), 100.0)
 	await process_frame
 	_check(not fresh[0].has_node(ItemSlot.GLINT_NAME), "hovering it stills its glint")
+	_check(not fresh[0].has_node(ItemSlot.PIP_NAME), "and takes its pip off")
+	fresh[0].hint.call(VBoxContainer.new(), 100.0)
 	_check(Inventory.load_from(TEST_PATH).uniques_new.is_empty(), "and that is saved")
 	main.inventory.note_unique("brawlers_wraps")
 	main._show_corner(true)

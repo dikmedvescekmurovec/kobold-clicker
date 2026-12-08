@@ -6,7 +6,8 @@ extends Control
 ## (`ItemSlot.hint`).
 ##
 ## It saves nothing: an achievement new since the last look (`Inventory.achievements_new`) is the only
-## square that glints, until hovered or the page is closed, and then `seen` asks the main scene to save.
+## square that glints under the red pip, until hovered or the page is closed, and then `seen` asks the main
+## scene to save.
 
 signal closed
 ## A new achievement was hovered, or the page closed over one, and it left `Inventory.achievements_new`.

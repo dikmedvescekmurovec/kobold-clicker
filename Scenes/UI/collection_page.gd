@@ -5,8 +5,8 @@ extends Control
 ##
 ## Every square carries its card as a `hint` (`write_hint`), a found one too, so `ItemCard` skips its
 ## Alt comparison on all of them -- which is right, because a square is a `specimen`, never the piece in
-## the bag. It saves nothing: a find new to the log (`Inventory.uniques_new`) glints until hovered or the
-## page is closed, and then `seen` asks the main scene to save.
+## the bag. It saves nothing: a find new to the log (`Inventory.uniques_new`) glints under the red pip until
+## hovered or the page is closed, and then `seen` asks the main scene to save.
 
 signal closed
 ## A new find was hovered, or the page closed over one, and it left `Inventory.uniques_new`.
