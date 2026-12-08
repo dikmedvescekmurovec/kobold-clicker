@@ -174,6 +174,9 @@ const FIND_SIZE := {
 	ItemRarity.Rarity.ELITE: 1.4,
 	ItemRarity.Rarity.UNIQUE: 1.75,
 }
+## A find turns about its upright as a slab of its own picture, a whole turn in `FIND_SPIN` seconds.
+const FIND_TURN := preload("res://Scenes/Combat/find_turn.gdshader")
+const FIND_SPIN := 1.6
 ## Experience does not lie on the ground: its gems pop out of the body -- how long that takes, how high
 ## and how far to either side -- and fly to `xp_target` over `XP_FLY_TIME`, shrinking and fading over
 ## the last `XP_FADE_SHARE` of it.
@@ -971,6 +974,20 @@ func _show_find(picture: Texture2D, rarity: int = -1, glow := Color.WHITE) -> vo
 	_throw(find, 0, _drop_origin(), FIND_SPREAD, FIND_REST, _fly_to_counter)
 	find.scale *= size
 	find.z_index = 1 + maxi(rarity, 0)
+	if Settings.animations == Settings.Anim.DEFAULT:
+		_spin(find)
+
+
+## A find turning as a slab (`find_turn.gdshader`; the beam, a child, keeps its own material), from a
+## random start so a burst does not turn in step. The find's own tween, so a pause or a slow motion holds
+## it and it goes with the find.
+func _spin(find: Sprite2D) -> void:
+	var turning := ShaderMaterial.new()
+	turning.shader = FIND_TURN
+	find.material = turning
+	var from := randf() * TAU
+	find.create_tween().set_loops().tween_method(
+			func(angle: float) -> void: turning.set_shader_parameter("turn", angle), from, from + TAU, FIND_SPIN)
 
 
 # ---- the end of the fight
