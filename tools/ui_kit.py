@@ -534,14 +534,20 @@ BASE_OLD = {
 }
 BASE_OLD_OUT = GEAR_OUT + "/Old"
 
-# The six orbs: the user's pixellab pieces (2026-12-08, `pixellab_prompts.ORB_PROMPTS`), each its own outline
-# picked for what the orb does, since the six stand side by side in one row at half size. Taken as drawn:
-# no outline or palette pass, as the OreAndGem stones they replaced were not given one.
+# The six orbs, off "OreAndGem" -- a 10x5 grid of 50 gems on an exact 32 px pitch, so an entry is
+# only ever a cell of it. The picks are made for distinctness across the tray as much as for the
+# colours Path of Exile trained the idea into: the six stand side by side in one row, so no two of
+# them may read as the same stone at a glance.
 #
 # name -> (sheet under Assets/Potential, x, y, w, h, scale), a source 6-tuple
-ORBS = {name: ("Orbs/" + name, 0, 0, 32, 32, 1) for name in (
-    "Orb of Transmutation", "Orb of Augmentation", "Orb of Alchemy", "Orb of Chaos", "Orb of Exaltation",
-    "Orb of Divinity")}
+ORBS = {
+    "Orb of Transmutation": ("OreAndGem/OreGemSpritesheet", 9 * 32, 1 * 32, 32, 32, 1),
+    "Orb of Augmentation": ("OreAndGem/OreGemSpritesheet", 7 * 32, 1 * 32, 32, 32, 1),
+    "Orb of Alchemy": ("OreAndGem/OreGemSpritesheet", 9 * 32, 3 * 32, 32, 32, 1),
+    "Orb of Chaos": ("OreAndGem/OreGemSpritesheet", 6 * 32, 2 * 32, 32, 32, 1),
+    "Orb of Exaltation": ("OreAndGem/OreGemSpritesheet", 5 * 32, 1 * 32, 32, 32, 1),
+    "Orb of Divinity": ("OreAndGem/OreGemSpritesheet", 8 * 32, 2 * 32, 32, 32, 1),
+}
 # What OrbSlot draws an orb at: half the source, which is the whole reason the centring below is
 # fussier than the gear's. Written here because the preview has to show that size to be worth looking
 # at -- the halving is the only thing about these icons that can go wrong.

@@ -42,7 +42,6 @@
 - Tap a bounty reward to see what it is.
 - A lair's unique stays out of the collection log until you beat its boss, so the log gives no boss away.
 - A wall's unlocks you already have from an earlier world are struck through, no longer greyed out.
-- The six orbs are redrawn, each a stone caught doing its job.
 - The heroes' button wears a market stall.
 - The town's tabs hang down the left side of the counter, like the bag's.
 
