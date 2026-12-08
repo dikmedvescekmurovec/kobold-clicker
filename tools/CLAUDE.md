@@ -10,7 +10,7 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 ## Files
 | File | What it is for |
 |---|---|
-| `ui_kit.py` | Cuts the interface and the orbs out of the bought packs; finishes the user's pixellab gear, unique, capstone and spell icons. |
+| `ui_kit.py` | Cuts the interface out of the bought packs; finishes the user's pixellab gear, unique, orb, capstone and spell icons. |
 | `item_frames.py` | Draws the rarity frames round an item's square: drawn, not cut (the user's design, 2026-10-04). |
 | `pixellab_prompts.py` | The pixellab prompts for the item bases and the uniques (text, not sprites); writes `tools/qa/pixellab_*_prompts.md`. |
 | `cave_dungeon.py` | Cuts the dungeon's art out of Admurin's packs: eight creatures, Gollux, the cave's seven layers. |
