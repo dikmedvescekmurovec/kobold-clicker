@@ -396,10 +396,10 @@ func lives_taken(cell: Vector2i) -> int:
 	return int(fled.get(_standing.get(cell, cell), [cell, 0])[1])
 
 
-## Where in [0, 1) the boss on `cell` falls in his health's span this life (`Encounter.for_lair`): seeded by
-## his lair and the life, so a Retry meets the same.
+## Where in [0, 1) the boss on `cell` falls in his whole health's span (`Encounter.for_lair`): seeded by his
+## lair alone, so it is set as he spawns and holds for every life and a Retry (the user's, 2026-12-08).
 func lair_roll(cell: Vector2i) -> float:
-	return _seeded([env_seed, "lair life", _standing.get(cell, cell), lives_taken(cell)]).randf()
+	return _seeded([env_seed, "lair life", _standing.get(cell, cell)]).randf()
 
 
 ## A life of the boss on `cell` won, the stop already charted: he runs `FLEE_STEPS` nodes on (`_flight`), the

@@ -45,9 +45,11 @@ const MIMIC_ROLLS := 4
 const MOST_DROPS := 4
 const WALL := {"enemies": 1, "seconds": 60.0, "elite_every": 1, "boss_last": true}
 const WALL_NAME := "The Ice Wall"
-## A lair's boss has this share of the next wall's health a life, picked within it per lair and life (the
-## user's "approx 1/4 of the wall, with some random variation", 2026-11-08).
+## A lair's boss has this share of the next wall's health a life on average, the whole picked once a lair
+## (the user's "approx 1/4 of the wall, with some random variation", 2026-11-08) and split by LAIR_SPLIT.
 const LAIR_SHARE := Vector2(0.20, 0.30)
+## Each life's share of the boss's whole health, first to last (the user's, 2026-12-08); sums to 1.
+const LAIR_SPLIT := [0.2, 0.3, 0.5]
 ## The user's equations (2026-12-08; DESIGN.md, "Health off the walls"): wall k is FIRST_WALL_HP *
 ## WALL_GROWTH ^ (k - 1), and the first ring past it starts at that wall over WALL_BODIES.
 const FIRST_WALL_HP := 34272.0
@@ -375,15 +377,17 @@ static func for_tile(cell: Vector2i, env: String, variant := "", chest := false,
 
 
 ## The boss of a lair alone (`MapBuilder.boss_at`), with no tile modifiers.
-## A lair's boss, `lives` of his `MapBuilder.LAIR_LIVES` already taken: his health this life is the next
-## wall's (`next_wall_hp`) at a share of `LAIR_SHARE` picked by `roll` in [0, 1) (the user's, 2026-11-08).
+## A lair's boss, `lives` of his `MapBuilder.LAIR_LIVES` already taken: his whole health is the next wall's
+## (`next_wall_hp`) at `LAIR_LIVES` times a share of `LAIR_SHARE` picked by `roll` in [0, 1), one roll a lair,
+## and this life is its `LAIR_SPLIT` part (the user's, 2026-11-08, 2026-12-08).
 static func for_lair(cell: Vector2i, env: String, boss: String, lives := 0, roll := 0.5) -> Encounter:
 	var fight := Encounter.new()
 	fight.env = env
 	fight.cell = cell
 	fight.lair = true
 	fight.lair_lives = lives
-	fight._lair_share = lerpf(LAIR_SHARE.x, LAIR_SHARE.y, roll)
+	fight._lair_share = lerpf(LAIR_SHARE.x, LAIR_SHARE.y, roll) * MapBuilder.LAIR_LIVES \
+			* float(LAIR_SPLIT[clampi(lives, 0, LAIR_SPLIT.size() - 1)])
 	fight._take_profile(LAIR)
 	fight.lineup.append(boss)
 	fight.health.append(fight._health_of(boss))

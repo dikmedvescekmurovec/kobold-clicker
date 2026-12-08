@@ -776,9 +776,16 @@ func _test_a_lair_is_its_boss() -> bool:
 			var fight := Encounter.for_lair(cell, env, boss, MapBuilder.LAIR_LIVES - 1 if last else 0, roll)
 			_check(fight.lineup == PackedStringArray([boss]) and fight.seconds == float(Encounter.LAIR["seconds"]),
 					"a lair fields its boss alone")
-			var share := lerpf(Encounter.LAIR_SHARE.x, Encounter.LAIR_SHARE.y, roll)
+			var whole := lerpf(Encounter.LAIR_SHARE.x, Encounter.LAIR_SHARE.y, roll) * MapBuilder.LAIR_LIVES
+			var share := whole * float(Encounter.LAIR_SPLIT[MapBuilder.LAIR_LIVES - 1 if last else 0])
 			_check(fight.hp == roundf(Encounter.next_wall_hp(cell) * share),
 					"his health is %.3f of the next wall's (%s)" % [share, BigNumber.format(fight.hp)])
+			if last:
+				var lives := range(MapBuilder.LAIR_LIVES).map(func(life: int) -> float:
+						return Encounter.for_lair(cell, env, boss, life, roll).hp)
+				_check(lives[0] < lives[1] and lives[1] < lives[2]
+						and absf(lives[0] + lives[1] + lives[2] - Encounter.next_wall_hp(cell) * whole) <= 1.5,
+						"his lives grow 20/30/50 and add up to one whole (%s)" % [lives])
 			fight.unique_rng.seed = attempt
 			fight.loot_rng.seed = attempt
 			fight.always_drop = true
