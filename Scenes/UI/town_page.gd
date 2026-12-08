@@ -1021,7 +1021,7 @@ func take_choice(index: int) -> bool:
 # ---- the smith
 
 ## The smith's counter. With a piece open in the bag: that piece written out whole in the scroll, so
-## what a blow changes is watched where it changes, and Upgrade over Lock pinned at the foot -- no
+## what a blow changes is watched where it changes, and Upgrade, Lock and Refine pinned at the foot -- no
 ## square, no smith and no counter name (the user's, 2026-10-07).
 func _fill_smith() -> void:
 	if not _smith_note.is_empty():
@@ -1052,6 +1052,11 @@ func _fill_smith() -> void:
 	_rows.add_child(_smith_button("Lock", lock_price, lock_why,
 			"Pin one of its modifiers for good, for %s gold" % BigNumber.format(lock_price),
 			_on_lock_pressed))
+	var refine_price := TownPrices.refine_price(_bag_piece)
+	var refine_why := _smith_why_not(Blacksmith.why_not_refine(_bag_piece), refine_price)
+	_rows.add_child(_smith_button("Refine", refine_price, refine_why,
+			"Reroll its modifiers' values, keeping their tiers, for %s gold" % BigNumber.format(refine_price),
+			_on_refine_pressed))
 
 
 ## The smith with nothing held up to him: the bench, where to pick a piece, and his two services with
@@ -1069,6 +1074,9 @@ func _fill_idle_smith() -> void:
 	_smith_service(body, "Lock",
 			pieces.filter(func(p: Item) -> bool: return Blacksmith.can_lock(p))
 				.map(func(p: Item) -> float: return TownPrices.lock_price(p)))
+	_smith_service(body, "Refine",
+			pieces.filter(func(p: Item) -> bool: return Blacksmith.can_refine(p))
+				.map(func(p: Item) -> float: return TownPrices.refine_price(p)))
 
 
 ## The empty square a piece would stand on, wearing the anvil, beside the smith's portrait.
@@ -1135,6 +1143,19 @@ func _on_upgrade_pressed() -> void:
 	_smith_note = "" if upgraded else "The hammer broke it."
 	print(("Upgraded %s to level %d for %s gold" if upgraded else "Broke %s at level %d for %s gold")
 			% [_bag_piece.display_name(), _bag_piece.level, BigNumber.format(price)])
+	_deed_done()
+
+
+## Every modifier's number rolled again in its tier, each Refine of the piece dearer. Never breaks anything.
+func _on_refine_pressed() -> void:
+	var price := TownPrices.refine_price(_bag_piece)
+	if not _smith_why_not(Blacksmith.why_not_refine(_bag_piece), price).is_empty():
+		return
+	inventory.gold -= price
+	if not Blacksmith.refine(_bag_piece, _smith_rng):
+		return
+	_swing.strike(SmithSwing.ANVIL_SOUND, self)
+	print("Refined %s for %s gold" % [_bag_piece.display_name(), BigNumber.format(price)])
 	_deed_done()
 
 

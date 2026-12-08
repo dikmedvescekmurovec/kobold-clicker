@@ -40,6 +40,9 @@ var plus := 0
 ## The Orb of Expansion's (gone with the super orbs, 2026-10-30; a piece keeps it): one modifier more
 ## than its rarity allows.
 var extra_slot := false
+## How many times the smith has refined it (`Blacksmith.refine`), each dearer than the last
+## (`TownPrices.refine_price`). Kept with the piece for good, through upgrades and transcensions.
+var refines := 0
 ## The player's padlock: a level's Sell all and bin pass it by (`Inventory.discard_level`). Not the
 ## smith's Lock, which holds one modifier (`locked_mod`).
 var locked := false
@@ -437,6 +440,8 @@ func to_dict() -> Dictionary:
 		out["plus"] = plus
 	if extra_slot:
 		out["extra_slot"] = true
+	if refines > 0:
+		out["refines"] = refines
 	if locked:
 		out["locked"] = true
 	if not nickname.is_empty():
@@ -511,6 +516,7 @@ static func _read(data: Variant, lost: Array) -> Item:
 	item.safe_level = maxi(0, Inventory._whole(saved.get("safe_level")))
 	item.plus = maxi(0, Inventory._whole(saved.get("plus")))
 	item.extra_slot = Inventory._flag(saved.get("extra_slot"))
+	item.refines = maxi(0, Inventory._whole(saved.get("refines")))
 	item.locked = Inventory._flag(saved.get("locked"))
 	if saved.get("nickname") is String:
 		item.nickname = saved["nickname"]
