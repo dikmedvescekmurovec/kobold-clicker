@@ -610,7 +610,7 @@ The tier is the town's own and is never shared between towns.
 #### Post only reachable targets
 
 **A target is somewhere the player can walk to.**
-`restock` posts only what lives on the environments handed to it, which is what the map actually generated within `BOUNTY_RANGE` of the town --
+`restock` posts only what lives on the environments handed to it, which is what the map actually generated within `BOUNTY_RANGE` of the town, inside the next wall and no shallower than `floor_at` (the town's level less `SLACK`, the shallowest a kill counts on) -- so every posting can be filled before the next wall falls, and the town's own land always qualifies (the user's, 2026-12-08; a board had posted monsters living only on land too shallow to count) --
 so `BountyBoard` asks `MapBuilder` for nothing but a cell's level (`level_of`), never for land, and a board with no land around it posts nothing rather than guessing.
 
 #### Derive `buy_price` from `sell_price`

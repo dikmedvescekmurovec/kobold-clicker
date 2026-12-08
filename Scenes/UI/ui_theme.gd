@@ -106,6 +106,9 @@ const PANEL_MARGIN := 10
 ## How far a page's panel stands off the window's edge, in panel pixels: the pack floats its panels,
 ## and one flush against the edge read as part of the window and not as a thing in it.
 const EDGE := 4
+## Held upright, the panel pixels kept clear at the window's top for a phone's notch, which the web build
+## cannot see (`safe_rect` is the whole window there): the guide's (the user's, 2026-12-08).
+const NOTCH_ROOM := 24
 const BUTTON_MARGIN := Vector2i(8, 4)   # x: left and right, y: top and bottom
 
 ## The window every layout is budgeted for, in panel pixels: the default 1152x648 at `ui_scale` 2. A

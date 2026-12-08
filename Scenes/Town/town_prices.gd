@@ -17,6 +17,11 @@ const SELL_SHARE := 0.20
 const UPGRADE_BODIES := 20.0
 const LOCK_BODIES := 250.0
 
+## A piece's first Refine, in bodies at its own level, and what every Refine that piece has had
+## multiplies it by (`Item.refines`, never reset).
+const REFINE_BODIES := 10.0
+const REFINE_GROWTH := 1.5
+
 ## What the commonest orb is worth, in bodies at the town it is sold in; the rarer climb off it by
 ## `orb_value`.
 const ORB_BODIES := 4.0
@@ -99,6 +104,14 @@ static func upgrade_price(item: Item) -> float:
 
 static func lock_price(item: Item) -> float:
 	return 0.0 if item == null else _coins(gold_at_level(item.level) * LOCK_BODIES)
+
+
+## What the smith asks to refine a piece: its own level's bodies, dearer by `REFINE_GROWTH` for each
+## Refine it has had.
+static func refine_price(item: Item) -> float:
+	if item == null:
+		return 0.0
+	return _coins(gold_at_level(item.level) * REFINE_BODIES * pow(REFINE_GROWTH, maxi(item.refines, 0)))
 
 
 ## What the town on `town_cell` asks to clear a shelf and fill it again, having done so `rerolls` times

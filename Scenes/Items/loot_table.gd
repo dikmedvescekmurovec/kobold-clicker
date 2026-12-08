@@ -533,6 +533,18 @@ static func scale(stat: String, value: float, level: int, flat := NAN) -> float:
 	return grown + step * steps
 
 
+## `stats` (stat names) in `STAT_LABELS`' order, so every item writes its stats in one order (the user's,
+## 2026-12-08); a name it has not got goes last.
+static func in_stat_order(stats: Array) -> Array:
+	var order := STAT_LABELS.keys()
+	var place := func(stat: String) -> int:
+		var at := order.find(stat)
+		return at if at >= 0 else order.size()
+	var sorted := stats.duplicate()
+	sorted.sort_custom(func(a: String, b: String) -> bool: return place.call(a) < place.call(b))
+	return sorted
+
+
 ## "5 Damage", "5% Crit Chance", "1.0/s Attack Speed". The number leads every line an item writes:
 ## `ItemDetails` splits on the first space.
 static func stat_line(stat: String, value: float) -> String:

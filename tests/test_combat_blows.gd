@@ -394,6 +394,9 @@ func _test_defence_lines() -> bool:
 	var walled := Encounter.for_wall(cell)
 	walled.arm({"extra_enemies": 2.0})
 	_check(walled.lineup == PackedStringArray([Encounter.WALL_NAME]), "a wall is one body")
+	var lair := Encounter.for_lair(cell, "mountains", "Dragon")
+	lair.arm({"extra_enemies": 2.0})
+	_check(lair.lineup == PackedStringArray(["Dragon"]), "and a lair's boss is out first and alone (%s)" % [lair.lineup])
 
 	# Burn: 30% of a blow of 10 over three seconds is a point a second, the deepest burn, for three seconds.
 	var burnt := _standing([], {"damage": 9.0, "burn": 30.0})
@@ -921,7 +924,9 @@ func _test_the_backdrop_goes_by() -> bool:
 	for i in layers.size():
 		moved.append(fposmod(layers[i].region_rect.position.x - before[i], 384.0))
 	_check(moved[0] == 0.0, "the sky stands still")
-	_check(is_equal_approx(moved[-1], CombatScene.WALK_SPEED * 0.1), "the ground goes at walking pace")
+	# On screen, the ground covers what the enemy's run-in does in the same time.
+	var run_in := (CombatScene.OFFSCREEN_X - CombatScene.ENEMY_X) * combat._size().x * 0.1 / fight.walk_in
+	_check(is_equal_approx(moved[-1] * combat._pixel, run_in), "the ground goes at the enemy's run-in pace")
 	var nearer := true
 	for i in range(1, moved.size()):
 		nearer = nearer and moved[i] > moved[i - 1]
@@ -932,7 +937,7 @@ func _test_the_backdrop_goes_by() -> bool:
 	var find: Node2D = combat._ground_drops.get_child(combat._ground_drops.get_child_count() - 1)
 	var lying := find.global_position.x
 	combat._scroll(0.1)
-	_check(is_equal_approx(lying - find.global_position.x, CombatScene.WALK_SPEED * 0.1 * combat._pixel),
+	_check(is_equal_approx(lying - find.global_position.x, combat.walk_speed() * 0.1 * combat._pixel),
 			"a find on the ground goes by with it")
 	_check(find.get_parent() == combat._ground_drops, "and lies there while the hero is short of it")
 	find.position.x = combat._player.position.x - combat._ground_drops.position.x
@@ -1034,7 +1039,24 @@ func _test_the_nameplate_wears_the_tier() -> bool:
 	fight.index = fight.lineup.size()
 	combat.hud.refresh()
 	_check(not combat.hud._enemy_panel.visible, "with the lineup spent the nameplate goes")
+	_check(combat.hud._life_bars.slice(1).all(func(other: HealthBar) -> bool: return not other.visible),
+			"and a tile fight shows one bar")
 	combat.queue_free()
+	await process_frame
+
+	# A lair's boss shows a bar a life: the one taken empty, the one fought draining, the last still full.
+	var den: CombatScene = load("res://Scenes/Combat/combat_scene.tscn").instantiate()
+	root.add_child(den)
+	var lair := Encounter.for_lair(cell, "mountains", "Dragon", 1)
+	den.begin(lair, cell, 2.0)
+	await process_frame
+	lair.hp = lair.enemy_max_hp() / 2.0
+	den.hud.refresh()
+	var lives := den.hud._life_bars
+	_check(lives.size() == MapBuilder.LAIR_LIVES and lives.all(func(life: HealthBar) -> bool: return life.visible)
+			and lives[0]._fill.size.x == 0.0 and absf(lives[1]._fill.size.x - full / 2.0) <= HealthBar.PIXEL
+			and lives[2]._fill.size.x == full, "a lair's boss shows his three lives, one taken and one half gone")
+	den.queue_free()
 	await process_frame
 
 	# A settlement is a longer fight, so its bar is a longer bar: a pip an enemy, an elite at the end,
@@ -1274,7 +1296,7 @@ func _test_settings() -> bool:
 	await process_frame
 	Settings.sfx_volume = 1.0
 	Settings.animations = Settings.Anim.DEFAULT
-	Settings.item_details = false
+	Settings.item_details = true
 	Settings.apply_audio()
 	return true
 

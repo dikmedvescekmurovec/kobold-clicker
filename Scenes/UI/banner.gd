@@ -34,6 +34,9 @@ const LEVEL_UP_SOUND := preload("res://Sounds/Sfx/level_up.ogg")
 ## The metas of an achievement's block of lines: the unique's specimen, and whether the log holds one.
 const ACHIEVEMENT := "achievement"
 const FOUND := "found"
+## The meta on a banner's piece square (`_square`), and on an achievement's the card a tap on it pins up.
+const SQUARE := "square"
+const SQUARE_HINT := "square_hint"
 ## The meta on a banner's card holding its heading row.
 const HEAD := "head"
 ## The banner that is up, or null: a column of one card or more, and its first card's heading row, the X at
@@ -84,28 +87,38 @@ func press(event: InputEvent) -> void:
 		if _left <= 0.0:
 			close()
 		return
-	# A tap on an achievement's lines shows the unique it unlocks or strengthens (the user's, 2026-11-08).
+	# A tap on the piece's square pins its card up beside it (the user's, 2026-12-08), and one on an
+	# achievement's lines the unique it unlocks or strengthens (2026-11-08).
+	for square: Control in panel.find_children("*", "ItemSlot", true, false):
+		if square.has_meta(SQUARE) and square.get_global_rect().has_point(event.position):
+			_pin(square, (square as ItemSlot).item, square.get_meta(SQUARE_HINT, Callable()))
+			panel.get_viewport().set_input_as_handled()
+			return
 	for block: Control in panel.find_children("*", "VBoxContainer", true, false):
 		if block.has_meta(ACHIEVEMENT) and block.get_global_rect().has_point(event.position):
-			_pin(block)
+			var piece: Item = block.get_meta(ACHIEVEMENT)
+			_pin(block, piece, CollectionPage.write_hint.bind(piece, true, block.get_meta(FOUND)))
 			panel.get_viewport().set_input_as_handled()
 			return
 
 
-## `block`'s unique pinned up beside it as the collection log writes it, or put away when it was the one up.
-func _pin(block: Control) -> void:
+## `piece`'s card pinned up beside `holder` (written by `hint`, or as the bag writes it with none), or put
+## away when it was the one up there.
+func _pin(holder: Control, piece: Item, hint: Callable) -> void:
 	var was := _pinned
 	_unpin()
-	if was != null and was.get_parent() == block:
+	if was != null and was.get_parent() == holder:
 		return
-	var piece: Item = block.get_meta(ACHIEVEMENT)
 	_pinned = ItemSlot.make(piece)
-	_pinned.hint = CollectionPage.write_hint.bind(piece, true, block.get_meta(FOUND))
+	_pinned.hint = hint
 	_pinned.set_meta(ItemCard.PINNED, true)
-	# Drawn as nothing: the card stands beside the lines tapped, not over a second square.
+	# Drawn as nothing: the card stands beside what was tapped, not over a second square -- over a square as
+	# big as it, so the card is beside the square, not on it.
 	_pinned.custom_minimum_size = Vector2.ZERO
 	_pinned.modulate = Color.TRANSPARENT
-	block.add_child(_pinned)
+	holder.add_child(_pinned)
+	if holder is ItemSlot:
+		_pinned.size = holder.size
 
 
 func _unpin() -> void:
@@ -177,7 +190,9 @@ func achievements(ids: Array[String], inventory: Inventory) -> void:
 		gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		block.add_child(gift)
 		var piece: Item = block.get_meta(ACHIEVEMENT)
-		cards.append(_build(named, piece.text_color(), _square(piece), [block] as Array[Control]))
+		var square := _square(piece)
+		square.set_meta(SQUARE_HINT, CollectionPage.write_hint.bind(piece, true, block.get_meta(FOUND)))
+		cards.append(_build(named, piece.text_color(), square, [block] as Array[Control]))
 	_show(cards)
 
 
@@ -423,10 +438,11 @@ func _wash() -> void:
 
 
 ## A piece as the banner's square. Out of `ItemSlot.GROUP` at once, or the one `ItemCard` finds it
-## under the cursor and stands its own card over the banner.
+## under the cursor and stands its own card over the banner; a tap pins its card beside it (`press`).
 func _square(item: Item) -> ItemSlot:
 	var slot := ItemSlot.make(item)
 	slot.remove_from_group(ItemSlot.GROUP)
+	slot.set_meta(SQUARE, true)
 	return slot
 
 

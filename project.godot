@@ -27,6 +27,7 @@ settings/gdscript/always_track_call_stacks=true
 
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/handheld/orientation=1
 
 [gui]
 
@@ -40,3 +41,4 @@ timers/tooltip_delay_sec=1000000.0
 
 textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"
+textures/vram_compression/import_etc2_astc=true

@@ -96,6 +96,9 @@ var _enemy_label: Label
 var _enemy_marks: Array[TextureRect] = []
 var _enemy_title: Label
 var _enemy_bar: HealthBar
+## A lair's boss's lives, a bar each from the first down (the user's, 2026-12-08): `_enemy_bar` and two more,
+## shown only in a lair.
+var _life_bars: Array[HealthBar] = []
 var _enemy_hp_label: Label
 ## How much larger than it belongs the nameplate is drawn this frame: 1 but for a boss's entrance.
 var _plate_pop := 1.0
@@ -241,9 +244,12 @@ func _build_nameplate() -> void:
 		if side == 0:
 			name_row.add_child(_enemy_label)
 	_enemy_title = _plate_line()
-	_enemy_bar = HealthBar.new()
-	_enemy_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_enemy_panel.add_child(_enemy_bar)
+	for life in MapBuilder.LAIR_LIVES:
+		var bar := HealthBar.new()
+		bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_enemy_panel.add_child(bar)
+		_life_bars.append(bar)
+	_enemy_bar = _life_bars[0]
 	_enemy_hp_label = _plate_line()
 
 
@@ -455,7 +461,14 @@ func refresh() -> void:
 	_enemy_panel.show()
 	var share := fight.hp / maxf(fight.enemy_max_hp(), 1.0)
 	# `tier_in`, the call the pips colour themselves through, so frame and pip cannot disagree.
-	_enemy_bar.show_health(Encounter.tier_in(fight, fight.index), maxf(share, 0.0))
+	var tier := Encounter.tier_in(fight, fight.index)
+	# In a lair the life being fought drains, the ones taken stand empty and the ones to come full.
+	for life in _life_bars.size():
+		var bar := _life_bars[life]
+		bar.visible = life == 0 or fight.lair
+		if bar.visible:
+			bar.show_health(tier, maxf(share, 0.0) if not fight.lair or life == fight.lair_lives
+					else 0.0 if life < fight.lair_lives else 1.0)
 	# Rounded up for the reason the bar never empties to nothing: anything still standing reads as at
 	# least 1.
 	_enemy_hp_label.text = "%s / %s" % [BigNumber.format(ceilf(maxf(fight.hp, 0.0))),

@@ -467,21 +467,20 @@ const UNIQUES := {
 		"name": "Banner of Challenge", "base": "Wooden Shield", "lair": "Huge Knight",
 		"mods": ["added_strength", "added_crit_damage"],
 		"effect": "challenge",
-		"effect_text": "Every common enemy comes on as an elite, and drops as one.",
+		"effect_text": "Common enemies are replaced by elites.",
 	},
 	"three_headed_torc": {
 		"name": "Three-Headed Torc", "base": "Gold Amulet", "lair": "Cerberus",
 		"mods": ["added_damage", "global_increased_bleed"],
 		"effect": "torc",
-		"effect_text": "Every blow is three bites, each a third of its damage. "
-				+ "Each bite triggers on-attack effects as if it were full damage.",
+		"effect_text": "Each hit applies its on hit effects three times.",
 	},
 	# A club's base and not a two-hander: bleed is the mace's, and there is no axe to build one on.
 	"labrys": {
 		"name": "Labrys", "base": "Wooden Club", "lair": "Minotaur",
 		"mods": ["increased_bleed", "added_bleed", "increased_attack_speed"],
 		"effect": "labrys",
-		"effect_text": "Every wound bleeds, and the wounds add up.",
+		"effect_text": "Bleeds stack: each hit adds its bleed instead of keeping only the strongest.",
 	},
 	"giants_leafwrap": {
 		"name": "Giant's Leafwrap", "base": "Belt Pouch", "lair": "Cyclops",
@@ -493,7 +492,7 @@ const UNIQUES := {
 		"name": "Hoardheart", "base": "Gold Ring", "lair": "Dragon",
 		"mods": ["added_gold_find", "added_damage"],
 		"effect": "hoard",
-		"effect_text": "+10% damage for every digit of the gold you hold.",
+		"effect_text": "+10% damage for each digit in your gold (+{total}% total).",
 	},
 	"masons_chisel": {
 		"name": "Mason's Chisel", "base": "Wooden Torch", "lair": "Frozen Golem",
@@ -510,6 +509,10 @@ const PEAK := 4
 ## sets it as the save loads and whenever an achievement climbs. Empty writes rank I: every test and
 ## screenshot that does not set it, and one that does puts it back.
 static var ranks := {}
+
+## The player's `Inventory.hoard_more`, set beside `ranks`: the Hoardheart's card writes it as `{total}`.
+## Unset (every test that does not set it) writes 0.
+static var hoard := Callable()
 
 static var _icons := {}
 
@@ -585,6 +588,8 @@ static func effect_text(id: String, rank := 1) -> String:
 	for key: String in row.get("ranks", {}):
 		numbers[key] = _written(dial(id, key, rank)) if rank > 0 else "/".join(
 				range(1, PEAK + 1).map(func(at: int) -> String: return _written(dial(id, key, at))))
+	if row["effect"] == "hoard":
+		numbers["total"] = _written(float(hoard.call()) if hoard.is_valid() else 0.0)
 	return text.format(numbers)
 
 

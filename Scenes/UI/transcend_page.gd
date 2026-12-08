@@ -111,7 +111,7 @@ func _ready() -> void:
 	_heirloom_page = BagPage.new(_inventory, "", _ui_scale, true, true)
 	_stones_page = BagPage.new(_inventory, "", _ui_scale, false, true, true)
 	_create_page.heirloom_made.connect(_name_heirloom)
-	for page: BagPage in _pages():
+	for page: BagPage in pages():
 		page.hide()
 		page.closed.connect(_show_choice)
 		page.laid_out.connect(_place_back.bind(page))
@@ -135,7 +135,7 @@ func _ready() -> void:
 	fade.tween_callback(_show_choice)
 
 
-func _pages() -> Array[BagPage]:
+func pages() -> Array[BagPage]:
 	return [_create_page, _heirloom_page, _stones_page]
 
 
@@ -153,7 +153,7 @@ func _drop(face: Control) -> void:
 
 ## The cards and the way on, built again each time: what they say moves with what was done.
 func _show_choice() -> void:
-	for page: BagPage in _pages():
+	for page: BagPage in pages():
 		page.hide()
 	_back.hide()
 	_swapping = false
@@ -433,7 +433,7 @@ func _on_curse_toggled(on: bool, id: String) -> void:
 ## `swap`: the page is the make-an-heirloom screen's, items or heirlooms, and wears the crown or the chest.
 func _open(page: BagPage, swap := false) -> void:
 	_choice.hide()
-	for each: BagPage in _pages():
+	for each: BagPage in pages():
 		each.hide()
 	_swapping = swap and _heirlooms_held() > 0
 	_swap.icon = load(CROWN_ICON if page == _create_page else CHEST_ICON)
@@ -480,7 +480,7 @@ func _layout() -> void:
 		_curse_scroll.custom_minimum_size.y = minf(_curse_table.get_combined_minimum_size().y, maxf(room, 0.0))
 		_centre(_curse_face)
 		_stand_back(_curse_face.position)
-	for page: BagPage in _pages():
+	for page: BagPage in pages():
 		if page.visible:
 			page.layout()
 

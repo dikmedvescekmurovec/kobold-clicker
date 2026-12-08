@@ -262,7 +262,7 @@ func _test_rank_four_uniques() -> bool:
 	_check(at.call(mule, "packmule", 3).capacity() == Inventory.CAPACITY + 10 and mule.is_full(), "a full bag at III")
 	_check(at.call(mule, "packmule", iv).capacity() == Inventory.CAPACITY + 10 + Inventory.PACKMULE_ROOM
 			and not mule.is_full() and mule.room_left() == Inventory.PACKMULE_ROOM, "and room to spare at IV")
-	_check(mule.stash().capacity() == Inventory.CAPACITY, "the heirlooms' stash is not the bag")
+	_check(mule.stash().capacity() == Inventory.STASH_CAPACITY, "the heirlooms' stash is not the bag")
 
 	# The Patchwork Coat: any piece may be worn, while the Coat stays on.
 	var motley := Inventory.new()
@@ -295,6 +295,10 @@ func _test_rank_four_uniques() -> bool:
 	hoarder.gold = 1000.0
 	_check(hoarder.gold_digits() == 4 and is_equal_approx(float(hoarder.stats()["damage"]),
 			poor * (1.0 + 4.0 * Inventory.HOARD_DIGIT / 100.0)), "a thousand gold is four digits of damage")
+	UniqueTable.hoard = hoarder.hoard_more
+	_check(UniqueTable.effect_text("hoardheart").ends_with("(+40% total)."), "its card writes the total held")
+	UniqueTable.hoard = Callable()
+	_check(UniqueTable.effect_text("hoardheart").ends_with("(+0% total)."), "and nought with no purse told")
 	hoarder.gold = 999.0
 	_check(hoarder.gold_digits() == 3, "and 999 three")
 
@@ -724,6 +728,22 @@ func _test_achievements() -> bool:
 	_check(main.banner.panel != null and main.banner.panel.get_child_count() == 1
 			and _said_by(main.banner.panel).contains("Drumroll"), "the first card's X puts down only the first")
 	_check(UniqueTable.ranks == {"duelists_buckler": 2}, "and the cards follow it")
+	# A tap on a card's square pins its unique's card up beside it, and a second puts it away (the user's,
+	# 2026-12-08).
+	await process_frame
+	var face: ItemSlot = main.banner.panel.find_children("*", "ItemSlot", true, false).filter(
+			func(slot: ItemSlot) -> bool: return slot.has_meta(Banner.SQUARE))[0]
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	tap.position = face.get_global_rect().get_center()
+	main.banner.press(tap)
+	var pinned: ItemSlot = main.banner._pinned
+	_check(pinned != null and pinned.get_parent() == face and pinned.size == face.size
+			and pinned.has_meta(ItemCard.PINNED) and pinned.hint.is_valid() and main._item_card.pinned() == pinned,
+			"a tap on a banner's square pins its card beside it")
+	main.banner.press(tap)
+	_check(main.banner._pinned == null, "and a second tap there puts it away")
 	main.banner.close()
 	main._on_achievements_pressed()
 	await process_frame

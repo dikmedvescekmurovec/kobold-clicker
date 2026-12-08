@@ -11,9 +11,11 @@ const VERSION := 38
 ## How many loadouts each doll has (`WallUnlocks.LOADOUTS`, the user's, 2026-11-06).
 const LOADOUTS := 3
 
-## Loose items the bag holds (`capacity()` is what it holds now). Worn gear is outside it, so putting a
-## piece on frees a square.
-const CAPACITY := 40
+## Loose items the bag holds at the start (`capacity()` is what it holds now; 20 since 2026-12-08, the user's).
+## Worn gear is outside it, so putting a piece on frees a square.
+const CAPACITY := 20
+## What the heirlooms' stash holds, never more nor less.
+const STASH_CAPACITY := 40
 ## An overencumbered player's pace on the map, as a share of the usual.
 const ENCUMBERED_SPEED := 0.5
 
@@ -184,7 +186,7 @@ var autodiscard: Array[int] = []
 ## The heirlooms: a second inventory of which only `items` and `equipment` are used, worn as well as
 ## the ordinary doll. Read through `stash()`, which makes it: an Inventory that made one as it was made
 ## would never finish being made.
-## ponytail: it shares CAPACITY, 40 heirlooms; one is made a transcension, and nobody transcends forty times.
+## ponytail: `STASH_CAPACITY`, 40 heirlooms; one is made a transcension, and nobody transcends forty times.
 var heirlooms: Inventory
 ## How many of this world's fallen walls have been counted (`credit_walls`): the curses' pay per wall.
 var walls_credited := 0
@@ -241,10 +243,10 @@ func total() -> int:
 
 ## `CAPACITY`, the walls' squares (`WallUnlocks.bag_slots` of `walls_ever()`), the bags worn on both dolls
 ## (the user's, 2026-11-05), and `PACKMULE_ROOM` more while a rank IV Packmule's Harness is worn on either.
-## The heirlooms' stash keeps to `CAPACITY`.
+## The heirlooms' stash keeps to `STASH_CAPACITY`.
 func capacity() -> int:
 	if keeper != null:
-		return CAPACITY
+		return STASH_CAPACITY
 	var worn: float = equipment.totals({}, {}, stash().equipment).get("bag_slots", 0.0)
 	var room := CAPACITY + WallUnlocks.bag_slots(walls_ever()) + int(worn)
 	if "packmule" in effects() and _peak("packmule"):
@@ -507,6 +509,11 @@ func gold_digits() -> int:
 	return digits
 
 
+## The Hoardheart's percent more damage, one piece's worth: the rule in `stats()` and its card's total.
+func hoard_more() -> float:
+	return HOARD_DIGIT * gold_digits()
+
+
 ## `attributes()` as they would be with `off` taken off whichever doll wears them: what a piece's
 ## requirement is met by, since what the swap takes off cannot hold it up (the user's ruling,
 ## 2026-09-28). Both dolls' sockets are swapped for trimmed copies, `attributes()` read -- so the Pendant,
@@ -677,7 +684,7 @@ func stats() -> Dictionary:
 	# The Hoardheart: one on each doll counts twice. Read as the stats are, so a purse picked up mid-fight
 	# counts from the next save's rearm.
 	if "hoard" in worn:
-		_scale(out, "damage", HOARD_DIGIT * gold_digits() * worn.count("hoard"))
+		_scale(out, "damage", hoard_more() * worn.count("hoard"))
 	for attribute: String in ATTRIBUTE_GIVES:
 		if points[attribute] <= 0.0:
 			out.erase(attribute)

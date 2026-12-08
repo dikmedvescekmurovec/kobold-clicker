@@ -189,14 +189,11 @@ static func deltas(item: Item, against: Array[Item]) -> Dictionary:
 		for stat: String in stats:
 			theirs[stat] = float(theirs.get(stat, 0.0)) + float(stats[stat])
 	var out := {}
-	for stat: String in mine:
-		out[stat] = float(mine[stat]) - float(theirs.get(stat, 0.0))
-	for stat: String in theirs:
-		if not mine.has(stat):
-			out[stat] = -float(theirs[stat])
-	for stat: String in out.keys():
-		if not LootTable.delta_shows(stat, out[stat]):
-			out.erase(stat)
+	# In `LootTable.in_stat_order`, as every item's stats are written.
+	for stat: String in LootTable.in_stat_order(mine.keys() + theirs.keys()):
+		var change := float(mine.get(stat, 0.0)) - float(theirs.get(stat, 0.0))
+		if not out.has(stat) and LootTable.delta_shows(stat, change):
+			out[stat] = change
 	return out
 
 

@@ -7,6 +7,44 @@ written for players. A section may hold a two-column table instead (`| left | ri
 `|---|---|`): the game draws its rows as its own tables, the left column wrapping and the right kept short.
 Words between `**` are drawn bold.
 
+## v0.13.0 (2026-12-08)
+
+### Monsters
+- Monster health is rebuilt around the ice walls. Each wall is a big step up, and the land past it starts at a fair share of the wall and grows from there.
+
+### The map
+- Your hero walks the map twice as fast.
+- A beaten boss runs off to his next stop on the map, so you can see where he went.
+- A bounty's **Claim** walks you to the town and opens it when you arrive. It is greyed during a fight.
+- A bounty board doesn't show impossible bounties
+
+### The town
+- Blacksmith gets **Refine** option, which allows the player to reroll modifier values
+
+### Fights
+- A lair's boss stands alone, with no other monster in front of him.
+- A boss shows all three of his lives as bars: the one you're fighting drains, the ones taken stand empty.
+- While your hero walks to the next monster, the ground slides by at the monster's own pace.
+
+### Items
+- Your bag starts with **20** squares. Every ice wall you break still adds 10.
+- Stats and modifiers are always listed in the same order, on every item.
+- Item lines show the range each modifier rolled in, out of the box. Turn it off in Settings.
+
+### Transcending
+- You're asked before you step into a new world: **Transcend** or **Cancel**, with **Don't show this again**.
+
+### Little things
+- A red dot marks what's new in the collection log and the achievements.
+- Tap a found item's square in a pop up to see its card.
+- Tap a bounty reward to see what it is.
+- The town's tabs hang down the left side of the counter, like the bag's.
+
+### On a phone
+- The bag sits in the middle of the bottom bar, under your thumb.
+- The top of the screen keeps clear of the notch.
+- Placing an orb on a skill node works on the transcension screen too.
+
 ## v0.12.0 (2026-12-04)
 
 ### Orbs

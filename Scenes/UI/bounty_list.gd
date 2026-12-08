@@ -44,6 +44,9 @@ const LANDS_NAME := "Lands"
 const LEVEL_NAME := "Level"
 
 var inventory: Inventory
+## Whether a fight is up, set by the main scene: Claim is greyed under one (the user's, 2026-12-08), since
+## its walk would leave the fight.
+var fighting := func() -> bool: return false
 var view: MapBuilder
 var area := Rect2()
 var _save_path: String
@@ -97,9 +100,12 @@ func open() -> void:
 			# A finished bounty is paid for where it was taken on, which this page cannot do: its button
 			# names that town and shows it on the map.
 			if BountyBoard.ready(bounty):
-				var claim := UITheme.button("Claim at %s" % town, "SmallGoButton", "Show %s on the map" % town)
+				var claim := UITheme.button("Claim at %s" % town, "SmallGoButton", "Walk to %s" % town)
 				claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				claim.pressed.connect(town_shown.emit.bind(TownState.spot(at)))
+				if fighting.call():
+					claim.disabled = true
+					claim.tooltip_text = "Not during a fight"
 				actions.add_child(claim)
 			actions.add_child(_cancel_button(bounty))
 			_rows.add_child(card)
@@ -216,6 +222,8 @@ static func _goods(bounty: Dictionary) -> HBoxContainer:
 			continue
 		var gem := icon(OrbTable.icon(orb), OrbSlot.ICON)
 		gem.tooltip_text = orb if count == 1 else "%d %s" % [count, orb]
+		# A tap says what a reward is, not a finger held on it (the user's, 2026-12-08).
+		gem.set_meta(TipCard.NOW, true)
 		if count > 1:
 			gem.add_child(OrbSlot.count_label(str(count)))
 		goods.add_child(gem)
@@ -228,6 +236,9 @@ static func _goods(bounty: Dictionary) -> HBoxContainer:
 				int(promise[BountyBoard.ITEM_PLUS]), BountyBoard.reward_text(bounty).capitalize(),
 				REWARD_SQUARE)
 		square.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		# A square is deaf to the mouse, which left its tooltip unreachable; PASS, so a drag still scrolls.
+		square.mouse_filter = Control.MOUSE_FILTER_PASS
+		square.set_meta(TipCard.NOW, true)
 		goods.add_child(square)
 	return goods
 

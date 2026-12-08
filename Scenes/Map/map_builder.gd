@@ -53,6 +53,10 @@ const FLEE_MOST := 12
 ## its feet this far under the stop's middle.
 const LAIR_TALL := 40.0
 const LAIR_FEET := Vector2(0, 8)
+## How many times the hero's walking pace a beaten boss runs off at (`_run`).
+const FLEE_PACE := 2.0
+## The meta on a running boss, whom `_redraw` leaves standing.
+const RUNNER := "lair_runner"
 ## The footprint sheets (`tools/boss_tracks.py`): `TRACK_CELL` a print, twelve across, six directions on
 ## screen (`k * 60` degrees, 0 east, y down) each as a left foot then a right. ponytail: a chart's paths run
 ## in four directions, so an up or down step takes the nearest of the six; redraw the sheets in four.
@@ -122,6 +126,8 @@ var _lairs: Dictionary[Vector2i, bool] = {}
 var fled: Dictionary[Vector2i, Array] = {}
 ## Where each lair's boss stands now -> the stop his lair was rolled on (`_find_lairs`).
 var _standing: Dictionary[Vector2i, Vector2i] = {}
+## The stops a beaten boss is still running to (`_run`): his runner is drawn there, not `_draw_lair`.
+var _running: Dictionary[Vector2i, bool] = {}
 
 
 static func create(map: HexMap, towns: TownWorld, origin: Vector2i, env_seed: int, step := WALL_STEP) -> MapBuilder:
@@ -412,8 +418,38 @@ func lair_won(cell: Vector2i) -> Vector2i:
 		if not seen(point):
 			_show(point, State.UNCHARTED)
 	_find_lairs()
+	if not way.is_empty() and Settings.animations != Settings.Anim.NONE:
+		_run(EnemyRoster.lair_boss(lattice.envs[first]), cell, way)
 	_redraw()
 	return to
+
+
+## A beaten `boss` running from `from` along `way` to the stop he will stand on (the user's, 2026-12-08). Its
+## tween is bound to him under the map, which the fight disables, so he sets off once the map is back.
+func _run(boss: String, from: Vector2i, way: Array[Vector2i]) -> void:
+	var to := way[-1]
+	_running[to] = true
+	var actor := CombatActor.new()
+	actor.setup_enemy(boss, LAIR_TALL)
+	actor.set_meta(RUNNER, true)
+	actor.position = map.cell_position(from) + LAIR_FEET
+	map.chests.add_child(actor)
+	actor.play("walk")
+	var pace := PlayerToken.STEP_PX / PlayerToken.SECONDS_PER_TILE * FLEE_PACE
+	var run := actor.create_tween()
+	var at := actor.position
+	for point: Vector2i in way:
+		var next := map.cell_position(point) + LAIR_FEET
+		# Every boss is drawn facing left (`CombatActor`), so a step right is mirrored; up or down keeps his way.
+		if next.x != at.x:
+			var facing := -1.0 if next.x > at.x else 1.0
+			run.tween_callback(func() -> void: actor.scale.x = absf(actor.scale.x) * facing)
+		run.tween_property(actor, "position", next, at.distance_to(next) / pace)
+		at = next
+	run.tween_callback(func() -> void:
+		_running.erase(to)
+		actor.queue_free()
+		_redraw())
 
 
 ## The points a boss on `cell` runs along, the stop he lands on last, or none for nowhere to go: the nearest
@@ -562,12 +598,14 @@ func nearest_chest(unseen_only := false) -> Vector2i:
 	return best
 
 
-## Every environment made on land within `steps` hexes (`SPELL_TILES` tiles each) of `cell`, seen or not:
-## what a bounty board posts. ponytail: scans the made land, so ask it on walking into a town.
-func envs_within(cell: Vector2i, steps: int) -> PackedStringArray:
+## Every environment made on land within `steps` hexes (`SPELL_TILES` tiles each) of `cell`, seen or not, and
+## no shallower than `least` (a node level): what a bounty board posts. Land is only what stands inside the
+## next wall. ponytail: scans the made land, so ask it on walking into a town.
+func envs_within(cell: Vector2i, steps: int, least := 1) -> PackedStringArray:
 	var found := PackedStringArray()
 	for near in lattice.envs:
-		if is_land(near) and Chart.gap(cell, near) <= steps * SPELL_TILES and not (lattice.envs[near] in found):
+		if is_land(near) and level_of(near) >= least and Chart.gap(cell, near) <= steps * SPELL_TILES \
+				and not (lattice.envs[near] in found):
 			found.append(lattice.envs[near])
 	return found
 
@@ -999,7 +1037,7 @@ func _redraw() -> void:
 			now_charted[cell] = true
 	map.view.show_chart(lattice, now_charted, now_seen, walls_fallen())
 	for child in map.chests.get_children():
-		if child.name != HexMap.CAVE_NODE:
+		if child.name != HexMap.CAVE_NODE and not child.has_meta(RUNNER):
 			child.free()
 	for cell in lattice.stops:
 		_draw_chest(cell)
@@ -1026,7 +1064,7 @@ func _draw_chest(cell: Vector2i) -> void:
 ## its idle; gone as the lair is won.
 func _draw_lair(cell: Vector2i) -> void:
 	var boss := boss_at(cell) if seen(cell) or Settings.show_all_bosses() else ""
-	if boss.is_empty():
+	if boss.is_empty() or _running.has(cell):
 		return
 	var actor := CombatActor.new()
 	actor.setup_enemy(boss, LAIR_TALL)

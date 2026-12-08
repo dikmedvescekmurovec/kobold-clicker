@@ -566,8 +566,8 @@ func _shoot_town() -> void:
 		var have := int(here.get(BountyBoard.HAVE, 0))
 		BountyBoard.abandon(here)
 		var away_drawer: Dictionary = main.inventory.towns.visit(away_spot)
-		BountyBoard.restock(away_drawer, main.view.envs_within(away_spot - main.view.origin,
-				BountyBoard.BOUNTY_RANGE), away_spot - main.view.origin, rng)
+		BountyBoard.restock(away_drawer, main.view.envs_within(away_spot - main.view.origin, BountyBoard.BOUNTY_RANGE,
+				BountyBoard.floor_at(away_spot - main.view.origin)), away_spot - main.view.origin, rng)
 		var away: Dictionary = BountyBoard.bounties(away_drawer)[0]
 		BountyBoard.accept(main.inventory.towns, away)
 		BountyBoard.count_kill(main.inventory.towns, str(away[BountyBoard.ENEMY]), 1)
@@ -929,6 +929,8 @@ func _shoot_town() -> void:
 	for i in 2:
 		await process_frame
 	main.banner.close()
+	# The plain card first, then the detailed one (the default since 2026-12-08).
+	Settings.item_details = false
 	main._on_collection_pressed()
 	for i in 2:
 		await process_frame
@@ -954,7 +956,6 @@ func _shoot_town() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://ui_collection_detailed.png")
 	print("Saved ", ProjectSettings.globalize_path("user://ui_collection_detailed.png"))
-	Settings.item_details = false
 	# What the log is worth, on the tip card beside the mark at the count's end.
 	var help: Control = main.collection_page.find_children("*", "TextureRect", true, false).filter(
 			func(mark: Control) -> bool: return not mark.tooltip_text.is_empty())[0]

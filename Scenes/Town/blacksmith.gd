@@ -1,13 +1,14 @@
 class_name Blacksmith
 extends RefCounted
-## The smith: the two things he does to a piece, each as `OrbTable`'s three faces -- the rule
+## The smith: the three things he does to a piece, each as `OrbTable`'s three faces -- the rule
 ## that lights a button (`can_*`), the act, and the reason it is grey (`why_not_*`). Static and
 ## node-free; what either act costs is `TownPrices`'s.
 ##
 ## He is the one exception to "a piece's level and base stats never change". An **upgrade** raises the
 ## level by one, rewrites the base stats to what a fresh roll at that level would carry
 ## (`Item.scaled_stats`), and leaves every modifier as it was, tier and number (the user's ruling,
-## 2026-09-28; what does move is `Item.level_up`'s). A **lock** pins one modifier to the piece.
+## 2026-09-28; what does move is `Item.level_up`'s). A **lock** pins one modifier to the piece. A
+## **refine** rolls every modifier's number again inside the tier it has (the user's, 2026-12-08).
 ##
 ## The cap an upgrade stops at is handed in: it is the town's wall circle's, and this file never names
 ## the map.
@@ -74,4 +75,32 @@ static func lock(item: Item, rng: RandomNumberGenerator) -> bool:
 	if not can_lock(item):
 		return false
 	item.hold(rng.randi_range(0, item.mods.size() - 1), "locked")
+	return true
+
+
+## A piece with a line a reroll may move: not broken, no capstone (orbs refuse both), and not every line
+## held fast or perfected (`OrbTable.rerollable`).
+static func can_refine(item: Item) -> bool:
+	return (item != null and not item.broken and item.capstone.is_empty()
+			and not OrbTable.rerollable(item).is_empty())
+
+
+static func why_not_refine(item: Item) -> String:
+	if item == null or can_refine(item):
+		return ""
+	if item.broken:
+		return BROKEN
+	if not item.capstone.is_empty():
+		return "A capstone cannot be changed"
+	return "Nothing here to refine"
+
+
+## Every line's number rolled again in its own tier's band, the tiers kept; a held-fast or perfected
+## line stays as it is. Counts one more Refine on the piece, which the next price reads. Never breaks.
+static func refine(item: Item, rng: RandomNumberGenerator) -> bool:
+	if not can_refine(item):
+		return false
+	for mod: Dictionary in OrbTable.rerollable(item):
+		mod["value"] = ModifierTable.reroll_value(str(mod["id"]), rng, item.tier_of(mod))
+	item.refines += 1
 	return true

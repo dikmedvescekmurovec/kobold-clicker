@@ -136,6 +136,8 @@ var _ui_scale: float
 var _panel: VBoxContainer
 var _title: Label
 var _rows: VBoxContainer
+## The tabs, hung off the panel's left edge as the bag's are (`BagPage.dress_tab`; the user's, 2026-12-08).
+var _side: Control
 ## The town: its cell (what everything here is priced against), its world spot (where a spell aimed at
 ## the map is cast from), its `TownWorld.Tier` (what a Restock stocks the shelf as) and its drawer in
 ## the save (`TownState.visit`), written in place so a purchase is saved with the purse it came out of.
@@ -205,6 +207,10 @@ func _ready() -> void:
 	_title = UITheme.title_of(_panel)
 	_rows = UITheme.body_of(_panel)
 	_rows.add_theme_constant_override("separation", ROW_GAP)
+	# After the panel, so the open tab is drawn over its frame.
+	_side = Control.new()
+	_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_side)
 	# Her answer goes with the page however it goes: left up, it would still hold every hotkey and
 	# banner that asks `telling`.
 	visibility_changed.connect(func() -> void:
@@ -303,6 +309,7 @@ func redraw() -> void:
 
 func layout() -> void:
 	UITheme.dock(_panel, area, _ui_scale, UITheme.Dock.RIGHT, layout, false, false, true)
+	_place_tabs()
 	_place_told()
 
 
@@ -353,8 +360,9 @@ func _fill() -> void:
 	_kept_scroll = _scroll.scroll_vertical
 	UITheme.clear(_rows, _scroll)
 	UITheme.clear(_scroll_lines)
+	UITheme.clear(_side)
 	_scroll.hide()
-	_rows.add_child(_tab_row())
+	_tab_column()
 	if _open_tab.is_empty():
 		_rows.add_child(_sign("Nobody here is trading yet."))
 		return
@@ -376,30 +384,25 @@ func _fill() -> void:
 			push_error("TownPage has no counter for \"%s\"" % _open_tab)
 
 
-## The tabs and the line they stand on, one thing with no gap: the line runs under every shut tab,
-## through the gaps and out to the page's edge, and breaks under the open one.
-func _tab_row() -> HBoxContainer:
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 0)
-	tabs.custom_minimum_size.x = BODY_WIDTH
-	var group := ButtonGroup.new()
+## The tabs into `_side`, and the panel kept tall enough for them to hang inside its edge.
+func _tab_column() -> void:
 	for service: String in _tabs:
-		if tabs.get_child_count() > 0:
-			tabs.add_child(tab_line(TAB_GAP))
-		var lit := service == _open_tab
 		var tab := UITheme.button("", UITheme.BARE_BUTTON, TownServices.label(service))
 		tab.name = service
-		tab.icon = tab_mark(service, lit)
-		tab_faces(tab, lit)
-		tab.toggle_mode = true
-		tab.button_group = group
-		tab.button_pressed = lit
+		tab.scale = Vector2(_ui_scale, _ui_scale)
+		BagPage.dress_tab(tab, tab_mark(service, service == _open_tab), service == _open_tab, true)
 		tab.pressed.connect(_on_tab_pressed.bind(service))
-		tabs.add_child(tab)
-	var rest := tab_line(0)
-	rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs.add_child(rest)
-	return tabs
+		_side.add_child(tab)
+	_rows.custom_minimum_size.y = BagPage.TAB_DROP + _tabs.size() * (BagPage.TAB_TALL + BagPage.TAB_GAP)
+
+
+## Down the panel's left edge under its title bar, the open one over the frame (`BagPage._place_side_tabs`).
+func _place_tabs() -> void:
+	var at := _panel.position + Vector2(0.0, (_panel.get_child(0) as Control).size.y + BagPage.TAB_DROP) * _ui_scale
+	for tab: Button in _side.get_children():
+		tab.reset_size()
+		tab.position = at + Vector2((BagPage.FRAME if tab.name == _open_tab else 1.0) - tab.size.x, 0.0) * _ui_scale
+		at.y += (tab.size.y + BagPage.TAB_GAP) * _ui_scale
 
 
 func _on_tab_pressed(service: String) -> void:
@@ -911,11 +914,12 @@ func _town_at(at: String) -> String:
 	return called if not called.is_empty() else "another town"
 
 
-## The land around the town: a board posts only what lives where the player can walk to.
+## The land around the town: a board posts only what lives where the player can walk to, deep enough for
+## its kills to count (`BountyBoard.floor_at`).
 func _board_land() -> PackedStringArray:
 	if view == null:
 		return PackedStringArray()
-	return view.envs_within(_cell, BountyBoard.BOUNTY_RANGE)
+	return view.envs_within(_cell, BountyBoard.BOUNTY_RANGE, BountyBoard.floor_at(_cell))
 
 
 ## The uniques a bounty or a cleared board may hand over: the unlocked ones less what she has banished.
@@ -1017,7 +1021,7 @@ func take_choice(index: int) -> bool:
 # ---- the smith
 
 ## The smith's counter. With a piece open in the bag: that piece written out whole in the scroll, so
-## what a blow changes is watched where it changes, and Upgrade over Lock pinned at the foot -- no
+## what a blow changes is watched where it changes, and Upgrade, Lock and Refine pinned at the foot -- no
 ## square, no smith and no counter name (the user's, 2026-10-07).
 func _fill_smith() -> void:
 	if not _smith_note.is_empty():
@@ -1048,6 +1052,11 @@ func _fill_smith() -> void:
 	_rows.add_child(_smith_button("Lock", lock_price, lock_why,
 			"Pin one of its modifiers for good, for %s gold" % BigNumber.format(lock_price),
 			_on_lock_pressed))
+	var refine_price := TownPrices.refine_price(_bag_piece)
+	var refine_why := _smith_why_not(Blacksmith.why_not_refine(_bag_piece), refine_price)
+	_rows.add_child(_smith_button("Refine", refine_price, refine_why,
+			"Reroll its modifiers' values, keeping their tiers, for %s gold" % BigNumber.format(refine_price),
+			_on_refine_pressed))
 
 
 ## The smith with nothing held up to him: the bench, where to pick a piece, and his two services with
@@ -1065,6 +1074,9 @@ func _fill_idle_smith() -> void:
 	_smith_service(body, "Lock",
 			pieces.filter(func(p: Item) -> bool: return Blacksmith.can_lock(p))
 				.map(func(p: Item) -> float: return TownPrices.lock_price(p)))
+	_smith_service(body, "Refine",
+			pieces.filter(func(p: Item) -> bool: return Blacksmith.can_refine(p))
+				.map(func(p: Item) -> float: return TownPrices.refine_price(p)))
 
 
 ## The empty square a piece would stand on, wearing the anvil, beside the smith's portrait.
@@ -1131,6 +1143,19 @@ func _on_upgrade_pressed() -> void:
 	_smith_note = "" if upgraded else "The hammer broke it."
 	print(("Upgraded %s to level %d for %s gold" if upgraded else "Broke %s at level %d for %s gold")
 			% [_bag_piece.display_name(), _bag_piece.level, BigNumber.format(price)])
+	_deed_done()
+
+
+## Every modifier's number rolled again in its tier, each Refine of the piece dearer. Never breaks anything.
+func _on_refine_pressed() -> void:
+	var price := TownPrices.refine_price(_bag_piece)
+	if not _smith_why_not(Blacksmith.why_not_refine(_bag_piece), price).is_empty():
+		return
+	inventory.gold -= price
+	if not Blacksmith.refine(_bag_piece, _smith_rng):
+		return
+	_swing.strike(SmithSwing.ANVIL_SOUND, self)
+	print("Refined %s for %s gold" % [_bag_piece.display_name(), BigNumber.format(price)])
 	_deed_done()
 
 
@@ -1385,7 +1410,7 @@ func _ask_way_out() -> void:
 ## scroll's own, and the page stands at `ui_scale`.
 func way_out_target() -> Control:
 	if _open_tab != TownServices.FORTUNE:
-		return _rows.find_child(TownServices.FORTUNE, true, false)
+		return _side.find_child(TownServices.FORTUNE, true, false)
 	var mark := _scroll_lines.find_child(FortuneTeller.TRANSCEND, true, false)
 	if mark == null:
 		return null

@@ -32,8 +32,9 @@ static var shake := true
 static var fullscreen := false
 ## Whether body text is set a size up (`UITheme.small_size`); the names and headings stay as they are.
 static var large_text := false
-## Whether a modifier's line carries the band it rolled in: "+14(8-20)% increased Damage".
-static var item_details := false
+## Whether a modifier's line carries the band it rolled in: "+14(8-20)% increased Damage". On by default (the
+## user's, 2026-12-08).
+static var item_details := true
 ## What Sell all and the bin do with a unique among the handful: ask (the second question, whose tick
 ## writes the answer given here), sell it with the rest, or leave it in the bag.
 enum Uniques { ASK, SELL, KEEP }

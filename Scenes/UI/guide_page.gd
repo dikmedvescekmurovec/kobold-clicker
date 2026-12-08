@@ -172,7 +172,7 @@ const SECTIONS: Array[Dictionary] = [
 					+ "Its base stats stay the same."]},
 	{"id": "bag", "title": "Bag", "group": "Gear", "open": true,
 		"text": [
-			"Your bag holds 40 items, plus 10 for every ice wall you have ever broken, plus what your "
+			"Your bag holds 20 items, plus 10 for every ice wall you have ever broken, plus what your "
 					+ "equipped bag adds.",
 			"Past that you are **overencumbered**: you can't start a fight and you walk at half speed. "
 					+ "Loot still drops into a full bag, but you can't buy anything.",

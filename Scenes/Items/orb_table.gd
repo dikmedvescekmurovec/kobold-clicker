@@ -204,7 +204,7 @@ static func swings(mod: Dictionary) -> bool:
 ## Divinity's act: every modifier's tier again, and its number in the new tier's band. The ids stay, so
 ## a unique takes it.
 static func reroll_tiers(item: Item, rng: RandomNumberGenerator) -> void:
-	for mod: Dictionary in _rerollable(item):
+	for mod: Dictionary in rerollable(item):
 		var fresh := ModifierTable.rolled_mod(str(mod["id"]), rng, item.band_level(mod))
 		mod["value"] = fresh["value"]
 		mod.erase("under")
@@ -213,15 +213,15 @@ static func reroll_tiers(item: Item, rng: RandomNumberGenerator) -> void:
 
 
 ## The lines a reroll may move, in their order: a held-fast one stays at the roll it was held at, and
-## a perfected one at its band's top.
-static func _rerollable(item: Item) -> Array:
+## a perfected one at its band's top. The smith's Refine asks it too (`Blacksmith.refine`).
+static func rerollable(item: Item) -> Array:
 	return item.mods.filter(func(mod: Dictionary) -> bool:
 		return not (Item.held_fast(mod) or bool(mod.get("perfect", false))))
 
 
 ## The lines an Exaltation may lift: rerollable, tiered, and under the top tier their band allows.
 static func _raisable(item: Item) -> Array:
-	return _rerollable(item).filter(func(mod: Dictionary) -> bool:
+	return rerollable(item).filter(func(mod: Dictionary) -> bool:
 		return ModifierTable.tiered(str(mod["id"])) and item.tier_of(mod) < item.band_level(mod))
 
 

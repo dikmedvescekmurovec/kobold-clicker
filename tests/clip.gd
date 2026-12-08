@@ -59,18 +59,17 @@ func _start() -> void:
 
 
 ## From this frame on the encoder shows `view` instead (any 9:16, blown up to the same 1080x1920: a
-## `CLOSEUP` 6x), once a clip; the captions move into it, at the size a close-up's narrower frame has
-## room for unless `small` is false.
+## `CLOSEUP` 6x), as often as a clip likes; the captions move into it, at the size a close-up's narrower
+## frame has room for, or with `small` false at a `FRAME`'s.
 func _close_up(view: Rect2, small := true) -> void:
 	print("CLOSEUP %d %d %d %d %d" % [Engine.get_frames_drawn(), view.position.x, view.position.y,
 			view.size.x, view.size.y])
 	_frame = view
 	_caption_middle = 0.0
-	if not small:
-		return
-	_caption.add_theme_font_size_override("font_size", UITheme.FONT_SIZE)
-	_caption.add_theme_constant_override("outline_size", 6)
-	_caption.add_theme_constant_override("shadow_outline_size", 6)
+	var outline := 6 if small else 8
+	_caption.add_theme_font_size_override("font_size", UITheme.FONT_SIZE * (1 if small else 2))
+	_caption.add_theme_constant_override("outline_size", outline)
+	_caption.add_theme_constant_override("shadow_outline_size", outline)
 
 
 func _end() -> void:
@@ -135,8 +134,9 @@ func _glide(to: Vector2, time: float) -> void:
 	await create_timer(0.1).timeout
 
 
-func _click(hold := 0.08, after := 0.15, button := MOUSE_BUTTON_LEFT) -> void:
+func _click(hold := 0.08, after := 0.15, button := MOUSE_BUTTON_LEFT, shift := false) -> void:
 	var press := InputEventMouseButton.new()
+	press.shift_pressed = shift
 	press.button_index = button
 	press.button_mask = MOUSE_BUTTON_MASK_LEFT if button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT
 	press.position = _pointer
@@ -167,6 +167,11 @@ func _say(big: String, small: String) -> void:
 		label.position = Vector2(_frame.position.x, top + (tall[0] if i == 1 else 0.0))
 		label.pivot_offset = label.size / 2.0
 		if changed[i]:
-			label.scale = Vector2.ONE * 0.5
-			create_tween().tween_property(label, "scale", Vector2.ONE, 0.18) \
-					.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_pop(label)
+
+
+## How a caption that changed comes in, about its middle.
+func _pop(label: Label) -> void:
+	label.scale = Vector2.ONE * 0.5
+	create_tween().tween_property(label, "scale", Vector2.ONE, 0.18) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

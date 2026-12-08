@@ -280,6 +280,8 @@ func _choice_card(index: int, option: Dictionary) -> VBoxContainer:
 		# Read, not pressed: Take is what takes it.
 		Cursors.wear(square, Cursors.ARROW)
 		square.tooltip_text = OrbTable.describe(orb)
+		# A tap says what it is, as a piece's tap brings its card (the user's, 2026-12-08).
+		square.set_meta(TipCard.NOW, true)
 		called = UITheme.label(orb, Palette.TEXT, true)
 	square.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	card.add_child(square)

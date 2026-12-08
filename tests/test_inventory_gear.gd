@@ -751,8 +751,15 @@ func _test_defence_pools() -> bool:
 	body.stats = Item.scaled_stats(body.type, wide)
 	body.mods = [{"id": "added_enemies", "value": -far}, {"id": "added_tile_ward", "value": 30}]
 	var detailed := body.mod_lines(true)
-	_check(detailed[0].begins_with("%d(±%d) enemies in each fight T" % [-far, far]),
-			"a detailed count shows its reach (%s)" % detailed[0])
+	var count_line := "%d(±%d) enemies in each fight T" % [-far, far]
+	_check(Array(detailed).any(func(line: String) -> bool: return line.begins_with(count_line)),
+			"a detailed count shows its reach (%s)" % [detailed])
+	# Whatever order the lines rolled in, every piece writes them in one (the user's, 2026-12-08), and keeps
+	# the rolled order in `mods`.
+	var turned := Item.from_dict(body.to_dict())
+	turned.mods.reverse()
+	_check(turned.mod_lines() == body.mod_lines() and turned.mods[0] == body.mods[-1],
+			"two pieces with the same lines rolled in turn write them alike (%s)" % [turned.mod_lines()])
 
 	# A base's points: every stone of that base takes more, none of another's, both dolls; a point spent past
 	# the stone's own most counts only while the book is worn.
@@ -818,7 +825,7 @@ func _test_bag_room() -> bool:
 	_check(sack.stats == {"bag_slots": 40.0}, "the best material is forty (%s)" % [sack.stats])
 	player.stash().equipment.equip(Equipment.Socket.BAG, sack)
 	_check(player.capacity() == room + 50, "a bag on the heirlooms' doll counts too (%d)" % player.capacity())
-	_check(player.stash().capacity() == room, "and the stash keeps to its own")
+	_check(player.stash().capacity() == Inventory.STASH_CAPACITY, "and the stash keeps to its own")
 
 	# Full to the new cap: off comes the bag all the same, and only the bag.
 	player.stash().equipment.unequip(Equipment.Socket.BAG)
