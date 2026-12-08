@@ -738,6 +738,14 @@ func _test_entering() -> bool:
 
 	_check(main.view.envs_within(MapBuilder.CENTER, BountyBoard.BOUNTY_RANGE).size() > 0,
 			"there is land around the middle of the map to post monsters from")
+	# A board posts only what lives deep enough for its kills to count, so inside the next wall; its own
+	# town's land always is, so it always has something to post.
+	var deep: PackedStringArray = main.view.envs_within(town, BountyBoard.BOUNTY_RANGE, BountyBoard.floor_at(town))
+	var posted := {}
+	_check(main.view.env_at(town) in deep and BountyBoard.restock(posted, deep, town, RandomNumberGenerator.new()),
+			"a town's board always has a monster it can post from its own land (%s)" % [deep])
+	_check(Array(deep).all(func(env: String) -> bool: return env in main.view.envs_within(town,
+			BountyBoard.BOUNTY_RANGE)), "and nothing a board without the floor would not")
 
 	main.view.reveal_all()
 	main.map.select_cell(town)
@@ -855,6 +863,19 @@ func _test_entering() -> bool:
 			"a level badge goes under a long name rather than widening the card (%.0f)"
 			% widest.get_combined_minimum_size().x)
 	widest.queue_free()
+	# A tap on what a posting pays says what it is: the orb and the promised piece take the cursor and
+	# put their tooltips up at once.
+	var promise := {BountyBoard.ITEM_KIND: LootTable.KINDS.keys()[0],
+			BountyBoard.ITEM_RARITY: ItemRarity.name_of(ItemRarity.Rarity.RARE), BountyBoard.ITEM_PLUS: 1}
+	var paying := BountyList.row({BountyBoard.ENEMY: "Skeleton Warrior", BountyBoard.NEED: 3,
+			BountyBoard.ORB: [OrbTable.orbs()[0]], BountyBoard.ITEM: promise}, main.view, TownPage.BODY_WIDTH)
+	var rewards_said := 0
+	for part: Control in paying.find_children("*", "Control", true, false):
+		if not part.tooltip_text.is_empty() and part.has_meta(TipCard.NOW) \
+				and part.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			rewards_said += 1
+	_check(rewards_said == 2, "a tap on a posting's orb or piece says what it is (%d)" % rewards_said)
+	paying.free()
 	var accept :=_deep_button(main.town_page._rows, "Accept")
 	_check(accept != null and not accept.disabled, "a posting on the board can be accepted")
 	if accept != null:
@@ -901,11 +922,23 @@ func _test_entering() -> bool:
 	_check(claim_at != null and claim_at.text == "Claim at " + main.view.name_of(town)
 			and not _said(main.bounty_page).contains("Finished"),
 			"a finished one has a Claim at its town, and says no more (%s)" % _said(main.bounty_page))
+	var was_fighting: Callable = main.bounty_page.fighting
+	main.bounty_page.fighting = func() -> bool: return true
+	main.bounty_page.open()
+	var greyed := _deep_button(main.bounty_page, "Claim at")
+	_check(greyed != null and greyed.disabled and greyed.text.begins_with("Claim at"),
+			"under a fight the Claim still says Claim at, greyed")
+	main.bounty_page.fighting = was_fighting
+	main.bounty_page.open()
+	claim_at = _deep_button(main.bounty_page, "Claim at")
 	if claim_at != null:
 		claim_at.pressed.emit()
 	await process_frame
-	_check(main.map.selected_cell == town and main.tile_panel.panel.visible and not main.bounty_page.visible,
-			"which puts the page away and the town's tile panel up")
+	# Standing on it already, the walk there is no walk: the town opens at once (the user's, 2026-12-08).
+	_check(main.map.selected_cell == town and main.town_page.visible and not main.bounty_page.visible,
+			"which puts the page away and goes into the town")
+	main.town_page.closed.emit()
+	await process_frame
 	out[BountyBoard.HAVE] = 0
 	main._on_left_page_closed()
 	main.inventory.gold = 1.0e9
@@ -1534,7 +1567,7 @@ func _test_first_way_out() -> bool:
 	_check(lit.call() == null, "a save that has transcended is never walked through it")
 	main.inventory.tally.erase("transcended")
 
-	var tab: Control = main.town_page._rows.find_child(TownServices.FORTUNE, true, false)
+	var tab: Control = main.town_page._side.find_child(TownServices.FORTUNE, true, false)
 	_check(lit.call() == tab, "never transcended: her tab is lit as the town opens")
 	var spot: Spotlight = main._spot
 	_check(not spot._has_point(tab.get_global_rect().get_center())
@@ -1544,7 +1577,7 @@ func _test_first_way_out() -> bool:
 	_check(lit.call() == null, "the shade goes with the town, and the step waits for the next")
 	main.map.select_cell(main.view.player_cell)
 	main._on_town_pressed()
-	_check(lit.call() == main.town_page._rows.find_child(TownServices.FORTUNE, true, false), "and it is back")
+	_check(lit.call() == main.town_page._side.find_child(TownServices.FORTUNE, true, false), "and it is back")
 
 	main.town_page._on_tab_pressed(TownServices.FORTUNE)
 	await process_frame

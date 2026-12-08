@@ -192,6 +192,14 @@ func _test_chests_and_lairs() -> bool:
 	for life in MapBuilder.LAIR_LIVES - 1:
 		view._show(at, MapBuilder.State.CHARTED)
 		var to := view.lair_won(at)
+		# He is seen running there, and stands on it only once he has arrived (the user's, 2026-12-08).
+		var runners := _map.chests.get_children().filter(func(child: Node) -> bool:
+			return child.has_meta(MapBuilder.RUNNER) and not child.is_queued_for_deletion())
+		_check(runners.size() == 1 and view._running.has(to)
+				and (runners[0] as CombatActor).position == _map.cell_position(at) + MapBuilder.LAIR_FEET,
+				"a beaten boss sets off from his stop, a runner until he gets there")
+		(runners[0] as Node).free()
+		view._running.erase(to)
 		_check(to != at and view.boss_at(to) == boss and view.lives_taken(to) == life + 1,
 				"he falls and runs on, %s still (%s to %s)" % [boss, at, to])
 		_check(not view.charted(to) and view.seen(to) and view.ring_of(to) == view.ring_of(at)

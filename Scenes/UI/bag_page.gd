@@ -146,11 +146,14 @@ const LEAST_ROWS := 2
 ## Held upright at a counter, the tabs down the panel's right edge (`tabbed`; the user's sketch, 2026-10-29):
 ## [mark, tooltip] each, the grid's and the doll's. The open one is cream, breaking the frame `FRAME`
 ## columns deep and standing `TAB_OUT` past it; a shut one is tan against the frame, `TAB_SHUT_OUT` past it.
+## Every tab off an edge is `TAB_TALL`, the town's too (`dress_tab`; the user's, 2026-12-08: the bag's the size of the
+## town's).
 const SIDE_TABS := [["chest", "Items"], ["slot_body", "Equipment"]]
 ## As deep as the frame's wobble patches (`ui_notch_right_*`), which reach that far in.
 const FRAME := 7
-const TAB_OUT := 20
-const TAB_SHUT_OUT := 18
+const TAB_TALL := 28
+const TAB_OUT := 26
+const TAB_SHUT_OUT := 24
 ## How far under the title bar the first tab hangs, and the air between the two.
 const TAB_DROP := 6
 const TAB_GAP := 1
@@ -571,7 +574,7 @@ func _place_side_tabs() -> void:
 	# Up from the foot, by a thumb and clear of the character strip over the top-left corner at a counter.
 	at.x = _panel.position.x
 	at.y = _panel.position.y + (_panel.size.y - TAB_DROP
-			- _filter_side.size() * (TownPage.TAB_SIDE + TAB_GAP) + TAB_GAP) * _ui_scale
+			- _filter_side.size() * (TAB_TALL + TAB_GAP) + TAB_GAP) * _ui_scale
 	for i in _filter_side.size():
 		var tab := _filter_side[i]
 		tab.reset_size()
@@ -585,7 +588,7 @@ func _tabs_foot() -> float:
 	if _stones or tree_first() or not _narrow():
 		return 0.0
 	return ((_panel.get_child(0) as Control).get_combined_minimum_size().y + 2 * TAB_DROP
-			+ _filter_side.size() * (TownPage.TAB_SIDE + TAB_GAP))
+			+ _filter_side.size() * (TAB_TALL + TAB_GAP))
 
 
 ## The least height, in window pixels, the page needs held upright: `LEAST_ROWS` of the grid, and the
@@ -717,7 +720,7 @@ func _fill_tabs() -> void:
 	var keys := FILTERS.keys()
 	for i in _filter_side.size():
 		_filter_side[i].visible = _filters_shown() and _narrow()
-		_dress_tab(_filter_side[i], FILTERS[keys[i]][0], keys[i] == _filter, true)
+		dress_tab(_filter_side[i], _mark(FILTERS[keys[i]][0], keys[i] == _filter), keys[i] == _filter, true)
 	_filter_tabs.visible = _filters_shown() and not _narrow()
 	if not _filter_tabs.visible:
 		return
@@ -1802,18 +1805,22 @@ func _open_side_tab(equipment: bool) -> void:
 func _dress_side_tabs() -> void:
 	for i in _side_tabs.size():
 		_side_tabs[i].visible = tabbed
-		_dress_tab(_side_tabs[i], SIDE_TABS[i][0], (i == 1) == _equipment_tab)
+		dress_tab(_side_tabs[i], _mark(SIDE_TABS[i][0], (i == 1) == _equipment_tab), (i == 1) == _equipment_tab)
 
 
-## A tab's face and mark for whether it is open (`TAB_OPEN`, `TAB_SHUT`), a shut one lit cream under the mouse;
-## drawn for the right edge, or mirrored for the left (`left_edge`).
-func _dress_tab(tab: Button, mark: String, lit: bool, left_edge := false) -> void:
-	tab.icon = load(FILTER_MARK % [mark, "green" if lit else "brown"])
+static func _mark(mark: String, lit: bool) -> Texture2D:
+	return load(FILTER_MARK % [mark, "green" if lit else "brown"])
+
+
+## A tab off a panel's edge, `icon` its mark: its face for whether it is open (`TAB_OPEN`, `TAB_SHUT`), a shut one
+## lit cream under the mouse; drawn for the right edge, or mirrored for the left (`left_edge`). `TownPage`'s too.
+static func dress_tab(tab: Button, icon: Texture2D, lit: bool, left_edge := false) -> void:
+	tab.icon = icon
 	var wide := FRAME + TAB_OUT if lit else 1 + TAB_SHUT_OUT
 	# The mark in the middle of what stands past the frame, short of the outer edge's two columns.
 	var inner := (FRAME if lit else 1) + floorf((wide - (FRAME if lit else 1) - 2 - tab.icon.get_width()) / 2.0)
 	var outer := wide - inner - tab.icon.get_width()
-	var top := floorf((TownPage.TAB_SIDE - tab.icon.get_height()) / 2.0)
+	var top := floorf((TAB_TALL - tab.icon.get_height()) / 2.0)
 	var rows := TAB_OPEN if lit else TAB_SHUT
 	for state: String in UITheme.STATES:
 		var image := UITheme.stamp(rows, {"a": Palette.TEXT, "d": Palette.TEXT_SOFT, "c": Palette.PANEL_CREAM,
@@ -1829,7 +1836,7 @@ func _dress_tab(tab: Button, mark: String, lit: bool, left_edge := false) -> voi
 		face.content_margin_left = outer if left_edge else inner
 		face.content_margin_right = inner if left_edge else outer
 		face.content_margin_top = top
-		face.content_margin_bottom = TownPage.TAB_SIDE - top - tab.icon.get_height()
+		face.content_margin_bottom = TAB_TALL - top - tab.icon.get_height()
 		tab.add_theme_stylebox_override(state, face)
 
 

@@ -448,6 +448,12 @@ static func takes(bounty: Dictionary, enemy: String, tile_level := -1) -> bool:
 	return tile_level == -1 or tile_level >= floor_of(bounty)
 
 
+## The shallowest node a kill for a posting of the town on `cell` counts on: a board posts only what lives
+## that deep, so every posting can be filled inside the next wall (the user's, 2026-12-08).
+static func floor_at(cell: Vector2i) -> int:
+	return maxi(1, MapBuilder.level_of(cell) - SLACK)
+
+
 ## The shallowest node level a kill counts on: the town's less `SLACK`. An old posting's banded level
 ## is read as its band's first column.
 static func floor_of(bounty: Dictionary) -> int:

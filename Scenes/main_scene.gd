@@ -439,6 +439,7 @@ func _ready() -> void:
 	inventory.traded.connect(sounds.coins.play)
 	# What every card writes a unique's numbers at, from the first card drawn.
 	UniqueTable.ranks = Achievements.ranks(inventory)
+	UniqueTable.hoard = inventory.hoard_more
 	# Before anything below saves over it: the hour the player left is what the camp pays from.
 	var left_at := inventory.saved_at
 	ledger = FightLedger.new(inventory, inventory_path)
@@ -974,6 +975,7 @@ func _build_pages(layer: CanvasLayer) -> void:
 	# A bounty given up on the journal frees the board standing open on the other edge.
 	bounty_page.abandoned.connect(town_page.redraw)
 	bounty_page.town_shown.connect(_show_town)
+	bounty_page.fighting = func() -> bool: return _combat != null
 	# What the counter does goes straight to the bag: a purchase reaches the purse and the grid by the
 	# same redraw (`offer`; the bag draws nothing of the shelf piece itself). Back the other way, the
 	# counter redraws around whatever the bag has open, so a piece sold to make room unlocks the Buy
@@ -1007,8 +1009,12 @@ func _build_pages(layer: CanvasLayer) -> void:
 	var top := _character.get_parent()
 	_item_card = ItemCard.new(ui_scale)
 	_item_card.equipment = inventory.equipment
+	# The black screen's bags too: a tap on a node's card there is how an orb goes into it under a finger.
 	_item_card.tap = func(slot: ItemSlot, act: bool) -> bool:
-		return bag_page.card_tap(slot, act) or heirloom_page.card_tap(slot, act)
+		var bags: Array[BagPage] = [bag_page, heirloom_page]
+		if _transcend_page != null:
+			bags.append_array(_transcend_page.pages())
+		return bags.any(func(bag: BagPage) -> bool: return bag.card_tap(slot, act))
 	top.add_child(_item_card)
 	for page: BagPage in [bag_page, heirloom_page]:
 		page.crafted.connect(_item_card.shine)
@@ -1106,7 +1112,7 @@ func _layout_ui() -> void:
 ## `room` from under what the top-left corner holds held upright: the character panel or its strip, and
 ## the groups that stay a column past the navigation bar (`_place_corner`, which this follows).
 func _under_column(room: Rect2) -> Rect2:
-	var foot := room.position.y
+	var foot := room.position.y + UITheme.NOTCH_ROOM * ui_scale
 	var held: Array[Control] = [_character, _strip]
 	for group: Array in _corner_groups().slice(1):
 		held.append_array(group)
@@ -1411,6 +1417,9 @@ func _uncover_map() -> void:
 	map.process_mode = Node.PROCESS_MODE_INHERIT
 	map.show()
 	_show_corner(true)
+	# The journal left up over the fight: its greyed Claim comes back.
+	if bounty_page.visible:
+		bounty_page.open()
 
 
 ## The tile panel back for the tile still chosen, as a fight, a camp or a town gives the screen back.
@@ -1799,11 +1808,14 @@ func _find_hero() -> void:
 
 
 ## The journal's "Claim at": the town that posted a finished bounty chosen, which puts the page away
-## and its tile panel up (`_on_tile_clicked`), and brought into the middle of the map that leaves.
+## and its tile panel up (`_on_tile_clicked`), and brought into the middle of the map that leaves; then
+## the hero walks there and the town opens on arrival, as Enter town does (the user's, 2026-12-08). Never
+## over a fight: the journal greys its Claim there (`BountyList.fighting`).
 func _show_town(spot: Vector2i) -> void:
 	var cell := spot - view.origin
 	map.select_cell(cell)
 	_centre_on(cell)
+	_on_town_pressed()
 
 
 ## The camera glided over `cell`, in the middle of the map the panels leave.
@@ -2018,6 +2030,10 @@ func _place_corner() -> void:
 ## the width of the left pages' panel over it, the open page's share light brown (the user's, 2026-10-29).
 func _place_corner_row(buttons: Array) -> void:
 	var shown := buttons.filter(func(button: Button) -> bool: return button.visible)
+	# The chest in the middle of the bar, under the thumb (the user's, 2026-12-08); of four, second.
+	if _bag_button in shown:
+		shown.erase(_bag_button)
+		shown.insert(shown.size() / 2, _bag_button)
 	var safe := UITheme.safe_rect(get_viewport())
 	var window := get_viewport().get_visible_rect()
 	var top := floorf(safe.end.y - NAV_HEIGHT * ui_scale)

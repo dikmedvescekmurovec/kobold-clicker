@@ -92,9 +92,6 @@ const CAVE_GROUND := 0.915
 ## the window's foot (`_underfoot`), and the nameplate stands under the feet (`FightHud.PLATE_UNDER`).
 const GROUND_UPRIGHT := 0.6
 const UNDERFOOT_ROWS := 16
-## Backdrop pixels a second the ground (or the cave's nearest rock) slides while the hero walks on to
-## the next enemy. Each layer behind it goes slower and the farthest not at all.
-const WALK_SPEED := 90.0
 ## The backdrop is drawn this much larger than the window, so a shake never shows its edge.
 const BACKDROP_BLEED := 1.05
 
@@ -233,7 +230,7 @@ var _ui_scale := 2.0
 var _pixel := 0.0
 ## The backdrop and both fighters, which is what a shake rattles -- the HUD stays still over it.
 var _arena: Node2D
-## The backdrop's layers from the back, and the share of `WALK_SPEED` each slides at.
+## The backdrop's layers from the back, and the share of `walk_speed()` each slides at.
 var _layers: Array[Sprite2D] = []
 var _rates: Array[float] = []
 ## What the bodies have thrown, lying on the ground or still in the air on its way there (`_throw`,
@@ -334,7 +331,7 @@ func _size() -> Vector2:
 
 # ---- the backdrop's pictures (the camp's and `tests/cover_art.gd`'s too)
 
-## A place's backdrop as its layers from the back, each `[texture, rate]` -- the share of `WALK_SPEED`
+## A place's backdrop as its layers from the back, each `[texture, rate]` -- the share of `walk_speed()`
 ## it slides at: the sky, still; the land's bands from `BAND_SLOWEST` to `BAND_FASTEST`; the ground, at
 ## the whole of it. A place or a sky with no art falls back rather than failing: a missing file is a
 ## build problem, not a reason to lose the tile.
@@ -490,7 +487,7 @@ func _add_cave_layer(view: Vector2, n: int) -> void:
 	_add_layer(view, load(CAVE_PATH % n), float(CAVE_FARTHEST - n) / (CAVE_FARTHEST - CAVE_NEAREST))
 
 
-## Lays a backdrop layer on the arena over what is there, sliding at `rate` of `WALK_SPEED`.
+## Lays a backdrop layer on the arena over what is there, sliding at `rate` of `walk_speed()`.
 func _add_layer(view: Vector2, art: Texture2D, rate: float) -> Sprite2D:
 	var sprite := layer_sprite(art)
 	_arena.add_child(sprite)
@@ -563,18 +560,28 @@ func _scroll(delta: float) -> void:
 	if fight.phase != Encounter.Phase.WALKING_IN or Settings.animations == Settings.Anim.NONE \
 			or not _walks_on():
 		return
+	var step := walk_speed() * delta
 	for i in _layers.size():
 		var region := _layers[i].region_rect
-		region.position.x = fposmod(region.position.x + WALK_SPEED * delta * _rates[i], region.size.x)
+		region.position.x = fposmod(region.position.x + step * _rates[i], region.size.x)
 		_layers[i].region_rect = region
 	# Brought back home whenever the ground is bare, so a run of hours never piles up an offset.
 	if _ground_drops.get_child_count() == 0:
 		_ground_drops.position.x = 0.0
-	_ground_drops.position.x -= WALK_SPEED * delta * _pixel
+	_ground_drops.position.x -= step * _pixel
 	var reach := _player.position.x + _player.drawn_size().x / 2.0
 	for thing: Node2D in _ground_drops.get_children():
 		if thing.has_meta(THROWN) and thing.global_position.x <= reach:
 			_pick_up(thing)
+
+
+## Backdrop pixels a second the ground (or the cave's nearest rock) slides while the hero walks on, each
+## layer behind it its `_rates` share: the enemy's own run-in pace (`_slide_enemy`), so the two go by
+## together (the user's, 2026-12-08). It follows the fight's `walk_in`, a Mire's and the gear's.
+func walk_speed() -> float:
+	if fight == null or fight.walk_in <= 0.0 or _pixel <= 0.0:
+		return 0.0
+	return (OFFSCREEN_X - ENEMY_X) * _size().x / fight.walk_in / _pixel
 
 
 ## Whether the hero walks on to meet each enemy: everywhere but a settlement, which he holds while its

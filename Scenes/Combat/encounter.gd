@@ -884,9 +884,10 @@ func _shape() -> void:
 
 ## The body armour's count: commons put on the front of what is left, from the cell's own draw so a
 ## tile fields the same ones each time, or taken off it. A tile's fight only: a run has no count, the
-## dungeon's floors are counted, and a wall or a chest is one body.
+## dungeon's floors are counted, and a wall, a chest or a lair is one body (a lair's boss shown first: the
+## user's, 2026-12-08; an Imp stood before the Dragon).
 func _take_extra() -> void:
-	if extra_enemies == 0 or endless or dungeon or index >= lineup.size() \
+	if extra_enemies == 0 or endless or dungeon or lair or index >= lineup.size() \
 			or lineup[index] in [WALL_NAME, MIMIC]:
 		return
 	var rng := RandomNumberGenerator.new()

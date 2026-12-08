@@ -1612,8 +1612,23 @@ def export():
         print(f"{LANDING}{name}.ogv")
 
 
+def logo_alone(path="../build/logo.png"):
+    """The logo by itself on a clear ground, one of its pixels a pixel, cropped to it: what the marketing
+    clips end on (tests/craft_short_video.gd)."""
+    key = np.array([255, 0, 255], np.uint8)
+    a = np.zeros((H, W, 3), np.uint8)
+    a[:] = key
+    logo(a, 2, 2)
+    seen = (a != key).any(axis=2)
+    ys, xs = np.nonzero(seen)
+    rgba = np.dstack([a, seen.astype(np.uint8) * 255])[ys.min(): ys.max() + 1, xs.min(): xs.max() + 1]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    Image.fromarray(rgba, "RGBA").save(path)
+    print(path)
+
+
 def main():
-    extras = ("animated", "animated_tall", "phones")
+    extras = ("animated", "animated_tall", "phones", "logo")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*", metavar="name",
                         help="a composition (%s), or one of %s" % (", ".join(COVERS), ", ".join(extras)))
@@ -1632,6 +1647,9 @@ def main():
             continue
         if name == "phones":
             phones()
+            continue
+        if name == "logo":
+            logo_alone()
             continue
         grid(*GRIDS.get(name, (288, 162, 8)))
         a = COVERS[name]()

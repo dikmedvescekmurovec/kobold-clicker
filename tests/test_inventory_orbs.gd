@@ -95,7 +95,8 @@ func _test_wall_unlocks() -> bool:
 	_check(hours == [1, 2, 3, 4], "a camp holds an hour, and an hour more a wall (%s)" % [hours])
 	_check(player.capacity() == Inventory.CAPACITY + 3 * WallUnlocks.BAG_SLOTS_A_WALL
 			and player.transcended().capacity() == player.capacity()
-			and Inventory.new().capacity() == Inventory.CAPACITY and player.stash().capacity() == Inventory.CAPACITY,
+			and Inventory.new().capacity() == Inventory.CAPACITY
+			and player.stash().capacity() == Inventory.STASH_CAPACITY,
 			"the bag holds a wall's squares more a wall ever broken, the heirlooms' stash none (%d)" % player.capacity())
 	var hour := "+1 camp hour"
 	var slots := "+%d bag slots" % WallUnlocks.BAG_SLOTS_A_WALL
@@ -424,7 +425,11 @@ func _test_locks_and_breaks() -> bool:
 			"exactly one line is the locked one (%s)" % [pinned_piece.mod_lines()])
 	_check(not "locked" in " ".join(pinned_piece.mod_lines()), "and no line spells it out")
 	var written := VBoxContainer.new()
+	# The plain lines, as `mod_lines` writes them: detailed descriptions add each line's band.
+	var detailed := Settings.item_details
+	Settings.item_details = false
 	ItemDetails.fill(written, pinned_piece, 150.0)
+	Settings.item_details = detailed
 	var inked := 0
 	# A modifier's row is the line Item wrote, whole.
 	for line: Label in written.find_children("*", "Label", true, false):
@@ -815,6 +820,44 @@ func _test_a_finger_selects_first() -> bool:
 	_check(second.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 0,
 			"and spends the orb on it as a second tap on the piece would")
 
+	# A node in the tree the same way: the first tap selects it, the next on it or on its card spends the orb.
+	var node := Item.new()
+	node.type = "Strength Node"
+	node.rarity = ItemRarity.Rarity.COMMON
+	node.stone_tier = 1
+	node.stats = Item.scaled_stats(node.type, 1)
+	node.inert = true
+	main.inventory.skills.stones["0"] = node
+	main.inventory.add_orb("Orb of Transmutation", 2)
+	main._on_skills_pressed()
+	for i in 2:
+		await process_frame
+	_check(bag._tree != null and bag._tree.is_visible_in_tree(), "the star shows the tree")
+	bag._on_orb_pressed("Orb of Transmutation")
+	var tree_tap := func() -> void:
+		Cursors.taps += 1
+		bag._tree.slot_pressed.emit("0")
+	tree_tap.call()
+	_check(node.rarity == ItemRarity.Rarity.COMMON and bag._armed == "Orb of Transmutation",
+			"a finger's first tap on a node in the tree spends no orb")
+	tree_tap.call()
+	_check(node.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 1,
+			"the next tap on it spends it")
+	await process_frame
+	node.rarity = ItemRarity.Rarity.COMMON
+	node.mods = []
+	_check(bag._armed == "Orb of Transmutation", "an orb left over stays in hand")
+	tree_tap.call()
+	var node_square: ItemSlot = bag._tree.squares["0"]
+	Cursors.taps += 1
+	_check(main._item_card.tap.call(node_square, false), "a tap on a node's card is the bag's to answer")
+	main._item_card.tap.call(node_square, true)
+	_check(node.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 0,
+			"and spends the orb on it as a second tap on the node would")
+	main.inventory.skills.stones.erase("0")
+	main._on_bag_pressed()
+	await process_frame
+
 	var ground: Vector2i = main.view.best_farm()
 	bag._on_orb_pressed(RuneTable.UNREST)
 	Cursors.taps += 1
@@ -827,6 +870,30 @@ func _test_a_finger_selects_first() -> bool:
 	main._on_cell_aimed(ground)
 	_check(main.inventory.rune_count(RuneTable.UNREST) == 0 and main.inventory.has_runes(main.view.origin + ground),
 			"and the next tap there spends it")
+
+	# And on the black screen's tree, whose bag is not the run's: a tap on the node's card still reaches it.
+	node.inert = false
+	node.rarity = ItemRarity.Rarity.COMMON
+	node.mods = []
+	main.inventory.skills.stones["0"] = node
+	main.inventory.add_orb("Orb of Transmutation")
+	main._open_transcend(false)
+	await create_timer(TranscendPage.FADE + 0.3).timeout
+	var black: TranscendPage = main._transcend_page
+	black._open(black._stones_page)
+	for i in 3:
+		await process_frame
+	var stones: BagPage = black._stones_page
+	stones._on_orb_pressed("Orb of Transmutation")
+	Cursors.taps += 1
+	stones._tree.slot_pressed.emit("0")
+	_check(node.rarity == ItemRarity.Rarity.COMMON, "on the black screen a first tap on a node spends no orb")
+	Cursors.taps += 1
+	_check(main._item_card.tap.call(stones._tree.squares["0"], false), "a tap on its card is its bag's to answer")
+	main._item_card.tap.call(stones._tree.squares["0"], true)
+	_check(node.rarity == ItemRarity.Rarity.UNCOMMON, "and spends the orb on it")
+	# A tap elsewhere, or the next test's spotlight reads the node as a piece still selected (`Cursors.selected`).
+	Cursors.taps += 1
 	Cursors.touched = false
 	main.queue_free()
 	return true

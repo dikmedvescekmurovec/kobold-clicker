@@ -343,21 +343,30 @@ func icon() -> Texture2D:
 	return LootTable.icon(type, stone_tier) if unique.is_empty() else UniqueTable.icon(unique)
 
 
-## Its base stats, written: "5 Damage", "5% Crit Chance".
+## Its base stats, written: "5 Damage", "5% Crit Chance", in `LootTable.in_stat_order`.
 func stat_lines() -> PackedStringArray:
 	var lines := PackedStringArray()
 	var stats := base_stats()
-	for stat: String in stats:
+	for stat: String in LootTable.in_stat_order(stats.keys()):
 		lines.append(LootTable.stat_line(stat, stats[stat]))
 	return lines
 
 
-## Its modifiers, written, in the order they rolled. `detailed` puts each line's band beside its
-## number and its tier at the end, "+14(8-20)% increased Damage T7"; a line held fast while the level
-## moved can sit under its band. No word marks the smith's lock (`locked_line`).
+## Its modifiers, written in `ModifierTable.MODS`' order whatever order they rolled in, so a line stands in one
+## place on every item (the user's, 2026-12-08); `mods` itself keeps the rolled order the orbs work by.
+## `detailed` puts each line's band beside its number and its tier at the end, "+14(8-20)% increased Damage
+## T7"; a line held fast while the level moved can sit under its band. No word marks the smith's lock
+## (`locked_line`).
 func mod_lines(detailed := false) -> PackedStringArray:
 	var lines := PackedStringArray()
-	for mod in mods:
+	var order := ModifierTable.MODS.keys()
+	var shown := mods.duplicate()
+	# Stable on a tie (a retired id is never loaded), as `sort_custom` alone is not.
+	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var first := order.find(a["id"])
+		var second := order.find(b["id"])
+		return first < second or (first == second and mods.find(a) < mods.find(b)))
+	for mod in shown:
 		var line := _mod_line(mod, detailed)
 		if not line.is_empty():
 			lines.append(line)

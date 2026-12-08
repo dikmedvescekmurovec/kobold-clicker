@@ -60,6 +60,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Keep every modifier value a whole number** (saves hold `14`, not `14.0`; round-tripped items compare with `==`); stats are stored as the number they display. (DESIGN.md)
 - **Spell a stat in one place:** `LootTable.STAT_LABELS`, `stat_line`, `stat_value`, `stat_delta`, `delta_shows`. (DESIGN.md: "loot_table.gd")
 - **Store `SECONDS_STATS` (the fight clock) in tenths of a second,** written in seconds by `seconds_of` / `seconds_text`; a whole-number roll can be a fraction of one. (DESIGN.md: "loot_table.gd")
+- **Write an item's lines in one order, never `mods`' own:** `mod_lines` by `ModifierTable.MODS`, the stats by `LootTable.in_stat_order`; `mods` keeps its rolled order. (DESIGN.md: "item.gd")
 - **Lead every line an item writes with its number:** `ItemDetails` splits on the first space. (DESIGN.md: "item.gd")
 - **Write no word for a lock on its line:** `ItemDetails` writes `Item.locked_line()` in a base stat's ink. (DESIGN.md: "item.gd")
 - **Add flat mods, then scale by percent mods** (`Item.effective_stats`). (DESIGN.md: "item.gd")
@@ -154,7 +155,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Leave the count of heirlooms to `TranscendPage`;** `Inventory.make_heirloom` takes a bag piece or a worn one, never a broken one. (DESIGN.md: "inventory.gd")
 - **Carry `play_seconds`, `hero_name` and the heroes (`owned_characters`, `character`) through a transcension; leave `runes` and `runed` with the world.** (DESIGN.md: "inventory.gd")
 - **Buy and pick a hero only through `buy_character` / `use_character`** (`Characters` ids): one is bought once, and only an owned one is picked. A saved id the roster has not got is named in `lost`, and a pick not owned reads as the first. (DESIGN.md: "inventory.gd")
-- **Use only `items` and `equipment` of `stash()`;** it keeps to `CAPACITY` where the bag asks `capacity()`. (DESIGN.md: "inventory.gd")
+- **Use only `items` and `equipment` of `stash()`;** it keeps to `STASH_CAPACITY` (40) where the bag asks `capacity()`. (DESIGN.md: "inventory.gd")
 - **Climb only a whole heirloom, and only to `min(safe_level, land_level)`** (`Inventory.raise_heirlooms`). (DESIGN.md: "inventory.gd")
 - **Keep `Inventory.curses` apart from `pending_curses`:** the first is the world's, the second only chosen, and `transcended()` is the one place the second becomes the first. (DESIGN.md)
   - **Ask `skill_worth()` what a skill point counts for** (`stats()`, `SkillCard.fill`); the capstones' effects are not doubled.

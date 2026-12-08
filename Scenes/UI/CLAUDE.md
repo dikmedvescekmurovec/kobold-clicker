@@ -11,7 +11,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Use whole-number scales only** (`PIXEL`, `Doll.SCALE`, 2:1 orb icons on an even offset), so a sprite pixel stays square. (DESIGN.md)
   - **Pick `ui_scale` with `UITheme.pick_scale`:** the largest whole one leaving 324 x 576 panel pixels (`MIN_SHORT`, `MIN_LONG`). A window under `MIN_LONG` across, held upright, is `UITheme.narrow`. (DESIGN.md: "ui_theme.gd")
 - **Stand every page in the room the main scene hands it** (`area`, set in `_layout_ui`), through `UITheme.dock`, never against the window itself. A new page gets an `area` and a `layout()` that docks and applies `UITheme.EDGE`. (DESIGN.md)
-  - **Held upright, dock a page as a sheet along the foot of its room:** centred at its own width, as tall as what it holds (`natural_height`), never more than half the window -- but the guide, which takes its whole room under the corner's column (`dock`'s `whole`, `main_scene._under_column`). (DESIGN.md: "ui_theme.gd")
+  - **Held upright, dock a page as a sheet along the foot of its room:** centred at its own width, as tall as what it holds (`natural_height`), never more than half the window -- but the guide, which takes its whole room under the corner's column and `NOTCH_ROOM` (`dock`'s `whole`, `main_scene._under_column`). (DESIGN.md: "ui_theme.gd")
   - **Let `dock` run the page's `layout` once more the next frame** (`again`, `_settle`): a flow measures its height only as it lays out. (DESIGN.md: "ui_theme.gd")
 - **Budget 324 panel pixels across held upright, not 576:** what stands side by side across a monitor stacks, wraps or narrows there. Check a new panel at `--resolution 324x576` as well as at the default. (DESIGN.md)
   - **Give a new page, or a new state of one, a line in `_pages` of `tests/test_ui_pages.gd`** (every page, headless, in four windows; `KOBOLD_LAYOUT_DUMP` writes the layouts as JSON).
@@ -61,7 +61,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Make a sub-heading inside a counter `UITheme.section`,** as the tile panel's Services and Modifiers are. (DESIGN.md: "town_page.gd")
   - **Keep what is folded or filtered for the session, never in a save:** an `Accordion`'s shut sections (a static, by `id`), the bag's filter tab (`_filter`), its folded trays (`_trays_hidden`). (DESIGN.md: "accordion.gd", "bag_page.gd")
 - **Free children with `UITheme.clear`, not bare `queue_free`:** a queued child still counts in hit-tests and minimum sizes until the frame ends (`test_ui_theme` reads the scripts for it). One node swapped for another is `remove_child` then `queue_free`. (DESIGN.md)
-- **Stand tabs (`TownPage.tab_faces`) on `tab_line`, never on a separate `rule`,** which would run under the open tab too; the bag's filter and the leaderboards wear the same faces. (DESIGN.md: "town_page.gd")
+- **Stand tabs (`TownPage.tab_faces`) on `tab_line`, never on a separate `rule`,** which would run under the open tab too; the bag's filter and the leaderboards wear the same faces. The town's own hang off its left edge as the bag's do, all `BagPage.TAB_TALL` (`BagPage.dress_tab`; the user's, 2026-12-08). (DESIGN.md: "town_page.gd")
 - **Keep `UITheme.notch_places(size, bar)` the same arithmetic as the kit's preview** (`tools/ui_kit.py`). (DESIGN.md: "ui_theme.gd")
 
 ### Popups and questions
@@ -120,7 +120,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Let a tap select and the next tap on the same thing apply** (the user's rule, 2026-10-10): every press that spends, a new one too, asks `Cursors.applies(what)` first, and leaves the thing's card or panel to come up.
   - **Treat an orb or a rune in the bag's trays as the tool, not the thing:** a tap picks it up and says nothing, a held finger reads it (`OrbSlot.picks_up`).
   - **Let a tap on a shelf square only pick it, and only Buy (or Trade) spend** (`TownPage._pick`, its card pinned, Buy greyed with none; the same tap again puts it back). (DESIGN.md: "The mobile pass (2026-11-08)")
-  - **Let a tap on a card do its square's deed where the page says so** (`ItemCard.tap` -> `BagPage.card_tap`): an orb in hand, or a point on a node. (DESIGN.md: "The mobile pass (2026-11-08)")
+  - **Let a tap on a card do its square's deed where the page says so** (`ItemCard.tap` -> `BagPage.card_tap`, the black screen's bags too: `TranscendPage.pages`): an orb in hand, or a point on a node. (DESIGN.md: "The mobile pass (2026-11-08)")
   - **Keep a held orb's card up under a finger, centred at the window's top** (`BagPage._show_held_card`; the user's, 2026-10-29), clear of the pieces it is pressed on.
   - **In a test, set `Cursors.touched` yourself** and add one to `Cursors.taps` between two taps: a test's events are a mouse's.
 - **Let a finger held on a skill node go on spending** once its second tap has learned (`SkillTreeView.repeating`). (DESIGN.md: "skills_page.gd")
@@ -157,7 +157,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Open a town on its board,** the one tab every settlement has; it has no Show.
 - **Write a bounty out in one place, `BountyList.row`,** which the board and the journal both call; terrain swatches are `HexTileset.env_icon`, never a second set of art. (DESIGN.md)
   - **Always show where a bounty lives** (the user's, 2026-10-07; no Info button): its level as a `UITheme.chip`, its environments as swatches, never which tile.
-  - **Name an orb it pays in its tooltip, never as words;** `xN` never for one body.
+  - **Name an orb it pays in its tooltip, never as words;** `xN` never for one body. A tap puts a reward's tooltip up (`TipCard.NOW`; the user's, 2026-12-08).
 - **Show no square, no smith and no counter name at the smith with a piece open** (the user's, 2026-10-07): the piece's whole `ItemDetails` block, then Upgrade over Lock pinned at the foot.
 - **Give a fortuneteller's spell no name, over it or in its tooltip, and never say how often it was asked;** grey the mark alone when she refuses. A great spell emits `spell_aimed` and charges nothing.
 - **Make the way out a square among the great spells, never a button of its own, and never grey it** (`TRANSCEND`, once a wall has fallen; `_ask_way_out`: a short purse greys only its Transcend).

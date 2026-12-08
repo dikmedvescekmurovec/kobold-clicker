@@ -545,11 +545,19 @@ func _test_the_corner_stands_in_groups() -> bool:
 	main._place_corner()
 	var bar_top: float = main._nav_bar.position.y
 	_check(main._nav_bar.visible and main._pages_room().end.y <= bar_top + 1.0, "the bar is up, the pages over it")
+	# The chest in the middle, the rest in their order round it (the user's, 2026-12-08).
+	var row: Array = [main._heirloom_button, main._bag_button, main._skills_button, main._bounty_button]
 	for i in 4:
-		var button: Button = groups[0][i]
+		var button: Button = row[i]
 		_check(is_equal_approx(button.position.y, bar_top) and button.size.y == MAIN.NAV_HEIGHT,
 				"%s is a cell of the bar" % button.tooltip_text)
-		_check(i == 0 or button.position.x > groups[0][i - 1].position.x, "and the cells run across")
+		_check(i == 0 or button.position.x > row[i - 1].position.x, "and the cells run across, the chest second")
+	main._heirloom_button.visible = false
+	main._place_corner()
+	_check(main._skills_button.position.x < main._bag_button.position.x
+			and main._bag_button.position.x < main._bounty_button.position.x, "of three, the chest in the middle")
+	main._heirloom_button.visible = true
+	main._place_corner()
 	for group: Array in groups.slice(1):
 		for button: Button in group:
 			_check(button.position.x == main._character.position.x and button.position.y >= main._fight_top()

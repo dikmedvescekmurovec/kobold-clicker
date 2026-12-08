@@ -70,7 +70,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 
 ### Derived, never saved
 - **Derive chests and lairs** (`has_chest`, `boss_at`, `trail_of`): per-stop rolls on open land that hold until the stop is charted; lairs never within `LAIR_SPACING` of a shallower one, trails along the paths.
-  A boss who falls runs two nodes on (`lair_won`), saved in `fled`, the one lair state a map keeps.
+  A boss who falls runs two nodes on (`lair_won`), saved in `fled`, the one lair state a map keeps; he is seen running there (`_run`, a `RUNNER` `_redraw` spares).
 - **Run every node beside a wall to it, on both sides** (`Chart._wall_links`, in the tree first; a node in every row of the line). Keep no two nodes of one border column a candidate edge, and join what the tree leaves apart (`_join_up`). (DESIGN.md: "The chart's denser cells (2026-11-09)") (DESIGN.md: "Derive chests", "Boss lairs on the map (2026-10-29)", "A lair's boss runs (2026-11-08)")
 - **Derive `mods_of`** off `env_seed` and `ring_of`, and `[]` for anything but open land, any wall's column included. (DESIGN.md: "Derive `mods_of`")
 - **Never scan per frame:** `nearest_chest()` and `envs_within` go through every stop or point, so ask on arrival and when a town is walked into. (DESIGN.md: "Never scan per frame")

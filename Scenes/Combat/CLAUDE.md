@@ -56,7 +56,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **Deepen a wound, never stack it:** `_bleed` is the greatest, set only where the body survived the blow. (DESIGN.md: "Deepen a wound, never stack it")
 - **`arm` clamps crit chance to `CRIT_CAP`;** crit damage is what a crit *adds* (50 = half again). An auto-swing only lands while an enemy is standing, so nothing banks through a walk-in.
 - **Dominoes' `_carried` is dealt as the next body takes its stand,** never to an elite or a boss (half at IV); Cleave's `_overkill` and a rank IV Headsman never fell a body. (DESIGN.md: "`_kill` is the one path to a death")
-- **Defence-slot lines are read in `arm`** (2026-10-07), the three "less" lines stopping at `WARD_MOST`. `tile_ward` leaves the counts and a tile's pay untouched, `extra_enemies` never touches the last body, a run, the dungeon, a wall or a mimic, and `less_health` is on every body. (DESIGN.md: "Defence-slot lines are read in `arm`")
+- **Defence-slot lines are read in `arm`** (2026-10-07), the three "less" lines stopping at `WARD_MOST`. `tile_ward` leaves the counts and a tile's pay untouched, `extra_enemies` never touches the last body, a run, the dungeon, a wall, a mimic or a lair (its boss is out first), and `less_health` is on every body. (DESIGN.md: "Defence-slot lines are read in `arm`")
 - **`beginners_luck` gives the Overflowing Chalice and the Serpent's Eye nothing:** the raw crit chance is `BEGINNERS_LUCK`. (DESIGN.md: "`wear` before `arm` before `start`")
 
 ### Drops
@@ -125,6 +125,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **The HUD's corners keep to `UITheme.safe_rect`.**
 - **HUD words stand on the backdrop with no panel:** use `FightHud.hud_label` (bone with a dark outline) and `BAR_BORDER`, never a plain `Label`.
 - **Keep what the main scene stands over a fight off the HUD** (`hud_bottom()`, `corner_bottom()`, `hud_top`, `hud_foot`). Terminate is `stop()` for a run and `give_up()` for a tile fight; while `page_up` answers true, Escape is left to the bag. (DESIGN.md: "fight_hud.gd")
+- **Show a lair's boss a bar a life** (`_life_bars`, `MapBuilder.LAIR_LIVES`; the user's, 2026-12-08): taken empty, fought draining, to come full; anything else one bar (`_enemy_bar`).
 - **Dress the nameplate once per enemy,** in `dress_nameplate` (from the scene's `_on_enemy_coming`), never in `refresh`; a boss's plate pops in (`_plate_pop`) at `Settings.Anim.DEFAULT` only. A title is for show: bounties and everything else count `enemy_name()`. (DESIGN.md: "Dress the nameplate once per enemy")
 - **Everything that floats off a fight goes through `_float_text`.** (DESIGN.md: "Answer `player_hit` in `_on_player_hit`")
 - **The clock bar is `KillPips.width_for(slots)` less its border,** so pips and clock are one column to the pixel.
