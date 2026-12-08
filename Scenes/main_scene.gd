@@ -2855,12 +2855,12 @@ func _on_town_tab_changed(_service: String) -> void:
 ## the map is still clickable behind the page, and what an orb is worth is a property of the town the
 ## player walked into, not of the tile they last looked at.
 ##
-## A town with a gear merchant buys from the bag whichever tab is open: otherwise the same mark that
-## sells a level at his counter would throw it away for nothing at the board beside it.
+## Every town buys gear from the bag whichever tab is open, merchant or not (the user's, 2026-12-08):
+## otherwise the same mark that sells a level would throw it away for nothing.
 func _stand_at_counter() -> void:
 	var tab := town_page.open_tab()
 	var services := PackedStringArray() if tab.is_empty() else PackedStringArray([tab])
-	if not tab.is_empty() and tab != TownServices.GEAR and town_page.has_counter(TownServices.GEAR):
+	if not tab.is_empty() and tab != TownServices.GEAR:
 		services.append(TownServices.GEAR)
 	_counter_page().shop(services)
 

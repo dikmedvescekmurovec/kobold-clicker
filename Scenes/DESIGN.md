@@ -168,7 +168,7 @@ Only one is ever up, and `_left_pages()` is the one place that knows which pages
 #### The town page
 Right edge, in the tile panel's place: `TownPage`, opened by the tile panel's **Enter town** (`MapBuilder.can_visit`; **on a charted settlement Move here could reach the button is there too, and walks the player there first** -- `_town_target`, opened by `_on_player_arrived` as a walked-to fight is; the user's, 2026-10-10).
 It takes the inventory and the save path the way the left-hand pages do, marks the town visited, fills its vendors' shelves, and saves what it sells and what its smith changes.
-It puts the bag in shop mode beside it (`_stand_at_counter`: the open tab, plus the gear merchant whatever the tab when the town has one), the two hand each other the piece that is open (`offer_changed` / `selection_changed`), and `_close_town` is the one way back out -- the X on either page closes both.
+It puts the bag in shop mode beside it (`_stand_at_counter`: the open tab, plus the gear merchant whatever the tab, in every town since 2026-12-08), the two hand each other the piece that is open (`offer_changed` / `selection_changed`), and `_close_town` is the one way back out -- the X on either page closes both.
 
 #### Promised piece
 **A bounty's promised piece** (`town_page.item_claimed`) is announced as a body's would be: `_is_new_unique` and `Banner.unique`, and nothing for any other piece.

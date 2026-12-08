@@ -146,7 +146,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Stand the doll at every counter** (the user's, 2026-10-07; `shop(services)`).
 - **Sell what the open tab buys, not what the town has:** one counter is live at a time, and `BagPage._buys` is the one place that asks. (DESIGN.md)
   - **Sell nothing at the board's tab:** `_buys` is false for every service but `GEAR` and `ORBS`, so Discard stays Discard and the tray still crafts. (DESIGN.md)
-  - **Sell a level's mark at the board too where the town has a gear merchant:** the main scene adds it to whichever tab is open, so the mark never throws away beside a buyer.
+  - **Sell gear in every town, at every tab** (the user's, 2026-12-08): the main scene adds `GEAR` to whichever tab is open, merchant or not, so a level's mark never throws away in a town.
 - **Hand between the two pages only the piece that is open** (`TownPage.offer_changed` -> `BagPage.offer`, `BagPage.selection_changed` -> `TownPage.bag_changed`, wired in the main scene): never a second path for a bought piece. (DESIGN.md)
   - **Draw nothing of a shelf piece in the bag:** `offer(item)` is only the counter's redraw of it.
 

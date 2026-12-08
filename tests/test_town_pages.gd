@@ -790,10 +790,9 @@ func _test_entering() -> bool:
 	var vendor := TownServices.GEAR if TownServices.GEAR in services else TownServices.ORBS
 	_check(main.town_page.open_tab() == TownServices.BOUNTIES,
 			"a town opens on its board, the counter every settlement has (%s)" % [services])
-	# The bag sells to the town's merchant from any tab: at the board beside him, the mark that sells a
-	# level must not throw it away for nothing. A town with no merchant buys nothing there.
-	_check(main.bag_page._buys(TownServices.GEAR) == (TownServices.GEAR in services)
-			and not main.bag_page._buys(TownServices.ORBS), "over which the bag sells only to a merchant the town has")
+	# Every town buys gear from the bag at every tab, a merchant or not (the user's, 2026-12-08).
+	_check(main.bag_page._buys(TownServices.GEAR) and not main.bag_page._buys(TownServices.ORBS),
+			"over which the bag sells gear whatever counters the town has (%s)" % [services])
 	_check(BountyBoard.bounties(main.inventory.towns.visit(main.view.origin + town)).size()
 			== BountyBoard.COMMONS + BountyBoard.ELITES, "and the board has its three postings")
 	main.town_page._on_tab_pressed(vendor)
