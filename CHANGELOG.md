@@ -11,13 +11,15 @@ Words between `**` are drawn bold.
 
 ### Monsters
 - Monster health is rebuilt around the ice walls. Each wall is a big step up, and the land past it starts at a fair share of the wall and grows from there.
-- The cave's first floor is as tough as the land just past the second wall.
 
 ### The map
 - Your hero walks the map twice as fast.
 - A beaten boss runs off to his next stop on the map, so you can see where he went.
 - A bounty's **Claim** walks you to the town and opens it when you arrive. It is greyed during a fight.
-- A bounty board only posts monsters that live deep enough for the kills to count.
+- A bounty board doesn't show impossible bounties
+
+### The town
+- Blacksmith gets **Refine** option, which allows the player to reroll modifier values
 
 ### Fights
 - A lair's boss stands alone, with no other monster in front of him.
@@ -28,7 +30,6 @@ Words between `**` are drawn bold.
 - Your bag starts with **20** squares. Every ice wall you break still adds 10.
 - Stats and modifiers are always listed in the same order, on every item.
 - Item lines show the range each modifier rolled in, out of the box. Turn it off in Settings.
-- Clearer unique texts, and the **Hoardheart** shows its total bonus.
 
 ### Transcending
 - You're asked before you step into a new world: **Transcend** or **Cancel**, with **Don't show this again**.
