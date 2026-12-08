@@ -379,6 +379,10 @@ func _pages(hero: Inventory) -> Dictionary:
 			var page: TranscendPage = black.call(scale)
 			page._open(page._stones_page)
 			return page,
+		"black_way_on": func(scale: float) -> Control:
+			var page: TranscendPage = black.call(scale)
+			page._on_finish_pressed()
+			return page,
 		"settings": func(scale: float) -> Control: return settings.call(scale),
 		"settings_reset": func(scale: float) -> Control:
 			var page: SettingsPage = settings.call(scale)

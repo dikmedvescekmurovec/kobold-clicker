@@ -41,6 +41,9 @@ const CHART := {
 ## A star's disc to its ink edge, and the box its points stand in: its title goes under that box.
 const STAR_RADIUS := 22
 const STAR_ART := 58
+## `BagPage.SKIP_CONFIRM + WAY_ON` in `inventory.tips`: the way on's question was ticked "Don't show this
+## again". Only ever written on a Leave, which goes straight on to the main scene's one write.
+const WAY_ON := "new_world"
 ## The way on: her cracked orb at twice its art, in a breathing light.
 const ORB_SIDE := 64
 const ORB_REACH := 14.0
@@ -57,8 +60,8 @@ var _made := false
 var lost := false
 ## The skulls the curses may add up to: the dungeon's depths won (`skull_allowance`).
 var _budget := 0
-## The way on has been pressed once with the heirloom still unmade, and asked if that was meant.
-var _warned := false
+## The way on's question while it is up, a holder over the whole window as `BagPage._confirm` is.
+var _confirm: Control
 
 var _choice: Control
 var _create_page: BagPage
@@ -225,8 +228,7 @@ func _way_on(centre: Vector2) -> void:
 	glow.material = light
 	glow.position = centre - Vector2.ONE * ORB_SIDE / 2.0
 	_choice.add_child(glow)
-	var on := _chart_button("Leave without an heirloom" if _warned and not _made else "Enter the new world",
-			ORB_SIDE, Palette.GOLD)
+	var on := _chart_button("Enter the new world", ORB_SIDE, Palette.GOLD)
 	on.add_theme_color_override("font_hover_color", Palette.BONE)
 	on.pressed.connect(_on_finish_pressed)
 	var orb := _picture(load(TownPage.FORTUNE_ICONS[FortuneTeller.TRANSCEND]), ORB_SIDE)
@@ -318,7 +320,6 @@ func _draw_lines(stars: Array[Vector2], orb: Vector2) -> void:
 ## it a framed table of striped rows. The rows the skulls left cannot pay for stand back and take no
 ## press. Built again at every tick, so what is ticked and what is faded is never stale.
 func _show_curses() -> void:
-	_warned = false
 	_choice.hide()
 	# A tick builds the table again, and must leave it where the player had scrolled it to.
 	var scrolled := 0
@@ -431,7 +432,6 @@ func _on_curse_toggled(on: bool, id: String) -> void:
 
 ## `swap`: the page is the make-an-heirloom screen's, items or heirlooms, and wears the crown or the chest.
 func _open(page: BagPage, swap := false) -> void:
-	_warned = false
 	_choice.hide()
 	for each: BagPage in _pages():
 		each.hide()
@@ -485,14 +485,55 @@ func _layout() -> void:
 			page.layout()
 
 
-## The way on. Asked twice only where it would throw the heirloom away unmade -- an orb unspent is
-## kept (`Inventory.transcended`), the heirloom not made is not.
+## The way on, asked first as `BagPage._ask` asks: "Don't show this again" lets it through from then on,
+## but where it would throw the heirloom away unmade it is asked every time, with no tick -- an orb
+## unspent is kept (`Inventory.transcended`), the heirloom not made is not.
 func _on_finish_pressed() -> void:
-	if not _made and not _warned and not lost and _can_make_any():
-		_warned = true
-		_show_choice()
+	var unmade := not _made and not lost and _can_make_any()
+	if not unmade and BagPage.SKIP_CONFIRM + WAY_ON in _inventory.tips:
+		finish()
 		return
-	finish()
+	_close_confirm()
+	_confirm = Control.new()
+	add_child(_confirm)
+	var panel := UITheme.titled_panel("New world", "", Callable())
+	panel.name = BagPage.CONFIRM_PANEL
+	_confirm.add_child(panel)
+	var body := UITheme.body_of(panel)
+	var asked := UITheme.label(("Leave without an heirloom? " if unmade else "Leave this world? ")
+			+ "Your gold, your bag and your levels stay behind.", null, true)
+	asked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	asked.custom_minimum_size.x = BagPage.CONFIRM_WIDTH
+	body.add_child(asked)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", BagPage.SLOT_GAP)
+	body.add_child(buttons)
+	var skip := BagPage.check_box("Don't show this again")
+	skip.visible = not unmade
+	body.add_child(skip)
+	var tick: Button = skip.get_node(BagPage.TICK_NAME)
+	for yes: bool in [false, true]:
+		var made := UITheme.button("Leave" if yes else "Stay", "LightButton", "")
+		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		made.pressed.connect(func() -> void:
+			if Juice.leaving(panel):
+				return
+			_close_confirm()
+			if yes:
+				if tick.button_pressed and not unmade:
+					_inventory.tips.append(BagPage.SKIP_CONFIRM + WAY_ON)
+				finish())
+		buttons.add_child(made)
+	Juice.popup(_confirm, panel, _ui_scale)
+
+
+## The question shrinks away, then goes; let go of at once, as `BagPage._close_confirm` does.
+func _close_confirm() -> void:
+	if _confirm == null:
+		return
+	var holder := _confirm
+	_confirm = null
+	Juice.pop_out(holder.get_node(BagPage.CONFIRM_PANEL), holder.queue_free)
 
 
 ## Leaves, whatever has or has not been done. What a test presses.
@@ -514,7 +555,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
-	if _choice != null and not _choice.visible:
+	if _confirm != null:
+		_close_confirm()
+	elif _choice != null and not _choice.visible:
 		_show_choice()
 
 

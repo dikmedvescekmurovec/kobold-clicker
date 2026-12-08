@@ -186,7 +186,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Mark a number that moved since the page was last put away** (`_change`, `_seen`), never the time played.
 - **Change and save nothing from `CharacterPage`, `CollectionPage` or `AchievementsPage`;** the pencil only emits `rename_pressed`. (DESIGN.md: "character_page.gd", "collection_page.gd", "achievements_page.gd")
 - **Write nothing from `TranscendPage`:** `finished` is the main scene's cue for the one write, `lost` stays public for `Inventory.transcended(lost)`, and what is taken lives in `Inventory.pending_curses`, cleared as the screen comes up. (DESIGN.md: "transcend_page.gd")
-  - **Make one heirloom a transcension** (`_made`), and ask a second time at Enter the new world only where it would leave the heirloom unmade.
+  - **Make one heirloom a transcension** (`_made`), and ask before Enter the new world (`_on_finish_pressed`): its "Don't show this again" writes `SKIP_CONFIRM + WAY_ON` into `inventory.tips`, but with the heirloom unmade it asks every time, with no tick.
   - **Name a curse's tick box for its id,** and fade a row the skulls cannot pay for (`Curses.fits`, `_budget`) or that cannot stand with a ticked one (`Curses.allowed`).
 - **Give `CharacterPanel` no name** (2026-10-03) **and no mouse:** its press is the main scene's `_character_button`, and its widest figures keep clear of the fight's centred column (`test_ui_theme`). (DESIGN.md: "character_panel.gd")
   - **Mirror it by a negative `scale.x`,** its words put back through `_reads`: the kobold is never flipped, and the badge widens to its number, never the frame.

@@ -18,6 +18,7 @@ func _run() -> void:
 	_check(await _test_first_way_out() == true, "first way out tests ran to the end")
 	_check(await _test_curses_the_world_feels() == true, "curses the world feels tests ran to the end")
 	_check(await _test_tree_builder() == true, "tree builder tests ran to the end")
+	_check(await _test_way_on_asks() == true, "way on asks tests ran to the end")
 	for scratch in [TEST_PATH, TEST_MAP_PATH]:
 		if FileAccess.file_exists(scratch):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
@@ -1449,7 +1450,13 @@ func _test_fortune_page() -> bool:
 	_check(_said(black._choice).strip_edges().is_empty(), "and no card writes a word under itself")
 	_deep_button(black, "Enter the new world").pressed.emit()
 	await process_frame
-	_check(not FileAccess.file_exists(TEST_MAP_PATH), "the way on leaves the world: the map is gone")
+	_check(black._confirm != null and FileAccess.file_exists(TEST_MAP_PATH), "the way on asks first")
+	var tick := black._confirm.find_child(BagPage.TICK_NAME, true, false) as Button
+	_check(tick.is_visible_in_tree(), "and with the heirloom made, it can be ticked away")
+	tick.button_pressed = true
+	_deep_button(black._confirm, "Leave").pressed.emit()
+	await process_frame
+	_check(not FileAccess.file_exists(TEST_MAP_PATH), "Leave leaves the world: the map is gone")
 	var after := Inventory.load_from(TEST_PATH)
 	_check(after.gold == 0.0 and after.level == 1
 			and after.items.all(func(item: Item) -> bool: return item.type == LootTable.BROKEN_TORCH),
@@ -1460,6 +1467,7 @@ func _test_fortune_page() -> bool:
 	_check(after.kills == 321 and after.first_sword_taken and "first_town" in after.tips,
 			"and so does what the player knows, so no helping hand is dealt twice")
 	_check(after.walls_credited == 0, "the new world's walls have paid nothing yet")
+	_check(BagPage.SKIP_CONFIRM + TranscendPage.WAY_ON in after.tips, "and the tick goes with it")
 	_check(after.curses == [Curses.NO_REST, Curses.THICK_FOG, Curses.LONG_WINTER],
 			"the new world is under what was chosen (%s)" % [after.curses])
 	_check(after.total() == 1 and after.items[0].type == LootTable.BROKEN_TORCH, "and the fog's torch is in its bag")
@@ -1718,6 +1726,37 @@ func _test_tree_builder() -> bool:
 	view.call().slot_pressed.emit("0")
 	_check(found.rarity == ItemRarity.Rarity.RARE and inventory.orb_count("Orb of Alchemy") == 0,
 			"an orb in the hand goes into the stone placed there")
+	black.queue_free()
+	await process_frame
+	return true
+
+
+## The way on's question: with an heirloom still to make it is asked every time, with no tick, and Stay or
+## Escape keeps the player on the black screen; once ticked away it goes straight on.
+func _test_way_on_asks() -> bool:
+	var inventory := Inventory.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED
+	inventory.add(Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng))
+	inventory.tips.append(BagPage.SKIP_CONFIRM + TranscendPage.WAY_ON)
+	var black := TranscendPage.new(inventory, 1.0)
+	var left: Array = []
+	black.finished.connect(func() -> void: left.append(true))
+	root.add_child(black)
+	await process_frame
+	black._show_choice()
+	_deep_button(black, "Enter the new world").pressed.emit()
+	await process_frame
+	_check(black._confirm != null and left.is_empty(), "an heirloom unmade is asked about though ticked away")
+	_check(not (black._confirm.find_child(BagPage.TICK_NAME, true, false) as Button).is_visible_in_tree(),
+			"with no tick to offer")
+	_deep_button(black._confirm, "Stay").pressed.emit()
+	await process_frame
+	_check(black._confirm == null and left.is_empty(), "Stay stays")
+	black._made = true
+	_deep_button(black, "Enter the new world").pressed.emit()
+	await process_frame
+	_check(black._confirm == null and left.size() == 1, "made, the tick lets the way on straight through")
 	black.queue_free()
 	await process_frame
 	return true

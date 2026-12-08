@@ -491,6 +491,8 @@ func _reel_transcend() -> void:
 	await _click()
 	await _point_at(await _shown("Enter the new world"), 0.5)
 	await _click()
+	await _point_at(await _shown("Leave"), 0.35)
+	await _click()
 	_cursor.hide()
 	_hit()
 	# What `_transcend` does after its write is reload the scene, which a script's root cannot: the
