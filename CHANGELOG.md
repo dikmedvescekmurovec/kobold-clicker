@@ -13,16 +13,25 @@
 
 ### The town
 - Blacksmith gets **Refine** option, which allows the player to reroll modifier values
+- Sell your gear in any town, from any tab, merchant or not.
 
 ### Fights
 - A lair's boss stands alone, with no other monster in front of him.
 - A boss shows all three of his lives as bars: the one you're fighting drains, the ones taken stand empty.
+- A lair boss's health is split over his three lives: 20%, then 30%, then 50%. A **Retry** meets the same boss.
+- Open your character sheet in the middle of a fight, from your character panel.
+- Items on the ground have some thickness and swivel left and right as they lie there.
 - While your hero walks to the next monster, the ground slides by at the monster's own pace.
 
 ### Items
 - Your bag starts with **20** squares. Every ice wall you break still adds 10.
 - Stats and modifiers are always listed in the same order, on every item.
 - Item lines show the range each modifier rolled in, out of the box. Turn it off in Settings.
+
+### Skill tree
+- Skill nodes roll lines in the same three forms as gear: **increased**, **to** and **multiplied by**.
+- A node's item level alone decides what it can roll: **increased** first, **to** four levels later and **multiplied by** four after that.
+- Click, Swing, Elite and First Blow Damage can roll on a node as **increased** or **multiplied by**.
 
 ### Transcending
 - You're asked before you step into a new world: **Transcend** or **Cancel**, with **Don't show this again**.
@@ -31,6 +40,10 @@
 - A red dot marks what's new in the collection log and the achievements.
 - Tap a found item's square in a pop up to see its card.
 - Tap a bounty reward to see what it is.
+- A lair's unique stays out of the collection log until you beat its boss, so the log gives no boss away.
+- A wall's unlocks you already have from an earlier world are struck through, no longer greyed out.
+- The six orbs are redrawn, each a stone caught doing its job.
+- The heroes' button wears a market stall.
 - The town's tabs hang down the left side of the counter, like the bag's.
 
 ### On a phone
