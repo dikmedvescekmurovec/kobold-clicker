@@ -280,6 +280,8 @@ func _armed(speed: float, damage: float) -> Encounter:
 ## The same, on a tile of its own: the cell is what decides both the health and the purse.
 func _armed_on(cell: Vector2i, speed: float, damage: float) -> Encounter:
 	var fight := Encounter.farm(cell, ENV)
+	# Seeded, so two hands compared meet the same monsters and purses.
+	fight.roster_rng.seed = WORLD_SEED
 	fight.arm({"damage": damage, "attack_speed": speed})
 	return fight
 
