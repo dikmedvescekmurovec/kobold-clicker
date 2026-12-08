@@ -1040,6 +1040,23 @@ ICONS_DRAWN = {
         .o3oo.oo2o.
         .oo.....oo.
     """,
+    # The heroes' corner button, the roster being a store: a market stall, striped awning over an open
+    # front and its counter (the user's pick, qa/menu_icons_m3.png A, 2026-12-08). Shaded by `_edged`.
+    "ui_icon_stall": """
+        ..oooooooooo..
+        .o4444444442o.
+        o411331133112o
+        o411331133112o
+        o432222222232o
+        .o4oooooooo4o.
+        .o4o......o4o.
+        .o4oooooooo4o.
+        o422222222222o
+        o4oooooooooo4o
+        o442222222242o
+        o42oooooooo42o
+        .oo........oo.
+    """,
 }
 # The heirlooms' corner button is the items' chest with this gleam on its top right corner (the user's
 # pick, 2026-10-11). `HEIRLOOM_GLEAM_AT` is where it goes on the ICON_SIDE square.

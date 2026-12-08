@@ -51,8 +51,8 @@ const PODIUM_ICON := "res://Assets/UI/ui_icon_podium.png"
 ## The items' chest with a gleam on its corner; the chest stands pixel for pixel where `CHEST_ICON`'s
 ## does (the user's rule, 2026-10-11).
 const HEIRLOOM_ICON := "res://Assets/UI/ui_icon_heirloom.png"
-## A stand-in too: the helmet tab's mark the bag once had, until the heroes have one.
-const ROSTER_ICON := "res://Assets/UI/ui_icon_slot_helmet.png"
+## A market stall: the heroes' page is a store (the user's pick, 2026-12-08).
+const ROSTER_ICON := "res://Assets/UI/ui_icon_stall.png"
 ## A stand-in: the collection log's "i", until the guide has a mark of its own.
 const GUIDE_ICON := "res://Assets/UI/ui_icon_info.png"
 ## The red pip over a corner button's top-right corner while its page has something new (`_mark_new`).

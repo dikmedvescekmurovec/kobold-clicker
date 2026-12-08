@@ -243,7 +243,8 @@ A review found the corner column drawn to one standard but only the chest, the c
 - **Leaderboard: a winner on a podium of three low blocks** (`ui_icon_podium`). Three tall bars with no figure read as a bar chart; one joined block read as a thumbs-up; a "1" in laurels as a horseshoe.
 - **Achievements: a rosette** (`ui_icon_rosette`): the user does not want the cup. A medal's straps read as ears when small, and the star was turned down. The item card's unreached rank IV line wears the rosette too (`ItemDetails.PEAK_ICON`); the leaderboard's gold, silver and bronze cups stay, as placings.
 - **The settings' cog stands last** (`main_scene._corner_buttons`).
-- **Left as they were:** the chest, the scroll, the cog. Not looked at: the heroes' helmet (a stand-in), and the transcension screen, which still wears the crown for heirlooms.
+- **Left as they were:** the chest, the scroll, the cog. Not looked at: the transcension screen, which still wears the crown for heirlooms.
+- **Heroes: a market stall** (`ui_icon_stall`, 2026-12-08), the roster being a store, in place of the bag's old helmet tab. Picked from `qa/menu_icons_m3.png` over a hanging sign, a shop front, a price tag, scales and coin stacks; the same sheet offered a second set for every other button, and the user kept all of them as they are.
 
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 The text `tools/CLAUDE.md` held until it was cut down to short rules, word for word: nothing here is newer than that date, and the sections above are where the reasoning is.
