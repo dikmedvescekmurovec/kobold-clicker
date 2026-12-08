@@ -39,6 +39,15 @@ static var root_slots := ROOT_CONNECTORS
 const ATTRIBUTES := ["strength", "dexterity", "intelligence"]
 ## What a stone's own count of ranks is read off (`most_ranks`): the `added_stone_ranks` line.
 const RANKS_STAT := "stone_ranks"
+## The lines about the tree itself (the user's, 2026-12-08), which the fight never reads: `LINKED_STAT` is
+## percent increased damage for each linked node of the same base, a rank each (`Skills.percent`);
+## `DEEPER_STAT` tiers deeper the node may sit (`reach_of`) and `ROOT_STAT` its points also counting in the
+## root (`Skills.root_points`), each once, never a rank each.
+const LINKED_STAT := "linked_damage"
+const DEEPER_STAT := "node_depth"
+const ROOT_STAT := "root_points"
+## What `Skills.flat` leaves out: the stats a stone's lines name that are about the tree, not the fight.
+const TREE_STATS := [RANKS_STAT, LINKED_STAT, DEEPER_STAT, ROOT_STAT]
 ## What `why_not` says of a stone at its most.
 const FULL := "Fully learned"
 ## And of an inert one, which is also what a press on it says (`SkillTreeView.tell`; the user's, 2026-11-05).
@@ -72,43 +81,48 @@ const CAPSTONES := {
 
 ## The three stones' items, one a base.
 const BASES := ["Strength Node", "Dexterity Node", "Intelligence Node"]
-## Every line a stone of each base can roll, and the tier that unlocks it (the user's rule, 2026-10-09:
-## the good lines are saved for the deep stones); the tiers are dials. `ModifierTable.pool_for` reads
-## this in place of the stone's `LootTable` row. A line is on one base only, the ranks line on all three
-## (`RANKS_WEIGHTS`). Never a PERCENT line, all attributes, a book's ranks on a base or a count of
-## enemies: the tree would not count them, or ranks would multiply them past sense (DESIGN.md, "The
-## pools are a list, not a gate").
+## Every line a node of each base can roll, and the item level it first rolls at, whatever the node's tier (the
+## user's, 2026-12-08; the tier until then). A stat with all three forms opens on "increased", "to" four levels on
+## and "multiplied by" four more. A line is on one base only, but the ranks line (`RANKS_WEIGHTS`) and the
+## tree's own (`TREE_STATS`) are on all three. A MORE line counts a rank each, so six ranks of x1.08 are x1.48.
+## Never a PERCENT line, all attributes, a book's ranks on a base or a count of enemies: the tree would not
+## count them, or ranks would multiply them past sense (DESIGN.md, "The pools are a list, not a gate").
 const LINES := {
 	"Strength Node": {
-		"added_strength": 1, "added_damage": 1, "added_stone_ranks": 1,
-		"added_crit_damage": 2,
-		"added_bleed": 3,
-		"added_click_damage": 5,
-		"global_increased_bleed": 6,
-		"global_increased_crit_damage": 7,
-		"added_elite_damage": 8,
-		"global_increased_damage": 9,
+		"added_strength": 1, "global_increased_damage": 1, "added_stone_ranks": 1,
+		"global_increased_crit_damage": 2,
+		"global_increased_bleed": 3, "added_linked_damage": 3,
+		"added_after_click_increase": 4, "added_click_increase": 4, "added_elite_increase": 4,
+		"added_damage": 5,
+		"added_crit_damage": 6, "added_node_depth": 6, "added_strength_power": 6,
+		"added_bleed": 7, "added_root_points": 7,
+		"added_after_click": 8, "added_click_damage": 8, "added_elite_damage": 8,
+		"more_damage": 9,
+		"more_crit_damage": 10,
+		"more_bleed": 11,
+		"more_after_click": 12, "more_click_damage": 12, "more_elite_damage": 12,
 	},
 	"Dexterity Node": {
-		# Attack speed has no flat form, so its global is the dexterity stone's first line.
-		"added_dexterity": 1, "global_increased_attack_speed": 1, "added_move_speed": 1,
-		"added_stone_ranks": 1,
+		"added_dexterity": 1, "global_increased_attack_speed": 1, "added_move_speed": 1, "added_stone_ranks": 1,
 		"added_spawn_speed": 2,
-		"added_swing_damage": 5,
-		"added_first_blow": 7,
-		"added_fight_clock": 8,
-		"added_double_strike": 9,
+		"added_fight_clock": 3, "added_linked_damage": 3,
+		"added_swing_increase": 4, "added_first_blow_increase": 4,
+		"added_node_depth": 6, "added_dexterity_power": 6,
+		"added_root_points": 7,
+		"added_swing_damage": 8, "added_first_blow": 8,
+		"more_attack_speed": 9, "more_move_speed": 9, "added_double_strike": 9,
+		"more_swing_damage": 12, "more_first_blow": 12,
 	},
 	"Intelligence Node": {
-		"added_intelligence": 1, "added_crit": 1, "added_experience": 1, "added_stone_ranks": 1,
-		"added_gold_find": 2, "added_camp_earnings": 2,
-		"added_burn": 3, "added_elite_chance": 3,
+		"added_intelligence": 1, "global_increased_crit": 1, "added_orb_find": 1, "added_item_rarity": 1,
+		"added_experience": 1, "added_stone_ranks": 1,
+		"added_chest_chance": 2, "added_gold_find": 2, "added_camp_earnings": 2, "added_salvage_share": 2,
+		"added_burn": 3, "added_elite_chance": 3, "added_drop_rate": 3, "added_linked_damage": 3,
 		"added_tile_ward": 4,
-		"added_orb_find": 5,
-		"global_increased_crit": 6,
-		"added_item_rarity": 7,
-		"added_drop_rate": 8,
-		"added_less_health": 9,
+		"added_crit": 5,
+		"added_less_health": 6, "added_node_depth": 6, "added_intelligence_power": 6,
+		"added_root_points": 7,
+		"more_crit": 9,
 	},
 }
 ## How often the ranks line is drawn on a stone of each tier, from I to IX, in place of its weight in
@@ -166,9 +180,14 @@ static func exists(path: String, stones: Dictionary) -> bool:
 	return (parent.is_empty() or stones.has(parent)) and index_of(path) < connectors_of(parent, stones)
 
 
-## Whether `stone` may go in `path`: a slot that is there, no deeper than its tier.
+## Whether `stone` may go in `path`: a slot that is there, no deeper than it reaches.
 static func can_place(stone: Item, path: String, stones: Dictionary) -> bool:
-	return stone != null and stone.is_stone() and exists(path, stones) and depth_of(path) <= stone.stone_tier
+	return stone != null and stone.is_stone() and exists(path, stones) and depth_of(path) <= reach_of(stone)
+
+
+## The deepest a stone may sit: its tier, and a tier more for its `DEEPER_STAT` line.
+static func reach_of(stone: Item) -> int:
+	return stone.stone_tier + roundi(float(stone.effective_stats().get(DEEPER_STAT, 0.0)))
 
 
 ## `can_place` during a run: never over a node already working this world, so nothing placed can lower the
@@ -261,12 +280,12 @@ static func first(enemy_name: String, rng: RandomNumberGenerator, tile_level := 
 			rng.randi_range(1, deepest(tile_level)), MOST_CONNECTORS)
 
 
-## The lines a stone of `item_type` at `tier` may roll: its base's, as far as the tier unlocks.
-static func lines_for(item_type: String, tier: int) -> PackedStringArray:
+## The lines a node of `item_type` at item `level` may roll: its base's, as far as the level unlocks.
+static func lines_for(item_type: String, level: int) -> PackedStringArray:
 	var out := PackedStringArray()
 	var lines: Dictionary = LINES[item_type]
 	for id: String in lines:
-		if int(lines[id]) <= tier:
+		if int(lines[id]) <= level:
 			out.append(id)
 	return out
 

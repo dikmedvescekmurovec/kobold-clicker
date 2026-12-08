@@ -224,6 +224,19 @@ var elite_damage := 0.0
 var first_blow := 0.0
 var double_strike := 0.0  ## the chance a blow lands twice; each whole 100 past that is one blow more for sure
 var after_click := 0.0    ## more on every blow for `AFTER_CLICK` seconds after a click
+## The nodes' other forms of those five (`tree_more`): increases within `tree_increase`, the tree's increased
+## damage, and multipliers in hundredths over 1.
+var click_increase := 0.0
+var swing_increase := 0.0
+var elite_increase := 0.0
+var first_blow_increase := 0.0
+var after_click_increase := 0.0
+var tree_increase := 0.0
+var click_times := 0.0
+var swing_times := 0.0
+var elite_times := 0.0
+var first_blow_times := 0.0
+var after_click_times := 0.0
 var elite_chance := 0.0   ## how often a common comes on as an elite instead (`_promote`)
 ## The base lines and the offhands'.
 var tile_ward := 0.0      ## less of a tile modifier's bite
@@ -812,6 +825,9 @@ const ARM_STATS := {
 	"gold_find": INF, "orb_find": INF, "click_damage": INF, "swing_damage": INF, "elite_damage": INF,
 	"first_blow": INF, "burn": INF, "xp_more": INF,
 	"after_click": INF, "double_strike": INF,
+	"click_increase": INF, "swing_increase": INF, "elite_increase": INF, "first_blow_increase": INF,
+	"after_click_increase": INF, "tree_increase": INF,
+	"click_times": INF, "swing_times": INF, "elite_times": INF, "first_blow_times": INF, "after_click_times": INF,
 	"tile_ward": WARD_MOST, "less_health": WARD_MOST,
 	"elite_chance": 100.0, "spawn_speed": 100.0,
 }
@@ -1024,6 +1040,7 @@ func _strike(automatic: bool) -> bool:
 		dealt *= GIANT_SLAYER_TIMES
 	# The two sums, each applied once: the gear's just before the uniques', never inside it.
 	dealt *= 1.0 + gear_more(automatic, big, first, _since_click < AFTER_CLICK)
+	dealt *= tree_more(automatic, big, first, _since_click < AFTER_CLICK)
 	dealt = maxf(1.0, roundf(dealt * (1.0 + unique_more(automatic))))
 	# The Mason's Chisel: one on each doll counts twice.
 	if lineup[index] == WALL_NAME and "chisel" in effects:
@@ -1097,7 +1114,7 @@ func average_blow(automatic: bool) -> float:
 	if "overcrit" in effects and _peak("overflowing_chalice"):
 		crits += crit_chance / 100.0 * CHALICE_TWICE * (1.0 + crit_damage / 100.0)
 	var blow := damage * (1.0 + crits) * (1.0 + gear_more(automatic, false, false)) \
-			* (1.0 + unique_more(automatic)) * (1.0 + double_strike / 100.0)
+			* tree_more(automatic, false, false) * (1.0 + unique_more(automatic)) * (1.0 + double_strike / 100.0)
 	if not automatic and "berserk" in effects and _peak("berserkers_band"):
 		blow *= 1.0 + 1.0 / BERSERK_EVERY
 	if "gamble" in effects:
@@ -1128,6 +1145,24 @@ func gear_more(automatic: bool, big: bool, first: bool, clicked := false) -> flo
 	if clicked:
 		more += after_click
 	return more / 100.0
+
+
+## What the nodes' "increased" and "multiplied by" forms of `gear_more`'s lines make of a blow, as a factor
+## (the user's, 2026-12-08). An increase joins the tree's increased damage, which `damage` already holds, so the
+## blow is that pool with it over the pool without; each multiplier that applies multiplies on its own.
+func tree_more(automatic: bool, big: bool, first: bool, clicked := false) -> float:
+	var increase := swing_increase if automatic else click_increase
+	var times := 1.0 + (swing_times if automatic else click_times) / 100.0
+	if big:
+		increase += elite_increase
+		times *= 1.0 + elite_times / 100.0
+	if first:
+		increase += first_blow_increase
+		times *= 1.0 + first_blow_times / 100.0
+	if clicked:
+		increase += after_click_increase
+		times *= 1.0 + after_click_times / 100.0
+	return (1.0 + (tree_increase + increase) / 100.0) / (1.0 + tree_increase / 100.0) * times
 
 
 ## What the worn uniques, and the curses that are a unique's rule, add to a blow, as a share: 2.0 is

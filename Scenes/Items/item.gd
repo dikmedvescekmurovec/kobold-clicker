@@ -49,8 +49,8 @@ var locked := false
 ## What the player called it as it was made an heirloom (`TranscendPage`), written in its name's place.
 var nickname := ""
 ## A skill stone's tier, at least 1 on a stone and 0 on everything else (`is_stone`): the deepest it
-## may sit in the skill tree (`SkillTree.can_place`) and which of its base's lines it may roll
-## (`SkillTree.lines_for`). Its lines' bands are its level's, as gear's are (the user's, 2026-10-09).
+## may sit in the skill tree (`SkillTree.can_place`); which of its base's lines it may roll is its level's
+## (`SkillTree.lines_for`, the user's, 2026-12-08), and so are their bands, as gear's are (2026-10-09).
 var stone_tier := 0
 ## A skill stone's child slots, 0 to 3: a stone with none is a leaf.
 var connectors := 0
@@ -69,7 +69,7 @@ const PLUS_LEVELS := 3
 
 
 ## A fresh drop with its rarity's handful of modifiers. A skill stone's `tier` (1 at the least) and
-## `child_slots` are set before the draw, since the tier says which lines it may roll.
+## `child_slots` are set before the draw, since the tier weighs its ranks line.
 static func rolled(item_type: String, item_rarity: ItemRarity.Rarity, rng: RandomNumberGenerator,
 		item_level := 1, tier := 1, child_slots := 0) -> Item:
 	var item := Item.new()

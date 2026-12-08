@@ -581,8 +581,8 @@ func _test_modifier_tables() -> bool:
 ## The MORE lines (the user's, 2026-11-05): pooled only from `MORE_FROM`, written as a multiplier, and
 ## applied last as their sum over both dolls: (flat) * (increase) * (multipliers).
 func _test_more_lines() -> bool:
-	var below := ModifierTable.pool_for("Wooden Sword", SkillTree.MOST_TIER, ModifierTable.MORE_FROM - 1)
-	var at := ModifierTable.pool_for("Wooden Sword", SkillTree.MOST_TIER, ModifierTable.MORE_FROM)
+	var below := ModifierTable.pool_for("Wooden Sword", ModifierTable.MORE_FROM - 1)
+	var at := ModifierTable.pool_for("Wooden Sword", ModifierTable.MORE_FROM)
 	_check(not "more_damage" in below and "more_damage" in at, "a multiplier joins the pool at MORE_FROM")
 	_check(ModifierTable.line({"id": "more_damage", "value": 8}) == "Total Damage is multiplied by 1.08",
 			"it writes as a multiplier: %s" % ModifierTable.line({"id": "more_damage", "value": 8}))
@@ -706,7 +706,7 @@ func _test_defence_pools() -> bool:
 		"added_tile_ward": [25, "Tile modifiers are 25% weaker"],
 		"added_less_health": [8, "Enemies have 8% less health"],
 		"added_strength_stones": [1, "Strength Nodes can take +1 skill point"],
-		"added_camp_earnings": [20, "Camps earn 20% more"],
+		"added_camp_earnings": [20, "+20% increased Camp Earnings"],
 		"added_enemies": [1, "+1 enemy in each fight"],
 		"added_burn": [20, "Blows burn for 20% of their damage over 3 seconds"],
 	}
@@ -1004,8 +1004,8 @@ func _test_modifier_rolls() -> bool:
 						_check(stats.has(entry["stat"]),
 								"%s rolled %s, scaling a base stat it hasn't got" % [item_type, id])
 					elif item.is_stone():
-						_check(id in SkillTree.lines_for(item_type, item.stone_tier),
-								"a tier %d %s rolled %s, which it has not unlocked" % [item.stone_tier, item_type, id])
+						_check(id in SkillTree.lines_for(item_type, item.mod_level()),
+								"a level %d %s rolled %s, which it has not unlocked" % [item.mod_level(), item_type, id])
 					elif entry["kind"] == ModifierTable.Kind.FLAT:
 						_check(LootTable.can_roll(item_type, entry["stat"]),
 								"%s rolled %s for a stat it cannot carry" % [item_type, id])

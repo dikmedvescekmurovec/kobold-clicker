@@ -317,8 +317,20 @@ const STAT_LABELS := {
 	"swing_damage": "Swing Damage",
 	"elite_damage": "Elite Damage",
 	"first_blow": "First Blow Damage",
-	"double_strike": "Double Strike",
+	"double_strike": "Double Strike Chance",
 	"after_click": "Damage after a Click",
+	# The nodes' other two forms of those five (`Encounter.tree_more`): an increase within the tree's increased
+	# damage, and a multiplier of the blow, its value hundredths over 1 as a MORE line's is.
+	"click_increase": "Increased Click Damage",
+	"swing_increase": "Increased Swing Damage",
+	"elite_increase": "Increased Elite Damage",
+	"first_blow_increase": "Increased First Blow Damage",
+	"after_click_increase": "Increased Damage after a Click",
+	"click_times": "Click Damage Multiplier",
+	"swing_times": "Swing Damage Multiplier",
+	"elite_times": "Elite Damage Multiplier",
+	"first_blow_times": "First Blow Damage Multiplier",
+	"after_click_times": "Damage after a Click Multiplier",
 	# Read in `Equipment.totals`, on the weapon of the doll wearing it.
 	"weapon_mods": "Main Weapon Modifiers",
 	"fight_clock": "Fight Clock",
@@ -350,6 +362,7 @@ const STAT_LABELS := {
 	"dexterity_power": "Dexterity Node Power",
 	# A skill stone's own: the points it takes past its tier's base (`SkillTree.most_ranks`).
 	"stone_ranks": "Skill Points",
+	"linked_damage": "Damage per Linked Node", "node_depth": "Depth", "root_points": "Root Points",
 	# More base lines, and the bag's camp earnings (`Camp.make`, the fight).
 	"camp_earnings": "Camp Earnings",
 	"extra_enemies": "Enemies per Fight",
@@ -363,11 +376,16 @@ const STAT_LABELS := {
 	# Yes or no: above nothing, an overfull bag leaves the walk alone (`Inventory.walk_speed`).
 	"unburdened": "Unburdened",
 }
+## The nodes' "increased" and "multiplied by" forms of the five weapon lines (`Encounter.tree_more`), in
+## `gear_more`'s order: the hand's, the weapon's, an elite's, a first blow's, after a click.
+const BLOW_INCREASES := ["click_increase", "swing_increase", "elite_increase", "first_blow_increase",
+	"after_click_increase"]
+const BLOW_TIMES := ["click_times", "swing_times", "elite_times", "first_blow_times", "after_click_times"]
 const PERCENT_STATS := ["crit_chance", "crit_damage", "move_speed", "drop_rate", "bleed",
 	"item_rarity", "gold_find", "orb_find", "spawn_speed", "click_damage", "swing_damage",
 	"elite_damage", "first_blow", "double_strike", "xp_more", "elite_chance", "tile_ward", "less_health", "camp_earnings", "burn",
 	"salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power",
-	"after_click", "weapon_mods"]
+	"after_click", "weapon_mods", "linked_damage"] + BLOW_INCREASES + BLOW_TIMES
 ## The stats a level adds a step to and never multiplies (`scale`): chances, shares, finders and whole
 ## counts, each of which a compounding level would walk through a ceiling. Crit damage is not one. The
 ## material's share of `power_of` skips them too. Why each is here: DESIGN.md, "Let only
@@ -375,7 +393,7 @@ const PERCENT_STATS := ["crit_chance", "crit_damage", "move_speed", "drop_rate",
 ## in `CHANCE_STATS`".
 const CHANCE_STATS := ["crit_chance", "drop_rate", "gold_find", "item_rarity", "orb_find", "bleed",
 	"sight", "spawn_speed", "fight_clock", "double_strike", "xp_more", "elite_chance", "tile_ward", "less_health", "strength_stones", "intelligence_stones", "dexterity_stones",
-	"stone_ranks", "camp_earnings", "extra_enemies", "burn",
+	"stone_ranks", "linked_damage", "node_depth", "root_points", "camp_earnings", "extra_enemies", "burn",
 	"bag_slots", "salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power",
 	"weapon_mods"]
 ## The stats every piece may roll a FLAT modifier for (`can_roll`).
@@ -401,11 +419,14 @@ const LEVEL_FLAT := {
 	"move_speed": 1.0, "drop_rate": 1.0,
 	"strength": 1.0, "dexterity": 1.0, "intelligence": 1.0, "all_attributes": 1.0,
 	"click_damage": 0.0, "swing_damage": 0.0, "elite_damage": 0.0, "first_blow": 0.0, "after_click": 0.0,
+	"click_increase": 0.0, "swing_increase": 0.0, "elite_increase": 0.0, "first_blow_increase": 0.0,
+	"after_click_increase": 0.0, "click_times": 0.0, "swing_times": 0.0, "elite_times": 0.0,
+	"first_blow_times": 0.0, "after_click_times": 0.0,
 	"double_strike": 1.0, "weapon_mods": 1.0, "unburdened": 0.0,
 	"xp_more": 1.0, "elite_chance": 0.0,
 	"tile_ward": 1.0, "less_health": 1.0,
 	"camp_earnings": 1.0, "burn": 1.0, "extra_enemies": 0.0, "strength_stones": 0.0, "intelligence_stones": 0.0, "dexterity_stones": 0.0,
-	"stone_ranks": 0.0,
+	"stone_ranks": 0.0, "linked_damage": 0.0, "node_depth": 0.0, "root_points": 0.0,
 	"bag_slots": 0.0, "salvage_share": 0.0, "chest_chance": 0.0,
 	"strength_power": 1.0, "intelligence_power": 1.0, "dexterity_power": 1.0,
 	"item_rarity": 1.0, "gold_find": 1.0, "orb_find": 1.0,

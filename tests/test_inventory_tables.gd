@@ -57,7 +57,7 @@ func _test_weighted_picks() -> bool:
 	for pool: Array in [["Wooden Sword", 0], ["Gold Ring", 0], ["Strength Node", 1],
 			["Dexterity Node", SkillTree.MOST_TIER]]:
 		var tier: int = pool[1]
-		var lines := ModifierTable.pool_for(pool[0], tier)
+		var lines := ModifierTable.pool_for(pool[0])
 		var line := func(rng: RandomNumberGenerator) -> Variant: return ModifierTable._weighted(lines, rng, tier)
 		var line_walked := func(rng: RandomNumberGenerator) -> Variant:
 			return lines[_walk(Array(lines).map(func(id: String) -> int: return ModifierTable.weight_of(id, tier)), rng)]

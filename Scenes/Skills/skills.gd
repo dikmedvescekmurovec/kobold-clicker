@@ -55,31 +55,83 @@ func reset() -> void:
 
 
 ## Every stat the stones holding points add before anything multiplies -- their base stats and FLAT
-## lines, each once a rank -- less the attributes, which `attributes` counts, and a stone's own ranks;
-## and the root's damage, a point each (`SkillTree.ROOT_DAMAGE`).
+## lines, each once a rank -- less the attributes, which `attributes` counts, the tree's own lines
+## (`SkillTree.TREE_STATS`) and the power lines, which `power` counts; and the root's damage, a point each
+## (`SkillTree.ROOT_DAMAGE`, over `root_points`).
 ## In all three sums `extra` is ranks more on every stone holding a point (the Sage's Abacus at IV) and
 ## `bases` attribute -> points more the stones of that base take (a book's line): `_times`. In this and
 ## `percent`, never `attributes`, `power` is attribute -> how much more that base's lines are worth, in
 ## percent (a book's line, the user's, 2026-11-05).
 func flat(extra := 0, bases := {}, power := {}) -> Dictionary:
-	var out := _root_line(SkillTree.ROOT_DAMAGE)
+	var out := _root_line(SkillTree.ROOT_DAMAGE, extra, bases)
 	for path: String in _stones_held():
 		var stats := (stones[path] as Item).effective_stats()
 		for stat: String in stats:
-			if stat != SkillTree.RANKS_STAT and not stat in SkillTree.ATTRIBUTES:
+			if not stat in SkillTree.TREE_STATS and not stat in SkillTree.ATTRIBUTES \
+					and not stat.ends_with(Inventory.SKILL_POWER):
 				out[stat] = float(out.get(stat, 0.0)) + float(stats[stat]) * _worth(path, extra, bases, power)
 	return out
 
 
-## Every stat they increase, in percent: their GLOBAL lines, a rank each, and the root's increased damage
-## (`SkillTree.ROOT_PERCENT`). Summed, not compounded: two of 10% increased damage are 20%.
+## Every stat they increase, in percent: their GLOBAL lines, a rank each, the linked-damage line, a rank
+## and a `linked` node each, and the root's increased damage (`SkillTree.ROOT_PERCENT`). Summed, not
+## compounded: two of 10% increased damage are 20%.
 func percent(extra := 0, bases := {}, power := {}) -> Dictionary:
-	var out := _root_line(SkillTree.ROOT_PERCENT)
+	var out := _root_line(SkillTree.ROOT_PERCENT, extra, bases)
 	for path: String in _stones_held():
-		var lines := (stones[path] as Item).global_percents()
+		var stone: Item = stones[path]
+		var lines := stone.global_percents()
+		var each := float(stone.effective_stats().get(SkillTree.LINKED_STAT, 0.0))
+		if each > 0.0:
+			lines["damage"] = float(lines.get("damage", 0.0)) + each * linked(path)
 		for stat: String in lines:
 			out[stat] = float(out.get(stat, 0.0)) + float(lines[stat]) * _worth(path, extra, bases, power)
 	return out
+
+
+## Every stat they multiply, in hundredths over 1 as a MORE line is (`Equipment.totals`): a rank each.
+func more(extra := 0, bases := {}, power := {}) -> Dictionary:
+	var out := {}
+	for path: String in _stones_held():
+		var lines := (stones[path] as Item).global_percents(0.0, ModifierTable.Kind.MORE)
+		for stat: String in lines:
+			out[stat] = float(out.get(stat, 0.0)) + float(lines[stat]) * _worth(path, extra, bases, power)
+	return out
+
+
+## Attribute -> how much more that base's nodes are worth, in percent: the stones' own power lines
+## (`<attribute>_power`), a rank each, which `Inventory._tree` adds to the gear's.
+func power(extra := 0, bases := {}) -> Dictionary:
+	var out := {}
+	for attribute: String in SkillTree.ATTRIBUTES:
+		out[attribute] = 0.0
+	for path: String in _stones_held():
+		var stats := (stones[path] as Item).effective_stats()
+		for attribute: String in out:
+			out[attribute] += float(stats.get(attribute + Inventory.SKILL_POWER, 0.0)) * _times(path, extra, bases)
+	return out
+
+
+## How many nodes linked to `path` -- the one above it and the ones under it, never the root -- hold a
+## point and are of its base: what the linked-damage line counts (the user's, 2026-12-08).
+func linked(path: String) -> int:
+	var base := SkillTree.base_of(stones[path])
+	var count := 0
+	for other: String in _stones_held():
+		var near := SkillTree.parent_of(other) == path or SkillTree.parent_of(path) == other
+		if near and other != path and SkillTree.base_of(stones[other]) == base:
+			count += 1
+	return count
+
+
+## The points the root counts: its own, and every point in a node with the root-points line, its
+## `_times` (the user's, 2026-12-08).
+func root_points(extra := 0, bases := {}) -> int:
+	var total := rank_of("")
+	for path: String in _stones_held():
+		if float((stones[path] as Item).effective_stats().get(SkillTree.ROOT_STAT, 0.0)) > 0.0:
+			total += _times(path, extra, bases)
+	return total
 
 
 ## The three attributes the tree adds: every stone holding a point's, a rank each.
@@ -113,9 +165,10 @@ func _stones_held() -> Array:
 	return ranks.keys().filter(func(path: String) -> bool: return not path.is_empty())
 
 
-## The root's damage, `per` a point it holds, or nothing while it holds none.
-func _root_line(per: float) -> Dictionary:
-	return {"damage": per * rank_of("")} if rank_of("") > 0 else {}
+## The root's damage, `per` a point it counts (`root_points`), or nothing while it counts none.
+func _root_line(per: float, extra: int, bases: Dictionary) -> Dictionary:
+	var counted := root_points(extra, bases)
+	return {"damage": per * counted} if counted > 0 else {}
 
 
 ## How many times a stone's lines count: its ranks up to its most at `bases` (points spent while a book was

@@ -50,6 +50,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 
 ### Blows and the gear's lines
 - **Weapon lines are one sum, `gear_more`,** applied in `_strike` just before `unique_more` and never inside it. Double Strike (`crit_rng`) and Elite Chance (`_promote`, its own `elite_rng`) draw only while there is a chance; Elite Chance is clamped to 100 and never promotes in the dungeon, Double Strike has no cap (each whole 100 a blow more, the user's, 2026-11-05). (DESIGN.md: "Weapon lines are one sum, `gear_more`")
+- **The nodes' "increased" and "multiplied by" blow lines are `tree_more`,** applied right after `gear_more`: an increase joins `tree_increase` (the tree's increased damage) for its blow alone, each multiplier multiplies on its own. (DESIGN.md: "Weapon lines are one sum, `gear_more`")
 - **Unique damage is one sum, `unique_more`,** applied once, never a multiplier of its own: a new damage unique adds a line to that sum, its ranked numbers its own row's (`UniqueTable`). (DESIGN.md: "Unique damage is one sum, `unique_more`")
 - **The Serpent's Eye stays out of `unique_more`:** it is crit chance (`_serpent`), and one on each doll counts twice (the user's ruling). (DESIGN.md: "The Serpent's Eye stays out of `unique_more`")
 - **Change `average_blow` with `_strike`:** it is `_strike` averaged, for the character page's and panel's damage per second and per click. (DESIGN.md: "Change `average_blow` with `_strike`")

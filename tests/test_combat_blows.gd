@@ -14,6 +14,7 @@ func _run() -> void:
 	_check(_test_spawn_speed() == true, "spawn speed tests ran to the end")
 	_check(_test_bleed() == true, "bleed tests ran to the end")
 	_check(_test_weapon_lines() == true, "weapon line tests ran to the end")
+	_check(_test_node_blow_lines() == true, "node blow line tests ran to the end")
 	_check(_test_elite_chance() == true, "elite chance tests ran to the end")
 	_check(_test_defence_lines() == true, "helmet, body and offhand line tests ran to the end")
 	_check(_test_capstone_effects() == true, "capstone effect tests ran to the end")
@@ -197,6 +198,30 @@ func _test_the_hand_is_capped() -> bool:
 		var most := mini(n, int(Encounter.CLICK_BURST + Encounter.CLICK_CAP * (n - 1) / rate))
 		_check(absi(through - most) <= 1, "%d a second for a minute: %d of %d through, not %d"
 				% [rate, most, n, through])
+	return true
+
+
+## The nodes' other forms of the weapon lines (the user's, 2026-12-08): an increase joins the tree's increased
+## damage for its own blow alone, each multiplier that applies multiplies the blow on its own, and the average
+## blow counts the hand's and the weapon's but not an elite's or a first blow's.
+func _test_node_blow_lines() -> bool:
+	var top := 1.0e9
+	# A blow of 10 already holding the tree's 100% increased: 50% more of that pool is 10 * 2.5 / 2, then x1.2.
+	var fight := _standing([], {"damage": 9.0, "tree_increase": 100.0, "click_increase": 50.0, "click_times": 20.0,
+		"attack_speed": 1.0})
+	fight.hit()
+	_check(fight.hp == top - 15.0, "a click is 10 x 2.5/2 x 1.2 (%s)" % (top - fight.hp))
+	fight.advance(1.0)
+	_check(fight.hp == top - 25.0, "and a swing takes none of the click's lines (%s)" % (top - fight.hp - 15.0))
+	var opener := _standing([], {"damage": 9.0, "first_blow_times": 100.0, "click_times": 50.0})
+	opener.hit()
+	_check(opener.hp == top - 30.0, "a first click multiplies by both, x1.5 x2 (%s)" % (top - opener.hp))
+	opener.hit()
+	_check(opener.hp == top - 45.0, "and the second by the click's alone")
+	var average := _standing([], {"damage": 9.0, "click_increase": 50.0, "swing_times": 100.0,
+		"first_blow_times": 300.0, "elite_increase": 300.0})
+	_check(is_equal_approx(average.average_blow(false), 15.0) and is_equal_approx(average.average_blow(true), 20.0),
+			"a click averages 15 and a swing 20 (%s, %s)" % [average.average_blow(false), average.average_blow(true)])
 	return true
 
 

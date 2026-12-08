@@ -237,7 +237,7 @@ const SECTIONS: Array[Dictionary] = [
 			"- **Elite Damage**: more damage against elites and bosses.",
 			"- **First Blow Damage**: more damage on your first hit against each enemy.",
 			"- **Damage after a Click**: more damage for 3 seconds after you click.",
-			"- **Double Strike**: the chance a hit strikes twice. Every full 100% adds a sure extra hit.",
+			"- **Double Strike Chance**: the chance a hit strikes twice. Every full 100% adds a sure extra hit.",
 			"- **Main Weapon Modifiers**: makes the modifiers on your weapon stronger.",
 			"- **Enemy Health Reduction**: enemies have less health.",
 			"### Defence",

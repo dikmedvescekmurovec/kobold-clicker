@@ -1087,7 +1087,8 @@ func _test_character_sheet() -> bool:
 	for heading: String in CharacterPage.GROUPS:
 		tabled.append_array(CharacterPage.GROUPS[heading])
 	for stat: String in LootTable.STAT_LABELS:
-		_check(stat in tabled or CharacterPage.ATTRIBUTES.has(stat) or stat in [Inventory.ALL_ATTRIBUTES, "stone_ranks"],
+		_check(stat in tabled or CharacterPage.ATTRIBUTES.has(stat) or stat == Inventory.ALL_ATTRIBUTES
+				or stat in SkillTree.TREE_STATS,
 				"%s has a table on the character page" % stat)
 
 	# A fresh hero: a blow, a clock and a sight, and what a click does at the head.

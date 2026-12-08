@@ -595,19 +595,19 @@ func _test_autodiscard() -> bool:
 func _test_stones() -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED
-	# Each base's pool is its own list (`SkillTree.LINES`), unlocked a tier at a time, never the lines
-	# any piece of gear may carry; ranks are on every base from tier I and drawn less the deeper it is.
+	# Each base's pool is its own list (`SkillTree.LINES`), unlocked by item level whatever the tier (the
+	# user's, 2026-12-08), never the lines any piece of gear may carry; ranks are on every base from level 1.
 	for type: String in SkillTree.BASES:
 		var first := ModifierTable.pool_for(type, 1)
-		var deepest := ModifierTable.pool_for(type, SkillTree.MOST_TIER)
-		_check("added_stone_ranks" in first, "%s may roll ranks from tier I" % type)
-		_check(first.size() < deepest.size(), "%s unlocks lines as its tier deepens" % type)
+		var deepest := ModifierTable.pool_for(type)
+		_check("added_stone_ranks" in first, "%s may roll ranks from level 1" % type)
+		_check(first.size() < deepest.size(), "%s unlocks lines as its level rises" % type)
 		for id in first:
-			_check(id in deepest, "%s keeps %s at a deeper tier" % [type, id])
+			_check(id in deepest, "%s keeps %s at a higher level" % [type, id])
 		for id in deepest:
 			_check(ModifierTable.MODS[id]["kind"] != ModifierTable.Kind.PERCENT,
 					"%s rolls no percent of its own (%s)" % [type, id])
-		_check(ModifierTable.pool_for(type, 0).is_empty(), "%s below tier I has nothing to roll" % type)
+		_check(ModifierTable.pool_for(type, 0).is_empty(), "%s below level 1 has nothing to roll" % type)
 	for tier in range(2, SkillTree.MOST_TIER + 1):
 		_check(ModifierTable.weight_of("added_stone_ranks", tier) < ModifierTable.weight_of("added_stone_ranks", tier - 1),
 				"ranks are drawn less at tier %d than at %d" % [tier, tier - 1])
@@ -628,14 +628,14 @@ func _test_stones() -> bool:
 	_check("added_fight_clock" in ModifierTable.pool_for("Dexterity Node")
 			and not "added_fight_clock" in ModifierTable.pool_for("Intelligence Node"),
 			"and so is the fight clock")
-	# An orb draws from what the stone's tier unlocks, as the drop does.
-	var shallow := Item.rolled("Strength Node", ItemRarity.Rarity.ELITE, rng, 4, 1, 0)
+	# An orb draws from what the stone's level unlocks, as the drop does, and a deep tier unlocks nothing more.
+	var shallow := Item.rolled("Strength Node", ItemRarity.Rarity.ELITE, rng, 4, SkillTree.MOST_TIER, 0)
 	for i in 20:
 		OrbTable._reroll_at(shallow, ItemRarity.Rarity.ELITE, rng)
 		for mod in shallow.mods:
-			_check(SkillTree.LINES["Strength Node"][mod["id"]] == 1, "an orb on a tier I stone rolls %s" % mod["id"])
+			_check(SkillTree.LINES["Strength Node"][mod["id"]] <= 4, "an orb on a level 4 stone rolls %s" % mod["id"])
 	# So does every other hand that gives a stone a line -- the drop, a reroll round a line held fast, an
-	# Augmentation: each hands on the stone's tier, and none the whole pool.
+	# Augmentation: each hands on the stone's level, and none the whole pool.
 	var held := Item.rolled("Strength Node", ItemRarity.Rarity.ELITE, rng, 4, 1, 0)
 	held.hold(0, "bound")
 	var roomy := Item.rolled("Strength Node", ItemRarity.Rarity.ELITE, rng, 4, 1, 0)
@@ -645,7 +645,7 @@ func _test_stones() -> bool:
 		_check(OrbTable.apply("Orb of Augmentation", roomy, rng), "a tier I stone takes an Augmentation")
 		for made: Item in [held, roomy, Item.rolled("Strength Node", ItemRarity.Rarity.ELITE, rng, 4, 1, 0)]:
 			for mod in made.mods:
-				_check(SkillTree.LINES["Strength Node"][mod["id"]] == 1, "a tier I stone is given %s" % mod["id"])
+				_check(SkillTree.LINES["Strength Node"][mod["id"]] <= 4, "a level 4 stone is given %s" % mod["id"])
 
 	var stone := Item.rolled("Strength Node", ItemRarity.Rarity.RARE, rng, 4, 3, 2)
 	_check(stone.is_stone() and stone.stone_tier == 3 and stone.connectors == 2, "a stone keeps its shape")
@@ -860,10 +860,10 @@ func _test_item_levels() -> bool:
 	# A probability may not be multiplied by a level. Every chance stat grows by its flat step alone,
 	# so a deep set of gear cannot add up past certainty and make every hit a crit.
 	for stat: String in LootTable.CHANCE_STATS:
-		# Sight, the fight clock, the count of enemies, a bag's squares and a tree's ranks are the ones in the list
-		# that are not probabilities: tiles, seconds, bodies, squares and ranks, there so that a level cannot multiply them.
+		# Sight, the fight clock, the count of enemies, a bag's squares and a tree's ranks, depth and root points are
+		# the ones in the list that are not probabilities, there so that a level cannot multiply them.
 		_check(stat in LootTable.PERCENT_STATS or stat in ["sight", "fight_clock", "extra_enemies", "bag_slots",
-				"strength_stones", "intelligence_stones", "dexterity_stones", "stone_ranks"],
+				"strength_stones", "intelligence_stones", "dexterity_stones", "stone_ranks", "node_depth", "root_points"],
 				"%s is written as a percentage" % stat)
 		for level in [1, 10, 40]:
 			var want := 5.0 + float(LootTable.LEVEL_FLAT[stat]) * float(level - 1)

@@ -131,14 +131,15 @@ func items() -> Array[Item]:
 ##   3. each doll's GLOBAL percents, summed over the doll and applied once: +20% on each of two dolls
 ##      is x1.44, not x1.4;
 ##   4. `skill_percent`, a multiplier of its own: a skill's 10% and a ring's make 21%, not 20%;
-##   5. the MORE lines, summed over both dolls and applied once, last: x1.1 and x1.2 make x1.3 (the user's
+##   5. the MORE lines, summed over both dolls and `skill_more` (the nodes') and applied once, last: x1.1 and
+##      x1.2 make x1.3 (the user's
 ##      "(sum of all flat) * (sum of all increase) * (sum of all multipliers)", 2026-11-05).
 ## The globals go on after every piece is in, so the answer never depends on the order the sockets
 ## were read in, and one on a stat nothing carries scales zero. With no arguments it is the gear alone.
-func totals(skill_flat := {}, skill_percent := {}, also: Equipment = null) -> Dictionary:
+func totals(skill_flat := {}, skill_percent := {}, also: Equipment = null, skill_more := {}) -> Dictionary:
 	var out := {}
 	var globals: Array[Dictionary] = []
-	var times := {}
+	var times := skill_more.duplicate()
 	for doll: Equipment in [self] if also == null else [self, also]:
 		var global := {}
 		var lift := 0.0

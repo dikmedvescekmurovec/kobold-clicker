@@ -651,6 +651,13 @@ func stats() -> Dictionary:
 	var worth := skill_worth(worn, points)
 	var flat := _skills_worth(skills.flat(tree[0], tree[1], tree[2]), worth)
 	var percent := _skills_worth(skills.percent(tree[0], tree[1], tree[2]), worth)
+	var more := _skills_worth(skills.more(tree[0], tree[1], tree[2]), worth)
+	# A blow's multipliers have no total for `totals` to multiply: their sum is the stat (`Encounter.tree_more`).
+	var times := {}
+	for stat: String in LootTable.BLOW_TIMES:
+		if more.has(stat):
+			times[stat] = more[stat]
+			more.erase(stat)
 	# What a unique turns into a flat goes in with the skills', so the percents scale it like any other
 	# point. The attribute uniques' flats: one on each doll counts twice.
 	var turned := {
@@ -666,7 +673,14 @@ func stats() -> Dictionary:
 	for stat: String in turned:
 		if turned[stat] > 0.0:
 			_add(flat, stat, turned[stat])
-	var out := dolls[0].totals(flat, percent, dolls[1])
+	var out := dolls[0].totals(flat, percent, dolls[1], more)
+	out.merge(times)
+	# What a node's "increased" line on one kind of blow joins (`Encounter.tree_more`): the tree's increased damage.
+	out["tree_increase"] = float(percent.get("damage", 0.0))
+	# The nodes' power lines are not in `flat` (`Skills.flat`): what is written is what `_tree` applies.
+	for attribute: String in SkillTree.ATTRIBUTES:
+		if tree[2][attribute] > 0.0:
+			out[attribute + SKILL_POWER] = tree[2][attribute]
 	# Already in each of the three (`points`), which are written in below.
 	out.erase(ALL_ATTRIBUTES)
 	out["bare_sockets"] = _side_count("ascetic",
@@ -843,7 +857,7 @@ func node_points() -> Dictionary:
 ## What the tree is told on top of its own ranks: [ranks more on every stone holding a point -- the
 ## Sage's Abacus at IV -- attribute -> points more each stone of that base takes, a book's line on either doll
 ## (`<attribute>_stones`; a rank more until 2026-11-06), and attribute -> how much more those stones' lines
-## are worth, in percent, another (`<attribute>_power`)].
+## are worth, in percent, another (`<attribute>_power`), and the nodes' own power lines (`Skills.power`)].
 func _tree(worn := effects(), dolls := _counted_dolls(worn)) -> Array:
 	var extra := 1 if "abacus" in worn and _peak("sages_abacus") else 0
 	var gear := dolls[0].totals({}, {}, dolls[1])
@@ -852,6 +866,9 @@ func _tree(worn := effects(), dolls := _counted_dolls(worn)) -> Array:
 	for attribute: String in ATTRIBUTE_GIVES:
 		bases[attribute] = roundi(float(gear.get(attribute + SKILL_RANKS, 0.0)))
 		power[attribute] = float(gear.get(attribute + SKILL_POWER, 0.0))
+	var grown := skills.power(extra, bases)
+	for attribute: String in power:
+		power[attribute] += float(grown[attribute])
 	return [extra, bases, power]
 
 
@@ -907,10 +924,10 @@ func _side_count(effect: String, count: Callable) -> int:
 
 
 ## What throwing `item` away pays: nothing, but for a share of a trader's price -- the Rag and Bone Sack's
-## rank's and a bag's line (`salvage_share`), each on either doll, and for an heirloom thrown away as much as
-## for a find.
+## rank's and a bag's or a node's line (`salvage_share`), each on either doll, and for an heirloom thrown away as
+## much as for a find.
 func salvage(item: Item) -> float:
-	var share := float(equipment.totals({}, {}, stash().equipment).get("salvage_share", 0.0))
+	var share := float(stats().get("salvage_share", 0.0))
 	if "salvage" in effects():
 		share += _dial("rag_and_bone_sack", "share")
 	return TownPrices.salvage_price(item, share / 100.0) if share > 0.0 else 0.0

@@ -610,7 +610,9 @@ func slot_at(at: Vector2) -> Variant:
 ## add up to.
 func _write_root(rows: VBoxContainer, width: float) -> void:
 	var rank := _skills.rank_of("")
+	# The nodes' root-points lines count too, the damage written over every point the root counts.
+	var counted := _skills.root_points()
 	for text: String in ["%d point%s" % [rank, "" if rank == 1 else "s"],
-			"+%d Damage" % roundi(SkillTree.ROOT_DAMAGE * rank),
-			"+%d%% increased Damage" % roundi(SkillTree.ROOT_PERCENT * rank)]:
+			"+%d Damage" % roundi(SkillTree.ROOT_DAMAGE * counted),
+			"+%d%% increased Damage" % roundi(SkillTree.ROOT_PERCENT * counted)]:
 		rows.add_child(ItemDetails.line(text, Palette.TEXT, width, true))

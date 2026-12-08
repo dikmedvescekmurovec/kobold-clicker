@@ -95,7 +95,7 @@ static func odds(item: Item) -> Array[Dictionary]:
 	if not why_not_appraise(item).is_empty():
 		return rows
 	var total := 0.0
-	var pool := ModifierTable.pool_for(item.type, item.stone_tier, item.mod_level())
+	var pool := ModifierTable.pool_for(item.type, item.mod_level())
 	for id in pool:
 		total += ModifierTable.weight_of(id, item.stone_tier)
 	for id in pool:

@@ -26,8 +26,8 @@ const ATTRIBUTES := {
 ## they have come.
 const GROUPS := {
 	"Offence": ["damage", "crit_chance", "crit_damage", "attack_speed", "bleed", "burn", "click_damage",
-		"swing_damage", "elite_damage", "first_blow", "after_click", "double_strike", "weapon_mods",
-		"less_health"],
+		"swing_damage", "elite_damage", "first_blow", "after_click"] + LootTable.BLOW_INCREASES
+		+ LootTable.BLOW_TIMES + ["double_strike", "weapon_mods", "less_health"],
 	"Defence": ["tile_ward", "fight_clock"],
 	"Rewards": ["drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more", "elite_chance", "camp_earnings",
 		"chest_chance", "salvage_share"],
@@ -44,7 +44,7 @@ const ALWAYS := ["damage", "fight_clock", "sight", "kills", "time"]
 ## lift, a faster walk. A chance or a share of something is written bare.
 const SIGNED := ["crit_damage", "move_speed", "drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more",
 	"click_damage", "swing_damage", "elite_damage", "first_blow", "after_click", "weapon_mods", "camp_earnings",
-	"extra_enemies",
+	"extra_enemies"] + LootTable.BLOW_INCREASES + LootTable.BLOW_TIMES + [
 	"strength_stones", "intelligence_stones", "dexterity_stones", "bag_slots",
 	"strength_power", "dexterity_power", "intelligence_power"]
 ## The rows the fight holds to a most (`Encounter.WARD_MOST`), read off the fight (its fields of the same

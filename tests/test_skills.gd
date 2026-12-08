@@ -15,6 +15,7 @@ func _run() -> void:
 	_check(_test_paths() == true, "path tests ran to the end")
 	_check(_test_spending() == true, "spending tests ran to the end")
 	_check(_test_stacking() == true, "stacking tests ran to the end")
+	_check(_test_tree_lines() == true, "tree line tests ran to the end")
 	_check(_test_respec() == true, "reset tests ran to the end")
 	_check(_test_placing() == true, "placing tests ran to the end")
 	_check(_test_placing_in_run() == true, "placing in a run tests ran to the end")
@@ -185,6 +186,102 @@ func _test_stacking() -> bool:
 	var want := roundi((sword + 6.0) * 1.2 * 1.2 * (1.0 + Inventory.attribute_bonus(strength) / 100.0)) \
 			+ Encounter.BARE_DAMAGE
 	_check(fight.damage == want, "a fight hits for gear and stones together (%d, want %d)" % [fight.damage, want])
+	return true
+
+
+## The lines about the tree itself (the user's, 2026-12-08), and the gear lines a node may carry since:
+## linked damage counts each linked node of its base holding a point, a rank each; a deeper line lets a node
+## sit a tier past its own; a root-points line counts its points in the root; MORE and power lines on a node
+## reach the hero as a worn piece's do.
+func _test_tree_lines() -> bool:
+	var skills := Skills.new()
+	SkillTree.root_slots = 1
+	skills.stones["0"] = _stone("Strength Node", 3, 3, [["added_linked_damage", 4]])
+	skills.stones["0.0"] = _stone("Strength Node", 3, 1)
+	skills.stones["0.1"] = _stone("Strength Node", 3)
+	skills.stones["0.2"] = _stone("Dexterity Node", 3)
+	skills.stones["0.0.0"] = _stone("Strength Node", 3)
+	skills.ranks = {"0": 2, "0.0": 1, "0.2": 1, "0.0.0": 1}
+	# "0.1" holds no point, "0.2" is another base and "0.0.0" is not linked to "0": one counts.
+	_check(skills.linked("0") == 1, "one linked node of its base holds a point (%d)" % skills.linked("0"))
+	_check(is_equal_approx(skills.percent().get("damage", 0.0), 4.0 * 1 * 2),
+			"linked damage is its value a linked node a rank (%s)" % skills.percent())
+	_check(not skills.flat().has(SkillTree.LINKED_STAT), "and none of it is a flat stat")
+
+	# A tier 1 node reaches depth 2 with the deeper line, and the line counts once whatever its ranks.
+	var tree := {"0": _stone("Strength Node", 1, 1)}
+	var deep := _stone("Strength Node", 1, 0, [["added_node_depth", 1]])
+	_check(not SkillTree.can_place(_stone("Strength Node", 1), "0.0", tree), "a tier 1 node stops at depth 1")
+	_check(SkillTree.reach_of(deep) == 2 and SkillTree.can_place(deep, "0.0", tree),
+			"one with the deeper line goes a tier deeper")
+	_check(not SkillTree.can_place(deep, "0.0.0", {"0": tree["0"], "0.0": _stone("Strength Node", 2, 1)}),
+			"and no further")
+	var placed := Skills.new()
+	placed.stones = tree.duplicate()
+	placed.stones["0.0"] = deep
+	placed.ranks = {"0": 1, "0.0": 1}
+	var back := Skills.from_dict(placed.tree_dict(), placed.ranks, 10)
+	_check(back.stones.has("0.0"), "a save keeps it where it stood")
+
+	# Every point in a root-points node is one the root counts, for its damage and its increased damage.
+	var rooted := Skills.new()
+	rooted.stones["0"] = _stone("Intelligence Node", 1, 0, [["added_root_points", 1]])
+	rooted.ranks = {"": 2, "0": 3}
+	_check(rooted.root_points() == 5, "the root counts its points and the node's (%d)" % rooted.root_points())
+	_check(is_equal_approx(rooted.flat()["damage"], SkillTree.ROOT_DAMAGE * 5)
+			and is_equal_approx(rooted.percent()["damage"], SkillTree.ROOT_PERCENT * 5),
+			"and adds what five points in the root would (%s, %s)" % [rooted.flat(), rooted.percent()])
+	_check(not rooted.flat().has(SkillTree.ROOT_STAT), "and the line is no flat stat")
+
+	# A node's MORE line joins at its own level in `SkillTree.LINES`, not gear's `MORE_FROM`.
+	var at: int = SkillTree.LINES["Strength Node"]["more_damage"]
+	_check(not "more_damage" in ModifierTable.pool_for("Strength Node", at - 1)
+			and "more_damage" in ModifierTable.pool_for("Strength Node", at),
+			"a node's MORE line waits for its item level")
+	# A node's MORE line multiplies last, a rank each; its power line lifts its base's nodes.
+	var inventory := Inventory.new()
+	inventory.level = 10
+	var blade := Item.new()
+	blade.type = "Wooden Sword"
+	blade.stats = Item.scaled_stats("Wooden Sword", 1)
+	inventory.equipment.equip(Equipment.Socket.WEAPON, blade)
+	inventory.skills.stones["0"] = _stone("Strength Node", 1, 0, [["added_damage", 10]])
+	inventory.skills.ranks = {"0": 1}
+	var plain := float(inventory.stats()["damage"])
+	inventory.skills.stones["0"].mods.append({"id": "more_damage", "value": 10})
+	inventory.skills.ranks = {"0": 2}
+	var doubled := Inventory.new()
+	doubled.level = 10
+	doubled.equipment = inventory.equipment
+	doubled.skills.stones["0"] = _stone("Strength Node", 1, 0, [["added_damage", 10]])
+	doubled.skills.ranks = {"0": 2}
+	var two := float(doubled.stats()["damage"])
+	var more := float(inventory.stats()["damage"])
+	_check(two > plain and is_equal_approx(more, two * 1.2),
+			"two ranks of x1.10 multiply the total by x1.20 (%s, %s)" % [more, two])
+	var powered := Inventory.new()
+	powered.level = 10
+	powered.skills.stones["0"] = _stone("Strength Node", 1, 0, [["added_strength_power", 50]])
+	powered.skills.ranks = {"0": 2}
+	_check(is_equal_approx(powered.attributes()["strength"], 5.0 * 2 * 1.0),
+			"a node's power line never lifts the attributes")
+	_check(is_equal_approx(float(powered.stats().get("strength_power", 0.0)), 100.0),
+			"and the hero's power is its value a rank (%s)" % powered.stats().get("strength_power"))
+	powered.skills.stones["0"].mods.append({"id": "added_damage", "value": 10})
+	var lifted := float(powered.skills.flat(0, {}, powered._tree()[2]).get("damage", 0.0))
+	_check(is_equal_approx(lifted, 10.0 * 2 * 2.0), "and it lifts its base's lines (%s)" % lifted)
+	# A node's blow lines reach the fight as sums, a rank each: an increase beside the tree's increased damage,
+	# a multiplier as its hundredths, never multiplying a total of nothing.
+	var striker := Inventory.new()
+	striker.level = 10
+	striker.skills.stones["0"] = _stone("Strength Node", 1, 0,
+			[["added_click_increase", 20], ["more_click_damage", 10], ["global_increased_damage", 30]])
+	striker.skills.ranks = {"0": 2}
+	var armed := striker.stats()
+	_check(is_equal_approx(float(armed.get("click_increase", 0.0)), 40.0)
+			and is_equal_approx(float(armed.get("click_times", 0.0)), 20.0)
+			and is_equal_approx(float(armed.get("tree_increase", 0.0)), 60.0),
+			"40 increased, x1.20 and the tree's 60%% (%s)" % armed)
 	return true
 
 

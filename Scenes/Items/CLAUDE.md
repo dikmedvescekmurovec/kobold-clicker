@@ -94,7 +94,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 
 ### Modifiers
 - **Build only legal candidates in `ModifierTable.pool_for`:** PERCENT needs `has_stat` and not `can_globalize` of that stat, FLAT `can_roll`, GLOBAL `can_globalize`, MORE either from `MORE_FROM`; pass the piece's `mod_level()`. (DESIGN.md: "modifier_table.gd")
-- **Pass a stone's `stone_tier` to every draw on it** (`Item.rolled`, the orbs, the fortuneteller's odds); a new line on a made piece is `Item.extra_mod`, which does. (DESIGN.md: "modifier_table.gd", "item.gd")
+- **Pass a stone's `stone_tier` to every draw on it** (`Item.rolled`, the orbs, the fortuneteller's odds), which weighs its ranks line; its lines unlock by `mod_level()` alone (2026-12-08). A new line on a made piece is `Item.extra_mod`, which does. (DESIGN.md: "modifier_table.gd", "item.gd")
 - **Make a line only with `ModifierTable.rolled_mod`:** it has a tier, 1 to the level its bands are read at, and `Item._set_tier` is the one place a line is put at a tier by hand. (DESIGN.md: "modifier_table.gd", "item.gd")
 - **Write `line` and `band_line` through the same `_written`.** (DESIGN.md: "modifier_table.gd")
 - **Read a made piece's bands at `Item.mod_level()`, never `item.level`,** and a line's tier with `item.tier_of(mod)`. (DESIGN.md: "item.gd", "Honour what a super orb left on a piece")
@@ -168,7 +168,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 
 ### Skill stones, runes and walls
 - **Treat skill nodes as items you cannot wear** (the user's, 2026-10-08): `LootTable.KINDS` rows of slot `stone` and weight 0, which the gear's draw, shelves and bounties pass by; their pools are `SkillTree.LINES`. (DESIGN.md)
-  - **Read a node's bands at its item level, as gear's** (the user's, 2026-10-09); `stone_tier` is how deep it sits and which lines it may roll.
+  - **Read a node's bands at its item level, as gear's** (the user's, 2026-10-09); `stone_tier` is how deep it sits, never which lines it may roll (those are its item level's, 2026-12-08).
   - **Ask `ItemRarity.band(rarity, type)` how many lines a piece holds;** a stone has one a rarity step (`STONE_MOD_COUNT`).
   - **Refuse every orb on a capstone** (beside `broken` in `why_not`); orbs work on a stone as on gear.
   - **Never an heirloom** (`can_make_heirloom`).

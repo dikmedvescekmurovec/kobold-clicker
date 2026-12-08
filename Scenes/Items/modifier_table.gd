@@ -11,8 +11,11 @@ enum Kind {
 	MORE,     ## multiplies the stat's total, last (`Equipment.totals`): "Total Damage is multiplied by 1.08"
 }
 
-## The item level a MORE line first joins a pool at (the user's, 2026-11-05: "after item level 10").
+## The item level a MORE line first joins gear's pool at (the user's, 2026-11-05: "after item level 10"); a
+## node's are `SkillTree.LINES`' own levels.
 const MORE_FROM := 11
+## `pool_for`'s level when none is given: past every gate.
+const ANY_LEVEL := 1 << 30
 
 ## id -> its row. A saved line holds the id: a retired one loads through `RENAMED`, or is lost.
 ##   kind, stat  what it does, to what. One stat a line; a line with no `text` is built from the
@@ -44,7 +47,8 @@ const MODS := {
 	# The mace's alone: bleed is its kind's.
 	"increased_bleed": {"kind": Kind.PERCENT, "stat": "bleed", "range": [10, 25], "weight": 10},
 	"added_bleed": {"kind": Kind.FLAT, "stat": "bleed", "range": [3, 8], "weight": 10},
-	# The weapons' lines: more of one kind of blow, summed in `Encounter.gear_more` and applied once.
+	# The weapons' lines: more of one kind of blow, summed in `Encounter.gear_more` and applied once. "to": that
+	# sum is a pool of its own, against the nodes' "increased" form, which joins the tree's (the user's, 2026-12-08).
 	"added_click_damage": {"kind": Kind.FLAT, "stat": "click_damage", "range": [10, 25], "weight": 8},
 	"added_swing_damage": {"kind": Kind.FLAT, "stat": "swing_damage", "range": [10, 25], "weight": 8},
 	"added_elite_damage": {"kind": Kind.FLAT, "stat": "elite_damage", "range": [15, 35], "weight": 6},
@@ -52,7 +56,29 @@ const MODS := {
 	"added_double_strike": {"kind": Kind.FLAT, "stat": "double_strike", "range": [2, 5], "weight": 6},
 	# On any blow, for `Encounter.AFTER_CLICK` seconds after a click (the user's, 2026-11-05).
 	"added_after_click": {"kind": Kind.FLAT, "stat": "after_click", "range": [10, 25], "weight": 8,
-		"text": "+{n}% increased Damage for 3 seconds after a click"},
+		"text": "+{n}% to Damage for 3 seconds after a click"},
+	# The nodes' two other forms of those five (the user's, 2026-12-08; `Encounter.tree_more`). "increased": into the
+	# tree's increased damage, for that blow alone. "multiplied by": the blow itself, each its own multiplier.
+	"added_click_increase": {"kind": Kind.FLAT, "stat": "click_increase", "range": [10, 25], "weight": 8,
+		"text": "+{n}% increased Click Damage"},
+	"added_swing_increase": {"kind": Kind.FLAT, "stat": "swing_increase", "range": [10, 25], "weight": 8,
+		"text": "+{n}% increased Swing Damage"},
+	"added_elite_increase": {"kind": Kind.FLAT, "stat": "elite_increase", "range": [15, 35], "weight": 6,
+		"text": "+{n}% increased Elite Damage"},
+	"added_first_blow_increase": {"kind": Kind.FLAT, "stat": "first_blow_increase", "range": [20, 50],
+		"weight": 6, "text": "+{n}% increased First Blow Damage"},
+	"added_after_click_increase": {"kind": Kind.FLAT, "stat": "after_click_increase", "range": [10, 25],
+		"weight": 8, "text": "+{n}% increased Damage for 3 seconds after a click"},
+	"more_click_damage": {"kind": Kind.MORE, "stat": "click_times", "range": [5, 10], "per_tier": [0, 0],
+		"weight": 3, "text": "Total Click Damage is multiplied by {n}"},
+	"more_swing_damage": {"kind": Kind.MORE, "stat": "swing_times", "range": [5, 10], "per_tier": [0, 0],
+		"weight": 3, "text": "Total Swing Damage is multiplied by {n}"},
+	"more_elite_damage": {"kind": Kind.MORE, "stat": "elite_times", "range": [5, 10], "per_tier": [0, 0],
+		"weight": 3, "text": "Total Elite Damage is multiplied by {n}"},
+	"more_first_blow": {"kind": Kind.MORE, "stat": "first_blow_times", "range": [5, 10], "per_tier": [0, 0],
+		"weight": 3, "text": "Total First Blow Damage is multiplied by {n}"},
+	"more_after_click": {"kind": Kind.MORE, "stat": "after_click_times", "range": [5, 10], "per_tier": [0, 0],
+		"weight": 3, "text": "Total Damage for 3 seconds after a click is multiplied by {n}"},
 	"added_strength": {"kind": Kind.FLAT, "stat": "strength", "range": [2, 8], "weight": 8},
 	"added_dexterity": {"kind": Kind.FLAT, "stat": "dexterity", "range": [2, 8], "weight": 8},
 	"added_intelligence": {"kind": Kind.FLAT, "stat": "intelligence", "range": [2, 8], "weight": 8},
@@ -65,7 +91,8 @@ const MODS := {
 		"level_flat": 0.0},
 	"added_orb_find": {"kind": Kind.FLAT, "stat": "orb_find", "range": [10, 20], "weight": 4},
 	# The rings' two lines. Elite chance is one band at every level, as spawn speed is.
-	"added_experience": {"kind": Kind.FLAT, "stat": "xp_more", "range": [5, 15], "weight": 4},
+	"added_experience": {"kind": Kind.FLAT, "stat": "xp_more", "range": [5, 15], "weight": 4,
+		"text": "+{n}% increased Experience"},
 	"added_elite_chance": {"kind": Kind.FLAT, "stat": "elite_chance", "range": [3, 8], "weight": 4},
 	# The lines the helmets and the body armour left behind (2026-11-05) and the offhands' (2026-10-07), each
 	# saying what it does (`text`). The base lines, which the bag, the book and the shovel roll:
@@ -86,10 +113,18 @@ const MODS := {
 	# and each tier lifts the top by two. Drawn at `SkillTree.ranks_weight(tier)`, never at this weight.
 	"added_stone_ranks": {"kind": Kind.FLAT, "stat": "stone_ranks", "range": [1, 2], "weight": 4,
 		"per_tier": [0, 2], "text": "Takes +{n} skill points", "text_one": "Takes +{n} skill point"},
+	# The tree's own lines (the user's, 2026-12-08; `SkillTree.TREE_STATS`), on every base of node. The last
+	# two are yes or no, so one band at every level and no tiers.
+	"added_linked_damage": {"kind": Kind.FLAT, "stat": "linked_damage", "range": [2, 4], "per_tier": [0, 1],
+		"weight": 6, "text": "+{n}% increased Damage for each linked node of the same color"},
+	"added_node_depth": {"kind": Kind.FLAT, "stat": "node_depth", "range": [1, 1], "per_tier": [0, 0], "weight": 3,
+		"text": "Can be placed one tier deeper"},
+	"added_root_points": {"kind": Kind.FLAT, "stat": "root_points", "range": [1, 1], "per_tier": [0, 0],
+		"weight": 3, "text": "Each skill point in this node also counts as a skill point in the root node"},
 	# More base lines, and the bag's camp earnings. `added_enemies` is one more or fewer, up to two from tier
 	# `wide_from`, never none.
 	"added_camp_earnings": {"kind": Kind.FLAT, "stat": "camp_earnings", "range": [10, 25], "weight": 4,
-		"text": "Camps earn {n}% more"},
+		"text": "+{n}% increased Camp Earnings"},
 	"added_enemies": {"kind": Kind.FLAT, "stat": "extra_enemies", "range": [-1, 1], "weight": 4,
 		"signed": true, "wide": [-2, 2], "wide_from": 9,
 		"text": "{n} enemies in each fight", "text_one": "{n} enemy in each fight"},
@@ -115,11 +150,11 @@ const MODS := {
 		"text": "+{n}% increased Modifiers of your main weapon"},
 	"increased_intelligence": {"kind": Kind.PERCENT, "stat": "intelligence", "range": [8, 20], "weight": 10},
 	"added_strength_power": {"kind": Kind.FLAT, "stat": "strength_power", "range": [5, 10], "weight": 4,
-		"text": "Strength Nodes are {n}% more powerful"},
+		"text": "+{n}% increased effect of Strength Nodes"},
 	"added_intelligence_power": {"kind": Kind.FLAT, "stat": "intelligence_power", "range": [5, 10], "weight": 4,
-		"text": "Intelligence Nodes are {n}% more powerful"},
+		"text": "+{n}% increased effect of Intelligence Nodes"},
 	"added_dexterity_power": {"kind": Kind.FLAT, "stat": "dexterity_power", "range": [5, 10], "weight": 4,
-		"text": "Dexterity Nodes are {n}% more powerful"},
+		"text": "+{n}% increased effect of Dexterity Nodes"},
 	# On any piece (`LootTable.ANY_AFFIXES`), and the same band at every level: the cap is a set's worth.
 	"added_spawn_speed": {"kind": Kind.FLAT, "stat": "spawn_speed", "range": [5, 15], "weight": 4,
 		"level_flat": 0.0},
@@ -172,12 +207,12 @@ const DORMANT: Array[String] = []
 const UNIQUE_ONLY: Array[String] = []
 
 
-## Every modifier the piece could carry, and none it could not. A skill stone's is its base's list as
-## far as `tier` unlocks (`SkillTree.lines_for`); every other piece ignores the tier. `level` is where the
-## piece's bands are read (`Item.mod_level`): under `MORE_FROM`, no MORE line; left out, every line.
-static func pool_for(item_type: String, tier := SkillTree.MOST_TIER, level := MORE_FROM) -> PackedStringArray:
+## Every modifier the piece could carry, and none it could not. `level` is where the piece's bands are read
+## (`Item.mod_level`): a skill stone's is its base's list as far as the level unlocks (`SkillTree.lines_for`,
+## whatever its tier); gear's has no MORE line under `MORE_FROM`. Left out, every line.
+static func pool_for(item_type: String, level := ANY_LEVEL) -> PackedStringArray:
 	if SkillTree.LINES.has(item_type):
-		return SkillTree.lines_for(item_type, tier)
+		return SkillTree.lines_for(item_type, level)
 	var pool := PackedStringArray()
 	for id: String in MODS:
 		if id in DORMANT:
@@ -205,7 +240,7 @@ static func pool_for(item_type: String, tier := SkillTree.MOST_TIER, level := MO
 ## fill the count gives all it has, which a test holds today's tables never to be.
 static func roll(item_type: String, count: int, rng: RandomNumberGenerator,
 		level := 1, tier := SkillTree.MOST_TIER) -> Array[Dictionary]:
-	var pool := pool_for(item_type, tier, level)
+	var pool := pool_for(item_type, level)
 	var rolled: Array[Dictionary] = []
 	for i in count:
 		if pool.is_empty():
@@ -342,7 +377,7 @@ static func add_one(item_type: String, existing: Array[Dictionary], rng: RandomN
 	for mod in existing:
 		held[str(mod.get("id", ""))] = true
 	var pool := PackedStringArray()
-	for id in pool_for(item_type, tier, level):
+	for id in pool_for(item_type, level):
 		if not held.has(id):
 			pool.append(id)
 	if pool.is_empty():
