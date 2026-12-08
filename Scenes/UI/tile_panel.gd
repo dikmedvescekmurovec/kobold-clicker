@@ -264,7 +264,7 @@ func _runes(cell: Vector2i) -> Array[Control]:
 
 
 ## What the ice wall on a tile opens for good once broken (`WallUnlocks.of_wall`): each its mark and
-## name, what it does in the tooltip, and one an earlier world already opened greyed (`OrbSlot.DIM`).
+## name, what it does in the tooltip, and one an earlier world already opened in colour, its name struck through.
 func _unlocks(cell: Vector2i) -> Array[Control]:
 	var rows: Array[Control] = []
 	if not _view.is_wall(cell):
@@ -294,7 +294,14 @@ func _unlocks(cell: Vector2i) -> Array[Control]:
 		row.tooltip_text = unlock["tip"]
 		(row.get_child(1) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if opened:
-			row.modulate = OrbSlot.DIM
+			var strike := ColorRect.new()
+			strike.color = Palette.TEXT
+			strike.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			strike.anchor_right = 1.0
+			strike.anchor_top = 0.5
+			strike.anchor_bottom = 0.5
+			strike.offset_bottom = 1.0
+			row.get_child(1).add_child(strike)
 		rows.append(row)
 	return rows
 

@@ -403,8 +403,12 @@ func _test_the_map_keeps_what_dropped() -> bool:
 	main._on_chart_pressed()
 	main.map.player.finish_walk()
 	_check(main._bag_button.visible and main._settings_button.visible and main._skills_button.visible
-			and main._character_button.mouse_filter == Control.MOUSE_FILTER_IGNORE
-			and main._character_button.disabled, "a fight leaves the corner buttons, but not the character's")
+			and main._character_button.mouse_filter == Control.MOUSE_FILTER_STOP
+			and not main._character_button.disabled, "a fight leaves the corner buttons, the character's too")
+	main._character_button.pressed.emit()
+	_check(main.character_page.visible and main._combat != null, "the character sheet opens over the fight")
+	main._character_button.pressed.emit()
+	_check(not main.character_page.visible, "and its press again puts it away")
 	_check(main._character.xp_hover.is_visible_in_tree()
 			and main._character.xp_hover.mouse_filter == Control.MOUSE_FILTER_PASS,
 			"the experience bar's tooltip stays over a fight, letting every press through to the swing")

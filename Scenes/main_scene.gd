@@ -2147,13 +2147,14 @@ func _show_corner(shown: bool) -> void:
 	# Nor the heroes, but never over a fight: a fighter is dressed as it is staged, not mid-swing.
 	_roster_button.visible = shown
 	_character_button.visible = (shown or _combat != null) and _character.visible
-	# Over a fight it stays only for the experience bar's tooltip (`xp_hover`, which lets every press
-	# through): the button itself takes no mouse there, no key and no hand.
-	_character_button.disabled = not shown
-	_character_button.mouse_filter = Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
-	if not shown:
+	# Over a fight it opens the sheet as the corner buttons open theirs, until the verdict (`buttons`); after
+	# it stays only for the experience bar's tooltip (`xp_hover`, which lets every press through), taking
+	# no mouse, no key and no hand.
+	_character_button.disabled = not buttons
+	_character_button.mouse_filter = Control.MOUSE_FILTER_STOP if buttons else Control.MOUSE_FILTER_IGNORE
+	if not buttons:
 		_character.modulate = Color.WHITE
-	Cursors.wear(_character.xp_hover, Cursors.HAND if shown else Cursors.ARROW)
+	Cursors.wear(_character.xp_hover, Cursors.HAND if buttons else Cursors.ARROW)
 	# The log is a thing to be found, like what it lists: it is not there until the first unique is.
 	_collection_button.visible = buttons and (Settings.show_all_uniques()
 			or not inventory.uniques_found.is_empty())
