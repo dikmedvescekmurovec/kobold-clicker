@@ -896,7 +896,16 @@ func _test_collection() -> bool:
 	_check(not main._flashes.has("opened_collection"), "a later find does not start it again")
 	main.inventory.uniques_found.erase("brawlers_wraps")
 	main.inventory.uniques_new.erase("brawlers_wraps")
-	_check(squares.size() == UniqueTable.UNIQUES.size(), "one square a unique (%d)" % squares.size())
+	var lairs := UniqueTable.ids().filter(UniqueTable.is_lair).size()
+	_check(lairs > 0 and squares.size() == UniqueTable.UNIQUES.size() - lairs,
+			"one square a unique, but none for a lair whose boss was never beaten (%d)" % squares.size())
+	_check(squares.all(func(s: ItemSlot) -> bool: return not UniqueTable.is_lair(s.item.unique)),
+			"so no lair's square at all")
+	main.inventory.uniques_found.append("hoardheart")
+	_check(CollectionPage.shown_ids(main.inventory).has("hoardheart")
+			and CollectionPage.shown_ids(main.inventory).size() == UniqueTable.UNIQUES.size() - lairs + 1,
+			"a beaten boss's unique is shown")
+	main.inventory.uniques_found.erase("hoardheart")
 	var achievement_card := VBoxContainer.new()
 	var earned: ItemSlot = squares.filter(func(s: ItemSlot) -> bool: return s.item.unique == "duelists_buckler")[0]
 	(earned.get_meta(ItemCard.ALT_CARD) as Callable).call(achievement_card, 150.0)
@@ -911,7 +920,7 @@ func _test_collection() -> bool:
 	var tally: Label = main.collection_page.find_child(CollectionPage.COUNT_NAME, true, false)
 	_check(bonus.text == "+%d%% Damage" % main.inventory.collection_bonus(),
 			"the damage it adds is always written (%s)" % bonus.text)
-	_check(tally.text == "Found 1 of %d" % UniqueTable.UNIQUES.size(), "beside how much of it is found (%s)" % tally.text)
+	_check(tally.text == "Found 1 of %d" % squares.size(), "beside how much of it is found (%s)" % tally.text)
 	var scrolls: Array = main.collection_page.find_children("*", "ScrollContainer", true, false)
 	_check(not scrolls[0].is_ancestor_of(bonus) and bonus.theme_type_variation == "SmallLabel"
 			and tally.theme_type_variation == "SmallLabel", "both small, and outside what scrolls")

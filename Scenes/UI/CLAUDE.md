@@ -195,6 +195,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Under Alt, show a log square's achievement and an achievement's unique** (`ItemCard.ALT_CARD`; the user's, 2026-10-02).
   - **Draw a missing unique as `ItemSlot.shadow`, never with a ring;** once unlocked, darkened and greyed (`SHADOW`, `GREY`), never darker again (the user's "way too dark").
   - **List the log by name, Starters then Trophies** (the user's, 2026-10-02).
+  - **Leave a lair's unique out of the log, square and count, until its boss is beaten** (`shown_ids`; the user's, 2026-12-08).
   - **Glint only a square new to its page** (`ItemSlot.shine_until_hovered`; `achievements_new`, `uniques_new`), until hovered or the page is closed.
 - **Use the item card for an achievement** (`write_card`; the user's pick, 2026-10-07), with no line naming the unique and no verb; the page is one grid by name, no headings (the user's reference, 2026-09-28), a progress bar on every square. (DESIGN.md: "achievements_page.gd")
 - **Put every dev tool on the Developer screen and nowhere else** (`SettingsPage._open_dev`, a debug build only); Fullscreen stands only where `Settings.has_window`, Controls not on a phone. (DESIGN.md: "settings_page.gd")

@@ -65,8 +65,9 @@ func open() -> void:
 	bonus.name = BONUS_NAME
 	bonus.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_foot.add_child(bonus)
-	var count := UITheme.label("Found %d of %d" % [inventory.uniques_found.size(),
-			UniqueTable.UNIQUES.size()], Palette.TEXT_SOFT, true)
+	var shown := shown_ids(inventory)
+	var count := UITheme.label("Found %d of %d" % [inventory.uniques_found.size(), shown.size()],
+			Palette.TEXT_SOFT, true)
 	count.name = COUNT_NAME
 	_foot.add_child(count)
 	# Last in the row, so its card stands past the panel and not over the two figures it explains.
@@ -76,9 +77,16 @@ func open() -> void:
 		_rows.add_child(UITheme.section("Starters" if starters else "Trophies"))
 		var squares := grid()
 		_rows.add_child(squares)
-		var ids := UniqueTable.ids().filter(func(id: String) -> bool: return (id in Achievements.STARTERS) == starters)
+		var ids := shown.filter(func(id: String) -> bool: return (id in Achievements.STARTERS) == starters)
 		for id: String in by_name(ids, UniqueTable.UNIQUES):
 			_add_square(squares, id, known)
+
+
+## The uniques the log shows: all but a lair's whose boss was never beaten (the user's, 2026-12-08). His last
+## life always drops it, and autodiscard never takes a unique, so found is beaten. The count's total is these.
+static func shown_ids(player: Inventory) -> Array:
+	return UniqueTable.ids().filter(func(id: String) -> bool:
+		return Settings.show_all_uniques() or not UniqueTable.is_lair(id) or player.uniques_found.has(id))
 
 
 ## A grid of squares at the bag's columns and gaps.
