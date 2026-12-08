@@ -37,14 +37,15 @@ func _test_health() -> bool:
 	# The settings' balancing page scales a body by the walls inside its tile, and never the ice wall.
 	var past_one := Vector2i((MapBuilder.START_LAND_RADIUS + 5) * TILES, 0)
 	var plain := Encounter.hp_of("Centaur", past_one)
-	var wall := Encounter.hp_of(Encounter.WALL_NAME, past_one)
+	var closing := Vector2i((MapBuilder.START_LAND_RADIUS + 1 + MapBuilder.WALL_STEP) * TILES, 0)
+	var wall := Encounter.for_wall(closing).hp
 	var inner := Encounter.hp_of("Centaur", Vector2i(5 * TILES, 0))
 	var circle := Encounter.walls_inside(past_one)
 	Settings.wall_hp[circle] = Encounter.circle_base_hp(circle) * 2.0
 	_check(Encounter.hp_of("Centaur", past_one) == roundf(plain * 2.0),
 			"a base number twice the formula's doubles this circle's bodies")
 	_check(Encounter.hp_of("Centaur", Vector2i(5 * TILES, 0)) == inner, "and leaves another circle's alone")
-	_check(Encounter.hp_of(Encounter.WALL_NAME, past_one) == wall, "and never the ice wall")
+	_check(Encounter.for_wall(closing).hp == wall, "and never the ice wall")
 	Settings.wall_hp = [0.0, 0.0, 0.0]
 	_check(SettingsPage._nudged(5.0, "/10") == 1.0 and SettingsPage._nudged(1.0, "-1") == 1.0
 			and SettingsPage._nudged(7.0, "x10") == 70.0 and SettingsPage._nudged(7.0, "+1") == 8.0,
@@ -69,10 +70,9 @@ func _test_health() -> bool:
 		_check(absf(Encounter.base_hp(here) - want) <= 0.5,
 				"step %d is %d, not the curve's %.1f" % [steps, Encounter.base_hp(here), want])
 
-	# The other term: every wall behind a cell multiplies its bodies by WALL_GROWTH, so the land a
-	# fallen wall opens is a frontier again rather than a walkover to whoever just broke through. A
-	# wall's own ring counts none of itself -- it is the edge of the land inside it -- so the step
-	# lands on the first ring past a wall and the wall itself stays what its dial says.
+	# Past a wall the land starts again off the wall (the user's equations, 2026-12-08). A wall's own ring
+	# counts none of itself -- it is the edge of the land inside it -- so the step lands on the first ring
+	# past a wall.
 	var wall_ring := MapBuilder.START_LAND_RADIUS + 1
 	for steps: int in [1, MapBuilder.START_LAND_RADIUS, wall_ring]:
 		_check(Encounter.walls_inside(Vector2i(steps * TILES, 0)) == 0,
@@ -82,19 +82,16 @@ func _test_health() -> bool:
 		for steps in range(first, wall_ring + walls * MapBuilder.WALL_STEP + 1):
 			_check(Encounter.walls_inside(Vector2i(steps * TILES, 0)) == walls,
 					"%d wall(s) stand inside step %d" % [walls, steps])
-	for walls in range(0, 4):
-		var steps := wall_ring + walls * MapBuilder.WALL_STEP + 1
-		var want := Encounter.BASE_HP * pow(Encounter.HP_GROWTH, steps) * pow(Encounter.LAND_GROWTH, walls + 1)
-		_check(absf(Encounter.base_hp(Vector2i(steps * TILES, 0)) / want - 1.0) < 0.01,
-				"step %d is %s, not the curve's %s past %d wall(s)"
-				% [steps, BigNumber.format(Encounter.base_hp(Vector2i(steps * TILES, 0))),
-					BigNumber.format(want), walls + 1])
-	# Rounding to whole points of health is why this is a ratio with slack rather than an equality: the
-	# first ring past a wall is one step and one whole wall harder than the wall's own ring.
-	var outer := Encounter.base_hp(Vector2i((wall_ring + 1) * TILES, 0))
-	var across := outer / Encounter.base_hp(Vector2i(wall_ring * TILES, 0))
-	_check(absf(across / (Encounter.HP_GROWTH * Encounter.LAND_GROWTH) - 1.0) < 0.01,
-			"crossing the wall is one step and one wall at once (x%.2f)" % across)
+	for walls in range(1, 11):
+		var first := wall_ring + (walls - 1) * MapBuilder.WALL_STEP + 1
+		var wall_hp := Encounter.for_wall(Vector2i((first - 1) * TILES, 0)).hp
+		_check(wall_hp == roundf(Encounter.FIRST_WALL_HP * pow(Encounter.WALL_GROWTH, walls - 1)),
+				"wall %d is the first wall times WALL_GROWTH a wall (%s)" % [walls, BigNumber.format(wall_hp)])
+		_check(Encounter.base_hp(Vector2i(first * TILES, 0)) == roundf(wall_hp / Encounter.WALL_BODIES),
+				"the first ring past wall %d is the wall over WALL_BODIES" % walls)
+		var on := Encounter.base_hp(Vector2i((first + 5) * TILES, 0))
+		_check(absf(on / (wall_hp / Encounter.WALL_BODIES * pow(Encounter.HP_GROWTH, 5)) - 1.0) < 0.001,
+				"and five columns on, HP_GROWTH a column past wall %d" % walls)
 
 	for enemy in EnemyRoster.names():
 		_check(Encounter.hp_of(enemy, near) >= 1, "%s is worth at least one click" % enemy)
@@ -572,9 +569,11 @@ func _test_the_dungeon() -> bool:
 			_check(from.tier_for(position) == want, "floor %d under %d is tier %d" % [position + 1, won, want])
 	# A floor's health is the floor and the tier: the same whoever stands there, and one step a floor,
 	# so a depth is DUNGEON_GROWTH ^ 15 harder than the one over it.
-	_check(is_equal_approx(fight.hp, Encounter.BASE_HP), "the first floor is one ordinary body")
+	var first_ring := Vector2i((MapBuilder.START_LAND_RADIUS + 2 + MapBuilder.WALL_STEP) * TILES, 0)
+	_check(is_equal_approx(fight.hp, Encounter.base_hp(first_ring)),
+			"the first floor is an ordinary body past Gollux's wall (%s)" % BigNumber.format(fight.hp))
 	var deep := Encounter.for_dungeon(2)
-	_check(is_equal_approx(deep.hp, roundf(Encounter.BASE_HP * pow(Encounter.DUNGEON_GROWTH, 2 * block))),
+	_check(is_equal_approx(deep.hp, roundf(Encounter.dungeon_base_hp() * pow(Encounter.DUNGEON_GROWTH, 2 * block))),
 			"and the third depth opens thirty steps on (%s)" % BigNumber.format(deep.hp))
 	# A world's curse that sizes bodies again leaves a floor the health its floor gives it.
 	var cursed := Encounter.for_dungeon(2)
@@ -585,7 +584,7 @@ func _test_the_dungeon() -> bool:
 	fight.advance(Encounter.WALK_IN)
 	_check(is_equal_approx(fight.time_left, float(Encounter.DUNGEON["seconds"]) - Encounter.WALK_IN),
 			"the walk-in costs its seconds down here")
-	_check(fight.hit() and fight.hp < Encounter.BASE_HP, "a click lands down here")
+	_check(fight.hit() and fight.hp < Encounter.dungeon_base_hp(), "a click lands down here")
 	# With no swing at all the whole minute is seen out on the first floor -- and running out is an
 	# end, not a loss.
 	var bare := _descended(0.0, 0.0)
@@ -600,7 +599,7 @@ func _test_the_dungeon() -> bool:
 	armed.effects = ["hourglass"]
 	for sent: Signal in [armed.loot_dropped, armed.gold_dropped, armed.orb_dropped, armed.xp_dropped]:
 		sent.connect(func(_index: int, _what: Variant) -> void: paid.append(1))
-	armed.arm({"damage": 50.0, "attack_speed": 4.0})
+	armed.arm({"damage": Encounter.dungeon_base_hp() / 2.0, "attack_speed": 4.0})
 	armed.start()
 	while not armed.finished:
 		armed.advance(0.05)
@@ -653,32 +652,13 @@ func _test_the_ice_wall() -> bool:
 	_check(EnemyRoster.tier_of(Encounter.WALL_NAME) == EnemyRoster.Tier.BOSS, "and is a boss")
 	for env in ["grass", "dirt", "desert", "forest", "ice", "mountains"]:
 		_check(not (Encounter.WALL_NAME in EnemyRoster.in_environment(env)), "the wall lives nowhere, not on %s" % env)
-	# A wall is a fixed check on the land inside it and nothing more: WALL_HP over its own body, with
-	# no term of its own for the walls already down. That term lives in `base_hp` now, where it makes
-	# the land past a fallen wall a frontier again, and a wall's ring counts none of itself -- so the
-	# second wall comes out WALL_GROWTH times the first without `for_wall` doing anything about it.
+	# A wall is its number alone (`ice_wall_hp`): a wall's own ring counts none of itself, so the wall on the
+	# first wall's ring is the first wall, and each after it WALL_GROWTH times the one before.
 	var second := Encounter.for_wall(Vector2i(cell.x + MapBuilder.WALL_STEP * TILES, 0))
 	_check(Encounter.walls_inside(cell) == 0 and Encounter.walls_inside(second.cell) == 1,
 			"a wall's own ring counts none of itself")
-	for wall: Encounter in [fight, second]:
-		_check(is_equal_approx(wall.hp,
-				roundf(Encounter.hp_of(Encounter.WALL_NAME, wall.cell, Encounter.WALL_GROWTH) * Encounter.WALL_HP)),
-				"the wall on ring %d is WALL_HP over its own body" % MapBuilder.steps_of(wall.cell))
-	var by_ring := pow(Encounter.HP_GROWTH, MapBuilder.WALL_STEP)
-	_check(absf(second.hp / fight.hp / by_ring / Encounter.WALL_GROWTH - 1.0) < 0.01,
-			"the second wall is %.0f times the first on top of its ring (%s health)"
-			% [Encounter.WALL_GROWTH, BigNumber.format(second.hp)])
-	# From the fourth wall on, a wall is LATE_WALL_BODIES ordinary bodies of the ring just inside it.
-	var third := Encounter.for_wall(Vector2i(cell.x + 2 * MapBuilder.WALL_STEP * TILES, 0))
-	_check(is_equal_approx(third.hp,
-			roundf(Encounter.hp_of(Encounter.WALL_NAME, third.cell, Encounter.WALL_GROWTH) * Encounter.WALL_HP)),
-			"the third wall is still WALL_HP over its own body")
-	var fourth := Encounter.for_wall(Vector2i(cell.x + 3 * MapBuilder.WALL_STEP * TILES, 0))
-	var inside := Vector2i(fourth.cell.x - Chart.CELL_TILES, 0)
-	_check(is_equal_approx(fourth.hp,
-			roundf(Encounter.base_hp(inside) * Encounter.hp_tuning(3) * Encounter.LATE_WALL_BODIES)),
-			"the fourth wall is %.0f bodies of the ring inside it (%s health)"
-			% [Encounter.LATE_WALL_BODIES, BigNumber.format(fourth.hp)])
+	_check(fight.hp == Encounter.FIRST_WALL_HP and second.hp == Encounter.FIRST_WALL_HP * Encounter.WALL_GROWTH,
+			"the first wall is FIRST_WALL_HP and the second WALL_GROWTH times it (%s)" % BigNumber.format(second.hp))
 	return true
 
 

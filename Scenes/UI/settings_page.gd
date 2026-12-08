@@ -528,7 +528,7 @@ func _open_generator() -> void:
 
 
 ## Dev: a row a circle of land (`Settings.wall_hp`, by how many walls stand inside the tile), its base
-## enemy health (`Encounter.baseline_hp` until changed) between `HP_NUDGES`. Takes hold from the next fight.
+## enemy health (`Encounter.circle_base_hp` until changed) between `HP_NUDGES`. Takes hold from the next fight.
 func _open_balance() -> void:
 	var body := _screen(DEV_TITLE, _open_dev, "Back to the developer tools")
 	body.add_child(UITheme.label("Enemy health"))
@@ -537,7 +537,7 @@ func _open_balance() -> void:
 		body.add_child(UITheme.label(WALL_HP_NAMES[walls], null, true))
 		var now := Settings.hp_base(walls)
 		if now <= 0.0:
-			now = Encounter.baseline_hp(walls)
+			now = Encounter.circle_base_hp(walls)
 		var value := UITheme.label(BigNumber.format(now))
 		value.tooltip_text = HP_BASE_TIP
 		value.mouse_filter = Control.MOUSE_FILTER_PASS

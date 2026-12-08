@@ -594,10 +594,11 @@ func _test_the_way_down() -> bool:
 		return true
 	var kills_before: int = main.inventory.kills
 	var gold_before: float = main.inventory.gold
-	# Bare hands at eight clicks a second: some floors, and no Gollux.
+	# A fifth of the first floor a click at eight clicks a second: some floors, and no Gollux.
+	fight.damage = Encounter.dungeon_base_hp() / 5.0
 	_play(fight, 100000)
 	_check(fight.finished and fight.index > 0 and fight.cleared() == 0,
-			"bare hands get %d floors down and no further" % fight.index)
+			"weak hands get %d floors down and no further" % fight.index)
 	main._combat._on_back_pressed()
 	await process_frame
 	_check(main._combat == null and main.map.visible, "leaving brings the map back")

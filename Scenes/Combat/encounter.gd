@@ -45,20 +45,14 @@ const MIMIC_ROLLS := 4
 const MOST_DROPS := 4
 const WALL := {"enemies": 1, "seconds": 60.0, "elite_every": 1, "boss_last": true}
 const WALL_NAME := "The Ice Wall"
-## The first three walls' health over a boss body's: the dial for how hard a wall is.
-const WALL_HP := 28.0
 ## A lair's boss has this share of the next wall's health a life, picked within it per lair and life (the
 ## user's "approx 1/4 of the wall, with some random variation", 2026-11-08).
 const LAIR_SHARE := Vector2(0.20, 0.30)
-## What every wall already fallen multiplies the health behind it by: WALL_GROWTH for the next wall
-## (`hp_of(.., WALL_GROWTH)`), LAND_GROWTH for the land's bodies (the user's, 2026-09-27). Why the land
-## steps at all, and what the dials were tried at: DESIGN.md, "encounter.gd".
-const WALL_GROWTH := 2.2
-const LAND_GROWTH := 10.0
-## From the fourth wall on (`walls_inside` of LATE_WALL_FROM) a wall is this many ordinary common bodies
-## of the ring just inside it, and WALL_HP and WALL_GROWTH stop applying (the user's, 2026-10-09).
-const LATE_WALL_BODIES := 150.0
-const LATE_WALL_FROM := 3
+## The user's equations (2026-12-08; DESIGN.md, "Health off the walls"): wall k is FIRST_WALL_HP *
+## WALL_GROWTH ^ (k - 1), and the first ring past it starts at that wall over WALL_BODIES.
+const FIRST_WALL_HP := 34272.0
+const WALL_GROWTH := 16.0
+const WALL_BODIES := 28.0
 ## The dungeon: a block of fifteen floors that repeats for ever, Gollux on the last.
 const DUNGEON := {"enemies": 15, "seconds": 60.0, "elite_every": 5, "boss_last": true}
 ## Where its creatures live (`EnemyRoster`) and what is drawn behind them: no land on the map.
@@ -68,6 +62,8 @@ const DUNGEON_ENV := "cave"
 const DUNGEON_GROWTH := 1.1578
 ## What the first Gollux's health is rounded to (`gollux_hp`).
 const GOLLUX_ROUND := 500000.0
+## The ice wall the first Gollux is, and whose first ring the cave's first floor is (`dungeon_base_hp`).
+const GOLLUX_WALL := 2
 ## A floor's health by its tier, and nothing of the roster's sizes. Gollux is his depth's wall (`gollux_hp`).
 const DUNGEON_TIER_HP := {
 	EnemyRoster.Tier.COMMON: 1.0,
@@ -82,11 +78,8 @@ const PROFILES := {
 }
 ## An ordinary body's health beside the start: ten are a minute of steady clicking with nothing on.
 const BASE_HP := 7
-## What one hex step out from the middle multiplies it by.
+## What one column of depth multiplies it by, in every circle.
 const HP_GROWTH := 1.18
-## Base health set by hand for a circle of land, by the walls inside it: an ordinary body on its first
-## ring, the rest scaling with it (`hp_tuning`). The user's (2026-09-28): 10k where the formula gave 26.7k.
-const CIRCLE_HP := {2: 10000.0}
 
 ## A purse is `(BASE_GOLD + GOLD_PER_STEP * steps) * GOLD_GROWTH ^ steps` (`gold_at_steps`). GOLD_GROWTH
 ## is set near `LootTable.LEVEL_GROWTH`, not HP_GROWTH: a purse keeps pace with the gear that kills for
@@ -388,8 +381,12 @@ static func for_lair(cell: Vector2i, env: String, boss: String, lives := 0, roll
 ## The health of the wall that closes `cell`'s circle as its fight would begin under no curse: what a lair's
 ## boss is measured against.
 static func next_wall_hp(cell: Vector2i) -> float:
-	var depth := MapBuilder.START_LAND_RADIUS + 1 + walls_inside(cell) * MapBuilder.WALL_STEP
-	return for_wall(Vector2i(depth * Chart.CELL_TILES, cell.y)).hp
+	return ice_wall_hp(walls_inside(cell) + 1)
+
+
+## The health of the `number`th ice wall out (from 1), under no curse.
+static func ice_wall_hp(number: int) -> float:
+	return roundf(FIRST_WALL_HP * pow(WALL_GROWTH, number - 1))
 
 
 ## The ice wall alone, fought on the ice whatever land lies under it.
@@ -420,9 +417,12 @@ static func for_dungeon(won := 0) -> Encounter:
 ## The first Gollux's health: the second ice wall's, whatever the wall is tuned to, rounded to the
 ## nearest GOLLUX_ROUND and never under it (the user's, 2026-10-03).
 static func gollux_hp() -> float:
-	var second_wall := MapBuilder.START_LAND_RADIUS + 1 + MapBuilder.WALL_STEP
-	var wall := for_wall(MapBuilder.CENTER + Vector2i(second_wall, 0)).hp
-	return maxf(GOLLUX_ROUND, snappedf(wall, GOLLUX_ROUND))
+	return maxf(GOLLUX_ROUND, snappedf(ice_wall_hp(GOLLUX_WALL), GOLLUX_ROUND))
+
+
+## The cave's first common: an ordinary body on the first ring past the wall Gollux is (the user's, 2026-12-08).
+static func dungeon_base_hp() -> float:
+	return circle_base_hp(GOLLUX_WALL)
 
 
 ## The depth the player is in, from 1. It moves only as a Gollux, the last floor of his depth, goes down.
@@ -487,27 +487,21 @@ func _health_of(enemy: String, position := -1) -> float:
 
 
 ## Before the gear has a say: `hp_of`, more for whatever the tile and the world add. The dungeon
-## answers to its floor and tier alone, and the ice wall to WALL_HP and the Long Winter alone.
+## answers to its floor and tier alone, and the ice wall to its number and the Long Winter alone.
 func _raw_health_of(enemy: String, position := -1) -> float:
 	if dungeon:
 		var floor_at := first_floor + (health.size() if position < 0 else position)
 		if EnemyRoster.tier_of(enemy) == EnemyRoster.Tier.BOSS:
 			# Gollux: the first is `gollux_hp`, and each after it a depth's growth on.
 			return roundf(gollux_hp() * pow(DUNGEON_GROWTH, floor_at - (enemies - 1)))
-		return maxf(1.0, roundf(BASE_HP * pow(DUNGEON_GROWTH, floor_at)
+		return maxf(1.0, roundf(dungeon_base_hp() * pow(DUNGEON_GROWTH, floor_at)
 				* float(DUNGEON_TIER_HP[EnemyRoster.tier_of(enemy)])))
 	if lair:
 		# A lair's boss is a share of the wall ahead, as the wall is, with nothing of the land's (the user's,
 		# 2026-11-08: a boss's own health made him far too easy).
 		return maxf(1.0, roundf(next_wall_hp(cell) * _lair_share))
 	if enemy == WALL_NAME:
-		# No growth term of its own: `hp_of` at WALL_GROWTH already steps for every wall inside this one.
-		var walls := walls_inside(cell)
-		var wall_hp := hp_of(enemy, cell, WALL_GROWTH) * WALL_HP
-		if walls >= LATE_WALL_FROM:
-			var inside := Vector2i((MapBuilder.steps_of(cell) - 1) * Chart.CELL_TILES, 0)
-			wall_hp = base_hp(inside) * hp_tuning(walls) * LATE_WALL_BODIES
-		return roundf(wall_hp * (LONG_WINTER_HP if _cursed_with(Curses.LONG_WINTER) else 1.0))
+		return roundf(ice_wall_hp(walls_inside(cell) + 1) * (LONG_WINTER_HP if _cursed_with(Curses.LONG_WINTER) else 1.0))
 	var more := 1.0 + _hp_more - _softened("hp")
 	if enemy == MIMIC and _cursed_with(Curses.HUNGRY_MIMICS):
 		more += HUNGRY_HP
@@ -668,38 +662,35 @@ func start() -> void:
 
 
 ## What one enemy is worth on this tile: `base_hp` times its own size and tier
-## (`EnemyRoster.hp_modifier`) and its circle's tuning, which the ice wall, with WALL_HP, never takes.
-static func hp_of(enemy_name: String, cell: Vector2i, step := LAND_GROWTH) -> float:
-	var tuned := 1.0 if enemy_name == WALL_NAME else hp_tuning(walls_inside(cell))
-	return maxf(1.0, roundf(base_hp(cell, step) * EnemyRoster.hp_modifier(enemy_name) * tuned))
+## (`EnemyRoster.hp_modifier`) and its circle's tuning. Never the ice wall's (`ice_wall_hp`).
+static func hp_of(enemy_name: String, cell: Vector2i) -> float:
+	return maxf(1.0, roundf(base_hp(cell) * EnemyRoster.hp_modifier(enemy_name) * hp_tuning(walls_inside(cell))))
 
 
-## What this circle's bodies are multiplied by: its base health (the dev balancing page's number, else
-## `baseline_hp`) over the formula's own (`circle_base_hp`).
+## What this circle's bodies are multiplied by: the dev balancing page's base health over the formula's
+## (`circle_base_hp`), 1 with none set.
 static func hp_tuning(walls: int) -> float:
 	var wanted := Settings.hp_base(walls)
-	if wanted <= 0.0:
-		wanted = baseline_hp(walls)
-	return wanted / circle_base_hp(walls)
+	return wanted / circle_base_hp(walls) if wanted > 0.0 else 1.0
 
 
-## The base health a circle has with nothing set on the balancing page.
-static func baseline_hp(walls: int) -> float:
-	return float(CIRCLE_HP.get(walls, circle_base_hp(walls)))
-
-
-## The formula's health for an ordinary body on the first ring of the circle with `walls` walls
-## inside it: the middle tile inside the first wall, the ring past the wall's own after that.
+## An ordinary body's health on the first ring of the circle with `walls` walls inside it: BASE_HP in the
+## middle, else the wall just behind it over WALL_BODIES.
 static func circle_base_hp(walls: int) -> float:
-	var ring := 0 if walls == 0 else MapBuilder.START_LAND_RADIUS + 2 + (walls - 1) * MapBuilder.WALL_STEP
-	return base_hp(MapBuilder.CENTER + Vector2i(ring, 0))
+	return float(BASE_HP) if walls == 0 else ice_wall_hp(walls) / WALL_BODIES
 
 
-## The health of an ordinary common body on this tile: the smooth walk out from the middle, and `step`
-## for every wall already behind the cell -- LAND_GROWTH for a body, WALL_GROWTH for a wall.
-static func base_hp(cell: Vector2i, step := LAND_GROWTH) -> float:
-	return maxf(1.0, roundf(BASE_HP * pow(HP_GROWTH, MapBuilder.steps_of(cell))
-			* pow(step, walls_inside(cell))))
+## The depth of that first ring: the middle, else the ring past the wall's own.
+static func circle_first_ring(walls: int) -> int:
+	return 0 if walls == 0 else MapBuilder.START_LAND_RADIUS + 2 + (walls - 1) * MapBuilder.WALL_STEP
+
+
+## The health of an ordinary common body on this tile: its circle's first ring, and HP_GROWTH a column out
+## from there.
+static func base_hp(cell: Vector2i) -> float:
+	var walls := walls_inside(cell)
+	return maxf(1.0, roundf(circle_base_hp(walls)
+			* pow(HP_GROWTH, MapBuilder.steps_of(cell) - circle_first_ring(walls))))
 
 
 ## How many walls stand between the middle of the map and `cell`. A wall's own ring counts none of
