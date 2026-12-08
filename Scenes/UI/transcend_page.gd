@@ -42,7 +42,7 @@ const CHART := {
 const STAR_RADIUS := 22
 const STAR_ART := 58
 ## `BagPage.SKIP_CONFIRM + WAY_ON` in `inventory.tips`: the way on's question was ticked "Don't show this
-## again". Only ever written on a Leave, which goes straight on to the main scene's one write.
+## again". Only ever written on a Transcend, which goes straight on to the main scene's one write.
 const WAY_ON := "new_world"
 ## The way on: her cracked orb at twice its art, in a breathing light.
 const ORB_SIDE := 64
@@ -500,8 +500,8 @@ func _on_finish_pressed() -> void:
 	panel.name = BagPage.CONFIRM_PANEL
 	_confirm.add_child(panel)
 	var body := UITheme.body_of(panel)
-	var asked := UITheme.label(("Leave without an heirloom? " if unmade else "Leave this world? ")
-			+ "Your gold, your bag and your levels stay behind.", null, true)
+	var asked := UITheme.label("Transcend into the next world? This will reset all your gold and items. "
+			+ "You will only keep your skill tree and heirlooms", null, true)
 	asked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	asked.custom_minimum_size.x = BagPage.CONFIRM_WIDTH
 	body.add_child(asked)
@@ -513,7 +513,7 @@ func _on_finish_pressed() -> void:
 	body.add_child(skip)
 	var tick: Button = skip.get_node(BagPage.TICK_NAME)
 	for yes: bool in [false, true]:
-		var made := UITheme.button("Leave" if yes else "Stay", "LightButton", "")
+		var made := UITheme.button("Transcend" if yes else "Cancel", "LightButton", "")
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		made.pressed.connect(func() -> void:
 			if Juice.leaving(panel):

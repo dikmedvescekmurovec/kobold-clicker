@@ -491,7 +491,7 @@ func _reel_transcend() -> void:
 	await _click()
 	await _point_at(await _shown("Enter the new world"), 0.5)
 	await _click()
-	await _point_at(await _shown("Leave"), 0.35)
+	await _point_at(await _shown("Transcend"), 0.35)
 	await _click()
 	_cursor.hide()
 	_hit()

@@ -1454,9 +1454,9 @@ func _test_fortune_page() -> bool:
 	var tick := black._confirm.find_child(BagPage.TICK_NAME, true, false) as Button
 	_check(tick.is_visible_in_tree(), "and with the heirloom made, it can be ticked away")
 	tick.button_pressed = true
-	_deep_button(black._confirm, "Leave").pressed.emit()
+	_deep_button(black._confirm, "Transcend").pressed.emit()
 	await process_frame
-	_check(not FileAccess.file_exists(TEST_MAP_PATH), "Leave leaves the world: the map is gone")
+	_check(not FileAccess.file_exists(TEST_MAP_PATH), "Transcend leaves the world: the map is gone")
 	var after := Inventory.load_from(TEST_PATH)
 	_check(after.gold == 0.0 and after.level == 1
 			and after.items.all(func(item: Item) -> bool: return item.type == LootTable.BROKEN_TORCH),
@@ -1731,7 +1731,7 @@ func _test_tree_builder() -> bool:
 	return true
 
 
-## The way on's question: with an heirloom still to make it is asked every time, with no tick, and Stay or
+## The way on's question: with an heirloom still to make it is asked every time, with no tick, and Cancel or
 ## Escape keeps the player on the black screen; once ticked away it goes straight on.
 func _test_way_on_asks() -> bool:
 	var inventory := Inventory.new()
@@ -1750,9 +1750,9 @@ func _test_way_on_asks() -> bool:
 	_check(black._confirm != null and left.is_empty(), "an heirloom unmade is asked about though ticked away")
 	_check(not (black._confirm.find_child(BagPage.TICK_NAME, true, false) as Button).is_visible_in_tree(),
 			"with no tick to offer")
-	_deep_button(black._confirm, "Stay").pressed.emit()
+	_deep_button(black._confirm, "Cancel").pressed.emit()
 	await process_frame
-	_check(black._confirm == null and left.is_empty(), "Stay stays")
+	_check(black._confirm == null and left.is_empty(), "Cancel stays")
 	black._made = true
 	_deep_button(black, "Enter the new world").pressed.emit()
 	await process_frame
