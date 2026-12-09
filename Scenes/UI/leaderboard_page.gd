@@ -28,8 +28,8 @@ const NUMBER_WIDTH := 28
 ## first also the word under a podium's figure, but on Gollux's, where that is the floor.
 const BOARDS := {
 	"gollux": ["Gollux", "Deepest Gollux descent", ["Depth", "Floor"]],
-	"walls": ["Icebreaker", "Ice walls broken, in every world", ["Walls"]],
-	"deepest": ["Pathfinder", "Deepest tile charted, in any world", ["Level"]],
+	"walls": ["Icebreaker", "Total ice walls broken", ["Walls"]],
+	"deepest": ["Pathfinder", "Deepest tile charted", ["Level"]],
 }
 ## A tab's width: three and their two `TownPage.TAB_GAP`s stand in `WIDTH`.
 const TAB_WIDTH := 58

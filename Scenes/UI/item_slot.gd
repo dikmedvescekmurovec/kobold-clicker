@@ -80,7 +80,7 @@ func setup(held: Item, open := false, translucent := false) -> void:
 	# Child 0, placed by hand: the square and the icon are both fixed, so a container has nothing to do.
 	var icon := _picture(item.icon())
 	icon.custom_minimum_size = Vector2(ICON, ICON)
-	icon.position = Vector2(SIDE - ICON, SIDE - ICON) / 2.0
+	icon.position = icon_at(icon.texture)
 	# Rare and better glint as they are drawn, so the good pieces catch the eye across the bag.
 	if item.rarity >= ItemRarity.Rarity.RARE:
 		_shine(icon, ICON, 3.0)
@@ -104,6 +104,12 @@ func setup(held: Item, open := false, translucent := false) -> void:
 		lock.name = LOCK_NAME
 		lock.position = Vector2(1, SIDE - LOCK.size() - 1)
 		add_child(lock)
+
+
+## Where an icon stands in the square: centred, so a skill node's 36 px picture, its peaks under the stone
+## (`tools/skill_stones.py`), stands 2 px higher than a 32 px one and its peaks clear the frame's ring.
+static func icon_at(texture: Texture2D) -> Vector2:
+	return ((Vector2(SIDE, SIDE) - texture.get_size()) / 2.0).floor()
 
 
 ## `texture` as a child for a square, deaf to the mouse as the square is. `scaled` is for one drawn at
@@ -171,7 +177,7 @@ func shine_until_hovered(seen: Callable) -> void:
 func keep_shining() -> void:
 	var glint := _picture(item.icon())
 	glint.name = GLINT_NAME
-	glint.position = Vector2(SIDE - ICON, SIDE - ICON) / 2.0
+	glint.position = icon_at(glint.texture)
 	add_child(glint)
 	move_child(glint, 1)
 	_shine(glint, ICON, 1.5, 0)

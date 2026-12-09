@@ -286,6 +286,8 @@ static func _glow_of(orb: String) -> Color:
 ## `flash` in `orb`'s colour: the orb has just gone into the piece. The better the orb, the more light
 ## and the longer -- its place in the tray.
 func shine(orb: String) -> void:
+	# Written again once the fresh lines' mark has run out (`ItemDetails.FRESH_MS`).
+	get_tree().create_timer(ItemDetails.FRESH_MS / 1000.0).timeout.connect(set.bind("_stale", true))
 	flash(_glow_of(orb), (OrbTable.orbs().find(orb) + 1.0) / (OrbTable.orbs().size() + 1.0))
 
 

@@ -1,38 +1,52 @@
 # Changelog
 
+## v0.14.0 (2026-12-09)
+
+### The map
+- **Auto-chart** runs in the dark: the screen goes black under the stars, with the run's tiles, items, orbs, gold and experience counting up as they land, and a song of its own.
+- **Terminate** ends a run at the next moment it can. A fight under way is fought out first. Once a run stops by itself, the button turns to **Collect**.
+
+### Items
+- The lines an Orb of Alchemy, Augmentation or Exaltation adds or raises shine ice blue for a moment.
+- A skill node shows its connectors in the bag: a little peak under the stone for each one.
+
+### Achievements
+- Most achievements ask for more at their higher ranks.
+- **By a Hair** asks for under a fifth of the wall's clock left, not under a second.
+- **Into the Dark** ranks at the 1st, 5th, 10th and 15th ice wall.
+
 ## v0.13.0 (2026-12-08)
 
 ### Monsters
-- Monster health is rebuilt around the ice walls. Each wall is a big step up, and the land past it starts at a fair share of the wall and grows from there.
+- Monster health is rebuilt around the ice walls. Each wall is a big step up, and the monsters past it starts at a fair share of the wall 
 
 ### The map
 - Your hero walks the map twice as fast.
 - A beaten boss runs off to his next stop on the map, so you can see where he went.
 - A bounty's **Claim** walks you to the town and opens it when you arrive. It is greyed during a fight.
 - A bounty board doesn't show impossible bounties
-- Runes go on a tile from its panel now, on a phone too: pick one under **Runes** and press **Apply Rune**. It stays picked until you run out or press it again.
+- Runes go on a tile from its panel now, on a phone too
 - A small skull button finds the Gollux cave and takes you to it.
 - Wearing the Nightwalkers, **Auto-chart** fights up to 5, 10, 20 or 40 stops deeper on its own, through ice walls too. A death ends the run.
 
 ### The town
 - Blacksmith gets **Refine** option, which allows the player to reroll modifier values
 - The fortuneteller's **Hunt** marks the nearest boss you haven't seen. The mark follows him when he runs.
-- The fortuneteller's **Dissolve** stops an orb you pick from dropping for the rest of the world, and the others drop more often in its place. The first costs 10M and each other one ten times the last; bringing one back is free.
+- The fortuneteller's **Dissolve** stops an orb you pick from dropping for the rest of the world, and the others drop more often in its place
 - Sell your gear in any town, from any tab, merchant or not.
 
 ### Fights
 - A lair's boss stands alone, with no other monster in front of him.
 - A boss shows all three of his lives as bars: the one you're fighting drains, the ones taken stand empty.
-- A lair boss's health is split over his three lives: 20%, then 30%, then 50%. A **Retry** meets the same boss.
-- Open your character sheet in the middle of a fight, from your character panel.
-- Items on the ground have some thickness and swivel left and right as they lie there.
+- A lair boss's health is split over his three lives: 20%, then 30%, then 50%. 
+- You can now open your character sheet in the middle of a fight, from your character panel.
 - While your hero walks to the next monster, the ground slides by at the monster's own pace.
 - **Overkill**: the damage left over from a killing blow carries into the next monster, and the next.
 - Past the seventh ice wall, every wall you break doubles your damage.
 - Pages stay open into and through a fight.
 
 ### Items
-- Your bag starts with **20** squares. Every ice wall you break still adds 10.
+- Your bag starts with **20** squares
 - Stats and modifiers are always listed in the same order, on every item.
 - Item lines show the range each modifier rolled in, out of the box. Turn it off in Settings.
 - The **Item filter** has a button of its own beside the settings, and the **F** key, once the sixth ice wall is down.
@@ -52,11 +66,10 @@
 
 ### Leaderboard
 - The top three stand on a podium, and the board shows the top 20.
-- Your own row is lit. Ranked below the top 20, it stays pinned under the board.
 - The boards are **Gollux**, **Icebreaker** (ice walls broken) and **Pathfinder** (deepest tile charted), each with a line saying what it counts.
 
 ### Skulls and curses
-- Each Gollux depth pays more skulls: depth 1 gives one, depth 2 two more, depth 3 three more, and so on. You keep them all.
+- Each Gollux depth pays skulls: depth 1 gives one, depth 2 two more, depth 3 three more, and so on. You keep them all.
 - Every skull you don't spend on a curse gives you **+10% damage**.
 - Curse rewards now multiply, and most are much bigger:
 

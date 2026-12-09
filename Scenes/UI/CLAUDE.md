@@ -100,6 +100,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Leave a bag square deaf to the mouse,** so the grid's and the doll's handlers see every press and work out the square from the cursor (`_index_at`, `Doll.socket_at`); an `OrbSlot` is the opposite on purpose. (DESIGN.md)
   - **Let a filled `ItemSlot` join `GROUP`,** which is how `ItemCard` finds it; a `teaser` stays out, so the card writes nothing beside it. (DESIGN.md: "item_slot.gd")
   - **Lay the rarity frame over the icon** (`FRAME_NAME`), so the icon stays child 0. (DESIGN.md: "item_slot.gd")
+  - **Centre an icon by its own size** (`ItemSlot.icon_at`): a skill node's is 32x36, a peak a connector under the stone (the user's, 2026-12-09). (DESIGN.md: "item_slot.gd")
 - **Stand a selected piece's buttons in `BagPage._actions`, beside its square** (stacked, no Back); tests find them with `_deep_button(page._actions, ..)`. Escape clears the selection first and closes the bag only on a second press. (DESIGN.md)
   - **Let a click select a square and nothing more:** no stat block, the hover card saying what the piece is past the buttons (`ItemCard.BESIDE`, `_place_actions`). (DESIGN.md: "bag_page.gd")
   - **Press the open square's own buttons for Shift-click and Ctrl-click** (`_press_action`), so every refusal is the grey button's; a square names its keys in `ItemCard.KEYS` (`_bag_keys`). (DESIGN.md: "bag_page.gd")

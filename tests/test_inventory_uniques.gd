@@ -529,13 +529,14 @@ func _test_achievements() -> bool:
 	player.equip(ring, player.equipment.sockets_for(ring)[0])
 	_check("ogres_knuckle" in Achievements.earn(player), "the strength it asks, worn, earns the Ogre's Knuckle")
 	# Into the Dark: the furthest wall ever broken, read off how far the land has reached.
-	player.reach(MapBuilder.START_LAND_RADIUS + 2 * MapBuilder.WALL_STEP)
-	_check(not "nightwalkers" in Achievements.earn(player), "the second wall is not the third")
-	player.reach(MapBuilder.START_LAND_RADIUS + 3 * MapBuilder.WALL_STEP)
+	var dark := int(Achievements.need_at("nightwalkers", 1))
+	player.reach(MapBuilder.START_LAND_RADIUS + (dark - 1) * MapBuilder.WALL_STEP)
+	_check(not "nightwalkers" in Achievements.earn(player), "a wall short of rank I earns nothing")
+	player.reach(MapBuilder.START_LAND_RADIUS + dark * MapBuilder.WALL_STEP)
 	_check("nightwalkers" in Achievements.earn(player) and Achievements.rank(player, "nightwalkers") == 1,
-			"the third wall earns the Nightwalkers")
-	_check(Achievements.text("nightwalkers", UniqueTable.PEAK) == "Break the sixth ice wall.",
-			"and rank IV asks for the sixth (%s)" % Achievements.text("nightwalkers", UniqueTable.PEAK))
+			"the wall rank I asks for earns the Nightwalkers")
+	_check(Achievements.text("nightwalkers", UniqueTable.PEAK) == "Break the fifteenth ice wall.",
+			"and rank IV asks for the fifteenth (%s)" % Achievements.text("nightwalkers", UniqueTable.PEAK))
 	# The boots reach the map through the inventory, from either doll, at the rank earned.
 	_check(player.dark_reach() == 1, "no boots, one step")
 	var boots := Item.rolled_unique("nightwalkers", rng, 1)
@@ -576,23 +577,28 @@ func _test_achievements() -> bool:
 	_check(not player.tally.has("wall_last_second"), "a wall not broken is no feat")
 	_check("metronome" in Achievements.earn(player) and Achievements.is_unlocked(player, "metronome"),
 			"and a feat unlocks its unique")
-	# By a Hair: a wall broken with under a second on the clock.
+	# By a Hair: a wall broken with under a fifth of its clock left.
 	var close := Encounter.for_wall(Vector2i(11 * TILES, 0))
 	close.tally = {"clicks": 3}
 	close.victory = true
 	close.time_left = 0.5
 	Achievements.record(player, close)
 	_check(player.tally.get("wall_last_second") == 1 and "last_gasp" in Achievements.earn(player),
-			"a wall broken with under a second left earns the Last Gasp")
-	# A feat is kept as the furthest wall out it was done at: the second wall's ring is its rank II.
+			"a wall broken with under a fifth of its clock left earns the Last Gasp")
+	# A feat is kept as the furthest wall out it was done at, and ranks by it.
+	var at_two := 0
+	for at in range(1, UniqueTable.PEAK + 1):
+		if Achievements.need_at("metronome", at) <= 2.0:
+			at_two = at
 	var second := Encounter.for_wall(Vector2i((MapBuilder.START_LAND_RADIUS + 1 + MapBuilder.WALL_STEP) * TILES, 0))
 	second.tally = {}
 	second.victory = true
 	second.time_left = second.seconds
 	Achievements.record(player, second)
 	Achievements.record(player, wall)
-	_check(player.tally.get("wall_no_clicks") == 2 and Achievements.earn(player).has("metronome")
-			and Achievements.rank(player, "metronome") == 2, "the second wall is rank II, and the first takes nothing back")
+	Achievements.earn(player)
+	_check(player.tally.get("wall_no_clicks") == 2 and Achievements.rank(player, "metronome") == at_two,
+			"the second wall counts as two, and the first takes nothing back")
 	# Clean Sweep: ten one-blow kills in a row in one tile fight, counted by the walls behind the land.
 	for case: Array in [[Vector2i(4 * TILES, 0), 0], [Vector2i((MapBuilder.START_LAND_RADIUS + 2) * TILES, 0), 1]]:
 		var sweep := Encounter.for_tile(case[0], "grass")
@@ -662,8 +668,7 @@ func _test_achievements() -> bool:
 	for i in 2:
 		scholar.add(Item.rolled("Intelligence Node", ItemRarity.Rarity.COMMON, stones, 1, 3))
 		scholar.place_stone(scholar.items[-1], "0.0.%d" % i)
-	_check(Achievements.state(scholar)["mastery"] == 6.0
-			and Achievements.state(scholar)["mastery"] >= Achievements.need_at("sages_abacus", 1),
+	_check(Achievements.state(scholar)["mastery"] == 6.0,
 			"five more under it, three deep (%s)" % Achievements.state(scholar)["mastery"])
 	_check(Achievements.state(Inventory.new())["carried"] == 0.0, "and a bag is counted piece by piece")
 

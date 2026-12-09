@@ -17,7 +17,7 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `boss_tracks.py` | Draws each lair boss's footprints for the map, a print a hex direction and foot. |
 | `frozen_golem.py` | Recolours the Stone Golem's sheets into ice for the Frost's Frozen Golem (snow caps, icicles). |
 | `pips.py` | Draws the pips of the fight's kill bar and the bounty boards, lit and spent (the user's design, 2026-10-03). |
-| `skill_stones.py` | Carves numerals I to IX into the user's three pixellab stones; draws the tree's 16 px nodes and its root. |
+| `skill_stones.py` | Carves numerals I to IX into the user's three pixellab stones, a peak under each for every connector; draws the tree's 16 px nodes and its root. |
 | `runes.py` | Draws the six rune icons, 16 px: a tumbled labradorite stone with a gold glyph of what it does. |
 | `fortune_marks.py` | Draws the fortuneteller's Hunt and Dissolve symbols for `ui_kit.py` to frame; alone, a preview only. |
 | `npc_portraits.py` | Cuts the dialogue portraits out of the NPC pack, each speaker's idle as one strip for `DialogueBox`. |

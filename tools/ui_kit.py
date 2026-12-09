@@ -1204,7 +1204,7 @@ CAPSTONE_LIGHT_AT = (19, 1)
 # The frame's lightness, measured: its outer ring ~0.06, the field ~0.15, the border's shade ~0.45 and light ~0.73.
 # Each base maps those onto its own colours, so the bevel keeps its light and shade and only the hue moves: strength
 # the old power tree's red, intelligence and dexterity off the user's carved stones' own ramps
-# (`Assets/Skills/Stones/<attr>_5.png`), so a badge wears its disc's colour.
+# (`Assets/Skills/Stones/<attr>_5_0.png`), so a badge wears its disc's colour.
 SKILL_TINTS = {
     "strength": [(0.0, "#2f3236"), (0.06, "#3f0e1d"), (0.15, "#5a1122"), (0.45, "#982a1e"), (0.73, "#ba3423"),
             (1.0, "#e1828f")],

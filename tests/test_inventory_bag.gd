@@ -668,8 +668,9 @@ func _test_stones() -> bool:
 	_check(stone.is_stone() and stone.stone_tier == 3 and stone.connectors == 2, "a stone keeps its shape")
 	_check(stone.mod_level() == stone.level, "its lines read their bands at its level, whatever its tier")
 	_check(stone.mods.size() == 2, "a rare stone carries two lines (%d)" % stone.mods.size())
-	_check(stone.icon() == LootTable.icon("Strength Node", 3)
-			and LootTable.icon_path("Strength Node", 3).ends_with("str_3.png"), "and wears its tier's disc")
+	_check(stone.icon() == LootTable.icon("Strength Node", 3, 2)
+			and LootTable.icon_path("Strength Node", 3, 2).ends_with("str_3_2.png"),
+			"and wears its tier's disc with a peak a connector")
 	_check(SkillTree.shape_text(stone) == "Tier 3 · 2 connectors", SkillTree.shape_text(stone))
 	var back := Item.from_dict(stone.to_dict())
 	_check(back != null and back.stone_tier == 3 and back.connectors == 2 and back.mods == stone.mods,

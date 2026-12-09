@@ -224,27 +224,28 @@ const KINDS := {
 	},
 	# --- Skill stones (the user's, 2026-10-08): never worn, placed in the skill tree. Weight 0, so the
 	# gear's draw, the shelves and the bounties pass them by; `SkillTree.roll` drops them. Their lines are
-	# `SkillTree.LINES`, not `affixes`. `icons` are `tools/skill_stones.py`'s discs, one a tier.
+	# `SkillTree.LINES`, not `affixes`. `icons` are `tools/skill_stones.py`'s discs, one a tier and connector
+	# count, each a peak under it (32x36).
 	"strength_stone": {
 		"slot": "stone", "weight": 0,
 		"stats": {"strength": 5},
 		"affixes": [],
 		"tiers": ["Strength Node"],
-		"icons": "res://Assets/Skills/Stones/str_%d.png",
+		"icons": "res://Assets/Skills/Stones/str_%d_%d.png",
 	},
 	"dexterity_stone": {
 		"slot": "stone", "weight": 0,
 		"stats": {"dexterity": 5},
 		"affixes": [],
 		"tiers": ["Dexterity Node"],
-		"icons": "res://Assets/Skills/Stones/dex_%d.png",
+		"icons": "res://Assets/Skills/Stones/dex_%d_%d.png",
 	},
 	"intelligence_stone": {
 		"slot": "stone", "weight": 0,
 		"stats": {"intelligence": 5},
 		"affixes": [],
 		"tiers": ["Intelligence Node"],
-		"icons": "res://Assets/Skills/Stones/int_%d.png",
+		"icons": "res://Assets/Skills/Stones/int_%d_%d.png",
 	},
 }
 
@@ -459,11 +460,12 @@ static func items() -> PackedStringArray:
 
 ## Where the piece's picture is. One with no art yet borrows its kind's plainest, then its slot's first
 ## kind's (`UniqueTable.icon` falls back the same way); under `Settings.show_old_icons()` the picture
-## it had before, where it had another. A skill stone's is its tier's (`icons`).
-static func icon_path(item: String, tier := 1) -> String:
+## it had before, where it had another. A skill stone's is its tier's and `connectors`' (`icons`).
+static func icon_path(item: String, tier := 1, connectors := 0) -> String:
 	var row: Dictionary = ITEMS[item]
 	if row.has("icons"):
-		return str(row["icons"]) % clampi(tier, 1, SkillTree.MOST_TIER)
+		return str(row["icons"]) % [clampi(tier, 1, SkillTree.MOST_TIER),
+				clampi(connectors, 0, SkillTree.MOST_CONNECTORS)]
 	if Settings.show_old_icons() and ResourceLoader.exists(OLD_ROOT + str(row["icon"])):
 		return OLD_ROOT + str(row["icon"])
 	var tiers: Array = KINDS[kind_of(item)]["tiers"]
@@ -474,8 +476,8 @@ static func icon_path(item: String, tier := 1) -> String:
 	return ROOT + str(row["icon"])
 
 
-static func icon(item: String, tier := 1) -> Texture2D:
-	var path := icon_path(item, tier)
+static func icon(item: String, tier := 1, connectors := 0) -> Texture2D:
+	var path := icon_path(item, tier, connectors)
 	if not _icons.has(path):
 		_icons[path] = load(path)
 	return _icons[path]

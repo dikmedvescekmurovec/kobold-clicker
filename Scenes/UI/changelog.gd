@@ -204,11 +204,11 @@ static func _keys(text: String, shown := true) -> String:
 ## The body font has no bold face, so a bold run is spaced `BOLD` wider and struck twice: a copy of the
 ## line laid over it `BOLD` to the right, every other word in it clear, wraps exactly as the line does.
 ## The letters of `DRAWN` come bold already (`_bold_of`), so the copy leaves them clear.
-static func rich(text: String, width: float) -> Control:
+static func rich(text: String, width: float, color := Palette.TEXT) -> Control:
 	if not text.contains("**") and not text.contains("`"):
 		return BountyList.wrapped(text, width)
 	var runs := text.split("**")
-	var ink := Palette.TEXT.to_html()
+	var ink := color.to_html()
 	var clear := Color.TRANSPARENT.to_html()
 	var once := ""
 	var twice := ""
@@ -223,6 +223,7 @@ static func rich(text: String, width: float) -> Control:
 		once += "[b]%s[/b]" % runs[i]
 		twice += "[b][color=#%s]%s[/color][/b]" % [ink, again]
 	var line := _rich_label(once, width)
+	line.add_theme_color_override("default_color", color)
 	var fit := MarginContainer.new()
 	# A RichTextLabel keeps its line gap under its last line too, which a Label does not: take it back.
 	fit.add_theme_constant_override("margin_bottom", -line.get_theme_constant("line_separation"))

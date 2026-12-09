@@ -1975,8 +1975,10 @@ func _craft(orb: String, item: Item, written := Callable()) -> void:
 
 ## Applied first and spent second: nothing is spent when the orb has nothing to do to the piece.
 func _apply_orb(orb: String, item: Item, written: Callable) -> void:
+	var before := item.mods.map(func(mod: Dictionary) -> Dictionary: return mod.duplicate(true))
 	if not OrbTable.apply(orb, item, _craft_rng):
 		return
+	ItemDetails.note_fresh(orb, item, before)
 	if written.is_valid():
 		written.call()
 	_purse.spend_orb(orb)

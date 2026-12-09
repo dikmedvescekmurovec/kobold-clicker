@@ -19,6 +19,31 @@ const OPEN_ROW := "—"
 ## them from `CREST_EDGE` down, and the point under that.
 const CREST_REGION := Rect2(9, 0, 22, 8)
 const CREST_EDGE := 4
+## The lines the last orb added or raised, marked on its piece for `FRESH_MS` or until the next orb lands
+## (`note_fresh`, from `BagPage._apply_orb`; the user's ask, 2026-12-09). In memory only. The card is
+## written again as the time runs out (`ItemCard.shine`); another block keeps its mark until it redraws.
+const FRESH_MS := 2000
+## The orbs whose work is marked; any other marks nothing.
+const FRESH_ORBS := ["Orb of Alchemy", "Orb of Augmentation", "Orb of Exaltation"]
+static var _fresh_item: Item
+static var _fresh_mods: Array = []
+static var _fresh_until := 0
+
+
+## `orb` has just gone into `item`, whose modifiers were `before` (deep copies): the lines that are new or
+## changed are marked. Exaltation changes its line in place, so a line is told by its contents, not by itself.
+static func note_fresh(orb: String, item: Item, before: Array) -> void:
+	_fresh_item = item if orb in FRESH_ORBS else null
+	_fresh_mods = item.mods.filter(func(mod: Dictionary) -> bool: return not before.has(mod))
+	_fresh_until = Time.get_ticks_msec() + FRESH_MS
+
+
+## The written lines `note_fresh` marked on `item`, while they are still marked.
+static func _fresh_lines(item: Item) -> PackedStringArray:
+	if item != _fresh_item or Time.get_ticks_msec() >= _fresh_until:
+		return PackedStringArray()
+	return item.lines_where(func(mod: Dictionary) -> bool:
+		return _fresh_mods.any(func(fresh: Dictionary) -> bool: return is_same(fresh, mod)), Settings.item_details)
 
 
 ## The unique frame's top edge laid across the card, two rows of `Palette.FRAME_GOLD`: over a unique's
@@ -135,8 +160,10 @@ static func fill(rows: VBoxContainer, item: Item, width: float, against: Array[I
 	# leaf, the rest in rust.
 	var pinned := item.fast_lines(Settings.item_details)
 	var perfect := item.perfect_lines(Settings.item_details)
+	# What the last orb added or raised, in ice for a moment.
+	var fresh := _fresh_lines(item)
 	for text in item.mod_lines(Settings.item_details):
-		blocks[2].append([text, Palette.TEXT if text in pinned
+		blocks[2].append([text, Palette.ICE_DK if text in fresh else Palette.TEXT if text in pinned
 				else Palette.LEAF if text in perfect else Palette.RUST])
 	# A row holding only a dash, greyed as a dead button's face, for each modifier the rarity still has
 	# room for: a piece one short reads apart from a full one. Not on a broken piece, which no orb can fill.
@@ -172,8 +199,20 @@ static func fill(rows: VBoxContainer, item: Item, width: float, against: Array[I
 					text = text.substr(0, found.get_start())
 			# A tier never drops under its sentence (the user's, 2026-11-11): it stands beside the first
 			# line, the sentence wrapping in what it leaves. A stat's long number still drops under its name.
-			table.add_child(UITheme.table_row(text, value, table.get_child_count() % 2 == 1, width,
-					entry[1], entry[1], index < 2))
+			var row := UITheme.table_row(text, value, table.get_child_count() % 2 == 1, width,
+					entry[1], entry[1], index < 2)
+			table.add_child(row)
+			# What the last orb added or raised is bold too (the user's ask, 2026-12-09): the body font has
+			# none, so the row's name cell is swapped for `Changelog.rich`'s struck one, at the same width.
+			if index == 2 and entry[0] in fresh:
+				var cells := row.get_child(0)
+				var plain := cells.get_child(0) as Label
+				var bold := Changelog.rich("**%s**" % text, plain.custom_minimum_size.x, entry[1])
+				bold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				cells.remove_child(plain)
+				plain.queue_free()
+				cells.add_child(bold)
+				cells.move_child(bold, 0)
 
 
 ## What wearing `item` instead of `against` would change: stat -> the signed difference. `against` is

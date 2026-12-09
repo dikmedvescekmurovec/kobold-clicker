@@ -31,10 +31,9 @@ General rules for planning, scripting and editing a Short, written so a person o
 12. **Cut every moment where nothing changes.** Speed up or skip any waiting.
 13. **Put the payoff in the last 3–5 seconds**, then end right after it. No outro.
 
-## 4. Loop
+## 4. Ending
 
-14. **The last frame should lead back into the first**, so the replay feels seamless and people watch twice.
-15. **Ways to make a loop:** end a sentence that the opening line finishes, match the first and last image, or end on the "before" state the video started from.
+14. **End with logo link and Google Play Icon**, so the people know what it is and where to get it.
 
 ## 5. Visuals
 

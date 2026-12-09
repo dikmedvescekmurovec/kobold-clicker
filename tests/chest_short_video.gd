@@ -1,0 +1,137 @@
+extends "res://tests/short.gd"
+## Short: never trust a chest (`shorts-scenarios.md` #1). The map close on a chest, "FREE LOOT?", the cursor
+## picking it; a hard cut to the fight a chest is, the mimic alone, clicked down; the coin toss a chest makes
+## (`Encounter.MIMIC_UNIQUE`) coming up a unique, its beam and the collection log's banner, "WORTH IT.". The
+## toss and the unique are the game's own rolls, on seeds picked up front (`_toss_seed`, `_unique_seed`).
+
+## How many clicks the mimic takes: a few seconds of frantic clicking.
+const CLICKS := 32
+## The uniques the Short would rather show, best first, by name; any other the seeds give if none of these.
+const WANTED := ["Gambler's Die", "Berserker's Band", "Metronome", "Glass Edge", "Last Gasp", "Snowball"]
+const SEEDS := 200000
+const CLOSE := 3.0
+
+
+func _run() -> void:
+	var inventory: Inventory = await _open_main("chest")
+	inventory.first_sword_taken = true
+	inventory.first_orb_taken = true
+	inventory.kills = 5000
+	# Deep enough that the mimic's experience raises no "Level up" over the captions.
+	inventory.level = 60
+	main._sync_character()
+	var view: MapBuilder = main.view
+	var chest := view.nearest_chest()
+	if chest == HexMap.NO_CELL:
+		push_error("No chest on the scratch map")
+		await _end()
+		return
+	var env := view.env_at(chest)
+	# The chest and the paths round it seen, so it stands in the open and not in the fog.
+	for cell in view.lattice.paths:
+		if Chart.gap(chest, cell) <= 3 and not view.seen(cell):
+			view._show(cell, MapBuilder.State.UNCHARTED)
+	view._redraw()
+	main.tile_panel.panel.hide()
+	main._show_corner(false)
+	main._hero_pointer.process_mode = Node.PROCESS_MODE_DISABLED
+	main._hero_pointer.hide()
+	var camera: Camera2D = main.camera
+	var spot: Vector2 = main.map.chests.get_global_transform() * main.map.cell_position(chest)
+	camera.position = spot
+	camera.zoom = Vector2.ONE * CLOSE
+	var whole := Rect2(Vector2.ZERO, root.size)
+	_show(whole)
+	await create_timer(0.5).timeout
+	var on_screen: Vector2 = (main.get_viewport().canvas_transform * spot).round()
+	_pointer = on_screen + Vector2(60, 90)
+
+	_start()
+	_say("FREE LOOT?", "")
+	await _glide(on_screen, 0.5)
+	await create_timer(0.35).timeout
+	await _click(0.06, 0.05)
+	main.tile_panel.panel.hide()
+	await create_timer(0.45).timeout
+
+	_fights_only()
+	var fight := Encounter.for_tile(chest, env, "", true)
+	fight.stone_drops = false
+	fight.unlocked = UniqueTable.UNIQUES.keys()
+	# A hand-built fight drops none until told how many kills to wait (`main._open_fight` tells it).
+	fight.uniques_after = 0
+	var stats := inventory.stats()
+	stats.merge({"attack_speed": 0.3, "crit_chance": 15.0, "crit_damage": 150.0}, true)
+	stats["damage"] = fight.health[0] / CLICKS * 1.02
+	fight.arm(stats)
+	fight.loot_rng.seed = _toss_seed()
+	fight.unique_rng.seed = _unique_seed(fight)
+	fight.crit_rng.seed = WORLD_SEED
+	# The main scene's own answer to a drop, for the collection log's banner.
+	fight.loot_dropped.connect(main._on_loot_dropped)
+	var won := [false]
+	fight.loot_dropped.connect(func(_index: int, item: Item) -> void:
+		if item.rarity == ItemRarity.Rarity.UNIQUE:
+			won[0] = true
+			# Under the collection log's banner, which stands where the captions do.
+			_tell(0.47, "caption", "WORTH IT."))
+	_fight(fight, env, "plain", 2, "golden")
+	_pointer = Vector2(root.size) + Vector2(40, 40)
+	_say("NOPE.", "")
+	await _standing(fight)
+	var home := _enemy_spot()
+	_pointer = home + Vector2(24, 30)
+	await _glide(home, 0.2)
+	_say("IT'S A MIMIC.", "")
+	var jitter := RandomNumberGenerator.new()
+	jitter.seed = WORLD_SEED
+	var clicks := 0
+	while fight.kills() == 0:
+		if clicks > CLICKS * 3:
+			push_error("The mimic never fell")
+			break
+		_pointer = home + Vector2(jitter.randf_range(-5, 5), jitter.randf_range(-5, 5)).round()
+		await _click(0.04, 0.07)
+		clicks += 1
+		if clicks == CLICKS / 2:
+			_say("HIT IT!", "")
+	# Seconds of the Short, not of the unique's slowed-down game.
+	await create_timer(2.4, true, false, true).timeout
+	if not won[0]:
+		push_error("The chest paid gear, not a unique: the seeds no longer tell the story")
+	_pointer = Vector2(root.size) + Vector2(40, 40)
+	await _end_card(whole)
+	await _end()
+
+
+## A loot seed whose first draw, the chest's toss (`Encounter._pay`), comes up the unique.
+func _toss_seed() -> int:
+	for candidate in SEEDS:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = candidate
+		if rng.randf() < Encounter.MIMIC_UNIQUE:
+			return candidate
+	return 0
+
+
+## The unique seed whose certain roll off the mimic is the first of `WANTED` any seed gives.
+func _unique_seed(fight: Encounter) -> int:
+	var best := -1
+	var best_rank := WANTED.size()
+	for candidate in 5000:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = candidate
+		var found := UniqueTable.roll(Encounter.MIMIC, fight.unlocked, rng, fight._level(), 0.0, true,
+				fight.item_rarity)
+		if found == null:
+			continue
+		var rank := WANTED.find(UniqueTable.UNIQUES[found.unique]["name"])
+		if rank == -1:
+			rank = WANTED.size()
+		if best == -1 or rank < best_rank:
+			best = candidate
+			best_rank = rank
+			if rank == 0:
+				break
+	print("Chest unique seed %d (rank %d)" % [best, best_rank])
+	return maxi(best, 0)

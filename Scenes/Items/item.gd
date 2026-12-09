@@ -343,7 +343,7 @@ func frame_rank() -> int:
 func icon() -> Texture2D:
 	if not capstone.is_empty():
 		return SkillTree.icon(capstone)
-	return LootTable.icon(type, stone_tier) if unique.is_empty() else UniqueTable.icon(unique)
+	return LootTable.icon(type, stone_tier, connectors) if unique.is_empty() else UniqueTable.icon(unique)
 
 
 ## Its base stats, written: "5 Damage", "5% Crit Chance", in `LootTable.in_stat_order`.
@@ -385,15 +385,16 @@ func locked_line(detailed := false) -> String:
 ## Every one of `mod_lines` no orb can move (locked or bound), for whoever writes them in a base
 ## stat's ink.
 func fast_lines(detailed := false) -> PackedStringArray:
-	return _lines_where(held_fast, detailed)
+	return lines_where(held_fast, detailed)
 
 
 ## And the perfected ones, which are written in a colour of their own.
 func perfect_lines(detailed := false) -> PackedStringArray:
-	return _lines_where(func(mod: Dictionary) -> bool: return bool(mod.get("perfect", false)), detailed)
+	return lines_where(func(mod: Dictionary) -> bool: return bool(mod.get("perfect", false)), detailed)
 
 
-func _lines_where(wanted: Callable, detailed: bool) -> PackedStringArray:
+## The written lines of the modifiers `wanted` picks (`ItemDetails` marks an orb's fresh ones by it).
+func lines_where(wanted: Callable, detailed: bool) -> PackedStringArray:
 	var lines := PackedStringArray()
 	for mod in mods:
 		if wanted.call(mod):

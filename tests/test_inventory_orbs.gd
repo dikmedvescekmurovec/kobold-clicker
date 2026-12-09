@@ -340,6 +340,18 @@ func _test_orb_verbs() -> bool:
 		_check(rare.mods.size() == had + 1, "augmentation adds exactly one modifier")
 	_check(not OrbTable.can_apply("Orb of Augmentation", rare), "a full rare refuses an augmentation")
 
+	# --- The card marks the line an orb just added, and the next orb's work takes the mark ---
+	var marked := Item.rolled("Wooden Sword", ItemRarity.Rarity.RARE, rng, 6)
+	marked.mods.resize(1)
+	var unmarked := marked.mods.map(func(mod: Dictionary) -> Dictionary: return mod.duplicate(true))
+	OrbTable.apply("Orb of Augmentation", marked, rng)
+	ItemDetails.note_fresh("Orb of Augmentation", marked, unmarked)
+	var fresh := ItemDetails._fresh_lines(marked)
+	_check(fresh.size() == 1 and fresh[0] == marked._mod_line(marked.mods[1], Settings.item_details),
+			"an Augmentation's new line is marked alone, got %s" % [fresh])
+	ItemDetails.note_fresh("Orb of Chaos", marked, [])
+	_check(ItemDetails._fresh_lines(marked).is_empty(), "a Chaos orb after it leaves nothing marked")
+
 	# --- Chaos: fresh lines at the same rarity ---
 	var chaos := Item.rolled("Wooden Sword", ItemRarity.Rarity.ELITE, rng, 12)
 	var lines_moved := false
