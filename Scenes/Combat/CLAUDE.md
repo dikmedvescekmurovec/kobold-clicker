@@ -16,6 +16,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 | `drops_view.gd` (`DropsView`) | A fight's finds as a grid of `ItemSlot`s with its orbs in a row under them; used by both the verdict panel and the loot popup |
 | `camp.gd` (`Camp`) | The camp made for the hours the game was shut, all rules and no nodes |
 | `camp_scene.gd` (`CampScene`) | The camp on screen, already paid: the tile's own backdrop under the night sky with nobody on it, and a centred panel |
+| `dark_run.gd` (`DarkRun`) | The Nightwalkers' Auto-chart on screen: the nebula over everything, what the run has won so far, Terminate or Collect |
 | `combat_actor.gd` (`CombatActor`) | An `AnimatedSprite2D` built from a sheet at runtime, for both sides |
 | `combat_scene.tscn` / `combat_scene.gd` (`CombatScene`) | The view, a `CanvasLayer` the main scene adds over the hidden map: the parallax backdrop, both fighters, the numbers, what a body throws; it makes the HUD (`hud`) and tells it what happened |
 | `find_turn.gdshader` | A find lying in the arena drawn as a slab of its own picture and swivelled about its upright; `CombatScene._spin` sets it |
@@ -137,6 +138,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **The loot popup is a summary and nothing more** (the user's, 2026-10-02): its `DropsView` is not `discardable`; the verdict's still is. The counter is never disabled. (DESIGN.md: "The loot popup is a summary and nothing more")
 - **The verdict has no X** and is left through `leave`; the scene's `_on_back_pressed` itself is still immediate, which is what the tests call. (DESIGN.md: "The verdict has no X")
 - **The verdict reads top to bottom:** the word, one row of sums (bare numbers, no `+`, the kills under `KILLS_MARK`, never a skull), finds and orbs, the autodiscard footnote, the way out; only a loss has a second line. A retry banks and opens like any other fight (`_on_combat_retry`). (DESIGN.md: "The verdict reads top to bottom")
+- **A `dark` fight is drawn and verdicted by nothing** (`CombatScene.dark`, under `DarkRun`; the user's, 2026-12-09): it leaves the moment it ends, won or lost, through the same `finished`, so every gain still lands as in any fight. (DESIGN.md: "dark_run.gd")
 - **`auto_collect` leaves through the same `leave` as Collect,** never for a run. It is a Timer child, so a tip holds it too, and `Juice.pop_out` leaves once, so a press first wins. (DESIGN.md: "`wear` before `arm` before `start`")
 - **Run `_fit_window` before the verdict and the loot popup are centred** (`DropsView.fit_rows`, still ending on a half row). (DESIGN.md: "drops_view.gd")
 

@@ -274,6 +274,12 @@ then Resting / Kills / Gold / Experience from the `earned` it is handed, the fin
 `_layout` gives rows of the finds up where the panel is taller than the window (`DropsView.fit_rows`, as `FightHud._fit_window` does) and runs again, a frame on, when a find is opened or shut.
 `begin(camp, earned, env, variant, ui_scale, finds, orbs, left)`, signal `broke_camp`. A `CanvasLayer` on the fight's own layer 2, for `CombatScene`'s reason
 
+#### dark_run.gd
+**The Nightwalkers' Auto-chart on screen** (the user's, 2026-12-09: "dark mode", no fight, nothing): the transcension's nebula (`TranscendPage.NEBULA`) over everything on its own layer 4, a table of Tiles, Items, Orbs, Gold and Experience, and one button, **Terminate**, which turns to **Collect** once the run has stopped by itself (`end`).
+The fights under it are the ordinary ones, armed, ledgered, autodiscarded and charted as ever: only `CombatScene.dark` is set, which hides the scene's layer and has it leave the moment it ends -- no verdict, no automatic Collect's wait, and a loss leaves too, there being nobody to press Back or Retry. So a dark fight cannot come to differ from a watched one; it is only not drawn. `watch(scene)` counts what each hands over as it lands (`loot_kept`, `orb_gained`, `gold_gained`, `xp_gained`) and a won `finished` as a tile.
+It owns no rules: the main scene runs the run, polls when it has stopped (`_process`), and takes the screen away. Every press stops on the nebula (the user's: a tap does nothing), so none reaches the hidden fight or the map, and the effects' bus is muted while it stands (`_enter_tree`, given back to `Settings.apply_audio` in `_exit_tree` however the screen goes): the only sound is the Nightwalkers' own song (`Jukebox.NIGHT`, the user's "used exclusively by nightriders").
+`DarkRun.new(ui_scale)`, `watch`, `end`, `quitting`, `ended`, signal `left`
+
 #### combat_actor.gd
 An `AnimatedSprite2D` built from a sheet at runtime, for both sides. Scaled and stood up by its idle frames, so `position` is the middle of its feet.
 Given the backdrop's pixel (`CombatScene._pixel`: one texture pixel of any backdrop layer, a place's or the cave's) its scale snaps to half-steps of it between 1x and `PIXEL_MOST`, an elite a step coarser (`fit`,

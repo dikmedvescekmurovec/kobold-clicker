@@ -9,7 +9,7 @@ const SCRATCH_MAP := "user://test_main_map.json"
 const SCRATCH_SETTINGS := "user://test_main_settings.cfg"
 const SCRATCH_ACCOUNT := "user://test_main_cloud.cfg"
 ## The only music the web build carries (the root `CLAUDE.md`).
-const WEB_MUSIC: Array[String] = ["Action 2.ogg", "Ambient 1.ogg"]
+const WEB_MUSIC: Array[String] = ["Action 2.ogg", "Ambient 1.ogg", "Dark Ambient 3.ogg"]
 
 
 func _run() -> void:
@@ -33,7 +33,7 @@ func _run() -> void:
 	_check(await _test_the_corner_stands_in_groups() == true, "corner group tests ran to the end")
 	_check(await _test_the_skull_finds_the_cave() == true, "Gollux button tests ran to the end")
 	_check(_test_every_setting_is_saved() == true, "settings tests ran to the end")
-	_check(_test_the_web_ships_two_tracks() == true, "web music tests ran to the end")
+	_check(_test_the_web_ships_its_tracks() == true, "web music tests ran to the end")
 	_clear()
 	_report("main")
 
@@ -682,9 +682,9 @@ func _test_every_setting_is_saved() -> bool:
 	return true
 
 
-## The web build carries two tracks, and its preset leaves the rest out one by one: a track dropped
-## into the folder ships with it unless the preset says otherwise.
-func _test_the_web_ships_two_tracks() -> bool:
+## The web build carries three tracks (the third the Nightwalkers'), and its preset leaves the rest out
+## one by one: a track dropped into the folder ships with it unless the preset says otherwise.
+func _test_the_web_ships_its_tracks() -> bool:
 	var presets := ConfigFile.new()
 	_check(presets.load("res://export_presets.cfg") == OK, "the export presets read")
 	var excluded := PackedStringArray()

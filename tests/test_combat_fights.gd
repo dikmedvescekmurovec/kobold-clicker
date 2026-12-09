@@ -501,8 +501,10 @@ func _test_the_nightwalkers_fight_their_way() -> bool:
 
 
 ## Auto-chart (the Nightwalkers' button, the user's 2026-12-09): a press fights node after node toward the
-## deepest the rank reaches with nobody pressing anything, each win spending a fight of the run; a loss ends
-## it, and Retry then fights that tile alone.
+## deepest the rank reaches with nobody pressing anything, each win spending a fight of the run, all of it
+## under the dark screen (`DarkRun`): the fights hidden, the effects muted under the Nightwalkers' own song,
+## each fight leaving the moment it ends. A loss ends the run with no Retry, and Collect takes the screen
+## away; Terminate stops a run where it can, giving a fight up or turning back off the step into one.
 func _test_auto_chart() -> bool:
 	_clear_saves()
 	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
@@ -519,7 +521,7 @@ func _test_auto_chart() -> bool:
 	var boots := Item.rolled_unique("nightwalkers", rng, 1)
 	main.inventory.add(boots)
 	main.inventory.equip(boots, Equipment.Socket.BOOTS)
-	# Every tip read: a tip up holds the fight still, and its automatic Collect with it.
+	# Every tip read: none comes up as the run ends, so the music checked is the run's.
 	for tip: Array in main.TIPS:
 		main.inventory.tips.append(tip[0])
 	await process_frame
@@ -527,27 +529,63 @@ func _test_auto_chart() -> bool:
 	var reach: int = main.inventory.dark_reach()
 	var deepest := _deepest(main.view, reach)
 	var first: Vector2i = main.view.delve_step(reach)
+	var sfx := AudioServer.get_bus_index(Settings.SFX_BUS)
+	var was_muted := AudioServer.is_bus_mute(sfx)
 	main._on_auto_chart_pressed()
+	_check(main._dark != null and AudioServer.is_bus_mute(sfx)
+			and main.sounds._music.stream in main.sounds._tracks[Jukebox.NIGHT],
+			"a run goes dark, the effects muted under the Nightwalkers' own song")
 	main.map.player.finish_walk()
-	_check(main._combat != null and main._combat.cell == first and main._auto_left == reach,
-			"the first fight is the first node of the way in")
+	_check(main._combat != null and main._combat.cell == first and main._auto_left == reach
+			and not main._combat.visible, "the first fight is the first node of the way in, and hidden")
 	_play(main._combat.fight, 10000)
-	await create_timer(CombatScene.AUTO_COLLECT_SECONDS + Juice.LEAVE_TIME + 0.3).timeout
-	_check(main.view.charted(first) and main._auto_left == reach - 1 and main.view.walking,
-			"won, the tile is charted, a fight of the run spent and the hero walks on")
+	await process_frame
+	_check(main._combat == null and main.view.charted(first) and main._auto_left == reach - 1
+			and main.view.walking,
+			"won, it leaves at once: the tile is charted, a fight of the run spent and the hero walks on")
+	_check(main._dark.tiles == 1 and main._dark.xp > 0 and not main._dark.ended, "the dark screen counts it")
 	_check(_deepest(main.view, reach - 1) >= deepest,
 			"the step was on the way: the deepest node is still within the fights left")
 	main.map.player.finish_walk()
-	_check(main._combat != null and main._combat.cell != first, "and the next fight opens by itself")
+	_check(main._combat != null and main._combat.cell != first and main._combat.dark,
+			"and the next fight opens by itself, hidden too")
 	var second: Vector2i = main._combat.cell
 	main._combat.fight.give_up()
-	main._combat.retry.emit()
-	_check(main._auto_left == 0 and main._combat != null and main._combat.cell == second,
-			"a loss ends the run, and Retry fights that tile alone")
-	_play(main._combat.fight, 10000)
-	await create_timer(CombatScene.AUTO_COLLECT_SECONDS + Juice.LEAVE_TIME + 0.3).timeout
-	_check(main.view.charted(second) and main._combat == null and not main.view.walking,
-			"won, nothing more follows")
+	await process_frame
+	_check(main._auto_left == 0 and main._combat == null and not main.view.charted(second),
+			"a loss ends the run with no Retry, the tile still uncharted")
+	main.map.player.finish_walk()
+	await process_frame
+	_check(main._dark != null and main._dark.ended and main._dark._button.text == "Collect",
+			"the screen stays once the run has stopped, its button Collect")
+	main._dark._button.pressed.emit()
+	await process_frame
+	_check(main._dark == null and AudioServer.is_bus_mute(sfx) == was_muted
+			and main.sounds._music.stream in main.sounds._tracks[Jukebox.IDLE],
+			"Collect takes it away: the effects and the map's music come back")
+
+	# Terminate on the step into a fight, which nothing cuts short: it lands, turns back unfought, and goes.
+	var from: Vector2i = main.view.player_cell
+	var next: Vector2i = main.view.delve_step(reach)
+	main._on_auto_chart_pressed()
+	main._dark._button.pressed.emit()
+	# Finished through the walk back too.
+	main.map.player.finish_walk()
+	_check(main._combat == null and not main.view.charted(next) and main.view.player_cell == from,
+			"Terminate on the step in: no fight, and the hero is back where the run set out")
+	await process_frame
+	_check(main._dark == null, "and the screen goes")
+
+	# Terminate mid-fight gives it up, as the fight's own would.
+	main._on_auto_chart_pressed()
+	main.map.player.finish_walk()
+	var fought: Vector2i = main._combat.cell
+	main._dark._button.pressed.emit()
+	for i in 2:
+		await process_frame
+	_check(main._dark == null and main._combat == null and main._auto_left == 0 and not main.view.charted(fought),
+			"Terminate mid-fight gives it up and the screen goes")
+	main.map.player.finish_walk()
 	await process_frame
 	_check(main._auto_button.visible, "and Auto-chart is back")
 	main.queue_free()

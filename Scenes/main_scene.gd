@@ -253,8 +253,11 @@ var _retreat_cell := HexMap.NO_CELL
 var _dark_way: Array[Vector2i] = []
 ## Auto-chart's fights still to fight (the Nightwalkers' button, the user's 2026-12-09), 0 for no run: each win
 ## spends one and plans the next from the land as it then stands (`MapBuilder.delve_step`), so a wall the run
-## breaks opens what lies past it. A loss ends it, Retry or not; so do a full bag and Stop.
+## breaks opens what lies past it. A loss ends it; so do a full bag and the dark screen's Terminate.
 var _auto_left := 0
+## The dark screen an Auto-chart run is fought under (the user's, 2026-12-09), until its Terminate or Collect
+## has stopped it (`_process`); null otherwise. Its fights are the ordinary ones, hidden (`CombatScene.dark`).
+var _dark: DarkRun
 ## Set only while `_choose_for_fight` selects a tile, so `_on_tile_clicked` leaves the page up.
 var _keeping_page := false
 ## The left-hand pages (`_left_pages`). They share the edge, so only one is ever up.
@@ -562,7 +565,7 @@ func _find_cloud() -> void:
 	# Nor on the walk to a fight, which would open under the question (`_on_player_arrived`).
 	cloud.calm = func() -> bool:
 		return (is_inside_tree() and _combat == null and _transcend_page == null and _camp == null
-				and _cloud_question == null and not _save_blocked and not _resetting
+				and _dark == null and _cloud_question == null and not _save_blocked and not _resetting
 				and _fight_target == HexMap.NO_CELL and _dark_way.is_empty())
 	cloud.replaced.connect(_on_cloud_replaced)
 	cloud.asked.connect(_on_cloud_asked)
@@ -721,12 +724,19 @@ func _process(delta: float) -> void:
 				- _stop_button.size * ui_scale / 2.0).round()
 	if _auto_button != null:
 		# Off the hero's badge in the middle of the foot, and on bare map only.
-		_auto_button.visible = (_auto_left == 0 and not view.walking and _combat == null and _camp == null
-				and _transcend_page == null and not _left_page_up() and not town_page.visible
+		_auto_button.visible = (_auto_left == 0 and _dark == null and not view.walking and _combat == null
+				and _camp == null and _transcend_page == null and not _left_page_up() and not town_page.visible
 				and not inventory.encumbered() and "nightwalker" in inventory.effects())
 		var room := _map_room()
 		_auto_button.position = (Vector2(room.end.x - MapPointer.MARGIN / 2.0 - _auto_button.size.x * ui_scale,
 				room.end.y - MapPointer.MARGIN - _auto_button.size.y * ui_scale / 2.0)).round()
+	if _dark != null:
+		# Polled, since a run stops in many ways: Terminate's once no fight is up or walked into, and by
+		# itself once no fight is left to fight or walk to.
+		if _dark.quitting and _combat == null and _fight_target == HexMap.NO_CELL:
+			_close_dark()
+		elif _auto_left == 0 and _combat == null and not view.walking and not _dark.ended:
+			_dark.end()
 	if _cave_sense != null:
 		_cave_sense.room = _map_room()
 	if banner != null:
@@ -1545,6 +1555,8 @@ func _open_fight(fight: Encounter, cell: Vector2i, farming: bool) -> void:
 	_combat.orb_gained.connect(_on_orb_gained)
 	_combat.xp_gained.connect(ledger.add_xp)
 	_combat.xp_absorbed.connect(_on_xp_absorbed)
+	if _dark != null:
+		_dark.watch(_combat)
 	_stage(fight, cell, view.name_of(cell), view.area_variant(cell))
 	# The tips about the fight itself come as it opens rather than after it, when they are needed.
 	_check_tips()
@@ -1559,6 +1571,7 @@ func _open_fight(fight: Encounter, cell: Vector2i, farming: bool) -> void:
 func _stage(fight: Encounter, cell: Vector2i, place: String, variant := "plain") -> void:
 	_combat.weapon_kind = _weapon_kind()
 	_combat.character = inventory.character
+	_combat.dark = _dark != null
 	_let_bag_over()
 	add_child(_combat)
 	# Told before the fight is built, so a run that opens with a full bag says so on its first frame.
@@ -1568,7 +1581,9 @@ func _stage(fight: Encounter, cell: Vector2i, place: String, variant := "plain")
 	_combat.hud.hud_top = _fight_top()
 	_combat.hud.hud_foot = _pages_room().end.y
 	_combat.begin(fight, cell, ui_scale, variant)
-	sounds.play_music(Jukebox.BATTLE)
+	# Under the dark screen its song plays on.
+	if _dark == null:
+		sounds.play_music(Jukebox.BATTLE)
 	_cover_map()
 	_show_damage()
 
@@ -1691,7 +1706,7 @@ func _on_combat_finished(won: bool, cell: Vector2i, retrying := false) -> void:
 	ledger.bank_kills(kills)
 	_combat.queue_free()
 	_combat = null
-	if not retrying:
+	if not retrying and _dark == null:
 		sounds.play_music(Jukebox.IDLE)
 	# Gems still in the air when the fight closed never arrive, so the panel is put back on the ledger.
 	_sync_character()
@@ -1745,6 +1760,8 @@ func _on_combat_finished(won: bool, cell: Vector2i, retrying := false) -> void:
 	# banked and saved before the black screen, on which nothing may be.
 	if world_lost:
 		print("No Second Chances: the world ends with the fight for %s" % cell)
+		if _dark != null:
+			_close_dark()
 		_open_transcend(true)
 
 
@@ -1845,7 +1862,29 @@ func _on_combat_retry(cell: Vector2i) -> void:
 ## deepest it can reach, with nobody pressing anything; won tiles collect their own loot (`auto_collect`).
 func _on_auto_chart_pressed() -> void:
 	_auto_left = inventory.dark_reach()
+	_dark = DarkRun.new(ui_scale)
+	_dark.left.connect(_on_dark_left)
+	add_child(_dark)
+	sounds.play_music(Jukebox.NIGHT)
 	_auto_chart()
+
+
+## The dark screen's button. Its run spends no more fights, and one going on is given up, as its own
+## Terminate would, and leaves at once (`CombatScene.dark`); a step into one, which nothing can cut short,
+## turns back as it lands (`_on_player_arrived`). `_process` takes the screen away once all is still.
+func _on_dark_left() -> void:
+	_auto_left = 0
+	if _combat != null and not _combat.fight.finished:
+		_combat.fight.give_up()
+
+
+func _close_dark() -> void:
+	_dark.queue_free()
+	_dark = null
+	sounds.play_music(Jukebox.IDLE)
+	# The tips that came due under it.
+	if _tip_panel == null:
+		_show_next_tip()
 
 
 ## The run's next fight, opened as Chart opens one (`_on_chart_pressed`); none to be had or a full bag ends it.
@@ -1893,6 +1932,10 @@ func _on_player_arrived(cell: Vector2i) -> void:
 	_sync_marks()
 	_save_map()
 	tile_panel.update_buttons()
+	# Terminate pressed on the step into a dark fight, which no Stop can cut short: off the tile unfought.
+	if _fight_target != HexMap.NO_CELL and _dark != null and _dark.quitting:
+		_fight_target = HexMap.NO_CELL
+		view.move_to(_retreat_cell)
 	if _fight_target != HexMap.NO_CELL:
 		var target := _fight_target
 		_fight_target = HexMap.NO_CELL
@@ -2450,7 +2493,8 @@ func _queue_comic() -> void:
 ## window's foot, or the changelog -- the one plain panel left, in the middle of the window, built the
 ## way the refused-save panel is.
 func _show_next_tip() -> void:
-	if _tip_queue.is_empty():
+	# None under the dark screen, where it would hold its fight still unseen: `_close_dark` asks again.
+	if _tip_queue.is_empty() or _dark != null:
 		return
 	var tip: Array = _tip_queue.pop_front()
 	# A fight holds still under a tip: a charting fight's clock must not run while the player reads.
@@ -2523,7 +2567,7 @@ func _on_tip_closed() -> void:
 func _spotlight() -> void:
 	var lit: Control = null
 	var lit_step := ""
-	if (_tip_panel == null and _tip_queue.is_empty() and _combat == null and _camp == null
+	if (_tip_panel == null and _tip_queue.is_empty() and _combat == null and _camp == null and _dark == null
 			and _transcend_page == null and not _popup_up()):
 		if town_page.visible and _way_out_owed():
 			lit = town_page.way_out_target()
@@ -3178,15 +3222,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if (event is InputEventKey and event.pressed and not event.echo
 			and (HOTKEYS.has(event.keycode) or event.keycode in LOADOUT_KEYS)
 			and not (event.shift_pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed)
-			and _tip_panel == null and _transcend_page == null and _camp == null and not _popup_up()):
+			and _tip_panel == null and _transcend_page == null and _camp == null and _dark == null
+			and not _popup_up()):
 		var button: Button = get(HOTKEYS[event.keycode]) if HOTKEYS.has(event.keycode) else _loadout_key(event.keycode)
 		if button != null and button.is_visible_in_tree() and not button.disabled:
 			get_viewport().set_input_as_handled()
 			button.pressed.emit()
 		return
 	# A camp answers for itself: its X and its Break camp are the ways out, so a stray Escape cannot
-	# quietly end a night's rest. The black screen of a transcension is the same.
-	if not event.is_action_pressed("ui_cancel") or _transcend_page != null or _camp != null:
+	# quietly end a night's rest. The black screen of a transcension is the same, and so is a dark run's:
+	# its Terminate gives a fight up.
+	if not event.is_action_pressed("ui_cancel") or _transcend_page != null or _camp != null or _dark != null:
 		return
 	get_viewport().set_input_as_handled()
 	if _tip_panel != null:

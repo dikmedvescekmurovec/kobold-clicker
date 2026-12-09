@@ -38,7 +38,7 @@ Each code folder has its own `CLAUDE.md`: a one-line description per file plus t
 
 **Main scene** — `Scenes/main_scene.gd`: seeds, zoom and `ui_scale` (both picked from the window), start-up and saves, the tile panel and corner buttons, which left-hand page is up, tips, and opening and closing fights. Details and cross-area rules in `Scenes/CLAUDE.md`.
 
-**Combat** — details in `Scenes/Combat/CLAUDE.md`: `encounter.gd` (`Encounter`), `tile_mods.gd` (`TileMods`), `curses.gd` (`Curses`), `fight_ledger.gd` (`FightLedger`), `drops_view.gd` (`DropsView`), `combat_actor.gd` (`CombatActor`), `combat_scene.tscn` / `combat_scene.gd` (`CombatScene`), `fight_hud.gd` (`FightHud`), `fight_sounds.gd` (`FightSounds`), `camp.gd` (`Camp`), `camp_scene.gd` (`CampScene`)
+**Combat** — details in `Scenes/Combat/CLAUDE.md`: `encounter.gd` (`Encounter`), `tile_mods.gd` (`TileMods`), `curses.gd` (`Curses`), `fight_ledger.gd` (`FightLedger`), `drops_view.gd` (`DropsView`), `combat_actor.gd` (`CombatActor`), `combat_scene.tscn` / `combat_scene.gd` (`CombatScene`), `fight_hud.gd` (`FightHud`), `fight_sounds.gd` (`FightSounds`), `camp.gd` (`Camp`), `camp_scene.gd` (`CampScene`), `dark_run.gd` (`DarkRun`)
 
 **Towns** — details in `Scenes/Town/CLAUDE.md`: `town_services.gd` (`TownServices`), `town_prices.gd` (`TownPrices`), `town_state.gd` (`TownState`), `vendor_stock.gd` (`VendorStock`), `blacksmith.gd` (`Blacksmith`), `bounty_board.gd` (`BountyBoard`), `fortune_teller.gd` (`FortuneTeller`)
 

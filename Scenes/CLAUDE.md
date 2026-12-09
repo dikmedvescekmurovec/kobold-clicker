@@ -33,7 +33,7 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 - **Farm runes** (`_on_farm_pressed`, `_on_kill_paid`): a tile's rune work (`inventory.rune_work`), counted down a body at a time.
 - **Walking to a fight** (`_walk_to_fight`, `_on_player_arrived`, `_retreat_cell`).
 - **Stop** (`_stop_button`, `_on_stop_pressed`): cuts a walk short.
-- **Auto-chart** (`_auto_button`, `_on_auto_chart_pressed`, `_auto_chart`, `_auto_left`): the Nightwalkers' run of fights toward the deepest node their rank reaches, planned again after every win.
+- **Auto-chart** (`_auto_button`, `_on_auto_chart_pressed`, `_auto_chart`, `_auto_left`): the Nightwalkers' run of fights toward the deepest node their rank reaches, planned again after every win, fought under the dark screen (`_dark`, a `DarkRun`; `_on_dark_left`, `_close_dark`).
 - **Fights** (`_open_fight`, `_on_combat_finished`); all three kinds go through `_arm`, `_cover_map` and `_uncover_map`, and a tile's fight, a run and the dungeon are put on the screen by `_stage`.
 - **Bag over a fight** (`_let_bag_over`, `_rearm`, `_refresh_bag_room`).
 - **The banner** (`banner`, a `Banner`, fed frames and presses by `_process` and `_input`; `Banner.raise`, `Banner.close`): a new unique (`Banner.unique`), a filled bounty (`Banner.bounty`), an achievement, and the level-up fanfare (`Banner.level_up`).
@@ -116,7 +116,8 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 ### The map, walking and the dungeon
 - **Walk onto the tile before Chart or Farm** (`_walk_to_fight`; `_on_player_arrived` presses the button again). A lost tile runs the player back to `_retreat_cell`, the charted tile they stepped from, but not under Retry nor No Second Chances. (DESIGN.md: "Walking to a fight")
 - **Drop `_fight_target`, `_town_target`, `_dark_way` and `_auto_left` before a Stop** (the user's, 2026-10-10), or the arrival presses their button again. The last step is never stoppable (`PlayerToken.can_stop`), and the button never stands under a page. (DESIGN.md: "Stop", "Stopping a walk (2026-10-10)")
-- **End an Auto-chart run on any loss, Retry or not** (`_auto_left`, the user's 2026-12-09); each fight is `MapBuilder.delve_step`'s, planned again after every win so a broken wall opens the land past it. (DESIGN.md: "Auto-chart (2026-12-09)")
+- **End an Auto-chart run on any loss** (`_auto_left`, the user's 2026-12-09); each fight is `MapBuilder.delve_step`'s, planned again after every win so a broken wall opens the land past it. (DESIGN.md: "Auto-chart (2026-12-09)")
+- **Fight an Auto-chart run under the dark screen** (`_dark`; the user's, 2026-12-09): its fights hidden (`CombatScene.dark`), no tip, hotkey, Escape, spotlight or cloud question over it, and only the Nightwalkers' song. Terminate stops it where it can and `_process` takes the screen away once all is still. (DESIGN.md: "Auto-chart (2026-12-09)")
 - **Let a tile under the fog be clicked** (`HexMap.can_pick`): `_on_tile_clicked` calls it "Unknown land" without asking `name_of`, and `_on_chart_pressed` reads the terrain from `view.env_at`, never from what is drawn. (DESIGN.md: "Tile modifiers")
 - **Write a tile's modifiers on the panel, never in a tooltip, and only for a seen tile** (`TilePanel._mods`). (DESIGN.md: "Tile modifiers")
 - **Run `_credit_walls` at start-up, before the interface is built, and after every `view.chart`:** it counts the walls, raises the heirlooms, puts the cave down and sets `view.distant`. (DESIGN.md: "Walls down", "The dungeon")
@@ -196,7 +197,7 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 - **Treat Android's back button as Escape** (`_notification`; `quit_on_go_back` is off), and a tap where an aimed spell can do nothing as a right click. (DESIGN.md: "Under a finger")
 - **Let a finger's first tap on an aimed tile only choose it;** the next there does the deed (`Cursors.applies` in `_on_cell_aimed`; the user's, 2026-10-10). (DESIGN.md: "Under a finger")
 - **Give Escape to a tip first,** then the pages, the town and the tile panel in one press. A fight gets the key first unless the bag stands over it (`page_up`), and the bag answers for its question, held orb and selection before it closes. (DESIGN.md: "Escape")
-- **Do nothing on Escape under the black screen or a camp.** (DESIGN.md: "Transcending", "Camps")
+- **Do nothing on Escape under the black screen, a camp or a dark run.** (DESIGN.md: "Transcending", "Camps", "Auto-chart (2026-12-09)")
 
 ## Gotchas
 - **Round with `roundf` / `maxf`, never `roundi` / `maxi`,** which overflow at 9.2e18, and print with `%s`, never `%d`. `round()` / `max()` return a Variant and will not parse under `:=`. (DESIGN.md: "Format growing numbers")

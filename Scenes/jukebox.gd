@@ -6,9 +6,11 @@ extends Node
 ## One of the pack's `Ambient` tracks on the map (never its `Dark Ambient` or `Light Ambient`, which
 ## start otherwise) and one of its `Action` tracks under a fight or the dungeon, picked at random as one
 ## gives way to the other (the user's, 2026-10-02). Read off the folder: a track dropped in is played.
+## `NIGHT`, one `Dark Ambient` track, is the Nightwalkers' Auto-chart's alone (the user's, 2026-12-09).
 const MUSIC_DIR := "res://Sounds/Music/ogg"
 const IDLE := "Ambient"
 const BATTLE := "Action"
+const NIGHT := "Dark Ambient 3"
 
 ## A press of any button, and of a toggle (a button held down on its own, not a tab of a group).
 var button := _player(preload("res://Sounds/UI/click1.ogg"))
@@ -19,7 +21,7 @@ var coins := _player(preload("res://Sounds/UI/handleCoins.ogg"))
 
 var _music := AudioStreamPlayer.new()
 ## Every track of `MUSIC_DIR`, looped, under the name it starts with.
-var _tracks := {IDLE: [], BATTLE: []}
+var _tracks := {IDLE: [], BATTLE: [], NIGHT: []}
 var _page_flipped_at := -1
 
 

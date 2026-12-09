@@ -226,6 +226,9 @@ var click_out := Callable()
 ## verdict is up, as Collect would: while the Nightwalkers are worn or distant charting is open (the
 ## fourth wall's, the user's 2026-10-09).
 var auto_collect := false
+## Fought under the Nightwalkers' dark screen (`DarkRun`, the user's 2026-12-09): nothing of it is drawn, and
+## it leaves the moment it ends, won or lost, with no verdict. Its sounds are the dark screen's to mute.
+var dark := false
 ## Where on the screen experience gems fly to: the character panel's bar, on a layer above this one.
 ## Negative means nowhere, and the gems fade where they popped.
 var xp_target := Vector2(-1, -1)
@@ -275,6 +278,7 @@ func begin(encounter: Encounter, for_cell: Vector2i, ui_scale: float, variant :=
 	area_layout = layout if layout > 0 else layout_for(for_cell)
 	area_sky = sky if SKY_LIGHT.has(sky) else sky_at(Time.get_datetime_dict_from_system().hour)
 	_ui_scale = ui_scale
+	visible = not dark
 	fight.enemy_coming.connect(_on_enemy_coming)
 	fight.enemy_spawned.connect(_on_enemy_spawned)
 	fight.enemy_hit.connect(_on_enemy_hit)
@@ -997,6 +1001,10 @@ func _spin(find: Sprite2D) -> void:
 
 func _on_finished(won: bool) -> void:
 	Input.set_default_cursor_shape(Cursors.ARROW)
+	if dark:
+		# Deferred: the fight is still inside `advance`, and leaving starts the next one.
+		finished.emit.call_deferred(fight.victory)
+		return
 	hud.refresh()
 	if won:
 		_enemy.hide()
