@@ -504,7 +504,8 @@ func _test_the_nightwalkers_fight_their_way() -> bool:
 ## deepest the rank reaches with nobody pressing anything, each win spending a fight of the run, all of it
 ## under the dark screen (`DarkRun`): the fights hidden, the effects muted under the Nightwalkers' own song,
 ## each fight leaving the moment it ends. A loss ends the run with no Retry, and Collect takes the screen
-## away; Terminate stops a run where it can, giving a fight up or turning back off the step into one.
+## away; Terminate ends a run at the next moment it can: a fight going on is fought out first, a walk to
+## one stops where Stop would, and its last step turns back unfought.
 func _test_auto_chart() -> bool:
 	_clear_saves()
 	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
@@ -529,6 +530,7 @@ func _test_auto_chart() -> bool:
 	var reach: int = main.inventory.dark_reach()
 	var deepest := _deepest(main.view, reach)
 	var first: Vector2i = main.view.delve_step(reach)
+	var start: Vector2i = main.view.player_cell
 	var sfx := AudioServer.get_bus_index(Settings.SFX_BUS)
 	var was_muted := AudioServer.is_bus_mute(sfx)
 	main._on_auto_chart_pressed()
@@ -564,27 +566,50 @@ func _test_auto_chart() -> bool:
 			and main.sounds._music.stream in main.sounds._tracks[Jukebox.IDLE],
 			"Collect takes it away: the effects and the map's music come back")
 
-	# Terminate on the step into a fight, which nothing cuts short: it lands, turns back unfought, and goes.
-	var from: Vector2i = main.view.player_cell
-	var next: Vector2i = main.view.delve_step(reach)
+	# Terminate on the walk to a fight: it stops on the next node, as Stop would, and the screen goes.
+	# From the start, the way to the next fight crosses the charted first node.
+	main.view.move_to(start)
+	main.map.player.finish_walk()
+	await process_frame
 	main._on_auto_chart_pressed()
+	var target: Vector2i = main._fight_target
+	_check(main.map.player.can_stop(), "the way to the next fight is more than a step")
 	main._dark._button.pressed.emit()
+	main.map.player.finish_walk()
+	await process_frame
+	_check(main._dark == null and main._combat == null and not main.view.charted(target)
+			and main.view.charted(main.view.player_cell),
+			"Terminate on the way: the walk stops on charted land, unfought, and the screen goes")
+
+	# On the step into a fight, which nothing cuts short: it lands, turns back unfought, and goes.
+	main._on_auto_chart_pressed()
+	target = main._fight_target
+	while main.map.player.can_stop():
+		main.map.player._finish_step()
+	main._dark._button.pressed.emit()
+	_check(main._dark._button.text == "Terminate" and not main._dark._button.disabled,
+			"no fight to finish: the button stays as it was")
 	# Finished through the walk back too.
 	main.map.player.finish_walk()
-	_check(main._combat == null and not main.view.charted(next) and main.view.player_cell == from,
-			"Terminate on the step in: no fight, and the hero is back where the run set out")
+	_check(main._combat == null and not main.view.charted(target) and main.view.charted(main.view.player_cell),
+			"Terminate on the last step: no fight, and the hero turns back off the tile")
 	await process_frame
 	_check(main._dark == null, "and the screen goes")
 
-	# Terminate mid-fight gives it up, as the fight's own would.
+	# Terminate mid-fight: the fight is fought out first, the button greyed and saying so, then the run stops.
 	main._on_auto_chart_pressed()
 	main.map.player.finish_walk()
 	var fought: Vector2i = main._combat.cell
 	main._dark._button.pressed.emit()
+	await process_frame
+	_check(main._combat != null and not main._combat.fight.finished and main._dark != null
+			and main._dark._button.disabled and main._dark._button.text == "Finishing up fight",
+			"Terminate mid-fight leaves the fight going, the button greyed and saying so")
+	_play(main._combat.fight, 10000)
 	for i in 2:
 		await process_frame
-	_check(main._dark == null and main._combat == null and main._auto_left == 0 and not main.view.charted(fought),
-			"Terminate mid-fight gives it up and the screen goes")
+	_check(main._dark == null and main._combat == null and main._auto_left == 0 and main.view.charted(fought)
+			and not main.view.walking, "the fight won and charted, the run stops there and the screen goes")
 	main.map.player.finish_walk()
 	await process_frame
 	_check(main._auto_button.visible, "and Auto-chart is back")

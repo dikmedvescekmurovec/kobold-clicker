@@ -5,7 +5,7 @@ extends CanvasLayer
 ## silent (`CombatScene.dark`); this only counts what each hands over (`watch`). It owns no rules: the main
 ## scene runs the run, says when it has ended (`end`) and takes the screen away once it has stopped.
 
-## Terminate, or Collect once the run has ended: the main scene stops the run as soon as it can.
+## Terminate, or Collect once the run has ended: the main scene stops the run at the next moment it can.
 signal left
 
 ## Over the pages, cards, banners and tips on 3: nothing of the map or a fight shows through.
@@ -112,6 +112,15 @@ func watch(scene: CombatScene) -> void:
 func end() -> void:
 	ended = true
 	_button.text = "Collect"
+	_button.disabled = false
+	_layout.call_deferred()
+
+
+## Terminate pressed with a fight going on, which is fought out before the run stops (the user's, 2026-12-09).
+func finishing() -> void:
+	_button.text = "Finishing up fight"
+	_button.disabled = true
+	_layout.call_deferred()
 
 
 func _show() -> void:

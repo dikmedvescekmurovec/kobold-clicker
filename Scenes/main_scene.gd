@@ -1869,13 +1869,16 @@ func _on_auto_chart_pressed() -> void:
 	_auto_chart()
 
 
-## The dark screen's button. Its run spends no more fights, and one going on is given up, as its own
-## Terminate would, and leaves at once (`CombatScene.dark`); a step into one, which nothing can cut short,
-## turns back as it lands (`_on_player_arrived`). `_process` takes the screen away once all is still.
+## The dark screen's button: the run ends at the next moment it can (the user's, 2026-12-09). It spends no
+## more fights, and one going on is fought out first, the button saying so; a walk to one stops where Stop
+## would stop it, and its last step, which nothing can cut short, turns back unfought as it lands
+## (`_on_player_arrived`). `_process` takes the screen away once all is still.
 func _on_dark_left() -> void:
 	_auto_left = 0
 	if _combat != null and not _combat.fight.finished:
-		_combat.fight.give_up()
+		_dark.finishing()
+	elif map.player.can_stop():
+		_on_stop_pressed()
 
 
 func _close_dark() -> void:
@@ -3230,8 +3233,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			button.pressed.emit()
 		return
 	# A camp answers for itself: its X and its Break camp are the ways out, so a stray Escape cannot
-	# quietly end a night's rest. The black screen of a transcension is the same, and so is a dark run's:
-	# its Terminate gives a fight up.
+	# quietly end a night's rest. The black screen of a transcension is the same, and so is a dark run's,
+	# which a stray key must not end either.
 	if not event.is_action_pressed("ui_cancel") or _transcend_page != null or _camp != null or _dark != null:
 		return
 	get_viewport().set_input_as_handled()
