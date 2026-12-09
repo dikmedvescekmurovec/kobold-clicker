@@ -32,6 +32,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Use two fonts, each at its native size:** Pixellari 16 for a name, a heading or a button face (`PanelLabel`); Ark Pixel 10 for any line of a block (`SmallLabel`, `UITheme.label(.., .., true)`, `ItemDetails.line(.., true)`), 12 under Larger text (`UITheme.small_size()`). (DESIGN.md; the why: "Why there are two fonts")
 - **Write no descriptive text on a page** (the user's rule, 2026-09-30): no sentence saying what a field is for, how a rule works or what a number means. Controls, values, headings, an empty state and a refusal only; anything more is a tooltip, and only when asked. (DESIGN.md)
   - **Explain only on the guide** (`GuidePage`, the user's exception, 2026-11-06), and keep it true: a change to a concept's rules is a change to its section's words in `SECTIONS`. (DESIGN.md: "guide_page.gd")
+  - **Say what a leaderboard counts in one line under its tabs** (`LeaderboardPage.BOARDS`; the user's ask, 2026-12-09), the one other line that explains. (DESIGN.md: "leaderboard_page.gd")
   - **Open a guide section in the list's place, never unfolded under it** (the back arrow at the foot beside the previous and next sections', its title on the bar), and see a new one as it is opened, never as the page closes. Bold only a button pressed or a term where it is explained. (DESIGN.md: "guide_page.gd")
 - **Write the guide and the changelog in `Changelog.markdown`'s Markdown** (`###`, `- `, an Array a table row, `**` bold, a key in backticks its picture, a row of three cells [picture, name, value]); keep a table's value short, since it never wraps. The body font has no bold, so `Changelog.rich` strikes a run twice, but for `m`, `w`, `M`, `W`, drawn bold by hand (`DRAWN`). (DESIGN.md: "changelog.gd")
   - **Say why a button is dead in its tooltip, never as a line on the page** -- Buy, Restock, Upgrade and Lock alike. (DESIGN.md: "town_page.gd")
@@ -57,9 +58,9 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Build a button gold moves through with `UITheme.priced_button`:** its word is the button's own `text` (tests find it by `begins_with`), its figure and coin a child named `PRICE_NAME`, read with `price_of`. Never `"%s %s" % [word, price]` with `icon = Coins.icon()` again. (DESIGN.md)
   - **Make every priced square one cell, `TownPage._cost_cell`** (`_price_cell` is it with the coin): the figure `TEXT_SOFT`, or `BRICK` while the purse or the orbs held cannot cover it. (DESIGN.md: "town_page.gd")
 - **Draw a table with `UITheme.table_row`s in a `vbox(0)`, and with nothing else.** Pass `width` when it stands in something that sizes itself round its contents (a card); `can_stack` false never drops a value under its name. (DESIGN.md)
-- **Make a section heading that says what is under it an `Accordion`,** so it can be folded; an id is `"<page>:<heading>"`. (DESIGN.md)
+- **Fold no page's sections** (the user's, 2026-12-09, the character page's accordion gone): a heading over what is under it; `Accordion` is left for the guide's caret. (DESIGN.md: "Make a section heading that says what is under it an `Accordion`")
   - **Make a sub-heading inside a counter `UITheme.section`,** as the tile panel's Services and Modifiers are. (DESIGN.md: "town_page.gd")
-  - **Keep what is folded or filtered for the session, never in a save:** an `Accordion`'s shut sections (a static, by `id`), the bag's filter tab (`_filter`), its folded trays (`_trays_hidden`). (DESIGN.md: "accordion.gd", "bag_page.gd")
+  - **Keep what is folded or filtered for the session, never in a save:** the bag's filter tab (`_filter`). (DESIGN.md: "accordion.gd", "bag_page.gd")
 - **Free children with `UITheme.clear`, not bare `queue_free`:** a queued child still counts in hit-tests and minimum sizes until the frame ends (`test_ui_theme` reads the scripts for it). One node swapped for another is `remove_child` then `queue_free`. (DESIGN.md)
 - **Stand tabs (`TownPage.tab_faces`) on `tab_line`, never on a separate `rule`,** which would run under the open tab too; the bag's filter and the leaderboards wear the same faces. The town's own hang off its left edge as the bag's do, all `BagPage.TAB_TALL` (`BagPage.dress_tab`; the user's, 2026-12-08). (DESIGN.md: "town_page.gd")
 - **Keep `UITheme.notch_places(size, bar)` the same arithmetic as the kit's preview** (`tools/ui_kit.py`). (DESIGN.md: "ui_theme.gd")
@@ -91,7 +92,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **A press on a greyed button puts its tooltip up at once** (`TipCard._told`; `REFUSED` on a greyed square that is no button; the user's, 2026-11-06), so a dead button's tooltip is always its reason. (DESIGN.md: "tip_card.gd")
   - **Keep a tooltip beside its control while it is up** (`TipCard._place` every frame), so one over a popup still settling follows it. (DESIGN.md)
 - **Serve every square with the one `ItemCard`** (the main scene's, on layer 3, over the pages and a fight), which finds squares through `ItemSlot.GROUP` (`slot_at`). (DESIGN.md: "item_card.gd")
-  - **Steer a square's card through its metas:** `ItemCard.BESIDE`, `KEYS`, `NO_COMPARE`, `ALT_CARD`, `STAYS`, `PINNED`; `TipCard` reads `NOW` and `KEY`.
+  - **Steer a square's card through its metas:** `ItemCard.BESIDE`, `KEYS`, `NO_COMPARE`, `ALT_CARD`, `STAYS`, `PINNED`, `UNDER`; `TipCard` reads `NOW` and `KEY`.
   - **Write the second (Alt) card only in `ItemCard.write_second(slot)`:** what the swap takes off (`worn_for`); when nothing would come off there is no second card and no Alt hint (the user's, 2026-10-29).
   - **Put the card away at a press, but never at a craft:** with an orb held it stays (`hovered`, `Cursors.holding`, `_orb_press`) and is lit (`BagPage.crafted` -> `shine`). It is the pressed place that goes quiet, not the piece: a redraw makes new squares, a shelf new `Item`s.
 
@@ -118,7 +119,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Move a finger's scroll with the finger, never Godot's touch drag** (`FingerScroll._gui_input`, from where the press began). (DESIGN.md: "The mobile pass (2026-11-08)")
 - **Give a finger a tap for everything hover, Alt and a right click do** (`Cursors.touched`): what hover shows a tap shows, a tooltip is a held finger, and what only Escape or a right click undoes needs a tap too. (DESIGN.md)
   - **Let a tap select and the next tap on the same thing apply** (the user's rule, 2026-10-10): every press that spends, a new one too, asks `Cursors.applies(what)` first, and leaves the thing's card or panel to come up.
-  - **Treat an orb or a rune in the bag's trays as the tool, not the thing:** a tap picks it up and says nothing, a held finger reads it (`OrbSlot.picks_up`).
+  - **Treat an orb in the bag's tray as the tool, not the thing:** a tap picks it up and says nothing, a held finger reads it (`OrbSlot.picks_up`).
   - **Let a tap on a shelf square only pick it, and only Buy (or Trade) spend** (`TownPage._pick`, its card pinned, Buy greyed with none; the same tap again puts it back). (DESIGN.md: "The mobile pass (2026-11-08)")
   - **Let a tap on a card do its square's deed where the page says so** (`ItemCard.tap` -> `BagPage.card_tap`, the black screen's bags too: `TranscendPage.pages`): an orb in hand, or a point on a node. (DESIGN.md: "The mobile pass (2026-11-08)")
   - **Keep a held orb's card up under a finger, centred at the window's top** (`BagPage._show_held_card`; the user's, 2026-10-29), clear of the pieces it is pressed on.
@@ -127,6 +128,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Show the item card at a tap and keep it until the next tap lands elsewhere,** or on its own square, which puts it away (`_tapped_away`); the worn card is always the second, and no key row is written. (DESIGN.md: "item_card.gd")
 - **Bring a tooltip up under a finger held `TipCard.DELAY`:** a button held to be read is disabled and enabled again, which drops its press. (DESIGN.md: "tip_card.gd")
 - **Let the X answer in `UITheme.TOUCH_TARGET` round it on a touchscreen** (`_widen_for_fingers`); a finger may wobble `Cursors.TOUCH_SLOP` and still tap. (DESIGN.md: "ui_theme.gd", "cursors.gd")
+  - **Let a level's marks answer past their 16 px on a touchscreen, only into air** (`BagPage.HeadingMark`; the user's, 2026-12-09). (DESIGN.md: "The mobile pass (2026-11-08)")
 
 ### The bag, the doll and the orbs (DESIGN.md: "bag_page.gd")
 - **Save through `_save()` after every change;** it does nothing without a path, so a transcension's bag (`transcending`, the fifth argument) writes no file.
@@ -142,7 +144,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Put a held orb down for Escape and a right click in `_input`,** since a panel would eat them before `_unhandled_input`.
   - **Craft a vendor's shelf piece through the bag's `craft_held(item, written)`:** `written` (`VendorStock.put`) runs between the change and the save, so the shelf and the orb go down in one write.
   - **Never sell an orb:** the tray crafts at every counter, and at an orb vendor too a press picks the orb up (`test_town`).
-- **Keep the runes a row over the orbs** (`_rune_tray`; the user's, 2026-10-09), on the ordinary bag alone, pressed on a tile (`rune_on`); `_input` keeps one held through a press off the bag (`_off_the_bag`).
+- **Keep the runes in the tile panel, never the bag** (the user's, 2026-12-09): a press on a lit square of its row picks one (`TilePanel.rune`) and Apply Rune, in Farm's place, spends it; it stays picked until the last is spent or it is pressed again. (DESIGN.md: "Runes from the tile panel (2026-12-09)")
 - **Stand the doll at every counter** (the user's, 2026-10-07; `shop(services)`).
 - **Sell what the open tab buys, not what the town has:** one counter is live at a time, and `BagPage._buys` is the one place that asks. (DESIGN.md)
   - **Sell nothing at the board's tab:** `_buys` is false for every service but `GEAR` and `ORBS`, so Discard stays Discard and the tray still crafts. (DESIGN.md)
@@ -164,11 +166,13 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Name a tab for its service and leave her mark named for its reading:** `way_out_target` finds both for the first Transcend's shade, her mark scrolled whole into sight. (`Scenes/DESIGN.md`: "Tips")
 - **Open the banishing as a screen in her list's place** (`_fill_banish`; the user's, 2026-10-10), its square never greyed; the deed saves and redraws in place, and a press on its grid counts as it lets go, not one that travelled.
   - **Give its back arrow and Restore no tooltip, and Banish none but her floor's** (the user's, 2026-10-10 -- the one button whose other refusals say nothing).
+  - **Open Dissolve the same way** (`_fill_dissolve`, 2026-12-09): the orbs that can drop as `_orb_square`s, whose own press picks one. (`Scenes/Town/DESIGN.md`: "Hunt and Dissolve (2026-12-09)")
 
 ### The skill tree (DESIGN.md: "skill_tree_view.gd", "skills_page.gd")
 - **Build the squares only when the root's slots or the stones change** (`SkillTreeView.fill`, `_shape`): rebuilding hundreds a point froze a grown tree.
 - **Fade, never darken** (`FAINT`, `UNLEARNED`): a dimmed disc lost its base's colour. (DESIGN.md: "The skill tree's look (2026-10-09)")
 - **Stand the tree in the ordinary bag's doll's place only once the star is pressed, never at a counter** (`BagPage.tree_open`, `_shows_tree`; the user's, 2026-11-05, 2026-11-08): a node open wears Place, which opens it there (`place_asked`). Under the star the tree is the main panel, at most `TREE_MOST` across, and the bag beside it shows only the nodes (`tree_first`). With nothing held it spends points; across a window a node's buttons keep to the bag, or they would hide the slots it is open for. (DESIGN.md: "The skill tree during a run (2026-11-05)")
+  - **Held upright, give the star's tree two thirds of the sheet** (`TREE_BAG_SHARE`; the user's, 2026-12-09), and **stand Spend all beside its Reset** (`Inventory.fill_tree`, greyed on `why_not_fill`). (DESIGN.md: "The skill tree during a run (2026-11-05)")
 - **Grey an inert node at full strength with `-` on its corner** (`ItemSlot.grey`, `INERT_MARK`; the user's pick over the fade), but not on the black screen, where it is about to wake. Its card says Inert, and a press on it says why (`tell`), its card going so the two never overlap. (DESIGN.md: "The skill tree during a run (2026-11-05)")
 - **Mark what something can go into (`_rings`) with a light where points are spent** (`_light`, `node_glow.gdshader`; the user's, 2026-10-10) **and a gold ring on the black screen** (`RING`); the light shows at every animation level.
   - **Breathe the root's light until the player's first point ever is spent** (`teaching`, `Inventory.FIRST_POINT`), still at `Anim.NONE`.
@@ -181,7 +185,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 
 ### The other pages
 - **Read every number on `CharacterPage` off the fight** (`_numbers`: `Encounter.armed(owner, totals)`, never `wear`, which wants a lineup), as the character panel's are. (DESIGN.md: "character_page.gd")
-  - **Write a curse out there, never in a tooltip,** folding it once the page has been looked at and put away (`Accordion.fold`).
+  - **Write a curse out there, never in a tooltip,** under a heading that never folds (the user's, 2026-12-09).
   - **Name a stat's row for its stat,** say where it comes from in its tooltip (`_sources`), and show one in `ALWAYS` at zero, so a fresh hero's page is never an empty frame.
   - **Mark a number that moved since the page was last put away** (`_change`, `_seen`), never the time played.
 - **Change and save nothing from `CharacterPage`, `CollectionPage` or `AchievementsPage`;** the pencil only emits `rename_pressed`. (DESIGN.md: "character_page.gd", "collection_page.gd", "achievements_page.gd")
@@ -201,7 +205,8 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Put every dev tool on the Developer screen and nowhere else** (`SettingsPage._open_dev`, a debug build only); Fullscreen stands only where `Settings.has_window`, Controls not on a phone. (DESIGN.md: "settings_page.gd")
   - **Write `Settings` and its file at every change;** `layout()` emits `laid_out`, the generator being wider than the settings.
   - **Keep `CREDITS` in step with `credits.md`:** `test_ui_theme` holds every name it thanks in bold to a line of it.
-- **Draw on `LeaderboardPage` only what the `Cloud` holds,** and keep its name field through every redraw (`_naming`), or the next letters would be the corner's hotkeys. (DESIGN.md: "leaderboard_page.gd")
+- **Draw on `LeaderboardPage` only what the `Cloud` holds,** and keep its name field through every redraw (`_naming`), or the next letters would be the corner's hotkeys; dock it again after each (`layout()`), or held upright it keeps the loading page's height. (DESIGN.md: "leaderboard_page.gd")
+  - **Rise its podium only on a fresh read** (`_cheer`, `_cheered`), drawn while no call is out: each `changed` builds the page again and would cut a rise short. (DESIGN.md: "leaderboard_page.gd")
 - **Take up a fresh piece after `ItemGenerator.add_to_bag()`,** so the bag's is never crafted on from the generator. (DESIGN.md: "item_generator.gd")
 - **Stand the picked hero beside `RosterPage`'s grid, never over it** (`STAGE`): the one left page wider than the bag, a hero up to 125 px tall over the grid having left it two rows of eight. It is as wide as the 324 px a window held upright has, so nothing more goes across; a room narrower still costs the grid columns (`layout`). (DESIGN.md: "roster_page.gd")
   - **Draw the hero shown as the fight's own `CombatActor` and a square as its badge;** dim one not bought, edge the one in use, and write nothing but its name, Buy and Select.
@@ -244,9 +249,9 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | File | Contents |
 |---|---|
 | `ui_theme.gd` (`UITheme`) | Builds the shared `Theme` from `Assets/UI/ui_sheet.json`: type variations, static widget builders, and the window's shape (`pick_scale`, `narrow`, `dock`). |
-| `accordion.gd` (`Accordion`) | A section that folds: a heading with a drawn triangle over a `body` the caller fills. |
+| `accordion.gd` (`Accordion`) | A section that folds: a heading with a drawn triangle over a `body` the caller fills; no page builds one now, the guide draws its caret. |
 | `palette.gd` (`Palette`) | The colours drawn in code, every one in ENDESGA 64. |
-| `bag_page.gd` (`BagPage`) | The bag, the doll beside it and the orb and rune trays at its foot; also the heirlooms' page, a transcension's bag and its stones page. |
+| `bag_page.gd` (`BagPage`) | The bag, the doll beside it and the orb tray at its foot; also the heirlooms' page, a transcension's bag and its stones page. |
 | `doll.gd` (`Doll`) | The figure on the bag's sheet under its seven socket squares: where each sits, and which is under a point. |
 | `skills_page.gd` (`SkillsPage`) | The old skill tree page, with no button, for the reels and the trailer; its statics spend points for the bag's tree. |
 | `town_page.gd` (`TownPage`) | The settlement on the right edge, a tab a counter: shelves, smith, bounty board, fortuneteller and her banishing. |
@@ -254,10 +259,10 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `transcend_page.gd` (`TranscendPage`) | The screen between two worlds: a star chart (an heirloom, curses once a skull is had, skill tree) over a nebula, its orb the way into the new world. |
 | `bounty_list.gd` (`BountyList`) | The bounty journal on the left edge, and `row`, the card a posting is written out as. |
 | `bounty_rewards.gd` (`BountyRewards`) | What the bounty board hands over, each a panel in a screen-wide catch over the town: a claim's verdict (`show_paid`) and a cleared board's three options over the tier's chest (`show_choice`). |
-| `leaderboard_page.gd` (`LeaderboardPage`) | The leaderboards on the left edge, a tab a board, with the sign-in and the name. |
+| `leaderboard_page.gd` (`LeaderboardPage`) | The leaderboards on the left edge, a tab a board: the top three on a podium, the table, the player's row lit or pinned, the sign-in and the name. |
 | `cloud_question.gd` (`CloudQuestion`) | The cloud's "Keep which save?" over the whole window: the two saves and a button each. |
 | `text_prompt.gd` (`TextPrompt`) | A line of text asked for over the whole window: a field, Cancel and a green verb. |
-| `settings_page.gd` (`SettingsPage`) | The settings on the left edge, and its Controls, Credits and Developer screens. |
+| `settings_page.gd` (`SettingsPage`) | The settings on the left edge, and its Controls, Credits and Developer screens; with `filter_only`, the item filter's own page. |
 | `item_generator.gd` (`ItemGenerator`) | Dev only: a piece made to order and added to the bag. |
 | `achievements_page.gd` (`AchievementsPage`) | The achievements on the left edge: a share bar over one grid of squares, each with its progress bar and card. |
 | `guide_page.gd` (`GuidePage`) | The guide on the left edge: titles in four groups, each opening its section in the list's place, greyed under a lock until met (`unlocked`), new (the red pip) until opened. |
@@ -270,13 +275,13 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `item_slot.gd` (`ItemSlot`) | One item as a square: icon on a tan socket under its rarity's frame, with its corner marks. |
 | `item_card.gd` (`ItemCard`) | The floating card for the piece under the cursor, the worn piece's under Alt, its key row and its light. |
 | `tip_card.gd` (`TipCard`) | Every `tooltip_text` in the game as a cream card beside its Control. |
-| `tile_panel.gd` (`TilePanel`) | The selected tile's panel on the right edge: name, kind and level, lands, services, modifiers, runes, a wall's unlocks, and the buttons that can be pressed (`fill`, `update_buttons`). |
+| `tile_panel.gd` (`TilePanel`) | The selected tile's panel on the right edge: name, kind, level and item level, lands, services, modifiers, runes and a row to pick one from, a wall's unlocks, and the buttons that can be pressed, Apply Rune among them (`fill`, `update_buttons`). |
 | `banner.gd` (`Banner`) | What is announced over the map and a fight: the banner (a new unique, a filled bounty, an achievement), the bounty toast and the level-up fanfare. |
 | `changelog.gd` (`Changelog`) | `CHANGELOG.md` read into versions (`versions`, `since`) and laid out as the web build's start-up page (`page`); `markdown`, the Markdown it and the guide are drawn from, bold and all (`rich`). |
 | `comic.gd` (`Comic`) | The comic a first run opens on, over the whole window: a page at a time across, a column of panels held upright. |
 | `dialogue_box.gd` (`DialogueBox`) | Someone speaking: a box along the window's foot (its top held upright), words coming in beside a portrait. |
 | `spotlight.gd` (`Spotlight`) | The window shaded but for the next thing a first step makes the player press; every other press and key eaten. |
-| `orb_slot.gd` (`OrbSlot`) | One orb or rune as a square in its tray. |
+| `orb_slot.gd` (`OrbSlot`) | One orb or rune as a square: the bag's tray, a shelf, the tile panel's rune row. |
 | `orb_card.gd` (`OrbCard`) | The floating card for the orb under the cursor. |
 | `skill_tree_view.gd` (`SkillTreeView`) | The skill tree round its root: lays it out, draws, lights and zooms it, and takes its presses. |
 | `coins.gd` (`Coins`) | The coin's icon and spin, and how many coins an amount is worth. |

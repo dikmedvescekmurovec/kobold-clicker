@@ -15,8 +15,10 @@ extends RefCounted
 
 ## How many walls have to stand between a tile and the middle of the map before it carries any.
 const FROM_WALLS := 2
-## What Wild Tiles lifts every reward by, as a factor.
-const WILD_REWARD := 1.1
+## Wild Tiles (the user's, 2026-12-09): every modifier's bite half again (`WILD_BITE`, read through `_bite`
+## by `value`, `total` and `factor`), and every pay multiplied by `WILD_REWARD` (`paid`).
+const WILD_BITE := 1.5
+const WILD_REWARD := 2.0
 
 ## A row's `text` names its dials in braces, and `describe` writes in what they come to at the tile's
 ## tier; what it pays is written from the pay keys. `once` is a row that never climbs a tier: a boon
@@ -61,15 +63,15 @@ const NUMERALS := ["", "", " II", " III", " IV", " V", " VI", " VII", " VIII", "
 ## wall and the next, so it follows the Ring of Walls' closer walls): none short of `FROM_WALLS`, then
 ## one draw in the first ring past it and one more in every ring after. Draws are put back, and **a
 ## modifier drawn again is listed again: its tier** (`describe`), which every dial reads by adding or
-## multiplying once per listing. `wild` is the Wild Tiles curse: a wall sooner, and one more everywhere.
-static func for_cell(map_seed: int, cell: Vector2i, ring: int, wild := false) -> Array[String]:
+## multiplying once per listing.
+static func for_cell(map_seed: int, cell: Vector2i, ring: int) -> Array[String]:
 	var out: Array[String] = []
-	var band := ring - (FROM_WALLS - 1 if wild else FROM_WALLS)
+	var band := ring - FROM_WALLS
 	if band < 0:
 		return out
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([map_seed, "mods", cell])
-	var count := band + 1 + (1 if wild else 0)
+	var count := band + 1
 	var pool: Array = MODS.keys()
 	while out.size() < count and not pool.is_empty():
 		var weights := pool.map(func(mod: String) -> int: return int(MODS[mod]["weight"]))
@@ -83,14 +85,30 @@ static func for_cell(map_seed: int, cell: Vector2i, ring: int, wild := false) ->
 
 
 ## What `key` of modifier `id` comes to at `tier`: added once a tier, a factor raised to it, and
-## Elite Ground's spacing divided by it.
-static func value(id: String, key: String, tier: int) -> float:
-	var base := float(MODS[id][key])
+## Elite Ground's spacing divided by it. `wild`: under Wild Tiles (`_bite`).
+static func value(id: String, key: String, tier: int, wild := false) -> float:
+	var base := _bite(id, key, wild)
 	if key in FACTORS:
 		return pow(base, tier)
 	if key == "elite_every":
 		return maxi(2, ceili(base / tier))
 	return base * tier
+
+
+## One listing's `key` of `id`, half again under Wild Tiles (`wild`) where it bites: a factor raised to
+## `WILD_BITE` (so a slower swing never turns into none), Elite Ground's spacing divided by it, a count
+## rounded to whole bodies. A pay key never bites; `paid` lifts it.
+static func _bite(id: String, key: String, wild: bool) -> float:
+	var base := float(MODS[id][key])
+	if not wild or key in PAYS:
+		return base
+	if key in FACTORS:
+		return pow(base, WILD_BITE)
+	if key == "elite_every":
+		return base / WILD_BITE
+	if key == "enemies":
+		return roundf(base * WILD_BITE)
+	return base * WILD_BITE
 
 
 ## What a tile's pay of `percent` comes to in this world, lifted under Wild Tiles (`wild`): the one
@@ -108,7 +126,7 @@ static func describe(id: String, tier: int, wild := false) -> PackedStringArray:
 	for key: String in mod:
 		if not text.contains("{%s}" % key):
 			continue
-		var number := value(id, key, tier)
+		var number := value(id, key, tier, wild)
 		if key == "hp":
 			number *= 100.0
 		elif key == "swing":
@@ -131,18 +149,20 @@ static func farmable(mods: Array) -> Array[String]:
 	return out
 
 
-## What a tile's modifiers add up to on one dial, for the keys that add.
-static func total(mods: Array, key: String) -> float:
+## What a tile's modifiers add up to on one dial, for the keys that add, under Wild Tiles or not.
+static func total(mods: Array, key: String, wild := false) -> float:
 	var sum := 0.0
 	for id: String in mods:
-		sum += float(MODS[id].get(key, 0.0))
+		if MODS[id].has(key):
+			sum += _bite(id, key, wild)
 	return sum
 
 
 ## What they multiply one of the player's numbers by, for the keys that are factors.
-static func factor(mods: Array, key: String) -> float:
+static func factor(mods: Array, key: String, wild := false) -> float:
 	var product := 1.0
 	for id: String in mods:
-		product *= float(MODS[id].get(key, 1.0))
+		if MODS[id].has(key):
+			product *= _bite(id, key, wild)
 	return product
 

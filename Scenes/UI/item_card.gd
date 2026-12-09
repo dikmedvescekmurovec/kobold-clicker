@@ -33,6 +33,8 @@ const STAYS := "stays"
 ## Keeps the card up while the cursor is on no square at all: the unique picked on the fortuneteller's
 ## banishing screen, read while the button under it is found.
 const PINNED := "pinned"
+## Stands the card (and its second) under the square, or over it near the window's foot: an achievement's.
+const UNDER := "under"
 
 ## How strong a skill point's light is, of an orb's 0 to 1 (`flash`): under the least that has rays.
 const POINT_POWER := 0.25
@@ -92,6 +94,8 @@ var _hover: Node2D
 var _hover_glow: ShaderMaterial
 ## Whether what the card reads moved under it (`flash`), so it is written again where it stands.
 var _stale := false
+## What the card was last placed against, so it is placed again as its wrapped lines settle (`_init`).
+var _anchor := Rect2()
 
 
 func _init(ui_scale: float) -> void:
@@ -105,6 +109,10 @@ func _init(ui_scale: float) -> void:
 	_hover.draw.connect(func() -> void: _hover_glow.set_shader_parameter("card", size))
 	resized.connect(_hover.queue_redraw)
 	add_child(_hover)
+	# Both of `_process`'s passes can measure a fresh card before its lines wrap: a size kept from then
+	# left it tall, and under its square flipped it over the square to the window's top.
+	for panel: PanelContainer in [self, _worn]:
+		panel.minimum_size_changed.connect(func() -> void: _place(_anchor))
 	hide()
 
 
@@ -232,8 +240,9 @@ func hovered(at: Vector2, pressed: bool) -> ItemSlot:
 		return slot if stays else null
 	if Cursors.touched and _finger_down:
 		_finger_down = false
-		# By place, as `_muted` is: the tap that shut the piece redrew its square.
-		_tapped_away = slot != null and _up_at.has_point(at) and not Cursors.holding() \
+		# By place, as `_muted` is: the tap that shut the piece redrew its square. `_orb_press`: the tap that
+		# spent the last orb emptied the hand before it lifted.
+		_tapped_away = slot != null and _up_at.has_point(at) and not (_orb_press or Cursors.holding()) \
 				and not slot.has_meta(STAYS)
 	if Cursors.touched and _tapped_away:
 		return null
@@ -432,6 +441,7 @@ static func under(anchor: Rect2, card: Vector2, window: Vector2, gap: float) -> 
 
 
 func _place(anchor: Rect2) -> void:
+	_anchor = anchor
 	if not visible:
 		return
 	# Held upright the cards are padded only by their frame (the user's, 2026-11-11), which is what lets
@@ -446,12 +456,16 @@ func _place(anchor: Rect2) -> void:
 	var card := get_combined_minimum_size() * _ui_scale
 	var window := get_viewport_rect().size
 	var gap := GAP * _ui_scale
-	position = beside(anchor, card, window, gap)
+	var below := is_instance_valid(_shown) and _shown.has_meta(UNDER)
+	position = under(anchor, card, window, gap) if below else beside(anchor, card, window, gap)
 	if not _worn.visible:
 		return
-	# On past the first card, away from the square; across the square from it where the window ends first.
 	_worn.reset_size()
 	var worn := _worn.get_combined_minimum_size() * _ui_scale
+	if below:
+		_place_under(anchor, card, worn, window, gap)
+		return
+	# On past the first card, away from the square; across the square from it where the window ends first.
 	var right := position.x > anchor.position.x
 	var worn_x := position.x + card.x + gap if right else position.x - gap - worn.x
 	if worn_x < 0 or worn_x + worn.x > window.x:

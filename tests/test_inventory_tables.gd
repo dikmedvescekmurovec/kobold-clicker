@@ -218,7 +218,7 @@ func _test_lost_on_load() -> bool:
 	var file := FileAccess.open(TEST_PATH, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"version": Inventory.VERSION,
 		"items": [sword, spoon, relic, keystone, lined],
-		# A sword does not go on the head, and the root has no sixth slot.
+		# A sword does not go on the head, and the root has no sixth slot: that node goes to the bag.
 		"equipped": {"weapon": spoon, "helmet": sword},
 		"heirlooms": {"items": [spoon]},
 		"skill_tree": {"0": spoon, "5": node},
@@ -235,12 +235,13 @@ func _test_lost_on_load() -> bool:
 	lost.sort()
 	var want := ["Rusty Spoon", "Rusty Spoon", "Rusty Spoon", "Rusty Spoon", "retired_relic", "retired_relic",
 			"retired_keystone", "retired_line on Wooden Sword", "retired_stat on Wooden Sword", "Wooden Sword",
-			"Strength Node at 5", "Orb of Sorcery", "Rune of Nothing", "retired_ground", "retired_curse", "retired_feat"]
+			"Orb of Sorcery", "Rune of Nothing", "retired_ground", "retired_curse", "retired_feat"]
 	want.sort()
 	_check(problem.is_empty() and lost == want,
 			"what the save names and the build has not is said, each once (%s)" % [lost])
-	_check(loaded.total() == 2 and loaded.items[1].mods.size() == sword["mods"].size()
-			and not loaded.items[1].stats.has("retired_stat"), "and the bag holds what it always would have")
+	_check(loaded.total() == 3 and loaded.items[1].mods.size() == sword["mods"].size()
+			and not loaded.items[1].stats.has("retired_stat") and loaded.items[2].type == "Strength Node",
+			"and the bag holds what it always would have, and the node with no slot")
 	_check(loaded.equipment.worn.is_empty() and loaded.stash().items.is_empty() and loaded.skills.stones.is_empty()
 			and loaded.orbs.keys() == ["Orb of Chaos"] and loaded.runes.keys() == [RuneTable.DEPTH]
 			and RuneTable.mods_of(loaded.rune_work(Vector2i(1, 1))).is_empty() and RuneTable.deeper(loaded.rune_work(Vector2i(1,

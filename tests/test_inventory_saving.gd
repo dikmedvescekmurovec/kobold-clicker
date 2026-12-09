@@ -801,8 +801,9 @@ func _test_a_farm_run_holds_its_loot() -> bool:
 	combat.hud.terminate()
 	await process_frame
 	_check(fight.finished and fight.victory, "terminating ends the run, and not as a loss")
-	_check(not main.bag_page.visible and not main._bag_button.visible and not main._settings_button.visible,
-			"the verdict puts the bag and its button away, and the settings'")
+	# The page stays up beside the verdict (the user's, 2026-12-09); only the buttons go.
+	_check(main.bag_page.visible and not main._bag_button.visible and not main._settings_button.visible,
+			"the verdict leaves the bag up and puts its button away, and the settings'")
 	main._combat._on_back_pressed()
 	await process_frame
 	var saved := Inventory.load_from(TEST_PATH)

@@ -69,15 +69,15 @@ const MODS := {
 		"weight": 6, "text": "+{n}% increased First Blow Damage"},
 	"added_after_click_increase": {"kind": Kind.FLAT, "stat": "after_click_increase", "range": [10, 25],
 		"weight": 8, "text": "+{n}% increased Damage for 3 seconds after a click"},
-	"more_click_damage": {"kind": Kind.MORE, "stat": "click_times", "range": [5, 10], "per_tier": [0, 0],
+	"more_click_damage": {"kind": Kind.MORE, "stat": "click_times", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3, "text": "Total Click Damage is multiplied by {n}"},
-	"more_swing_damage": {"kind": Kind.MORE, "stat": "swing_times", "range": [5, 10], "per_tier": [0, 0],
+	"more_swing_damage": {"kind": Kind.MORE, "stat": "swing_times", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3, "text": "Total Swing Damage is multiplied by {n}"},
-	"more_elite_damage": {"kind": Kind.MORE, "stat": "elite_times", "range": [5, 10], "per_tier": [0, 0],
+	"more_elite_damage": {"kind": Kind.MORE, "stat": "elite_times", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3, "text": "Total Elite Damage is multiplied by {n}"},
-	"more_first_blow": {"kind": Kind.MORE, "stat": "first_blow_times", "range": [5, 10], "per_tier": [0, 0],
+	"more_first_blow": {"kind": Kind.MORE, "stat": "first_blow_times", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3, "text": "Total First Blow Damage is multiplied by {n}"},
-	"more_after_click": {"kind": Kind.MORE, "stat": "after_click_times", "range": [5, 10], "per_tier": [0, 0],
+	"more_after_click": {"kind": Kind.MORE, "stat": "after_click_times", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3, "text": "Total Damage for 3 seconds after a click is multiplied by {n}"},
 	"added_strength": {"kind": Kind.FLAT, "stat": "strength", "range": [2, 8], "weight": 8},
 	"added_dexterity": {"kind": Kind.FLAT, "stat": "dexterity", "range": [2, 8], "weight": 8},
@@ -86,9 +86,8 @@ const MODS := {
 	"added_all_attributes": {"kind": Kind.FLAT, "stat": "all_attributes", "range": [1, 4], "weight": 4},
 	"added_drop_rate": {"kind": Kind.FLAT, "stat": "drop_rate", "range": [3, 10], "weight": 4},
 	"added_item_rarity": {"kind": Kind.FLAT, "stat": "item_rarity", "range": [10, 25], "weight": 4},
-	# `level_flat` 0: the band was sized for The Tithe, a share of a purse already exponential in the walk.
-	"added_gold_find": {"kind": Kind.FLAT, "stat": "gold_find", "range": [20, 40], "weight": 1,
-		"level_flat": 0.0},
+	# A point a level and so tiers, as the other finders (the user's ask, 2026-12-09; one band until then).
+	"added_gold_find": {"kind": Kind.FLAT, "stat": "gold_find", "range": [20, 40], "weight": 1},
 	"added_orb_find": {"kind": Kind.FLAT, "stat": "orb_find", "range": [10, 20], "weight": 4},
 	# The rings' two lines. Elite chance is one band at every level, as spawn speed is.
 	"added_experience": {"kind": Kind.FLAT, "stat": "xp_more", "range": [5, 15], "weight": 4,
@@ -140,8 +139,10 @@ const MODS := {
 	"added_bag_slots": {"kind": Kind.FLAT, "stat": "bag_slots", "range": [2, 5], "weight": 8, "per_tier": [0, 1]},
 	# One band at every level: a chance a level must not walk past certainty.
 	"added_chest_chance": {"kind": Kind.FLAT, "stat": "chest_chance", "range": [1, 2], "weight": 6},
+	# Half a point a level, and so tiers (the user's ask, 2026-12-09; the step is mine): at a whole point one deep
+	# bag would pay past a trader's price.
 	"added_salvage_share": {"kind": Kind.FLAT, "stat": "salvage_share", "range": [10, 20], "weight": 4,
-		"level_flat": 0.0, "text": "Gear you discard pays {n}% of what a trader would give"},
+		"level_flat": 0.5, "text": "Gear you discard pays {n}% of what a trader would give"},
 	# Yes or no, so one band at every level and no tiers (the user's, 2026-11-05; `Inventory.walk_speed`).
 	"added_unburdened": {"kind": Kind.FLAT, "stat": "unburdened", "range": [1, 1], "per_tier": [0, 0], "weight": 4,
 		"text": "Being overencumbered does not slow you down"},
@@ -170,19 +171,20 @@ const MODS := {
 	# caps what a set adds.
 	"added_fight_clock": {"kind": Kind.FLAT, "stat": "fight_clock", "range": [10, 40], "weight": 4},
 	# One a stat with both a FLAT and an increased line (the user's, 2026-11-05), on any piece that may roll
-	# either, from `MORE_FROM`. The value is hundredths over 1 (8 is x1.08), one band at every level.
-	"more_damage": {"kind": Kind.MORE, "stat": "damage", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
-	"more_crit": {"kind": Kind.MORE, "stat": "crit_chance", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
-	"more_attack_speed": {"kind": Kind.MORE, "stat": "attack_speed", "range": [5, 10], "per_tier": [0, 0],
+	# either, from `MORE_FROM`. The value is hundredths over 1 (8 is x1.08). A tier adds one to both ends (the user's
+	# ask, 2026-12-09; the step is mine): a straight line, since one that grew by `LEVEL_GROWTH` would run away.
+	"more_damage": {"kind": Kind.MORE, "stat": "damage", "range": [5, 10], "per_tier": [1, 1], "weight": 3},
+	"more_crit": {"kind": Kind.MORE, "stat": "crit_chance", "range": [5, 10], "per_tier": [1, 1], "weight": 3},
+	"more_attack_speed": {"kind": Kind.MORE, "stat": "attack_speed", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3},
-	"more_move_speed": {"kind": Kind.MORE, "stat": "move_speed", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
-	"more_crit_damage": {"kind": Kind.MORE, "stat": "crit_damage", "range": [5, 10], "per_tier": [0, 0],
+	"more_move_speed": {"kind": Kind.MORE, "stat": "move_speed", "range": [5, 10], "per_tier": [1, 1], "weight": 3},
+	"more_crit_damage": {"kind": Kind.MORE, "stat": "crit_damage", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3},
-	"more_bleed": {"kind": Kind.MORE, "stat": "bleed", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
-	"more_intelligence": {"kind": Kind.MORE, "stat": "intelligence", "range": [5, 10], "per_tier": [0, 0],
+	"more_bleed": {"kind": Kind.MORE, "stat": "bleed", "range": [5, 10], "per_tier": [1, 1], "weight": 3},
+	"more_intelligence": {"kind": Kind.MORE, "stat": "intelligence", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3},
-	"more_bag_slots": {"kind": Kind.MORE, "stat": "bag_slots", "range": [5, 10], "per_tier": [0, 0], "weight": 3},
-	"more_chest_chance": {"kind": Kind.MORE, "stat": "chest_chance", "range": [5, 10], "per_tier": [0, 0],
+	"more_bag_slots": {"kind": Kind.MORE, "stat": "bag_slots", "range": [5, 10], "per_tier": [1, 1], "weight": 3},
+	"more_chest_chance": {"kind": Kind.MORE, "stat": "chest_chance", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3},
 }
 

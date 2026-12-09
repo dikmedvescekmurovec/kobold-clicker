@@ -219,8 +219,10 @@ func tree_dict() -> Dictionary:
 ## allow it, and counts only up to the most (`_times`); then, if the points are more than the level has
 ## earned, or hold a point nothing leads to, every point is handed
 ## back: after a change there is no honest way to guess which the player would have kept. A stone the
-## tree does not keep is named in `lost` (`Item.from_dict`).
-static func from_dict(tree: Variant, saved_ranks: Variant, level: int, lost: Array = []) -> Skills:
+## tree has no slot for goes into `unplaced`, for the bag (the root's 3rd- and 5th-wall branches went
+## 2026-12-09); one that cannot be read is named in `lost` (`Item.from_dict`).
+static func from_dict(tree: Variant, saved_ranks: Variant, level: int, lost: Array = [],
+		unplaced: Array = []) -> Skills:
 	var skills := Skills.new()
 	if typeof(tree) != TYPE_DICTIONARY:
 		return skills
@@ -233,7 +235,7 @@ static func from_dict(tree: Variant, saved_ranks: Variant, level: int, lost: Arr
 		if SkillTree.can_place(stone, path, skills.stones):
 			skills.stones[path] = stone
 		elif stone != null:
-			lost.append("%s at %s" % [stone.type, path])
+			unplaced.append(stone)
 	if typeof(saved_ranks) != TYPE_DICTIONARY:
 		return skills
 	for key: Variant in saved_ranks:

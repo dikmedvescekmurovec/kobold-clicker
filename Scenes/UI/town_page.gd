@@ -17,6 +17,9 @@ signal offer_changed(item: Item)
 signal piece_dropped(item: Item)
 ## The fortuneteller was paid to put the star over the chest on `cell`. The star is the main scene's.
 signal chest_bought(cell: Vector2i)
+## The fortuneteller was paid to mark the nearest boss not yet seen (`FortuneTeller.LAIR`). The mark is the
+## main scene's.
+signal boss_marked
 ## A bounty or a cleared board paid this piece, said before the bag or the log hears of it, so the main
 ## scene can raise the banner a unique new to the log gets.
 signal item_claimed(item: Item)
@@ -77,9 +80,11 @@ const COUNTERS := TownServices.ORDER
 const FORTUNE_ICONS := {
 	FortuneTeller.ROADS: "res://Assets/Fortune/roads.png",
 	FortuneTeller.TREASURE: "res://Assets/Fortune/treasure.png",
+	FortuneTeller.HUNT: "res://Assets/Fortune/hunt.png",
 	FortuneTeller.APPRAISE: "res://Assets/Fortune/appraise.png",
 	FortuneTeller.SCOUR: "res://Assets/Fortune/scour.png",
 	FortuneTeller.HOMECOMING: "res://Assets/Fortune/homecoming.png",
+	FortuneTeller.DISSOLVE: "res://Assets/Fortune/dissolve.png",
 	FortuneTeller.TRANSCEND: "res://Assets/Fortune/transcend.png",
 	# A stand-in: the retired Relic reading's badge, which is a unique's mark on a bounty card too.
 	FortuneTeller.BANISH: "res://Assets/Fortune/relic.png",
@@ -98,10 +103,12 @@ const FORTUNE_TIPS := {
 	FortuneTeller.ROADS: "Brings every settlement between the ice walls around you, "
 			+ "and the land beside it, out of the fog",
 	FortuneTeller.TREASURE: "Puts a star over the nearest chest you have not seen. It stays until that chest is opened",
+	FortuneTeller.HUNT: "Marks the nearest boss you have not seen. The mark follows him until he is beaten for good",
 	FortuneTeller.APPRAISE: "Lists every modifier the open item can roll, "
 			+ "the range it rolls in at the item's level, and how often it comes up",
 	FortuneTeller.SCOUR: "Brings a tile and the two rings of land around it, nineteen tiles, out of the fog",
 	FortuneTeller.HOMECOMING: "Moves you to a settlement or the Gollux cave you have already charted",
+	FortuneTeller.DISSOLVE: "Keeps an orb you choose from dropping in this world",
 	FortuneTeller.TRANSCEND: "Ends this world and starts a new one, worth far more",
 	# Nothing of the doubling (the user's, 2026-10-10): the price under the square says it has climbed.
 	FortuneTeller.BANISH: "Keeps a unique you choose from dropping in this world",
@@ -184,6 +191,9 @@ var _cast := ""
 var _banishing := false
 var _banish_pick := ""
 var _banish_press := Vector2.INF
+## Dissolve's screen is up in her list's place, and the orb picked on it ("" for none).
+var _dissolving := false
+var _dissolve_pick := ""
 ## What a shelf is rolled with and a break drawn against. Unseeded: a test that wants a known one
 ## seeds it.
 var _stock_rng := RandomNumberGenerator.new()
@@ -343,6 +353,7 @@ func _put_away() -> void:
 	_smith_note = ""
 	_cast = ""
 	_banishing = false
+	_dissolving = false
 	_close_told()
 
 
@@ -418,8 +429,8 @@ func _scrolled(gap: int) -> VBoxContainer:
 	_rows.move_child(_scroll, _rows.get_child_count() - 1)
 	_scroll.show()
 	_scroll_lines.add_theme_constant_override("separation", gap)
-	if [_open_tab, _banishing] != _scroll_for:
-		_scroll_for = [_open_tab, _banishing]
+	if [_open_tab, _banishing, _dissolving] != _scroll_for:
+		_scroll_for = [_open_tab, _banishing, _dissolving]
 		_scroll.scroll_vertical = 0
 	else:
 		_keep_scroll()
@@ -1181,9 +1192,13 @@ func _fill_fortune() -> void:
 	if _banishing:
 		_fill_banish()
 		return
+	if _dissolving:
+		_fill_dissolve()
+		return
 	var body := _scrolled(ROW_GAP)
 	body.add_child(_spell_grid("Readings", FortuneTeller.COMMON))
 	var great: Array = FortuneTeller.GREAT.duplicate()
+	great.append(FortuneTeller.DISSOLVE)
 	# The way out is a square among the great spells, once a wall has fallen (the user's, 2026-09-25).
 	if view != null and view.walls_fallen() > 0:
 		great.append(FortuneTeller.TRANSCEND)
@@ -1255,10 +1270,15 @@ func _spell_square(reading: String) -> Control:
 	return square
 
 
-## What a spell costs here, off the town's level -- the banishing's doubled for each one paid for.
+## What a spell costs here, off the town's level -- the banishing's doubled for each one paid for, the next
+## dissolving's grown for each orb dissolved now.
 func _fortune_price(reading: String) -> float:
-	return TownPrices.fortune_price(reading, _cell,
-			FortuneTeller.banishes(inventory.fortunes) if reading == FortuneTeller.BANISH else 0)
+	var cast := 0
+	if reading == FortuneTeller.BANISH:
+		cast = FortuneTeller.banishes(inventory.fortunes)
+	elif reading == FortuneTeller.DISSOLVE:
+		cast = FortuneTeller.dissolved(inventory.fortunes).size()
+	return TownPrices.fortune_price(reading, _cell, cast)
 
 
 ## Whether this town has sold the roads already: once a town, as a great spell is.
@@ -1281,6 +1301,12 @@ func _fortune_why_not(reading: String) -> String:
 				return "The star is already out"
 			if _near_chest == HexMap.NO_CELL:
 				return "She sees no hidden chest"
+		FortuneTeller.HUNT:
+			var marked := FortuneTeller.lair(inventory.fortunes)
+			if marked != TownWorld.NO_SPOT and view.lair_stand(marked - view.origin) != HexMap.NO_CELL:
+				return "The mark is already out"
+			if view.nearest_lair(true) == HexMap.NO_CELL:
+				return "She sees no hidden boss"
 		FortuneTeller.APPRAISE:
 			var why := FortuneTeller.why_not_appraise(_bag_piece)
 			if not why.is_empty():
@@ -1288,7 +1314,7 @@ func _fortune_why_not(reading: String) -> String:
 		FortuneTeller.HOMECOMING:
 			if view.homes().is_empty():
 				return "You have found nowhere else to stand"
-		FortuneTeller.TRANSCEND, FortuneTeller.BANISH:
+		FortuneTeller.TRANSCEND, FortuneTeller.BANISH, FortuneTeller.DISSOLVE:
 			# Never greyed: asking is free. A short purse greys the Transcend in her question, and the
 			# banishing's screen is also where one is brought back, for nothing.
 			return ""
@@ -1312,6 +1338,11 @@ func _on_reading_pressed(reading: String) -> void:
 		_banish_pick = ""
 		_refresh()
 		return
+	if reading == FortuneTeller.DISSOLVE:
+		_dissolving = true
+		_dissolve_pick = ""
+		_refresh()
+		return
 	inventory.gold -= price
 	match reading:
 		FortuneTeller.ROADS:
@@ -1325,6 +1356,10 @@ func _on_reading_pressed(reading: String) -> void:
 			var spot := view.origin + _near_chest
 			inventory.fortunes[FortuneTeller.CHEST] = [spot.x, spot.y]
 			chest_bought.emit(_near_chest)
+		FortuneTeller.HUNT:
+			var lair := view.origin + view.nearest_lair(true)
+			inventory.fortunes[FortuneTeller.LAIR] = [lair.x, lair.y]
+			boss_marked.emit()
 	print("The fortuneteller read %s for %s gold" % [reading, BigNumber.format(price)])
 	inventory.save(_save_path)
 	_tell(reading)
@@ -1502,6 +1537,10 @@ func _answer(reading: String, lines: VBoxContainer) -> void:
 			lines.add_child(_told_line("There's a star over the nearest chest you haven't seen. "
 					+ "Come back when you want another."))
 			lines.add_child(_told_line("It stays until you open it. I don't do refunds.", Palette.TEXT_SOFT))
+		FortuneTeller.HUNT:
+			lines.add_child(_told_line("There. The nearest boss you haven't met has my mark on him. "
+					+ "He won't see it coming."))
+			lines.add_child(_told_line("If he runs, the mark runs with him.", Palette.TEXT_SOFT))
 		FortuneTeller.APPRAISE:
 			lines.add_child(ItemDetails.line(_bag_piece.display_name(), _bag_piece.text_color(), TOLD_WIDTH))
 			# What the table is -- the base's whole pool, not what this piece has.
@@ -1637,4 +1676,61 @@ func _on_restore_pressed() -> void:
 ## Nothing picked, and the screen stays for the next one.
 func _after_banish() -> void:
 	_banish_pick = ""
+	_deed_done()
+
+
+# ---- her dissolving
+
+## Dissolve's screen, in her list's place and built as the banishing's is (the user's, 2026-12-09): every orb that
+## can drop as the orb vendor's square, a dissolved one greyed, and pinned at the foot the arrow back beside
+## Dissolve with what one costs -- or Restore, for nothing, while a dissolved one is picked. It stays through as
+## many as the player pays for. Six orbs at most, so a press is the square's own (`_orb_square`), not the grid's.
+func _fill_dissolve() -> void:
+	var gone := FortuneTeller.dissolved(inventory.fortunes)
+	var grid := _grid(STOCK_CELL - ItemSlot.SIDE + STOCK_GAP)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for orb: String in OrbTable.unlocked(inventory.walls_ever()):
+		var square := _orb_square(orb, true, "Dissolved" if gone.has(orb) else "Drops in this world",
+				_on_dissolve_picked, orb == _dissolve_pick)
+		square.name = orb
+		if gone.has(orb):
+			square.modulate = OrbSlot.DIM
+		grid.add_child(square)
+	_scrolled(ROW_GAP).add_child(grid)
+	var verb: Button
+	if gone.has(_dissolve_pick):
+		verb = UITheme.button("Restore", "SmallButton", "")
+		verb.pressed.connect(_on_undissolve_pressed)
+	else:
+		var price := _fortune_price(FortuneTeller.DISSOLVE)
+		var why := "Pick an orb" if _dissolve_pick.is_empty() else _why_not(price, false)
+		verb = UITheme.priced_button("Dissolve", price, "SmallButton", why)
+		verb.disabled = not why.is_empty()
+		verb.pressed.connect(_on_dissolve_pressed)
+	var to_spells := func() -> void:
+		_dissolving = false
+		_refresh()
+	_back_row("", to_spells, verb).name = BANISH_BACK
+
+
+## One orb picked on Dissolve's screen, or put down again by a second press.
+func _on_dissolve_picked(orb: String) -> void:
+	_dissolve_pick = "" if orb == _dissolve_pick else orb
+	_refresh()
+
+
+func _on_dissolve_pressed() -> void:
+	var price := _fortune_price(FortuneTeller.DISSOLVE)
+	if _dissolve_pick.is_empty() or not _why_not(price, false).is_empty():
+		return
+	inventory.gold -= price
+	FortuneTeller.dissolve(inventory.fortunes, _dissolve_pick)
+	print("The fortuneteller dissolved %s for %s gold" % [_dissolve_pick, BigNumber.format(price)])
+	_dissolve_pick = ""
+	_deed_done()
+
+
+func _on_undissolve_pressed() -> void:
+	FortuneTeller.undissolve(inventory.fortunes, _dissolve_pick)
+	_dissolve_pick = ""
 	_deed_done()

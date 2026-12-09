@@ -1012,12 +1012,12 @@ func _test_fortune() -> bool:
 	# Her list is in two halves and every spell is in exactly one of them -- the lists are written out
 	# separately, so this is what holds them together.
 	var halves := (FortuneTeller.COMMON + FortuneTeller.GREAT
-			+ [FortuneTeller.TRANSCEND, FortuneTeller.BANISH]).duplicate()
+			+ [FortuneTeller.TRANSCEND, FortuneTeller.BANISH, FortuneTeller.DISSOLVE]).duplicate()
 	halves.sort()
 	var every := FortuneTeller.READINGS.duplicate()
 	every.sort()
-	_check(halves == every,
-			"every spell is a reading, a great spell, the way out or the banishing, and never two (%s)" % [halves])
+	_check(halves == every, "every spell is a reading, a great spell, the way out, the banishing or the dissolving, "
+			+ "and never two (%s)" % [halves])
 
 	# How near the cave feels: a band warmer at each of `WARMTH_STEPS`, coldest past the first of them.
 	var reaches: Array = FortuneTeller.WARMTH_STEPS
@@ -1029,8 +1029,16 @@ func _test_fortune() -> bool:
 				"the cave is a band colder one step past %d" % reaches[warmer])
 
 	for reading: String in FortuneTeller.READINGS:
-		_check(TownPrices.FORTUNE_BODIES.has(reading) and FortuneTeller.LABELS.has(reading),
-				"%s has a price and a name" % reading)
+		_check((TownPrices.FORTUNE_BODIES.has(reading) or reading == FortuneTeller.DISSOLVE)
+				and FortuneTeller.LABELS.has(reading), "%s has a price and a name" % reading)
+		# Dissolve is in gold, the same in every town, growing for each orb already dissolved.
+		if reading == FortuneTeller.DISSOLVE:
+			_check(TownPrices.fortune_price(reading, TOWN_CELL) == TownPrices.DISSOLVE_GOLD
+					and TownPrices.fortune_price(reading, Vector2i(1 * TILES, 0)) == TownPrices.DISSOLVE_GOLD
+					and TownPrices.fortune_price(reading, TOWN_CELL, 2)
+							== TownPrices.DISSOLVE_GOLD * pow(TownPrices.DISSOLVE_GROWTH, 2),
+					"Dissolve costs its gold in every town, grown twice with two orbs dissolved")
+			continue
 		# The way out and the banishing are priced on the ground behind the first wall, wherever they are asked for.
 		if reading in [FortuneTeller.TRANSCEND, FortuneTeller.BANISH]:
 			_check(TownPrices.fortune_price(reading, TOWN_CELL) == TownPrices.fortune_price(reading, Vector2i(1 * TILES, 0)),
@@ -1073,15 +1081,29 @@ func _test_fortune() -> bool:
 	# What she sold the player is saved with the player, and comes back as it was written.
 	var inventory := Inventory.new()
 	inventory.fortunes[FortuneTeller.CHEST] = [12, 34]
+	inventory.fortunes[FortuneTeller.LAIR] = [56, 78]
+	FortuneTeller.dissolve(inventory.fortunes, "Orb of Chaos")
 	FortuneTeller.banish(inventory.fortunes, hunted[0])
 	inventory.save(TEST_PATH)
 	var back := Inventory.load_from(TEST_PATH)
-	_check(FortuneTeller.chest(back.fortunes) == Vector2i(12, 34),
+	_check(FortuneTeller.chest(back.fortunes) == Vector2i(12, 34) and FortuneTeller.lair(back.fortunes)
+			== Vector2i(56, 78) and FortuneTeller.dissolved(back.fortunes) == ["Orb of Chaos"],
 			"what she sold survives the save (%s)" % [back.fortunes])
+	_check(FortuneTeller.dissolved(inventory.transcended().fortunes).is_empty(),
+			"and every orb drops again in the next world")
+	var orbs := {}
+	FortuneTeller.dissolve(orbs, "Orb of Chaos")
+	FortuneTeller.dissolve(orbs, "Orb of Alchemy")
+	FortuneTeller.dissolve(orbs, "Orb of Chaos")
+	_check(FortuneTeller.dissolved(orbs) == ["Orb of Chaos", "Orb of Alchemy"], "orbs are dissolved one at a time, "
+			+ "each once (%s)" % [FortuneTeller.dissolved(orbs)])
+	FortuneTeller.undissolve(orbs, "Orb of Chaos")
+	_check(FortuneTeller.dissolved(orbs) == ["Orb of Alchemy"], "and one brought back leaves the rest dissolved")
 	_check(FortuneTeller.banished(back.fortunes) == [hunted[0]] and FortuneTeller.banishes(back.fortunes) == 1,
 			"and so does what she banished")
 	_check(FortuneTeller.banished(inventory.transcended().fortunes).is_empty(), "which ends with the world")
-	_check(FortuneTeller.chest({}) == TownWorld.NO_SPOT, "and a save that bought nothing has nothing")
+	_check(FortuneTeller.chest({}) == TownWorld.NO_SPOT and FortuneTeller.lair({}) == TownWorld.NO_SPOT
+			and FortuneTeller.dissolved({}).is_empty(), "and a save that bought nothing has nothing")
 
 	# A great spell is one a settlement, which is the drawer's key and not the player's count.
 	var drawer := {}
@@ -1176,7 +1198,7 @@ func _test_fortune_page() -> bool:
 	_deep_button(main.town_page._told, "Dismiss").pressed.emit()
 	await process_frame
 	main.view._states[chest] = MapBuilder.State.CHARTED
-	main._sync_chest()
+	main._sync_marks()
 	_check(main._chest_pointer.target == HexMap.NO_CELL and FortuneTeller.chest(main.inventory.fortunes)
 			== TownWorld.NO_SPOT, "an opened chest takes its star with it")
 	main.town_page.redraw()
@@ -1211,6 +1233,73 @@ func _test_fortune_page() -> bool:
 			"and the same piece is read again, at the same price")
 	main.town_page.bag_changed(null)
 	await process_frame
+
+	# The hunt: a mark on the nearest boss not yet seen, kept by the lair he was rolled on, which follows him as he
+	# runs and goes with him once he is won for good.
+	var lair: Vector2i = main.view.nearest_lair(true)
+	_check(lair != HexMap.NO_CELL and main.view.lair_stand(lair) == lair and not main.view.seen(lair),
+			"there is a boss out there on this seed that the player has not seen")
+	_ask(main, FortuneTeller.HUNT)
+	await process_frame
+	_check(main._lair_pointer.target == lair, "the mark is put on him")
+	_check(FortuneTeller.lair(Inventory.load_from(TEST_PATH).fortunes) == main.view.origin + lair, "and saved")
+	_check(main.town_page._told != null and _said(main.town_page._told).contains("my mark"), "and told")
+	main.town_page._close_told()
+	_check(_dead(main, FortuneTeller.HUNT), "and not sold again while it is out")
+	var ran_to: Vector2i = main.view.next_nodes(lair).keys().filter(func(cell: Vector2i) -> bool:
+		return not main.view.has_chest(cell))[0]
+	main.view.fled[lair] = [ran_to, 1, []]
+	main.view._find_lairs()
+	main._sync_marks()
+	_check(main.view.lair_stand(lair) == ran_to and main._lair_pointer.target == ran_to,
+			"a boss who falls and runs takes the mark with him")
+	main.view.fled[lair] = [ran_to, MapBuilder.LAIR_LIVES, []]
+	main.view._find_lairs()
+	main._sync_marks()
+	_check(main._lair_pointer.target == HexMap.NO_CELL and FortuneTeller.lair(main.inventory.fortunes)
+			== TownWorld.NO_SPOT, "and one won for good takes it away")
+	main.town_page.redraw()
+	await process_frame
+	_check(main.town_page._fortune_why_not(FortuneTeller.HUNT) != "The mark is already out",
+			"so another can be bought")
+
+	# Dissolving: a screen of the orbs that can drop; each picked and paid for drops no more, as many as are paid
+	# for, and one is brought back for nothing.
+	var teller: TownPage = main.town_page
+	_ask(main, FortuneTeller.DISSOLVE)
+	await process_frame
+	var droppable := OrbTable.unlocked(main.inventory.walls_ever())
+	var shown := droppable.filter(func(orb: String) -> bool: return teller._rows.find_child(orb, true, false) != null)
+	_check(teller._dissolving and shown == droppable, "Dissolve opens a screen of every orb that can drop (%s)" % [shown])
+	_check(_deep_button(teller._rows, "Dissolve").disabled, "with nothing picked there is nothing to dissolve")
+	var fight := Encounter.new()
+	main.inventory.gold = TownPrices.DISSOLVE_GOLD * pow(TownPrices.DISSOLVE_GROWTH, droppable.size())
+	for gone in droppable.size():
+		var orb: String = droppable[gone]
+		purse = main.inventory.gold
+		(teller._rows.find_child(orb, true, false) as OrbSlot).pressed.emit(orb)
+		await process_frame
+		_deep_button(teller._rows, "Dissolve").pressed.emit()
+		await process_frame
+		_check(main.inventory.gold == purse - TownPrices.fortune_price(FortuneTeller.DISSOLVE, town, gone),
+				"%s is dissolved for the price of the orb after %d others" % [orb, gone])
+	main._hand_drops(fight)
+	_check(FortuneTeller.dissolved(Inventory.load_from(TEST_PATH).fortunes) == droppable
+			and fight.orbs_kept_back == droppable, "every one of them, saved, and kept out of a fight's drops")
+	purse = main.inventory.gold
+	(teller._rows.find_child(droppable[0], true, false) as OrbSlot).pressed.emit(droppable[0])
+	await process_frame
+	_deep_button(teller._rows, "Restore").pressed.emit()
+	await process_frame
+	main._hand_drops(fight)
+	_check(main.inventory.gold == purse and fight.orbs_kept_back == droppable.slice(1),
+			"one restored drops again, for nothing, and the rest stay dissolved")
+	_check(teller._fortune_price(FortuneTeller.DISSOLVE)
+			== TownPrices.fortune_price(FortuneTeller.DISSOLVE, town, droppable.size() - 1),
+			"and the next dissolving is priced on the orbs dissolved now, not on every one paid for")
+	(teller._rows.find_child(TownPage.BANISH_BACK, true, false) as Button).pressed.emit()
+	await process_frame
+	_check(not teller._dissolving and _spell(main, FortuneTeller.ROADS) != null, "and the arrow goes back to her spells")
 
 	# A world with a cave in it, as the rest of her spells are asked in: put down beside a breach in the first wall by
 	# hand, Gollux's own unlock being the third wall's (`WallUnlocks.GOLLUX`).
@@ -1415,9 +1504,9 @@ func _test_fortune_page() -> bool:
 	main.inventory.gold = full_purse
 	_ask(main, FortuneTeller.TRANSCEND)
 	await process_frame
-	# Six skulls to spend on the black screen, six depths of the dungeon won (a wall earns none): the
-	# budget is read as the screen opens.
-	main.inventory.dungeon_depth = 6
+	# Six skulls to spend on the black screen, three depths of the dungeon won, 1 + 2 + 3 (a wall earns
+	# none): the budget is read as the screen opens.
+	main.inventory.dungeon_depth = 3
 	var written := FileAccess.get_file_as_string(TEST_PATH)
 	_deep_button(main.town_page._told, "Transcend").pressed.emit()
 	await process_frame
@@ -1433,7 +1522,8 @@ func _test_fortune_page() -> bool:
 	black._create_page._on_make_pressed()
 	_deep_button(black._create_page._confirm, "Keep").pressed.emit()
 	await process_frame
-	_check(main.inventory.stash().items.has(kept) and black._choice.visible
+	# On the heirlooms' bare doll, where it goes by itself (the user's, 2026-12-09).
+	_check(main.inventory.stash().equipment.items().has(kept) and black._choice.visible
 			and _deep_button(black, "Create an heirloom").disabled, "one piece is kept, and only one")
 	# With one held, the make-an-heirloom screen's crown turns to the heirlooms and its chest back.
 	black._open(black._create_page, true)
@@ -1493,8 +1583,8 @@ func _test_fortune_page() -> bool:
 	_check(after.gold == 0.0 and after.level == 1
 			and after.items.all(func(item: Item) -> bool: return item.type == LootTable.BROKEN_TORCH),
 			"the purse, the bag and the levels stay behind")
-	_check(after.stash().total() == 1 and after.stash().items[0].level == 1
-			and after.stash().items[0].safe_level == 5 and after.stash().items[0].plus == 0,
+	var heirs: Array = after.stash().items + after.stash().equipment.items()
+	_check(heirs.size() == 1 and heirs[0].level == 1 and heirs[0].safe_level == 5 and heirs[0].plus == 0,
 			"the heirloom goes along, at level 1 and remembering 5")
 	_check(after.kills == 321 and after.first_sword_taken and "first_town" in after.tips,
 			"and so does what the player knows, so no helping hand is dealt twice")

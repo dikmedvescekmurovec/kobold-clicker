@@ -42,11 +42,13 @@ static var uniques := Uniques.ASK
 ## The loot filter, the sixth wall's unlock (`WallUnlocks.FILTER`): what a find must be to be kept, the
 ## rest left behind as it drops (`Inventory.leaves_behind`). The least rarity (`ItemRarity.Rarity`'s
 ## order: 0 keeps every one), the least material (0 keeps every one; a kind with one material, the
-## jewellery, has none to fall short), the least item level (1 keeps every one) and whether only an
-## ascended piece (+1 or more) is kept.
+## jewellery, has none to fall short), how many item levels under its land's own a find may be
+## (`FILTER_BELOW_ANY` keeps every one; relative, so it holds as the land deepens, the user's 2026-12-09) and
+## whether only an ascended piece (+1 or more) is kept. The old fixed least level (`filter_level`) is not read.
+const FILTER_BELOW_ANY := 20
 static var filter_rarity := 0
 static var filter_material := 0
-static var filter_level := 1
+static var filter_below := FILTER_BELOW_ANY
 static var filter_ascended := false
 ## The dev switches, down to `wall_hp`. Each is read through its function below (`show_all_uniques()`
 ## and the rest), which a release build answers no to whatever the file says.
@@ -100,7 +102,7 @@ static func load_settings() -> void:
 	uniques = clampi(int(file.get_value(SECTION, "uniques", uniques)), Uniques.ASK, Uniques.KEEP) as Uniques
 	filter_rarity = maxi(0, int(file.get_value(SECTION, "filter_rarity", filter_rarity)))
 	filter_material = maxi(0, int(file.get_value(SECTION, "filter_material", filter_material)))
-	filter_level = maxi(1, int(file.get_value(SECTION, "filter_level", filter_level)))
+	filter_below = clampi(int(file.get_value(SECTION, "filter_below", filter_below)), 0, FILTER_BELOW_ANY)
 	filter_ascended = bool(file.get_value(SECTION, "filter_ascended", filter_ascended))
 	all_uniques = bool(file.get_value(SECTION, "all_uniques", all_uniques))
 	all_chests = bool(file.get_value(SECTION, "all_chests", all_chests))
@@ -131,7 +133,7 @@ static func save() -> void:
 	file.set_value(SECTION, "uniques", int(uniques))
 	file.set_value(SECTION, "filter_rarity", filter_rarity)
 	file.set_value(SECTION, "filter_material", filter_material)
-	file.set_value(SECTION, "filter_level", filter_level)
+	file.set_value(SECTION, "filter_below", filter_below)
 	file.set_value(SECTION, "filter_ascended", filter_ascended)
 	file.set_value(SECTION, "all_uniques", all_uniques)
 	file.set_value(SECTION, "all_chests", all_chests)

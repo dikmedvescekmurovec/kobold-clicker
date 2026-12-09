@@ -103,7 +103,7 @@ var walking: bool:
 var dark_reach := Callable()
 ## Every node that can be charted now (`can_chart`), worked out once for the chart as it stands and the
 ## reach it was worked out at: the hover asks on every move of the mouse.
-var _chartable: Dictionary[Vector2i, bool] = {}
+var _chartable: Dictionary[Vector2i, int] = {}
 var _chartable_reach := 0
 ## Distant charting (`WallUnlocks.DISTANT`, the user's 2026-10-09): any node the player has seen can be
 ## charted, however far, so long as seen paths lead to it from the charted. Never an unseen one. The
@@ -575,11 +575,11 @@ static func tracks_path(boss: String) -> String:
 
 
 ## What the land on `cell` does to its own fight (`TileMods`), derived like `has_chest`: nothing where the
-## fight is a set piece. `wild` is the Wild Tiles curse, which the builder cannot know.
-func mods_of(cell: Vector2i, wild := false) -> Array[String]:
+## fight is a set piece.
+func mods_of(cell: Vector2i) -> Array[String]:
 	if not _is_open(cell) or has_chest(cell) or on_wall_ring(cell) or not boss_at(cell).is_empty():
 		return []
-	return TileMods.for_cell(env_seed, cell, ring_of(cell), wild)
+	return TileMods.for_cell(env_seed, cell, ring_of(cell))
 
 
 ## The chest nearest the player, fog or not; NO_CELL for none. `unseen_only` leaves out one already drawn:
@@ -596,6 +596,27 @@ func nearest_chest(unseen_only := false) -> Vector2i:
 			best = cell
 			best_steps = steps
 	return best
+
+
+## The lair whose standing boss is nearest the player, by the stop it was rolled on (as `fled` keys it), fog or
+## not; NO_CELL for none. `unseen_only` leaves out one whose boss is already drawn (`_draw_lair`).
+func nearest_lair(unseen_only := false) -> Vector2i:
+	var best := HexMap.NO_CELL
+	var best_steps := -1
+	for at in _standing:
+		if boss_at(at).is_empty() or (unseen_only and seen(at)):
+			continue
+		var steps := Chart.gap(player_cell, at)
+		if best_steps == -1 or steps < best_steps:
+			best = _standing[at]
+			best_steps = steps
+	return best
+
+
+## Where the boss of the lair rolled on `lair` stands now, NO_CELL once he is won for good or for no lair.
+func lair_stand(lair: Vector2i) -> Vector2i:
+	var at: Vector2i = fled[lair][0] if fled.has(lair) else lair
+	return at if _standing.get(at, HexMap.NO_CELL) == lair and not boss_at(at).is_empty() else HexMap.NO_CELL
 
 
 ## Every environment made on land within `steps` hexes (`SPELL_TILES` tiles each) of `cell`, seen or not, and
@@ -652,9 +673,9 @@ func can_chart(cell: Vector2i) -> bool:
 		_chartable.clear()
 		_chartable_reach = steps
 	if _chartable.is_empty():
-		_find_chartable(steps, false)
+		_chartable = _reachable(steps, false)
 		if distant:
-			_find_chartable(-1, true)
+			_chartable.merge(_reachable(-1, true))
 	return _chartable.has(cell)
 
 
@@ -689,14 +710,31 @@ func next_nodes(cell: Vector2i) -> Dictionary[Vector2i, Array]:
 	return out
 
 
-## Into `_chartable`: every node `steps` or fewer node steps from the charted land, out across the land
-## between -- or, `seen_only`, every seen node the charted land reaches across seen nodes, however far.
-func _find_chartable(steps: int, seen_only: bool) -> void:
+## Auto-chart's next fight (the Nightwalkers' button, the user's 2026-12-09): the first node of the way to the
+## deepest node `steps` or fewer node steps from the charted land, of those the fewest fights away; the standing
+## wall included, which ends a way. NO_CELL when there is none or the player is walking.
+func delve_step(steps: int) -> Vector2i:
+	if walking or steps < 1:
+		return HexMap.NO_CELL
+	var found := _reachable(steps, false)
+	var best := HexMap.NO_CELL
+	for cell in found:
+		if best == HexMap.NO_CELL or steps_of(cell) > steps_of(best) \
+				or (steps_of(cell) == steps_of(best) and found[cell] < found[best]):
+			best = cell
+	if best == HexMap.NO_CELL:
+		return best
+	return _way_in(best, steps, false)[1]
+
+
+## Every node `steps` or fewer node steps from the charted land, out across the land between -- or, `seen_only`,
+## every seen node the charted land reaches across seen nodes, however far -- with the steps it takes.
+func _reachable(steps: int, seen_only: bool) -> Dictionary[Vector2i, int]:
 	var ring: Array[Vector2i] = []
 	for cell: Vector2i in _states:
 		if charted(cell) and lattice.is_node(cell):
 			ring.append(cell)
-	var found: Dictionary[Vector2i, bool] = {}
+	var found: Dictionary[Vector2i, int] = {}
 	var step := 0
 	while not ring.is_empty() and (steps < 0 or step < steps):
 		var next_ring: Array[Vector2i] = []
@@ -704,13 +742,13 @@ func _find_chartable(steps: int, seen_only: bool) -> void:
 			for next in next_nodes(at):
 				if found.has(next) or charted(next) or is_wasteland(next) or (seen_only and not seen(next)):
 					continue
-				found[next] = true
-				_chartable[next] = true
+				found[next] = step + 1
 				# Land only goes on: the wall is where a way ends, never what it crosses.
 				if is_land(next):
 					next_ring.append(next)
 		ring = next_ring
 		step += 1
+	return found
 
 
 ## The way onto `cell`: the charted node it starts on, the uncharted nodes between, `cell` last, each fought

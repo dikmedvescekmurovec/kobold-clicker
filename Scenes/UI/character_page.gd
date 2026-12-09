@@ -56,8 +56,6 @@ const PER_CLICK := "per_click"
 const HEADLINES := {PER_SECOND: "Damage per second (avg)", PER_CLICK: "Damage per click (avg)"}
 ## The Label a change since the last look is written in, set into its row between the name and the number.
 const CHANGE_NAME := "Change"
-## A heading's id for `Accordion`, which keeps what is folded by it.
-const SECTION_ID := "character:%s"
 const CURSES := "Curses"
 const EFFECTS := "Effects"
 ## A chip (`UITheme.chip`'s too): the air round its number, the least it is across (so a 0 is not a
@@ -71,11 +69,6 @@ const PORTRAIT_SCALE := 2
 const CARD_PAD := 4
 const CARD_GAP := 8
 
-## Whether the curses have been shown open this session: from the first time the page is put away
-## over them they start folded, so the stats, which change, have the page's top and the curses, which
-## do not, are a press away (the user's sheet review, 2026-10-03). Opened again, they stay open.
-static var _curses_shown := false
-
 var inventory: Inventory
 var area := Rect2()
 var _ui_scale: float
@@ -87,8 +80,6 @@ var _rows: VBoxContainer
 ## put away -- or built: the difference between the two is written beside a number that moved.
 var _now := {}
 var _seen := {}
-## Whether the page has been up since it was built, which is what makes putting it away a look.
-var _looked := false
 ## The time played's number, kept moving while the page is up so it does not sit still as it is read.
 var _played: Label
 
@@ -132,16 +123,10 @@ func _process(_delta: float) -> void:
 		_played.text = _text("time", inventory.play_seconds)
 
 
-## Put away: what the page read becomes what the next look is measured from, and the curses, once seen
-## open this session, start folded.
+## Put away: what the page read becomes what the next look is measured from.
 func _on_visibility_changed() -> void:
-	if visible:
-		_looked = true
-		return
-	_seen = _now.duplicate()
-	if _looked and not inventory.curses.is_empty() and not _curses_shown:
-		_curses_shown = true
-		Accordion.fold(SECTION_ID % CURSES)
+	if not visible:
+		_seen = _now.duplicate()
 
 
 ## A fight armed the way the main scene arms one, with no lineup: what a blow, a crit, a swing and the
@@ -183,11 +168,15 @@ func _numbers(totals: Dictionary, fight: Encounter) -> Dictionary:
 	return out
 
 
-## A heading that folds what is under it, added to the page; returns what to fill.
+## A heading over what is under it, added to the page; returns what to fill. Never folds (the user's,
+## 2026-12-09: no accordion on this page).
 func _section(title: String) -> VBoxContainer:
-	var section := Accordion.new(title, SECTION_ID % title, BountyList.ROW_GAP)
+	var section := UITheme.vbox(BountyList.ROW_GAP)
+	section.add_child(UITheme.label(title, Palette.TEXT_SOFT))
+	var body := UITheme.vbox(BountyList.ROW_GAP)
+	section.add_child(body)
 	_rows.add_child(section)
-	return section.body
+	return body
 
 
 func _who(totals: Dictionary) -> PanelContainer:
@@ -434,6 +423,11 @@ func _sources(stat: String, totals: Dictionary, fight: Encounter) -> String:
 			lines.append("Bare hands +%d" % Encounter.BARE_DAMAGE)
 			if inventory.collection_bonus() > 0:
 				lines.append("Collection +%d%%" % inventory.collection_bonus())
+			if inventory.free_skulls() > 0:
+				lines.append("Skulls +%d%%" % roundi(inventory.skull_damage()))
+			var walls := WallUnlocks.damage_times(inventory.walls_ever())
+			if walls > 1.0:
+				lines.append("Walls x%s" % BigNumber.format(walls))
 		"crit_chance":
 			if "beginners_luck" not in fight.effects and raw > Encounter.CRIT_CAP:
 				lines.append("At most %s%%" % BigNumber.format(Encounter.CRIT_CAP))

@@ -8,9 +8,12 @@ extends Control
 
 ## A find the player threw away by hand, from the verdict.
 signal drop_discarded(item: Item)
-## The loot popup or the verdict has come up: the main scene puts its bag away, which would otherwise
-## stand over either (the pages are drawn on a layer above the fight's).
+## The loot popup has come up: the main scene puts its bag away, which would otherwise stand over it (the
+## pages are drawn on a layer above the fight's). Not the verdict: a page stays up through it, and it
+## stands in `popup_room` (the user's, 2026-12-09).
 signal panel_up
+## The verdict has come up: the corner buttons go, the page they opened staying.
+signal verdict_up
 ## The verdict left by Collect or the back arrow, or by Retry, once it has shrunk away.
 signal back_pressed
 signal retry_pressed
@@ -79,6 +82,9 @@ var hud_top := HUD_MARGIN
 ## How far down the window the loot counter may stand, in screen pixels: held upright, over the corner
 ## buttons' bar (`main_scene._pages_room`).
 var hud_foot := INF
+## Where the verdict may stand, in window pixels: the main scene's answer (the window less a page kept up over
+## the fight), asked each time it is placed; with none, the whole window.
+var popup_room := Callable()
 
 var fight: Encounter
 var _ui_scale := 2.0
@@ -660,8 +666,10 @@ func _centre_loot() -> void:
 
 
 ## A popup taller than the window gives up rows of its finds until it fits, and they scroll.
-func _fit_window(panel: Control, drops: DropsView) -> void:
-	var over := panel.get_combined_minimum_size().y - (_size().y / _ui_scale - 2.0 * RESULT_GAP)
+func _fit_window(panel: Control, drops: DropsView, tall := -1.0) -> void:
+	if tall < 0.0:
+		tall = _size().y
+	var over := panel.get_combined_minimum_size().y - (tall / _ui_scale - 2.0 * RESULT_GAP)
 	if over > 0.0 and drops.visible:
 		drops.fit_rows(over)
 	# And never bigger than what it holds: a find opened is shorter than the grid it was opened from.
@@ -723,16 +731,18 @@ func leave(then: Callable) -> void:
 
 
 ## The verdict is only as big as what it holds, and what it holds changes when a drop is opened, so it
-## is put back in the middle every time -- after a frame, once it knows its new size. A panel that
+## is put back in the middle of `popup_room` every time -- after a frame, once it knows its new size. A panel that
 ## would reach up over the clock and the pips, which say how the fight ended, is put down under them
 ## instead -- but never off the foot of the window, so a run's tall verdict still shows its Collect.
 func _centre_result() -> void:
 	await get_tree().process_frame
-	_fit_window(_result, _result_drops)
-	Juice.centre(_result, _size())
+	var around: Rect2 = popup_room.call() if popup_room.is_valid() else Rect2(Vector2.ZERO, _size())
+	_fit_window(_result, _result_drops, around.size.y)
+	Juice.centre(_result, around.size)
+	_result.position += around.position
 	var top := _result.position.y + _result.pivot_offset.y * (1.0 - _ui_scale)
 	var bottom := top + _result.get_combined_minimum_size().y * _ui_scale
-	var room := _size().y - RESULT_GAP * _ui_scale - bottom
+	var room := around.end.y - RESULT_GAP * _ui_scale - bottom
 	var drop := minf(hud_bottom() + RESULT_GAP * _ui_scale - top, room)
 	if drop > 0.0:
 		_result.position.y += drop
@@ -748,7 +758,7 @@ func show_verdict(won: bool, auto_discarded: int) -> void:
 	if lost:
 		Juice.sound(FightSounds.DEFEAT_SOUND)
 	_loot_panel.hide()
-	panel_up.emit()
+	verdict_up.emit()
 	_count_earnings(auto_discarded)
 	# The way out of a fight goes with the fight: the verdict's button is the one thing left to do.
 	_terminate.hide()

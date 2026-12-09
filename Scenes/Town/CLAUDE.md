@@ -14,7 +14,7 @@ Each file's functions and dials and each rule's full text: the end of `DESIGN.md
 | `blacksmith.gd` (`Blacksmith`) | What the smith does to a piece: an upgrade that may break it, and a lock on one modifier. |
 | `town_state.gd` (`TownState`) | What the towns the player has walked into hold: one drawer per world spot, saved as `inventory.towns`. |
 | `bounty_board.gd` (`BountyBoard`) | The work a settlement has posted: postings, the accepted one and its kills, the hand-in, the board's tier, a cleared board's options. |
-| `fortune_teller.gd` (`FortuneTeller`) | What the fortuneteller can be asked: readings, great spells, the way out, the banishing. Also the key and reader of `inventory.fortunes`. |
+| `fortune_teller.gd` (`FortuneTeller`) | What the fortuneteller can be asked: readings, great spells, the way out, the banishing, the dissolving. Also the key and reader of `inventory.fortunes`. |
 | `vendor_stock.gd` (`VendorStock`) | What a vendor has on its shelf: the first stocking, bought squares, paid rerolls and the favourable item roll. |
 
 ## Rules
@@ -73,6 +73,8 @@ Each file's functions and dials and each rule's full text: the end of `DESIGN.md
 - **Refuse the roads where they were bought:** they write the same drawer key. They show settlements with the land `ROADS_RADIUS` round each, and no directions (since 2026-09-25). (DESIGN.md: "Sell a great spell once a settlement")
 - **Charge a great spell on the map.** `TownPage` only emits `spell_aimed`; the main scene charges and writes the drawer key only when the spell did something, and Escape and the panel's X cost nothing. (DESIGN.md: "Charge a great spell on the map")
 - **Point Treasure at an unseen chest.** Only ever: `MapBuilder.nearest_chest(true)`. (DESIGN.md: "Point Treasure at an unseen chest")
+- **Point Hunt at an unseen boss, and follow him.** `MapBuilder.nearest_lair(true)`, kept by his lair's stop (`LAIR`); `lair_stand` is where he stands now. (DESIGN.md: "Point Hunt at an unseen boss, and follow him")
+- **Keep a dissolved orb out of the chance, in one place:** `main_scene._hand_drops` -> `Encounter.orbs_kept_back`; one an orb picked on her screen, restored for nothing. (DESIGN.md: "Keep a dissolved orb out of the chance, in one place")
 - **Never appraise a unique.** `why_not_appraise` refuses it. (DESIGN.md: "fortune_teller.gd")
 - **Draw her spells as two grids,** squares the way a shelf is (`TownPage._spell_square`): price under the mark, name only in the tooltip, greyed in place with the reason. The way out keeps its word and the full width under both. (DESIGN.md: "Draw her spells as two grids")
 - **Ask before transcending, never charge.** Listed only once `MapBuilder.walls_fallen()` is above 0; its square among the great spells only asks (`TownPage._ask_way_out`), nothing is deducted, and it is never marked `ASKED`. (DESIGN.md: "Ask before transcending, never charge")
@@ -87,6 +89,6 @@ Each file's functions and dials and each rule's full text: the end of `DESIGN.md
 
 ## Gotchas
 - **Never name `Inventory` in `TownState`:** Godot's cycle checker bites. For the same reason `TownPrices.RARITY_MULT` is a list in `ItemRarity.Rarity`'s own order, not a `const` naming another class's enum. (DESIGN.md: "Never name `Inventory` in `TownState`")
-- **Write `FORTUNE_BODIES`' keys as literals,** never `FortuneTeller`'s consts (the cycle checker again). `test_town` holds them to `LABELS`, and `COMMON` + `GREAT` + `TRANSCEND` + `BANISH` to `READINGS`. (DESIGN.md: "Write `FORTUNE_BODIES`' keys as literals")
+- **Write `FORTUNE_BODIES`' keys as literals,** never `FortuneTeller`'s consts (the cycle checker again). `test_town` holds them to `LABELS` (all but Dissolve's, in gold), and `COMMON` + `GREAT` + `TRANSCEND` + `BANISH` + `DISSOLVE` to `READINGS`. (DESIGN.md: "Write `FORTUNE_BODIES`' keys as literals")
 - **Ask `can_upgrade` before charging.** `upgrade` returns false for a break as well as for a refusal, and the gold is spent either way. (DESIGN.md: "Ask `can_upgrade` before charging")
 - **Write a shelf piece back with `VendorStock.put`.** `items(drawer)` hands out fresh `Item`s, so an orb spent on a shelf piece survives only through `put`. (DESIGN.md: "vendor_stock.gd")

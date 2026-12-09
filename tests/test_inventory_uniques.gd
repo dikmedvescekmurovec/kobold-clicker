@@ -835,6 +835,11 @@ func _test_achievements() -> bool:
 	main.settings_page.points_pressed.emit()
 	_check(main.inventory.skills.points(main.inventory.level) == free + 10
 			and Inventory.load_from(TEST_PATH).level == main.inventory.level, "Skill points +10 gives ten, saved")
+	var had: Array = OrbTable.orbs().map(main.inventory.orb_count)
+	main.settings_page.orbs_pressed.emit()
+	var saved := Inventory.load_from(TEST_PATH)
+	_check(OrbTable.orbs().map(saved.orb_count) == had.map(func(count: int) -> int: return count + 100),
+			"Orbs +100 gives a hundred of every orb, saved")
 	main._on_left_page_closed()
 	main.queue_free()
 	await process_frame
@@ -1142,6 +1147,13 @@ func _test_character_sheet() -> bool:
 	page.open()
 	_check(_sheet_value(page, "depth") == "3" and _sheet_value(page, "kills") == "1,234",
 			"a depth won and the kills are rows under Misc")
+	_check("Skulls +%d%%" % roundi(6 * Curses.SKULL_DAMAGE) in (page.find_child("damage", true, false) as Control).tooltip_text,
+			"and three depths' six skulls, none spent, are in the damage's tooltip")
+	# Out of the change below, which is the blade's alone: looked at without them, and put away.
+	hero.dungeon_depth = 0
+	page.open()
+	page.hide()
+	page.show()
 
 	# A change since the last look is written beside the number; put away, the next look starts again.
 	blade.stats["damage"] = 19.0
@@ -1178,27 +1190,19 @@ func _test_character_sheet() -> bool:
 	_check(_sheet_value(page, "crit_chance") == "25%", "Beginner's Luck's crit chance is the one the fight uses")
 	page.queue_free()
 
-	# The curses: open until the page has been looked at and put away once this session, then folded.
-	CharacterPage._curses_shown = false
+	# The curses written out, and nothing on the page folds (the user's, 2026-12-09), however often it is
+	# put away and opened again.
 	var cursed := Inventory.new()
 	cursed.curses.assign([Curses.WILD_TILES])
 	page = CharacterPage.new(cursed, 1.0)
 	root.add_child(page)
-	var folds := func() -> Array:
-		return page.find_children("*", "VBoxContainer", true, false).filter(func(n: Node) -> bool: return n is Accordion)
-	_check((folds.call()[0] as Accordion).is_open(), "the curses stand open the first time")
-	# Built standing up, as no page in the game is: shown is what makes putting it away a look.
-	page.hide()
-	page.show()
 	page.hide()
 	page.show()
 	page.open()
-	_check(not (folds.call()[0] as Accordion).is_open(), "and folded once they have been seen")
-	(folds.call()[0] as Accordion).toggle()
-	page.hide()
-	page.show()
-	page.open()
-	_check((folds.call()[0] as Accordion).is_open(), "opened again, they stay open")
+	_check(page.find_children("*", "VBoxContainer", true, false).all(func(n: Node) -> bool: return not n is Accordion)
+			and page.find_children("*", "Label", true, false).any(
+			func(n: Node) -> bool: return (n as Label).text == CharacterPage.CURSES and n.is_visible_in_tree()),
+			"the curses stand under a heading that does not fold")
 	page.queue_free()
 	await process_frame
 	return true

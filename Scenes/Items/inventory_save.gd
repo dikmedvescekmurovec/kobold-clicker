@@ -194,9 +194,14 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 	# Experience already worth a level is paid out, so the file comes back obeying the curve.
 	inventory.level = _whole_of(data, "level", 1)
 	inventory.add_xp(_whole_of(data, "xp"))
-	# After the level: what a save may have spent is counted off it.
+	# After the level: what a save may have spent is counted off it. After the items: a node with no slot
+	# left goes back to the bag.
+	var unplaced := []
 	inventory.skills = Skills.from_dict(data.get("skill_tree", null), data.get("skill_ranks", {}),
-			inventory.level, lost)
+			inventory.level, lost, unplaced)
+	for stone: Item in unplaced:
+		stone.inert = false
+	inventory.items.append_array(unplaced)
 	inventory.towns = TownState.from_dict(data.get("towns", {}))
 	# A renamed orb (`OrbTable.RENAMED`) is counted under its name now.
 	var currency := _dict(data.get("orbs"))

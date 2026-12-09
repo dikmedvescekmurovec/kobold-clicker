@@ -178,7 +178,9 @@ func _test_fight_tally() -> bool:
 	var clicks := _play(sweep, 20)
 	sweep.advance(Encounter.DEATH)
 	var kills := sweep.kills()
-	_check(kills > 0 and sweep.tally.get("crit_kills") == kills and sweep.tally.get("domino_streak") == kills
+	# The overkill fells the bodies after a blow's at their stands: each one more in the streak, none a crit's
+	# (the streak counts a body as it starts down, `kills` once it is gone).
+	_check(kills > 0 and sweep.tally.get("crit_kills") == clicks and sweep.tally.get("domino_streak") >= kills
 			and sweep.tally.get("crits") == clicks, "every blow crit and killed at once (%d kills, %d blows: %s)"
 			% [kills, clicks, sweep.tally])
 	var counted: int = sweep.tally.get("clicks")
@@ -246,8 +248,8 @@ func _test_even_loot() -> bool:
 ## each dial moving what it says it moves, what it pays, and which of them a farm run keeps.
 func _test_tile_mods() -> bool:
 	var here := Vector2i(4, 6)
-	# Where they are: nowhere short of the second wall, then one more every ring of land; Wild Tiles a
-	# wall sooner and one more. The same seed and cell always the same ones, and another seed others.
+	# Where they are: nowhere short of the second wall, then one more every ring of land, under Wild Tiles
+	# or not. The same seed and cell always the same ones, and another seed others.
 	var counts := {}
 	var differs := false
 	for x in 40:
@@ -259,10 +261,6 @@ func _test_tile_mods() -> bool:
 			var seen: Dictionary = counts.get(ring, {})
 			seen[mods.size()] = true
 			counts[ring] = seen
-			var wild := TileMods.for_cell(1, cell, ring, true)
-			_check(wild.is_empty() == (ring == 0), "Wild Tiles starts a wall sooner (ring %d: %s)" % [ring, wild])
-			if ring >= TileMods.FROM_WALLS:
-				_check(wild.size() == mods.size() + 2, "a ring's worth sooner and one more (%s)" % [wild])
 			for id: String in mods:
 				for other: String in TileMods.MODS[id].get("not_with", []):
 					_check(not other in mods, "%s never stands with %s" % [id, other])
@@ -361,12 +359,33 @@ func _test_tile_mods() -> bool:
 				- bare.drop_rate - bare.item_rarity - bare.gold_find - bare.xp_more
 		_check((paid > 0.0) == (not TileMods.describe(id, 1)[2].is_empty()),
 				"%s pays exactly when its row says so (%s)" % [id, paid])
-	var wild_pay := Encounter.for_tile(here, "grass", "plain", false, ["horde"])
-	wild_pay.wear([Curses.effect(Curses.WILD_TILES)])
+	# Wild Tiles, told as the fight is built: every bite half again, every pay `WILD_REWARD` times.
+	var wild_pay := Encounter.for_tile(here, "grass", "plain", false, ["horde"], true)
 	wild_pay.arm(stats)
 	_check(is_equal_approx(wild_pay.drop_rate,
 			float(stats["drop_rate"]) + float(rows["horde"]["drop_rate"]) * TileMods.WILD_REWARD),
 			"Wild Tiles lifts what a tile pays")
+	var tame := Encounter.for_tile(here, "grass", "plain", false, ["horde"])
+	var wild_bite := roundf(float(rows["horde"]["enemies"]) * TileMods.WILD_BITE)
+	_check(wild_pay.lineup.size() == plain.lineup.size() + int(wild_bite)
+			and tame.lineup.size() == plain.lineup.size() + int(rows["horde"]["enemies"])
+			and EnemyRoster.tier_of(wild_pay.lineup[-1]) == EnemyRoster.Tier.ELITE,
+			"a wild Horde brings half as many again, the elite still last (%d)" % wild_pay.lineup.size())
+	var wild_thick := Encounter.for_tile(here, "grass", "plain", false, ["thick_skinned"], true)
+	_check(is_equal_approx(wild_thick.health[0],
+			roundf(plain.health[0] * (1.0 + float(rows["thick_skinned"]["hp"]) * TileMods.WILD_BITE))),
+			"a wild Thick-skinned is half as much more health again (%s)" % wild_thick.health[0])
+	var wild_dusk := Encounter.for_tile(here, "grass", "plain", false, ["short_day"], true)
+	_check(is_equal_approx(wild_dusk.seconds,
+			plain.seconds + float(rows["short_day"]["seconds"]) * TileMods.WILD_BITE), "a wild Dusk cuts more clock")
+	var wild_still := Encounter.for_tile(here, "grass", "plain", false, ["stillness"], true)
+	wild_still.arm(stats)
+	_check(is_equal_approx(wild_still.attack_speed,
+			float(stats["attack_speed"]) * pow(float(rows["stillness"]["swing"]), TileMods.WILD_BITE)),
+			"a wild Stillness slows the swing by its factor raised half again (%s)" % wild_still.attack_speed)
+	var wild_elites := Encounter.for_tile(here, "grass", "plain", false, ["elite_ground"], true)
+	_check(wild_elites.elite_every < Encounter.for_tile(here, "grass", "plain", false, ["elite_ground"]).elite_every,
+			"and wild Elite Ground fields its elites closer together (one in %d)" % wild_elites.elite_every)
 
 	# What a body leaves: nothing in a Barren purse, no gear off a Gilded one.
 	for id: String in ["barren", "gilded"]:
@@ -409,10 +428,7 @@ func _test_curses() -> bool:
 		for line: String in [str(curse["text"]), str(curse["reward"])]:
 			_check(not "{" in line and not "%d" in line and not "%s" in line and not "%." in line,
 					"%s is written out (%s)" % [id, line])
-		for stat: String in curse.get("stats", {}):
-			_check(stat == "xp_more" or LootTable.STAT_LABELS.has(stat), "%s pays in a stat there is (%s)" % [id, stat])
-			_check(("+%d%%" % roundi(float(curse["stats"][stat]))) in str(curse["reward"]),
-					"%s says the %s it pays (%s)" % [id, stat, curse["reward"]])
+		_check(not curse.has("stats"), "%s pays by multiplying a finished figure, never points in the stats" % id)
 	var thick := float(TileMods.MODS["thick_skinned"]["hp"])
 	var iron := Encounter.for_tile(here, "grass", "plain", false, ["thick_skinned"])
 	iron.wear([Curses.effect(Curses.IRON_FOES)])
@@ -458,18 +474,43 @@ func _test_curses() -> bool:
 			_check(found.size() == Encounter.HUNGRY_ROLLS, "and pays %d pieces (%d)" % [Encounter.HUNGRY_ROLLS, found.size()])
 	_check(paid > 0, "some of twenty chests held gear")
 
-	# Pauper halves the purse; Lean Pickings halves the finished chance of gear and ascends some of it.
-	var purses := {}
-	for worn: Array in [[], [Curses.effect(Curses.PAUPER)]]:
+	# The purse: the Pauper's half, Iron Foes' and No Second Chances' pay, and two of them multiplying.
+	var purse_of := func(worn: Array) -> float:
 		var fight := Encounter.for_tile(here, "grass", "plain")
 		fight.wear(worn)
 		fight.damage = 1e12
 		fight.start()
 		fight.advance(Encounter.WALK_IN)
 		fight.hit()
-		purses[worn.size()] = fight.gold
-	_check(is_equal_approx(purses[1], maxf(1.0, roundf(purses[0] * Encounter.PAUPER_PURSE))),
-			"a Pauper's purse is half (%s against %s)" % [purses[1], purses[0]])
+		return fight.gold
+	var purse: float = purse_of.call([])
+	for case: Array in [[[Curses.PAUPER], Encounter.PAUPER_PURSE], [[Curses.IRON_FOES], Encounter.IRON_GOLD],
+			[[Curses.NO_SECOND_CHANCES], Encounter.CHANCES_TIMES],
+			[[Curses.PAUPER, Curses.IRON_FOES], Encounter.PAUPER_PURSE * Encounter.IRON_GOLD]]:
+		var got: float = purse_of.call(case[0].map(Curses.effect))
+		_check(is_equal_approx(got, maxf(1.0, roundf(purse * float(case[1])))),
+				"%s: the purse is %s times (%s against %s)" % [case[0], case[1], got, purse])
+	# The chance of gear: Lean Pickings' half, Short Days' and No Second Chances' pay, multiplying.
+	for case: Array in [[[Curses.LEAN_PICKINGS], Encounter.LEAN_LESS], [[Curses.SHORT_DAYS], Encounter.SHORT_DROPS],
+			[[Curses.SHORT_DAYS, Curses.NO_SECOND_CHANCES], Encounter.SHORT_DROPS * Encounter.CHANCES_TIMES]]:
+		var lucky := Encounter.for_tile(here, "grass", "plain")
+		lucky.wear(case[0].map(Curses.effect))
+		lucky.arm({"drop_rate": 20.0, "item_rarity": 10.0})
+		_check(is_equal_approx(lucky._gear_rate(), Encounter._lifted(20.0, float(case[1]))),
+				"%s: gear's finished chance is %s times" % [case[0], case[1]])
+	var gamble := Encounter.for_tile(here, "grass", "plain")
+	gamble.wear([Curses.effect(Curses.NO_SECOND_CHANCES)])
+	gamble.arm({"item_rarity": 10.0})
+	_check(is_equal_approx(gamble.item_rarity, Encounter._lifted(10.0, Encounter.CHANCES_TIMES)),
+			"and No Second Chances multiplies the finished item rarity (%s)" % gamble.item_rarity)
+	gamble.arm({"item_rarity": 10.0})
+	_check(is_equal_approx(gamble.item_rarity, Encounter._lifted(10.0, Encounter.CHANCES_TIMES)),
+			"once, however often the fight is armed")
+	gamble.wear([Curses.effect(Curses.NO_SECOND_CHANCES), Curses.effect(Curses.GUCCI_HOBO)])
+	gamble.arm({"item_rarity": 10.0})
+	_check(is_equal_approx(gamble.item_rarity,
+			Encounter._lifted(10.0, Encounter.CHANCES_TIMES * Encounter.GUCCI_RARITY)),
+			"and the Gucci Hobo's multiplies it again (%s)" % gamble.item_rarity)
 	_check(is_equal_approx(Encounter._lifted(20.0, 0.5), -40.0) and is_equal_approx(Encounter._lifted(0.0, 2.0), 100.0),
 			"a finished chance is halved and doubled through the lift")
 	var some := plain.lineup[0]
@@ -481,7 +522,7 @@ func _test_curses() -> bool:
 	lean.wear([Curses.effect(Curses.LEAN_PICKINGS)])
 	lean.always_drop = true
 	lean.loot_rng.seed = 7
-	var plus := {0: 0, 1: 0, 2: 0}
+	var plus := {0: 0, 1: 0, 2: 0, 3: 0}
 	lean.loot_dropped.connect(func(_i: int, item: Item) -> void: plus[item.plus] = int(plus.get(item.plus, 0)) + 1)
 	lean.damage = 1e12
 	lean.start()
@@ -489,10 +530,11 @@ func _test_curses() -> bool:
 		lean.advance(Encounter.WALK_IN)
 		lean.hit()
 		lean.advance(Encounter.DEATH)
-	var all := float(plus[0] + plus[1] + plus[2])
-	_check(absf(plus[1] / all - Encounter.LEAN_PLUS[0]) < 0.03 and plus[2] > 0 and plus[2] / all < 0.03,
-			"about one find in ten is +1 and one in a hundred +2 %s" % plus)
-	_check(plus.size() == 3, "and none is more than +2")
+	var all := float(plus[0] + plus[1] + plus[2] + plus[3])
+	_check(absf(plus[1] / all - Encounter.LEAN_PLUS[0]) < 0.04 and absf(plus[2] / all - Encounter.LEAN_PLUS[1]) < 0.02
+			and plus[3] > 0 and plus[3] / all < 0.03,
+			"about one find in three is +1, one in twenty +2 and one in a hundred +3 %s" % plus)
+	_check(plus.size() == 4, "and none is more than +3")
 	var kept := Encounter.farm(here, "grass", "plain")
 	kept.always_drop = true
 	kept.loot_rng.seed = 7
@@ -506,19 +548,25 @@ func _test_curses() -> bool:
 		kept.advance(Encounter.DEATH)
 	_check(ascended[0] == 0, "without the curse nothing falls ascended")
 
-	# Hard Lessons: a quarter of the experience, taken off after every "more" has been added.
-	var lessons := {}
-	for worn: Array in [[], [Curses.effect(Curses.HARD_LESSONS)]]:
+	# Experience: Hard Lessons' quarter and the pay of No Rest, the Pauper and No Second Chances, each a
+	# factor after every "more" has been added, and two of them multiplying.
+	var xp_of := func(worn: Array) -> int:
 		var fight := Encounter.for_tile(Vector2i(30 * TILES, 0), "grass", "plain")
-		fight.wear(worn)
+		fight.wear(worn.map(Curses.effect))
 		fight.arm({"xp_more": 100.0})
 		fight.damage = 1e12
 		fight.start()
 		fight.advance(Encounter.WALK_IN)
 		fight.hit()
-		lessons[worn.size()] = fight.xp
-	_check(lessons[0] >= 8 and lessons[1] == roundi(lessons[0] * Encounter.LESSONS_XP),
-			"Hard Lessons leaves a quarter of the experience (%s against %s)" % [lessons[1], lessons[0]])
+		return fight.xp
+	var taught: int = xp_of.call([])
+	_check(taught >= 8, "a body is worth some experience (%d)" % taught)
+	for case: Array in [[[Curses.HARD_LESSONS], Encounter.LESSONS_XP], [[Curses.NO_REST], Encounter.REST_XP],
+			[[Curses.PAUPER], Encounter.PAUPER_XP], [[Curses.NO_SECOND_CHANCES], Encounter.CHANCES_TIMES],
+			[[Curses.NO_REST, Curses.PAUPER], Encounter.REST_XP * Encounter.PAUPER_XP]]:
+		var got: int = xp_of.call(case[0])
+		_check(got == roundi(taught * float(case[1])), "%s: %s times the experience (%d against %d)"
+				% [case[0], case[1], got, taught])
 	return true
 
 
@@ -585,6 +633,7 @@ func _test_the_way_down() -> bool:
 	_check(main.tile_panel.cave_button.visible and "depth 1" in main.tile_panel.cave_button.tooltip_text
 			and main.tile_panel.level_label.text.begins_with("Cave"),
 			"stood on the cave, Enter cave goes down to depth 1 (%s)" % main.tile_panel.cave_button.tooltip_text)
+	_check(not main.tile_panel.item_level_label.visible, "and no item level: the cave drops no gear")
 	_check(not main._cave_sense.shown() and not main._tip_due("first_sense"), "and seen, the light goes out")
 	main._on_cave_pressed()
 	var fight: Encounter = main._combat.fight if main._combat != null else null
@@ -675,6 +724,9 @@ func _test_a_world_under_the_fog() -> bool:
 	_check(main.tile_panel.panel.visible and main.tile_panel.title.text == "Unknown land"
 			and main.tile_panel.level_label.text == "Level %d" % main.view.level_of(blind),
 			"a tile under the fog reads as unknown land, and its level is the walk's (%s)" % main.tile_panel.title.text)
+	_check(main.tile_panel.item_level_label.visible
+			and main.tile_panel.item_level_label.text == "Item level %d" % MapBuilder.item_level_of(blind),
+			"with the item level its drops roll under, the item filter's land (%s)" % main.tile_panel.item_level_label.text)
 	_check(main.tile_panel.env_rows.get_child_count() == 0 and main.tile_panel.service_rows.get_child_count() == 0
 			and main.tile_panel.mod_rows.get_child_count() == 0, "with nothing said of what is on it")
 	_check(main.view.to_save().names.get(blind, "") == "", "and looking at it has not named it")
@@ -725,6 +777,12 @@ func _test_more_curses() -> bool:
 	_check(not pacifist.hit() and pacifist.hp == before, "under Pacifist Hands a click deals no damage")
 	pacifist.advance(0.6)
 	_check(pacifist.hp < before or pacifist.index > 0, "and the weapon goes on swinging for itself")
+	_check(is_equal_approx(pacifist.unique_more(true), Encounter.PACIFIST_MORE)
+			and is_equal_approx(pacifist.unique_more(false), 0.0), "its swings are worth more, and nothing else is")
+	var ticking: Encounter = one.call([Curses.effect(Curses.PACIFIST_HANDS), "metronome"], {"damage": 3.0})
+	_check(is_equal_approx(ticking.unique_more(true),
+			Encounter.PACIFIST_MORE + UniqueTable.dial("metronome", "times") - 1.0),
+			"and a Metronome adds its share to the same sum")
 
 	# Berserker's World: no swing of its own, clicks doubled, and the Band's share added to it.
 	var bare: Encounter = one.call([], {"damage": 3.0, "attack_speed": 2.0})
@@ -734,36 +792,39 @@ func _test_more_curses() -> bool:
 	berserk.advance(0.9)
 	_check(berserk.hp == full, "a second of standing there costs the enemy nothing")
 	_check(is_equal_approx(berserk.unique_more(false), Encounter.BERSERK_WORLD_MORE)
-			and is_equal_approx(berserk.unique_more(true), 0.0), "its clicks are worth double, its swings no more")
+			and is_equal_approx(berserk.unique_more(true), 0.0), "its clicks are worth more, its swings no more")
 	var banded: Encounter = one.call([Curses.effect(Curses.BERSERKERS_WORLD), "berserk"], {"damage": 3.0})
 	_check(is_equal_approx(banded.unique_more(false),
 			Encounter.BERSERK_WORLD_MORE + UniqueTable.dial("berserkers_band", "times") - 1.0),
 			"and a Berserker's Band adds its share to the same sum")
 	# The average blow the character page heads itself with: 3 and the bare hand's 1, crits half the
-	# time adding as much again -- and a click in the Berserker's World worth double that.
+	# time adding as much again -- and a click in the Berserker's World worth its times that.
 	var even: Encounter = one.call([], {"damage": 3.0, "crit_chance": 50.0, "crit_damage": 100.0})
 	_check(is_equal_approx(even.average_blow(true), 6.0) and is_equal_approx(even.average_blow(false), 6.0),
 			"a blow is its damage with its crits averaged in (%s)" % even.average_blow(true))
 	var doubled: Encounter = one.call([Curses.effect(Curses.BERSERKERS_WORLD)],
 			{"damage": 3.0, "crit_chance": 50.0, "crit_damage": 100.0})
-	_check(is_equal_approx(doubled.average_blow(false), 12.0) and is_equal_approx(doubled.average_blow(true), 6.0),
+	_check(is_equal_approx(doubled.average_blow(false), 6.0 * (1.0 + Encounter.BERSERK_WORLD_MORE))
+			and is_equal_approx(doubled.average_blow(true), 6.0),
 			"and what the curses and uniques add to a click or a swing goes in on top")
 	var still: Encounter = one.call(["metronome"], {"damage": 3.0})
 	_check(still.average_blow(false) == 0.0, "a hand that does nothing averages nothing")
 
-	# Glass World: the clock a third faster and +100%, and with the Glass Edge both twice over.
+	# Glass World: the clock a third faster and `GLASS_MORE` more, and with the Glass Edge its share added.
 	for case: Array in [[[Curses.effect(Curses.GLASS_WORLD)], 1], [[Curses.effect(Curses.GLASS_WORLD), "glass_edge"], 2]]:
 		var glass: Encounter = one.call(case[0], {"damage": 3.0})
 		var left := glass.time_left
 		glass.advance(0.3)
 		_check(is_equal_approx(left - glass.time_left, 0.3 * pow(Encounter.GLASS_CLOCK, case[1])),
 				"the glass spends the clock %d time(s) over" % case[1])
-		_check(is_equal_approx(glass.unique_more(false), Encounter.GLASS_MORE * case[1]), "and pays for each")
+		_check(is_equal_approx(glass.unique_more(false),
+				Encounter.GLASS_MORE + (UniqueTable.dial("glass_edge", "times") - 1.0) * (case[1] - 1)),
+				"and pays for each")
 	var run := Encounter.farm(here, "grass", "plain")
 	run.wear([Curses.effect(Curses.GLASS_WORLD)])
 	_check(is_equal_approx(run.unique_more(false), 0.0), "a run has no clock to spend, and is paid nothing")
 
-	# Raw Finds: gear falls common and bare, a unique as it always did, and orbs three times as often.
+	# Raw Finds: gear falls common and bare, a unique as it always did, and orbs `RAW_ORBS` times as often.
 	var raw := Encounter.farm(here, "grass", "plain")
 	raw.wear([Curses.effect(Curses.RAW_FINDS)])
 	raw.always_drop = true
@@ -785,7 +846,7 @@ func _test_more_curses() -> bool:
 			"a unique is left as it fell")
 	var some := raw.lineup[0]
 	_check(is_equal_approx(OrbTable.chance_for(some, Encounter._lifted(10.0, Encounter.RAW_ORBS)),
-			minf(OrbTable.chance_for(some, 10.0) * Encounter.RAW_ORBS, 1.0)), "three times the finished chance of an orb")
+			minf(OrbTable.chance_for(some, 10.0) * Encounter.RAW_ORBS, 1.0)), "its times the finished chance of an orb")
 
 	# The Homeland: gear on its two lands and none on the rest, but a chest and the wall still pay.
 	var home := [Curses.effect(Curses.HOMELAND), Curses.HOME_PREFIX + "grass", Curses.HOME_PREFIX + "forest"]
@@ -801,8 +862,11 @@ func _test_more_curses() -> bool:
 		fight.advance(Encounter.WALK_IN)
 		fight.hit()
 		_check(left.is_empty() == (env == "desert"), "%s leaves %d piece(s)" % [env, left.size()])
-		_check(is_equal_approx(fight.item_rarity, 10.0 + (Encounter.HOME_RARITY if env == "grass" else 0.0)),
+		var at_home := env == "grass"
+		_check(is_equal_approx(fight.item_rarity, Encounter._lifted(10.0, Encounter.HOME_RARITY) if at_home else 10.0),
 				"and %s rarity is %s" % [env, fight.item_rarity])
+		_check(is_equal_approx(fight._gear_rate(), Encounter._lifted(0.0, Encounter.HOME_DROPS) if at_home else 0.0),
+				"and %s gear's chance is %s" % [env, fight._gear_rate()])
 	var chest := Encounter.for_tile(here, "desert", "plain", true)
 	chest.wear(home)
 	chest.loot_rng.seed = 1
@@ -814,7 +878,23 @@ func _test_more_curses() -> bool:
 	chest.hit()
 	_check(not paid.is_empty(), "a chest abroad still pays")
 
-	# Restless: a camp made under it pays twice a second and is full in a quarter of its eight hours.
+	# The Gucci Hobo: no gear anywhere, not a chest's certain pieces nor a certain roll, but the purse still falls.
+	var hobo := Encounter.for_tile(here, "grass", "plain", true)
+	hobo.wear([Curses.effect(Curses.GUCCI_HOBO)])
+	hobo.loot_rng.seed = 1
+	hobo.always_drop = true
+	var hobo_paid: Array[Item] = []
+	var hobo_gold: Array = [0.0]
+	hobo.loot_dropped.connect(func(_i: int, item: Item) -> void: hobo_paid.append(item))
+	hobo.gold_dropped.connect(func(_i: int, amount: float) -> void: hobo_gold[0] += amount)
+	hobo.damage = 1e12
+	hobo.start()
+	hobo.advance(Encounter.WALK_IN)
+	hobo.hit()
+	_check(hobo_paid.is_empty(), "a chest under the Gucci Hobo leaves no gear (%d)" % hobo_paid.size())
+	_check(hobo_gold[0] > 0.0, "but its purse")
+
+	# Restless: a camp made under it pays `RESTLESS_PAY` times a second and is full in a quarter of its hours.
 	var rested := {}
 	for worn: Array in [[], [Curses.effect(Curses.RESTLESS)]]:
 		var camped := Encounter.farm(here, "grass", "plain")
@@ -830,7 +910,7 @@ func _test_more_curses() -> bool:
 		rested[worn.size()] = Camp.make(here, "Here", camped, 1000.0, 8.0)
 	_check(is_equal_approx(float(rested[1][Camp.GOLD]), float(rested[0][Camp.GOLD]) * Camp.RESTLESS_PAY)
 			and is_equal_approx(float(rested[1][Camp.XP]), float(rested[0][Camp.XP]) * Camp.RESTLESS_PAY),
-			"a Restless camp pays double a second")
+			"a Restless camp pays its times a second")
 	_check(is_equal_approx(float(rested[1][Camp.KILLS]), float(rested[0][Camp.KILLS])),
 			"for the same bodies, and so the same finds")
 	var long := Camp.earned(rested[1], 1000.0 + 8.0 * 3600.0)
@@ -895,6 +975,7 @@ func _test_a_death_beats_the_clock() -> bool:
 	while down.index < block - 1:
 		down.advance(down.walk_in)
 		down.hit()
+		down._spilled = 0.0   # A floor at a blow, or the overkill would fell Gollux at his stand.
 		down.advance(Encounter.DEATH)
 	down.advance(down.walk_in)
 	down.time_left = Encounter.DEATH / 2.0
@@ -970,17 +1051,14 @@ func _test_the_panel_says_what_a_tile_pays() -> bool:
 	var here := Vector2i(4, 6)
 	var paid_in := {"drop_rate": "drop_rate", "item_rarity": "item_rarity", "gold_find": "gold_find", "xp": "xp_more"}
 	for wild: bool in [false, true]:
-		var worn: Array = [Curses.effect(Curses.WILD_TILES)] if wild else []
-		var bare := Encounter.for_tile(here, "grass", "plain")
-		bare.wear(worn)
+		var bare := Encounter.for_tile(here, "grass", "plain", false, [], wild)
 		bare.arm({})
 		for id: String in TileMods.MODS:
 			for tier: int in [1, 2]:
 				var listed: Array = []
 				listed.resize(tier)
 				listed.fill(id)
-				var fight := Encounter.for_tile(here, "grass", "plain", false, listed)
-				fight.wear(worn)
+				var fight := Encounter.for_tile(here, "grass", "plain", false, listed, wild)
 				fight.arm({})
 				var written := {}
 				for part: String in TileMods.describe(id, tier, wild)[2].split(", ", false):

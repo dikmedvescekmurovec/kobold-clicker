@@ -50,10 +50,12 @@ const WALL_NAME := "The Ice Wall"
 const LAIR_SHARE := Vector2(0.20, 0.30)
 ## Each life's share of the boss's whole health, first to last (the user's, 2026-12-08); sums to 1.
 const LAIR_SPLIT := [0.2, 0.3, 0.5]
-## The user's equations (2026-12-08; DESIGN.md, "Health off the walls"): wall k is FIRST_WALL_HP *
-## WALL_GROWTH ^ (k - 1), and the first ring past it starts at that wall over WALL_BODIES.
+## The user's equations (2026-12-08; DESIGN.md, "Health off the walls"): wall k is wall k - 1 times its
+## step, the first step WALL_GROWTH and each after it WALL_GROWTH_STEP more (16, 20, 24, 28...: the user's,
+## 2026-12-09), and the first ring past it starts at that wall over WALL_BODIES.
 const FIRST_WALL_HP := 34272.0
 const WALL_GROWTH := 16.0
+const WALL_GROWTH_STEP := 4.0
 const WALL_BODIES := 28.0
 ## The dungeon: a block of fifteen floors that repeats for ever, Gollux on the last.
 const DUNGEON := {"enemies": 15, "seconds": 60.0, "elite_every": 5, "boss_last": true}
@@ -80,7 +82,7 @@ const PROFILES := {
 }
 ## An ordinary body's health beside the start: ten are a minute of steady clicking with nothing on.
 const BASE_HP := 7
-## What one column of depth multiplies it by, in every circle.
+## What one column of depth multiplies it by inside wall 1 and up to wall 2; past that `column_growth`.
 const HP_GROWTH := 1.18
 
 ## A purse is `(BASE_GOLD + GOLD_PER_STEP * steps) * GOLD_GROWTH ^ steps` (`gold_at_steps`). GOLD_GROWTH
@@ -110,7 +112,7 @@ const DEATH := 0.5
 
 ## The uniques' and capstones' numbers that no rank moves. A ranked one is the unique's own row
 ## (`UniqueTable`, read through `_dial`), so a card's sentence and the fight agree.
-const GLASS_MORE := 1.0          ## the Glass World's; the Glass Edge's is its rank's
+const GLASS_MORE := 2.0          ## the Glass World's; the Glass Edge's is its rank's
 const GLASS_CLOCK := 4.0 / 3.0   ## how fast the Glass Edge spends the clock
 const GAMBLE_LEAST := 0.01       ## the Gambler's Die's worst blow; its best is its rank's
 const LAST_GASP_MORE := 2.0
@@ -138,21 +140,33 @@ const CHALICE_TWICE := 0.1       ## of crits that strike twice, Overflowing Chal
 ## The lairs' uniques (2026-10-29), unranked.
 const TORC_BITES := 3            ## bites a blow is, Three-Headed Torc
 const CHISEL_TIMES := 3.0        ## damage against the ice wall, Mason's Chisel
-## The world's curses. `Curses` writes its sentences' figures from these: never type one in twice.
+## The world's curses. `Curses` writes its sentences' figures from these: never type one in twice. Every
+## pay multiplies the finished figure (the user's, 2026-12-09), and two curses on one figure multiply too.
 const IRON_HP := 0.6             ## more health, added to a tile's own `hp`
+const IRON_GOLD := 3.0           ## what every purse is multiplied by
 const SHORT_DAYS := 8.0          ## seconds off every clock
+const SHORT_DROPS := 2.0         ## what the finished chance of gear is multiplied by
+const REST_XP := 2.0             ## No Rest: what every body's experience is multiplied by
 const HUNGRY_HP := 2.0           ## more health on a mimic: three times over
 const HUNGRY_ROLLS := 6          ## in MIMIC_ROLLS' place
 const LONG_WINTER_HP := 2.0      ## what the ice wall's health is multiplied by
 const LEAN_LESS := 0.5           ## what is left of the chance of gear
-const LEAN_PLUS := [0.10, 0.01]  ## a find that is +1, and one that is +2
+const LEAN_PLUS := [1.0 / 3.0, 1.0 / 20.0, 1.0 / 100.0]  ## a find that is +1, +2 and +3, under the curse
+const ASCENT_PLUS := [0.10, 0.01]  ## and +1 and +2 on a tile under the Ascent rune
 const PAUPER_PURSE := 0.5
+const PAUPER_XP := 2.0
 const LESSONS_XP := 0.25         ## what is left of every body's experience
-const BERSERK_WORLD_MORE := 1.0  ## a click, under Berserker's World: beside the Band's in one sum
-const RAW_ORBS := 3.0            ## what the chance of an orb is multiplied by under Raw Finds
-const HOME_RARITY := 80.0        ## item rarity on the Homeland's two lands
-const HOME_UNIQUES := 3.0        ## and what the chance of a unique is multiplied by there
-const FOG_UNIQUES := 2.0         ## what the chance of a unique is multiplied by
+const PACIFIST_MORE := 1.0       ## a swing, under Pacifist Hands: beside the Metronome's in one sum
+const BERSERK_WORLD_MORE := 3.0  ## a click, under Berserker's World: beside the Band's in one sum
+const RAW_ORBS := 5.0            ## what the chance of an orb is multiplied by under Raw Finds
+## The Homeland's pay on its own two lands, each a factor on the finished figure.
+const HOME_DROPS := 3.0          ## the chance of gear
+const HOME_RARITY := 2.0         ## item rarity
+const HOME_UNIQUES := 5.0        ## the chance of a unique
+const FOG_UNIQUES := 4.0         ## what the chance of a unique is multiplied by
+## No Second Chances: the chance of gear, item rarity, every purse and every body's experience.
+const CHANCES_TIMES := 2.0
+const GUCCI_RARITY := 10.0       ## the Gucci Hobo's item rarity
 
 ## What the current enemy is doing. Hits only land while it is WAITING.
 enum Phase { WALKING_IN, WAITING, DYING, OVER }
@@ -279,6 +293,8 @@ const ORB_PROMISES := {OrbTable.FIRST_ORB: TRANSMUTE, OrbTable.SECOND_ORB: AUGME
 var promised: Array = []
 var kills_before := 0
 var orbs_after := 0       ## kills this fight makes before an orb can drop
+## The orbs a fortuneteller dissolved (`FortuneTeller.dissolved`): out of the chance's draw, the rest taking their share.
+var orbs_kept_back: Array = []
 ## The deepest wall ever broken: which orbs can drop (`OrbTable.unlocked`).
 var walls_down := OrbTable.EVERY_WALL
 const NO_UNIQUES := -1
@@ -293,6 +309,10 @@ const EVEN_LOOT_CHANCE := 1.0 / 3.0
 var even_loot := false
 ## `TileMods` ids, one listed twice being its second tier; a run's runes' modifiers ride with the tile's.
 var mods: Array = []
+## The Wild Tiles curse: every modifier's bite half again and its pay doubled (`TileMods.WILD_BITE`,
+## `WILD_REWARD`). Told as the fight is built (`for_tile`, `farm`), never read off `effects`: its bite
+## shapes the lineup, which is rolled before `wear` names the curses.
+var wild := false
 ## A farm run's Depth runes still working: each a level on what drops and on a body's experience
 ## (`_level`), and `MapBuilder.LEVEL_TILES` rings further out for its health and purse.
 var deeper := 0
@@ -347,6 +367,7 @@ var _burn_left := 0.0     ## and the seconds that has left
 ## What its death hands the next body (`_kill`).
 var _domino := false      ## it fell to its first blow
 var _carried := 0.0       ## Dominoes' share of what that blow had left over
+var _spilled := 0.0       ## all that the killing blow had left over, which the next takes as it stands
 var _overkill := 0.0      ## what Cleave carries
 var _executed := 0.0      ## the health a rank IV Headsman's execution took
 
@@ -357,12 +378,13 @@ static func profile_for(variant: String) -> Dictionary:
 
 ## The fight waiting on `cell`, seeded from it. A chest's is the mimic alone, and carries no modifiers.
 static func for_tile(cell: Vector2i, env: String, variant := "", chest := false,
-		mods: Array = []) -> Encounter:
+		mods: Array = [], wild := false) -> Encounter:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(["combat", cell])
 	var fight := Encounter.new()
 	fight.env = env
 	fight.cell = cell
+	fight.wild = wild
 	if chest:
 		fight._take_profile(CHEST)
 		fight.lineup.append(MIMIC)
@@ -403,7 +425,10 @@ static func next_wall_hp(cell: Vector2i) -> float:
 
 ## The health of the `number`th ice wall out (from 1), under no curse.
 static func ice_wall_hp(number: int) -> float:
-	return roundf(FIRST_WALL_HP * pow(WALL_GROWTH, number - 1))
+	var hp := FIRST_WALL_HP
+	for step in number - 1:
+		hp *= WALL_GROWTH + WALL_GROWTH_STEP * step
+	return roundf(hp)
 
 
 ## The ice wall alone, fought on the ice whatever land lies under it.
@@ -453,11 +478,13 @@ func cleared() -> int:
 
 
 ## A farm run: the tile's elite rhythm and never its boss. `deeper` is the Depth runes on the tile.
-static func farm(cell: Vector2i, env: String, variant := "", mods: Array = [], deeper := 0) -> Encounter:
+static func farm(cell: Vector2i, env: String, variant := "", mods: Array = [], deeper := 0,
+		wild := false) -> Encounter:
 	var fight := Encounter.new()
 	fight.env = env
 	fight.cell = cell
 	fight.endless = true
+	fight.wild = wild
 	# Before the first body, whose health it lifts.
 	fight.deeper = deeper
 	fight.elite_every = int(profile_for(variant)["elite_every"])
@@ -483,16 +510,17 @@ func _take_mods(carried: Array) -> void:
 	var last := false
 	for id: String in mods:
 		var mod: Dictionary = TileMods.MODS[id]
-		enemies += int(mod.get("enemies", 0))
 		if mod.has("elite_every"):
-			elite_every = int(TileMods.value(id, "elite_every", mods.count(id)))
+			elite_every = int(TileMods.value(id, "elite_every", mods.count(id), wild))
 		last = last or bool(mod.get("elite_last", false))
+	# Never fewer than one body: a Sparse made wild, or one drawn beside a rune's, could take them all.
+	enemies = maxi(1, enemies + int(TileMods.total(mods, "enemies", wild)))
 	if last:
 		elite_every = enemies
-	seconds = maxf(1.0, seconds + TileMods.total(mods, "seconds"))
+	seconds = maxf(1.0, seconds + TileMods.total(mods, "seconds", wild))
 	time_left = seconds
-	_hp_more += TileMods.total(mods, "hp")
-	walk_in = WALK_IN * TileMods.factor(mods, "walk_in")
+	_hp_more += TileMods.total(mods, "hp", wild)
+	walk_in = WALK_IN * TileMods.factor(mods, "walk_in", wild)
 	phase_left = walk_in
 
 
@@ -522,7 +550,8 @@ func _raw_health_of(enemy: String, position := -1) -> float:
 	var more := 1.0 + _hp_more - _softened("hp")
 	if enemy == MIMIC and _cursed_with(Curses.HUNGRY_MIMICS):
 		more += HUNGRY_HP
-	return maxf(1.0, roundf(hp_of(enemy, cell) * more * pow(HP_GROWTH, MapBuilder.LEVEL_TILES * deeper)))
+	return maxf(1.0, roundf(hp_of(enemy, cell) * more
+			* pow(column_growth(walls_inside(cell)), MapBuilder.LEVEL_TILES * deeper)))
 
 
 ## Sizes the bodies from `from` on again, the one standing there with them. Call it only where
@@ -539,6 +568,11 @@ func _level() -> int:
 	return MapBuilder.item_level_of(cell) + deeper
 
 
+## `_level`, for the item filter, whose least level is counted down from it (`Inventory.leaves_behind`).
+func item_level() -> int:
+	return _level()
+
+
 ## A rune's modifier has worn off mid-run (`RuneTable.count_kill`): one listing of `id` -- a tier --
 ## leaves, and what it shaped is shaped again from the next body on. What it paid goes at the next
 ## `arm`, which the main scene calls.
@@ -548,9 +582,9 @@ func forget_mod(id: String) -> void:
 		return
 	mods.remove_at(at)
 	var row: Dictionary = TileMods.MODS[id]
-	_hp_more -= float(row.get("hp", 0.0))
+	_hp_more -= TileMods.total([id], "hp", wild)
 	if row.has("elite_every"):
-		elite_every = int(TileMods.value(id, "elite_every", mods.count(id))) if id in mods \
+		elite_every = int(TileMods.value(id, "elite_every", mods.count(id), wild)) if id in mods \
 				else _base_elite_every
 
 
@@ -702,12 +736,22 @@ static func circle_first_ring(walls: int) -> int:
 	return 0 if walls == 0 else MapBuilder.START_LAND_RADIUS + 2 + (walls - 1) * MapBuilder.WALL_STEP
 
 
-## The health of an ordinary common body on this tile: its circle's first ring, and HP_GROWTH a column out
-## from there.
+## What a column multiplies a body by in the circle with `walls` walls inside it: HP_GROWTH, times what the
+## wall ahead's step has grown over WALL_GROWTH spread over the circle's columns (first ring to the one
+## before the wall), so every wall is the same multiple of the last body before it (the user's, 2026-12-09).
+static func column_growth(walls: int) -> float:
+	if walls < 1:
+		return HP_GROWTH
+	var step := WALL_GROWTH + WALL_GROWTH_STEP * (walls - 1)
+	return HP_GROWTH * pow(step / WALL_GROWTH, 1.0 / (MapBuilder.WALL_STEP - 2))
+
+
+## The health of an ordinary common body on this tile: its circle's first ring, and `column_growth` a column
+## out from there.
 static func base_hp(cell: Vector2i) -> float:
 	var walls := walls_inside(cell)
 	return maxf(1.0, roundf(circle_base_hp(walls)
-			* pow(HP_GROWTH, MapBuilder.steps_of(cell) - circle_first_ring(walls))))
+			* pow(column_growth(walls), MapBuilder.steps_of(cell) - circle_first_ring(walls))))
 
 
 ## How many walls stand between the middle of the map and `cell`. A wall's own ring counts none of
@@ -865,7 +909,7 @@ func arm(stats: Dictionary) -> void:
 	var more := 0.0
 	if not endless:
 		more += clampf(LootTable.seconds_of("fight_clock", float(stats.get("fight_clock", 0.0))), 0.0, CLOCK_MOST)
-		more -= TileMods.total(mods, "seconds") * tile_ward / 100.0
+		more -= TileMods.total(mods, "seconds", wild) * tile_ward / 100.0
 	seconds += more - _clock_more
 	time_left += more - _clock_more
 	_clock_more = more
@@ -882,13 +926,16 @@ func arm(stats: Dictionary) -> void:
 	walk_in = WALK_IN * _tile_factor("walk_in") * (1.0 - spawn_speed / 100.0)
 	if phase == Phase.WALKING_IN:
 		phase_left = minf(phase_left, walk_in)
-	if _cursed_with(Curses.HOMELAND) and _at_home():
-		item_rarity += HOME_RARITY
-	var wild := _cursed_with(Curses.WILD_TILES)
 	drop_rate += TileMods.paid(TileMods.total(mods, "drop_rate"), wild)
 	item_rarity += TileMods.paid(TileMods.total(mods, "item_rarity"), wild)
 	gold_find += TileMods.paid(TileMods.total(mods, "gold_find"), wild)
 	xp_more += TileMods.paid(TileMods.total(mods, "xp"), wild)
+	# The curses' rarity, last of all: a factor on the finished figure, which every roll of a rarity reads.
+	var rarer := (HOME_RARITY if _cursed_with(Curses.HOMELAND) and _at_home() else 1.0) \
+			* (CHANCES_TIMES if _cursed_with(Curses.NO_SECOND_CHANCES) else 1.0) \
+			* (GUCCI_RARITY if _cursed_with(Curses.GUCCI_HOBO) else 1.0)
+	if rarer != 1.0:
+		item_rarity = _lifted(item_rarity, rarer)
 
 
 ## What the gear does to the lineup already rolled, once, as the fight is first armed: bodies more or
@@ -924,13 +971,13 @@ func _take_extra() -> void:
 ## A tile modifier's factor on one of the player's numbers, less the share of its bite `tile_ward`
 ## takes back: half the swings under a Stillness tile at 70% is 85%.
 func _tile_factor(key: String) -> float:
-	return 1.0 + (TileMods.factor(mods, key) - 1.0) * (1.0 - tile_ward / 100.0)
+	return 1.0 + (TileMods.factor(mods, key, wild) - 1.0) * (1.0 - tile_ward / 100.0)
 
 
 ## What `tile_ward` takes back of an added lift the tile put on (`hp`). Asked where
 ## the lift is used, so a modifier that leaves the fight (`forget_mod`) takes its share of this with it.
 func _softened(key: String) -> float:
-	return TileMods.total(mods, key) * tile_ward / 100.0
+	return TileMods.total(mods, key, wild) * tile_ward / 100.0
 
 
 func _cursed_with(curse: String) -> bool:
@@ -978,9 +1025,23 @@ func _even_find() -> Item:
 	return LootTable.roll(lineup[index], loot_rng, true, _level(), 0.0, 0.0, step)
 
 
-## The drop rate a gear roll is handed: the player's, or half the finished chance under Lean Pickings.
+## The drop rate a gear roll is handed: the player's, with the curses' factors on the finished chance --
+## Lean Pickings' half, and what Short Days, the Homeland at home and No Second Chances pay.
 func _gear_rate() -> float:
-	return _lifted(drop_rate, LEAN_LESS) if _cursed_with(Curses.LEAN_PICKINGS) else drop_rate
+	var times := (LEAN_LESS if _cursed_with(Curses.LEAN_PICKINGS) else 1.0) \
+			* (SHORT_DROPS if _cursed_with(Curses.SHORT_DAYS) else 1.0) \
+			* (HOME_DROPS if _cursed_with(Curses.HOMELAND) and _at_home() else 1.0) \
+			* (CHANCES_TIMES if _cursed_with(Curses.NO_SECOND_CHANCES) else 1.0)
+	return drop_rate if times == 1.0 else _lifted(drop_rate, times)
+
+
+## What every body's experience is multiplied by, once every "more" has been added: Hard Lessons' "less"
+## and the pay of No Rest, the Pauper and No Second Chances.
+func _xp_times() -> float:
+	return (LESSONS_XP if _cursed_with(Curses.HARD_LESSONS) else 1.0) \
+			* (REST_XP if _cursed_with(Curses.NO_REST) else 1.0) \
+			* (PAUPER_XP if _cursed_with(Curses.PAUPER) else 1.0) \
+			* (CHANCES_TIMES if _cursed_with(Curses.NO_SECOND_CHANCES) else 1.0)
 
 
 func _roll_gear(certain: bool) -> Item:
@@ -992,13 +1053,23 @@ func _roll_unique(pool: Array, certain: bool, rate := 0.0) -> Item:
 	return UniqueTable.roll(lineup[index], pool, unique_rng, _level(), rate, certain, item_rarity)
 
 
-## Lean Pickings' other half, and the Ascent rune's whole: a find that falls may fall already ascended.
+## Lean Pickings' other half, and the Ascent rune's whole: a find that falls may fall already ascended,
+## one draw against the curse's odds (`LEAN_PLUS`) where both are on, the rune's (`ASCENT_PLUS`) otherwise.
 ## Drawn only under the curse or on an ascended tile, so nobody else's loot stream moves.
 func _lean(item: Item) -> Item:
-	if item == null or not (_cursed_with(Curses.LEAN_PICKINGS) or ascended):
+	var lean := _cursed_with(Curses.LEAN_PICKINGS)
+	if item == null or not (lean or ascended):
 		return item
+	var odds: Array = LEAN_PLUS if lean else ASCENT_PLUS
 	var roll := loot_rng.randf()
-	var plus := 2 if roll < LEAN_PLUS[1] else 1 if roll < LEAN_PLUS[0] + LEAN_PLUS[1] else 0
+	var plus := 0
+	var edge := 0.0
+	# The rarest band first: the most pluses under its own chance, one fewer under the next.
+	for step in range(odds.size() - 1, -1, -1):
+		edge += float(odds[step])
+		if roll < edge:
+			plus = step + 1
+			break
 	for i in plus:
 		item.ascend()
 	return item
@@ -1176,6 +1247,8 @@ func unique_more(automatic: bool) -> float:
 	var more := 0.0
 	if automatic:
 		more += (_dial("metronome", "times") - 1.0) * effects.count("metronome")
+		if _cursed_with(Curses.PACIFIST_HANDS):
+			more += PACIFIST_MORE
 	else:
 		more += (_dial("berserkers_band", "times") - 1.0) * effects.count("berserk")
 		if _cursed_with(Curses.BERSERKERS_WORLD):
@@ -1218,15 +1291,18 @@ func unique_more(automatic: bool) -> float:
 
 
 ## The enemy that is out goes down: the one path to a death, apart from `_strike` because a wound and
-## Dominoes' carry kill with no blow. `swung`: the weapon's own swing felled it, which the Metronome at
+## a carry (overkill, Dominoes) kill with no blow. `swung`: the weapon's own swing felled it, which the Metronome at
 ## IV answers with the next swing ready the moment the next body stands.
 func _kill(swung := false) -> void:
 	phase = Phase.DYING
 	phase_left = DEATH
 	_swing = 1.0 if swung and "metronome" in effects and _peak("metronome") else 0.0
-	# What the killing blow had past the body's health: Cleave carries the whole of it, Dominoes its
-	# rank's share where the body fell to its first blow, and the Headsman at IV what an execution took.
+	# What the killing blow had past the body's health: every fight carries the whole of it into the next body
+	# as it stands, and fells it if it is enough (the user's, 2026-12-09); Cleave the whole of it again off the
+	# next before it is out, Dominoes its rank's share where the body fell to its first blow, and the Headsman
+	# at IV what an execution took.
 	var over := maxf(0.0, -hp)
+	_spilled = over
 	_overkill = (over if "cleave" in effects else 0.0) + _executed
 	_executed = 0.0
 	_carried = over * _dial("dominoes", "share") / 100.0 if _domino else 0.0
@@ -1263,21 +1339,21 @@ func _pay() -> void:
 		chest_unique = _roll_unique(unlocked, true)
 	# No ordinary gear at all: under the Tithe (at IV an elite's and a boss's still fall), on a Gilded
 	# tile, and on the Homeland's other four lands -- but never a chest or the wall, which are no land's.
+	# Under the Gucci Hobo none anywhere, a chest's and the wall's too (the user's, 2026-12-09).
 	var abroad := _cursed_with(Curses.HOMELAND) and not _at_home() and not mimic \
 			and lineup[index] != WALL_NAME
 	var tithe := "tithe" in effects and not (big and _peak("the_tithe"))
-	var no_gear := tithe or "gilded" in mods or abroad
+	var no_gear := tithe or "gilded" in mods or abroad or _cursed_with(Curses.GUCCI_HOBO)
 	# The Treasure Hunter's Spade: certain pieces more out of every chest, its unique or its gear alike.
 	var dug := 0
 	if mimic and not no_gear:
 		dug = int(_dial("treasure_hunters_spade", "pieces")) * effects.count("spade")
 	_drop_gear(mimic, big, no_gear or chest_unique != null, dug)
 	_drop_purse(no_gear)
-	# Hard Lessons is a "less": what is left once every "more" has been added. A Depth rune's level
+	# The curses' factors come once every "more" has been added (`_xp_times`). A Depth rune's level
 	# counts the way the tile's own does: experience is so much a level.
-	var lessons := LESSONS_XP if _cursed_with(Curses.HARD_LESSONS) else 1.0
 	var worth := maxi(1, roundi(xp_of(lineup[index], cell) * float(_level()) / MapBuilder.item_level_of(cell)
-			* (1.0 + xp_more / 100.0) * lessons))
+			* (1.0 + xp_more / 100.0) * _xp_times()))
 	xp += worth
 	xp_dropped.emit(index, worth)
 	# A lair's unique is his last life's alone.
@@ -1298,8 +1374,7 @@ func _pay() -> void:
 ## purse and his experience -- no gear, orb or stone (the user's, 2026-10-29, the purse 2026-11-08).
 func _pay_lair() -> void:
 	_drop_purse(false)
-	var lessons := LESSONS_XP if _cursed_with(Curses.HARD_LESSONS) else 1.0
-	var worth := maxi(1, roundi(xp_of(lineup[index], cell) * (1.0 + xp_more / 100.0) * lessons))
+	var worth := maxi(1, roundi(xp_of(lineup[index], cell) * (1.0 + xp_more / 100.0) * _xp_times()))
 	xp += worth
 	xp_dropped.emit(index, worth)
 	var level := LootTable.drop_level(EnemyRoster.Tier.BOSS, _level(), ItemRarity.Rarity.UNIQUE, unique_rng)
@@ -1365,8 +1440,13 @@ func _drop_purse(no_gear: bool) -> void:
 	if "magpie" in effects and not no_gear and loot_rng.randf() < MAGPIE_CHANCE:
 		purse = 0.0
 		loot_dropped.emit(index, _lean(_raw(_roll_gear(true))))
-	if purse > 0.0 and _cursed_with(Curses.PAUPER):
-		purse = maxf(1.0, roundf(purse * PAUPER_PURSE))
+	# The curses' factors on the finished purse: the Pauper's half, and what Iron Foes and No Second
+	# Chances pay.
+	var times := (PAUPER_PURSE if _cursed_with(Curses.PAUPER) else 1.0) \
+			* (IRON_GOLD if _cursed_with(Curses.IRON_FOES) else 1.0) \
+			* (CHANCES_TIMES if _cursed_with(Curses.NO_SECOND_CHANCES) else 1.0)
+	if purse > 0.0 and times != 1.0:
+		purse = maxf(1.0, roundf(purse * times))
 	if "barren" in mods:
 		purse = 0.0
 	if purse > 0.0:
@@ -1414,7 +1494,7 @@ func _drop_orb() -> void:
 		var lucky := (RAW_ORBS if _cursed_with(Curses.RAW_FINDS) else 1.0) \
 				* (HOME_ORBS if env == "dirt" and _home_peak() else 1.0)
 		orb = OrbTable.roll(lineup[index], orb_rng, always_orb, _lifted(orb_find + drop_rate, lucky),
-				walls_down)
+				walls_down, orbs_kept_back)
 	if orb.is_empty():
 		return
 	# Either promise is spent by its orb, however that came.
@@ -1591,17 +1671,21 @@ func _advance_phase() -> void:
 	enemy_coming.emit(index, lineup[index], hp)
 
 
-## Dominoes' carry, dealt to the body that has just taken its stand. A body it fells falls then and
-## there as a one-blow kill, and passes its own leftover on at the same share.
+## What the last death carried, dealt to the body that has just taken its stand: the overkill, into any body,
+## and Dominoes' share on top. A body it fells falls then and there, one more in the one-blow streak and no
+## crit's, and passes its own leftover on; felled with Dominoes' share in it, it passes that share on too.
 func _take_carried() -> void:
-	if _carried <= 0.0 or finished:
-		return
-	hp -= _carried
+	var dealt := _spilled + _carried
+	var domino := _carried > 0.0
+	_spilled = 0.0
 	_carried = 0.0
+	if dealt <= 0.0 or finished:
+		return
+	hp -= dealt
 	enemy_hit.emit(maxf(hp, 0.0))
 	if hp <= 0.0:
 		_crit_kill = false
-		_domino = "domino" in effects
+		_domino = domino
 		_one_blow += 1
 		_best("domino_streak", _one_blow)
 		_kill()

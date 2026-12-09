@@ -824,14 +824,34 @@ func _shoot_town() -> void:
 	main.inventory.achievements = earned
 	main.town_page._on_tab_pressed(TownServices.FORTUNE)
 
+	# Dissolve's screen: one orb dissolved and greyed, another picked with its card up, Dissolve and its price
+	# at the foot. Put back after.
+	main.town_page._on_reading_pressed(FortuneTeller.DISSOLVE)
+	var droppable := OrbTable.unlocked(main.inventory.walls_ever())
+	FortuneTeller.dissolve(main.inventory.fortunes, droppable[0])
+	main.town_page._on_dissolve_picked(droppable[-1])
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("user://ui_town_dissolve.png")
+	print("Saved ", ProjectSettings.globalize_path("user://ui_town_dissolve.png"))
+	main.inventory.fortunes.erase(FortuneTeller.DISSOLVED)
+	main.town_page._on_tab_pressed(TownServices.FORTUNE)
+
 	# Two heirlooms out of a world that has ended, one of them worn on the heirlooms' own doll, and the
 	# other held up to the smith from the heirlooms' page, which the crown swaps in at the counter: the
 	# three panels and the one corner button a town leaves standing have to share the window.
 	var carried: Array[Item] = [main.inventory.items[1], main.inventory.items[2]]
+	var heirs: Inventory = main.inventory.stash()
 	for piece in carried:
 		main.inventory.make_heirloom(piece)
 		piece.transcend()
-	main.inventory.stash().equip(carried[1], main.inventory.stash().equipment.sockets_for(carried[1])[0])
+		# Made, a piece goes on a bare socket by itself: back in the stash, so the first is the one in hand.
+		var socket: Variant = heirs.equipment.worn.find_key(piece)
+		if socket != null:
+			heirs.equipment.unequip(socket)
+			heirs.items.append(piece)
+	heirs.equip(carried[1], heirs.equipment.sockets_for(carried[1])[0])
 	main.town_page._on_tab_pressed(TownServices.SMITH)
 	main._on_heirlooms_pressed()
 	main.heirloom_page._select_item(0)
@@ -1051,17 +1071,6 @@ func _shoot_town() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://ui_character_curses.png")
 	print("Saved ", ProjectSettings.globalize_path("user://ui_character_curses.png"))
-	# The curses folded away, and the page drawn again to show it stays folded.
-	main.character_page.find_children("*", "VBoxContainer", true, false).filter(
-			func(n: Node) -> bool: return n is Accordion)[0].toggle()
-	main.character_page.open()
-	for i in 2:
-		await process_frame
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("user://ui_character_folded.png")
-	print("Saved ", ProjectSettings.globalize_path("user://ui_character_folded.png"))
-	main.character_page.find_children("*", "VBoxContainer", true, false).filter(
-			func(n: Node) -> bool: return n is Accordion)[0].toggle()
 	# The pencil's text box over the page.
 	main._on_rename_pressed()
 	for i in 2:

@@ -14,7 +14,7 @@ Every kill rolls for gear (about one body in thirty), always hands over gold, an
 | `orb_table.gd` (`OrbTable`) | The six orbs, one job each: the one rule for applying one, which exist behind which wall, and their drop and shelf rolls. |
 | `unique_table.gd` (`UniqueTable`) | The unique items: each one's row, its ranked dials and card text, and the uniques' own drop roll. |
 | `achievements.gd` (`Achievements`) | What unlocks a unique into the drops and what ranks it: the starters, the achievements, their progress, and what a finished fight records. |
-| `wall_unlocks.gd` (`WallUnlocks`) | What each ice wall opens for good (loadouts at the fifth), read off `Inventory.walls_ever()`, the hours a camp holds and the squares a wall adds to the bag. |
+| `wall_unlocks.gd` (`WallUnlocks`) | What each ice wall opens for good (loadouts at the fifth), read off `Inventory.walls_ever()`, and the hours a camp holds. |
 | `rune_table.gd` (`RuneTable`) | The six runes, dropped only in Gollux's cave and spent on a charted tile, and a tile's rune work. |
 | `player_level.gd` (`PlayerLevel`) | What a level costs in experience, and banking it. |
 | `inventory.gd` (`Inventory`) | All the player holds (bag, worn gear, heirloom stash, gold, orbs, runes, skills, tallies), the stats a fight is armed with, and `save` / `load_from`. |
@@ -152,17 +152,17 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Make an heirloom only on `TranscendPage`, one a transcension:** a piece in `stash()`, marked by nothing but `safe_level`. Never back to the bag, never sold, discarded one at a time. (DESIGN.md)
   - **Work on copies in `transcended()`,** so a caller whose write fails still holds the heirlooms as they were.
   - **Carry through it the stash and its doll, `uniques_found`, `kills`, `tips`, and `first_sword_taken` forced true.**
-- **Leave the count of heirlooms to `TranscendPage`;** `Inventory.make_heirloom` takes a bag piece or a worn one, never a broken one. (DESIGN.md: "inventory.gd")
+- **Leave the count of heirlooms to `TranscendPage`;** `Inventory.make_heirloom` takes a bag piece or a worn one, never a broken one, and puts it on the heirlooms' doll only where its socket is bare (the user's, 2026-12-09). (DESIGN.md: "inventory.gd")
 - **Carry `play_seconds`, `hero_name` and the heroes (`owned_characters`, `character`) through a transcension; leave `runes` and `runed` with the world.** (DESIGN.md: "inventory.gd")
 - **Buy and pick a hero only through `buy_character` / `use_character`** (`Characters` ids): one is bought once, and only an owned one is picked. A saved id the roster has not got is named in `lost`, and a pick not owned reads as the first. (DESIGN.md: "inventory.gd")
 - **Use only `items` and `equipment` of `stash()`;** it keeps to `STASH_CAPACITY` (40) where the bag asks `capacity()`. (DESIGN.md: "inventory.gd")
 - **Climb only a whole heirloom, and only to `min(safe_level, land_level)`** (`Inventory.raise_heirlooms`). (DESIGN.md: "inventory.gd")
 - **Keep `Inventory.curses` apart from `pending_curses`:** the first is the world's, the second only chosen, and `transcended()` is the one place the second becomes the first. (DESIGN.md)
   - **Ask `skill_worth()` what a skill point counts for** (`stats()`, `SkillCard.fill`); the capstones' effects are not doubled.
-- **Spend a skill point through the inventory, never `skills`** (`why_not_skill(path)` / `rank_up_skill(path)`): the Specialist's branch is the inventory's to know. (DESIGN.md)
-  - **Give Equip one reason to be dead:** `why_not_equip(item, socket)`, and `can_equip` is it, empty.
+- **Spend a skill point through the inventory, never `skills`** (`why_not_skill(path)` / `rank_up_skill(path)`): the points and the level are the inventory's to know. (DESIGN.md)
+  - **Give Equip one reason to be dead:** `why_not_equip(item, socket)`, and `can_equip` is it, empty. The Gucci Hobo's "uniques only" is `_may_wear`, asked there and by `switch_loadout`, on both dolls.
   - **Only ever grow `uniques_doubled`;** `collection_bonus()` is nothing under Forgotten.
-- **Pay skulls only from Gollux** (the user's, 2026-10-03): `skull_allowance()` is `dungeon_depth` and nothing else, whole again in every world. (DESIGN.md)
+- **Pay skulls only from Gollux** (the user's, 2026-10-03): `skull_allowance()` is depth n paying n, the depths won added up (2026-12-09), whole again in every world. Every skull the world's curses left unspent is `Curses.SKULL_DAMAGE` more damage, the skulls added and one multiplier in `stats()` (`free_skulls`, `skull_damage`). (DESIGN.md)
 - **Only ever raise `dungeon_floors`** (the leaderboard's score; the main scene's `_bank_depths`); carried by `transcended()`. (DESIGN.md)
 - **Only ever raise `farthest_land`** (`reach(radius)`); carried by `transcended()`, it sets `SkillTree.root_slots` as it rises. (DESIGN.md)
 
@@ -174,11 +174,12 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
   - **Never an heirloom** (`can_make_heirloom`).
   - **Spare a capstone wherever a unique is spared:** the bin, Sell all's question and autodiscard ask the rarity, not `unique`.
   - **Never add the tree's attributes at `skill_worth`,** and copy the tree but not its ranks in `transcended()`.
-- **Never leave behind a unique or a capstone** (`Inventory.leaves_behind`); a skill stone answers by its rarity alone. (DESIGN.md: "inventory.gd")
+- **Never leave behind a unique or a capstone** (`Inventory.leaves_behind`); a skill stone answers by its rarity alone, and is kept under Uniques only. (DESIGN.md: "inventory.gd")
 - **Drop runes only in Gollux's cave; spend them only on a charted tile a farm run can be fought on** (the user's design, 2026-10-09). (DESIGN.md: "rune_table.gd")
 - **Never touch a tile's own modifiers with a rune:** its rune work is one Dictionary (`RuneTable.fresh()`), each entry lasting `KILLS` kills on its own count; `pool` deals only rows a farm run feels. (DESIGN.md: "rune_table.gd")
 - **Spend a rune only where it does something** (`Inventory.use_rune`; a refusal leaves no record); `rune_work(spot)` reads without keeping, `rune_state(spot)` keeps. (DESIGN.md: "inventory.gd")
-- **Read every wall unlock off `Inventory.walls_ever()`** through `WallUnlocks` (the user's ladder, 2026-10-09), a camp's hours and the bag's room too (`camp_hours`, `bag_slots`, 2026-10-11); `walls_credited` is this world's walls alone (achievements, the curses' pay per wall). (DESIGN.md: "wall_unlocks.gd", "inventory.gd")
+- **Read every wall unlock off `Inventory.walls_ever()`** through `WallUnlocks` (the user's ladder, 2026-10-09), a camp's hours too (`camp_hours`, 2026-10-11) and the x2 damage a wall past the ladder (`damage_times`, 2026-12-09); `walls_credited` is this world's walls alone (achievements, the curses' pay per wall). (DESIGN.md: "wall_unlocks.gd", "inventory.gd")
+- **Fill the tree only through `Inventory.fill_tree`** (Spend all, and auto-fill from wall 7 in `add_xp`): nearest the root first, each node to its most. (DESIGN.md: "Spend a skill point through the inventory, never `skills`")
 
 ### The bag
 - **Count a worn bag's `bag_slots` over both dolls in `capacity()`,** never for the heirlooms' stash, and state them a material: no level moves them. (DESIGN.md: "Bags and the new off-hands (2026-11-05)")

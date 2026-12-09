@@ -38,7 +38,7 @@ const IDLE_SHARE := 1.0 / 16.0
 ## `RESTLESS_PAY` times over (not its bodies: the user's, 2026-10-11). Both are written into the camp
 ## as it is made (`MOST`), so a camp is still arithmetic.
 const RESTLESS_SHARE := 0.25
-const RESTLESS_PAY := 2.0
+const RESTLESS_PAY := 4.0
 
 ## The keys of the camp `make` builds. `GOLD`, `XP` and `KILLS` are a second's worth there, and what
 ## the camp came to in `earned`'s answer.

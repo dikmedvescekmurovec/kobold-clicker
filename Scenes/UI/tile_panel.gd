@@ -1,9 +1,9 @@
 class_name TilePanel
 extends RefCounted
 ## The tile panel against the right edge: the selected tile's name, kind and level, its lands, a
-## settlement's services, the land's modifiers, the runes working on it and an ice wall's unlocks, over
-## the buttons that can be pressed. The main scene owns the one there is: it wires the buttons and the
-## X (`closed`), says when the panel shows, and fills it as a tile is chosen (`fill`).
+## settlement's services, the land's modifiers, the runes working on it with a row of the runes held, and
+## an ice wall's unlocks, over the buttons that can be pressed. The main scene owns the one there is: it
+## wires the buttons and the X (`closed`), says when the panel shows, and fills it as a tile is chosen (`fill`).
 
 signal closed
 
@@ -23,12 +23,17 @@ const FARM_TIP := "Fight here for as long as you like, for the loot"
 ## Chart's and Farm's tooltip while an overfull bag greys them, the cap (`Inventory.capacity`) written
 ## in, since the Packmule's Harness at IV moves it.
 const ENCUMBERED_TIP := "Your bag is too heavy to fight with. Sell or discard gear until it holds %d or fewer"
-const CAVE_TIP := "Go down to depth %d. Kill Gollux to go deeper: each depth won is a skull for your curses"
+const CAVE_TIP := "Go down to depth %d. Kill Gollux to go deeper: each depth won pays skulls"
+## Between the rune row's squares: six `OrbSlot.SIDE` and five of these fit `MOD_WIDTH`.
+const RUNE_GAP := int(MOD_WIDTH - 6 * OrbSlot.SIDE) / 5
 
 var panel: VBoxContainer
 var title: Label
 ## "Village · Level 4": how hard the tile fights and the ceiling on what drops there.
 var level_label: Label
+## "Item level 2" under it: what drops here rolls under (`MapBuilder.item_level_of`), the item filter's "Land"
+## (the user's, 2026-12-09). Hidden on Gollux's cave, which drops no gear.
+var item_level_label: Label
 var env_rows := UITheme.vbox(GAP)
 ## A lair's lives, a boss's skull each, struck as he falls (the user's, 2026-11-08).
 var lair_rows := UITheme.vbox(GAP)
@@ -42,6 +47,11 @@ var farm_button := UITheme.button("Farm", "LightButton", FARM_TIP)
 ## Green (`UITheme.GO_BUTTON`, as in town) is the main press alone (`main_button`), whichever it is.
 var town_button := UITheme.button("Enter town", "LightButton", "Go inside and see what is traded here")
 var cave_button := UITheme.button("Enter cave", "LightButton", "")
+## Farm's place while a rune is picked (`rune`); the main scene spends it on the tile.
+var rune_button := UITheme.button("Apply Rune", "LightButton", "")
+## The rune picked in the row, or "". It stays picked from tile to tile until the last is spent or its
+## square is pressed again (the user's, 2026-12-09), and is never saved.
+var rune := ""
 ## Where the pages stand, in window pixels (`main_scene._pages_room`): the panel docks in it.
 var room: Callable
 ## What the land on a cell does to its own fight (`main_scene._mods_of`).
@@ -53,6 +63,10 @@ var _inventory: Inventory
 var _ui_scale: float
 ## What `update_buttons` last greyed the fights for (`watch_bag`).
 var _was_encumbered := false
+## The rune row's squares by rune, empty while the panel shows none.
+var _slots := {}
+## The picked or hovered rune's card, beside the panel across a window and over it held upright.
+var _card := OrbCard.new()
 
 
 ## Built on `layer`, hidden until a tile is chosen.
@@ -75,6 +89,8 @@ func _init(layer: Node, map: HexMap, view: MapBuilder, inventory: Inventory, ui_
 	rows.add_theme_constant_override("separation", GAP)
 	level_label = UITheme.label("", Palette.TEXT_SOFT, true)
 	rows.add_child(level_label)
+	item_level_label = UITheme.label("", Palette.TEXT_SOFT, true)
+	rows.add_child(item_level_label)
 	# The parts scroll and the level and the buttons stay pinned: a fortress past the second wall
 	# carries more rows than a 648 px window holds.
 	var scroll := UITheme.scroll()
@@ -88,8 +104,14 @@ func _init(layer: Node, map: HexMap, view: MapBuilder, inventory: Inventory, ui_
 	Cursors.wear(chart_button, Cursors.SWORD)
 	Cursors.wear(move_button, Cursors.BOOT)
 	Cursors.wear(farm_button, Cursors.SWORD)
-	for button: Button in [chart_button, move_button, farm_button, town_button, cave_button]:
+	for button: Button in [chart_button, move_button, rune_button, farm_button, town_button, cave_button]:
 		buttons.add_child(button)
+	# Added after the panel, so it is drawn over it (Scenes/UI/CLAUDE.md, "Add what overhangs last").
+	_card.theme = UITheme.theme()
+	_card.scale = Vector2(ui_scale, ui_scale)
+	_card.hide()
+	layer.add_child(_card)
+	panel.visibility_changed.connect(_show_card)
 
 
 ## Everything the panel says about `cell`, `info` being what the map drew on it (nothing for a tile
@@ -113,6 +135,8 @@ func fill(cell: Vector2i, info: Dictionary) -> void:
 	var kind := SETTLEMENT_KINDS[tier] if tier != -1 else "Cave" if _is_cave(cell) \
 			else "%s's Lair" % boss if boss != "" else ""
 	level_label.text = ("%s · " % kind if kind != "" else "") + "Level %d" % _view.level_of(cell)
+	item_level_label.text = "Item level %d" % MapBuilder.item_level_of(cell)
+	item_level_label.visible = not _is_cave(cell)
 	var lives: Array[Control] = []
 	if boss != "":
 		lives = _lives(cell)
@@ -124,9 +148,13 @@ func fill(cell: Vector2i, info: Dictionary) -> void:
 	_put(unlock_rows, _unlocks(cell))
 
 
-## The runes' part alone: a rune spent on the tile, or a run's kills counting one down.
+## The runes' part alone: a rune spent on the tile, or a run's kills counting one down. The last of the
+## picked rune spent puts it down.
 func show_runes(cell: Vector2i) -> void:
+	if rune != "" and _inventory.rune_count(rune) <= 0:
+		rune = ""
 	_put(rune_rows, _runes(cell))
+	_show_card()
 
 
 ## Only the buttons that can be pressed are shown, never one that cannot, and none during a walk. An
@@ -135,7 +163,12 @@ func update_buttons() -> void:
 	var cell := _map.selected_cell
 	chart_button.visible = _view.can_chart(cell)
 	move_button.visible = _view.can_move_to(cell)
-	farm_button.visible = _view.can_farm(cell) and _inventory.farm_unlocked()
+	rune_button.visible = rune != "" and _rune_ground(cell)
+	if rune_button.visible:
+		var why := RuneTable.why_not(rune, _own(cell), _inventory.rune_work(_view.origin + cell))
+		rune_button.disabled = why != ""
+		rune_button.tooltip_text = why
+	farm_button.visible = _view.can_farm(cell) and _inventory.farm_unlocked() and not rune_button.visible
 	_was_encumbered = _inventory.encumbered()
 	for fight: Array in [[chart_button, CHART_TIP], [farm_button, FARM_TIP]]:
 		var button: Button = fight[0]
@@ -146,15 +179,16 @@ func update_buttons() -> void:
 	cave_button.visible = _view.can_enter_cave(cell)
 	cave_button.tooltip_text = CAVE_TIP % (_inventory.dungeon_depth + 1)
 	var main := main_button()
-	for button: Button in [chart_button, move_button, farm_button, town_button, cave_button]:
+	for button: Button in [chart_button, move_button, rune_button, farm_button, town_button, cave_button]:
 		button.theme_type_variation = UITheme.GO_BUTTON if button == main else "LightButton"
 	place()
 
 
-## The press a second tap on the selected tile makes, drawn green (the user's, 2026-11-08): the first
-## shown and live of Enter town or cave, Chart, Move here, Farm. Null for none.
+## The press drawn green, which a second tap on the selected tile makes (the user's, 2026-11-08) unless
+## it is Apply Rune (`main_scene._on_tile_reclicked`): the first shown and live of Enter town or cave,
+## Chart, Move here, Apply Rune, Farm. Null for none.
 func main_button() -> Button:
-	for button: Button in [town_button, cave_button, chart_button, move_button, farm_button]:
+	for button: Button in [town_button, cave_button, chart_button, move_button, rune_button, farm_button]:
 		if button.visible and not button.disabled:
 			return button
 	return null
@@ -241,14 +275,27 @@ func _mods(cell: Vector2i) -> Array[Control]:
 	return rows
 
 
-## What the runes on a tile are doing to it (`RuneTable`), once the third wall has opened them, on
-## ground a farm run can be fought on, each with the kills it has left. The runes held are the bag's.
+## Whether `cell` takes runes: ground a farm run can be fought on, once the third wall has opened them.
+func _rune_ground(cell: Vector2i) -> bool:
+	return WallUnlocks.has(_inventory.walls_ever(), WallUnlocks.RUNES) and _view.can_farm_ground(cell)
+
+
+## The modifiers a rune is weighed against on `cell`: the land's own, as a farm run feels them.
+func _own(cell: Vector2i) -> Array:
+	return TileMods.farmable(mods_of.call(cell))
+
+
+## What the runes on a tile are doing to it (`RuneTable`), each with the kills it has left, over a row
+## of the six once one has ever been found: a lit one picks it for Apply Rune, a grey one does nothing
+## here and its card says why.
 func _runes(cell: Vector2i) -> Array[Control]:
 	var rows: Array[Control] = []
-	if not WallUnlocks.has(_inventory.walls_ever(), WallUnlocks.RUNES) or not _view.can_farm_ground(cell):
+	_slots.clear()
+	if not _rune_ground(cell):
 		return rows
 	var work := _inventory.rune_work(_view.origin + cell)
-	if not RuneTable.working(work):
+	var found := Inventory.FIRST_RUNE in _inventory.tips
+	if not RuneTable.working(work) and not found:
 		return rows
 	rows.append(UITheme.section("Runes"))
 	for mod: Dictionary in work["mods"]:
@@ -260,7 +307,62 @@ func _runes(cell: Vector2i) -> Array[Control]:
 	if RuneTable.ascended(work):
 		rows.append(_block(PackedStringArray(["Ascended", "What enemies drop may be ascended.", ""]),
 				int(work["ascent"])))
+	if not found:
+		return rows
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", RUNE_GAP)
+	var own := _own(cell)
+	for name: String in RuneTable.names():
+		# The picked one stays lit, so a press can still put it down where it would do nothing.
+		var slot := OrbSlot.make(name, _inventory.rune_count(name),
+				name == rune or RuneTable.can_apply(name, own, work), name == rune)
+		slot.pressed.connect(_on_rune_pressed)
+		slot.hovered.connect(_show_card)
+		slot.unhovered.connect(_show_card)
+		row.add_child(slot)
+		_slots[name] = slot
+	rows.append(row)
 	return rows
+
+
+## A lit rune pressed: picked, or put down if it was the one picked.
+func _on_rune_pressed(name: String) -> void:
+	rune = "" if name == rune else name
+	show_runes(_map.selected_cell)
+	update_buttons()
+
+
+## The card of the rune under the cursor, else of the one picked, beside its square; none while the
+## panel or the row is away.
+func _show_card(hovered := "") -> void:
+	var which := hovered if hovered != "" else rune
+	if not panel.visible or not _slots.has(which):
+		_card.hide()
+		return
+	var cell := _map.selected_cell
+	var held := _inventory.rune_count(which)
+	_card.fill(which, held,
+			RuneTable.why_not(which, _own(cell), _inventory.rune_work(_view.origin + cell)) if held > 0 else "")
+	_card.show()
+	_card.move_to_front()
+	# Twice: the row has not been laid out yet the first time. By name: a redraw may free the square.
+	_place_card(which)
+	_place_card.call_deferred(which)
+
+
+## Across a window, left of the panel at the square's height; held upright, where the sheet leaves
+## no room beside it, over the panel (`ItemCard.beside`, which falls back to that).
+func _place_card(which: String) -> void:
+	var slot: OrbSlot = _slots.get(which)
+	if not _card.visible or slot == null or not slot.is_inside_tree():
+		return
+	var box := panel.get_global_rect()
+	var at := slot.get_global_rect()
+	var window := panel.get_viewport_rect().size
+	var anchor := box if UITheme.narrow(window, _ui_scale) \
+			else Rect2(box.position.x, at.position.y, box.size.x, at.size.y)
+	_card.position = ItemCard.beside(anchor, _card.get_combined_minimum_size() * _ui_scale, window,
+			GAP * _ui_scale).round()
 
 
 ## What the ice wall on a tile opens for good once broken (`WallUnlocks.of_wall`): each its mark and

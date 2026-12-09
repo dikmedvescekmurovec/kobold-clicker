@@ -1,7 +1,7 @@
 class_name BagPage
 extends Control
 ## The bag against the left edge, the sheet beside it (the doll; on the stones page the skill tree) and
-## the orb and rune trays at its foot. Built four ways by `_init`'s flags: the bag, the heirlooms, and
+## the orb tray at its foot. Built four ways by `_init`'s flags: the bag, the heirlooms, and
 ## a transcension's bag and stones page. What each does and why: "bag_page.gd" in Scenes/UI/DESIGN.md
 ## and the rules it points to; how the bag came to be this way: Scenes/DESIGN.md.
 
@@ -30,6 +30,8 @@ const AUTO_ICON := "res://Assets/UI/ui_icon_auto_brown.png"
 const AUTO_ON_ICON := "res://Assets/UI/ui_icon_auto_green.png"
 const CLEAR_ICON := "res://Assets/UI/ui_icon_trash_brown.png"
 const SELL_ICON := "res://Assets/UI/ui_icon_coins_brown.png"
+## How far past a level's mark's outer side a finger still presses it (`HeadingMark`).
+const MARK_REACH := 8
 const COUNT_ICON := "res://Assets/UI/ui_icon_chest_brown.png"
 const HIDE_ICON := "res://Assets/UI/ui_icon_caret_left.png"
 const SHOW_ICON := "res://Assets/UI/ui_icon_caret_right.png"
@@ -105,15 +107,6 @@ const LOADOUT_NAME := "Loadout"
 const LOADOUT_SEEN := "switched_loadout"
 const LOADOUT_PULSE := Color(1.6, 1.6, 1.6)
 const LOADOUT_PULSE_SECONDS := 0.5
-## The trays' fold mark (`_fold_button`): as drawn while they stand under it, flipped while folded away.
-const CHEVRON: Array[String] = [
-	"#.....#",
-	"##...##",
-	".##.##.",
-	"..###..",
-	"...#...",
-]
-static var _chevrons: Array[ImageTexture] = []
 ## How many squares short of the cap the count turns rust.
 const NEARLY_FULL := 4
 const WIDTH := GRID_COLS * ItemSlot.SIDE + (GRID_COLS - 1) * SLOT_GAP
@@ -141,6 +134,10 @@ const CHARACTER_ROOM := 170.0
 ## The widest the star's tree panel stands, in panel pixels: a whole wide room was a cream field round a small
 ## tree (the user's, 2026-11-06).
 const TREE_MOST := 2 * WIDTH
+const FILL_TIP := "Every free point into the nodes, nearest the root first"
+## Held upright under the star, the most of the window's height the nodes' bag takes, the tree having the rest:
+## at `UITheme.dock`'s half the nodes took about two thirds of the screen with the bar (the user's, 2026-12-09).
+const TREE_BAG_SHARE := 1.0 / 3.0
 ## How many rows of the grid a room held upright has to leave showing (`least_height`).
 const LEAST_ROWS := 2
 ## Held upright at a counter, the tabs down the panel's right edge (`tabbed`; the user's sketch, 2026-10-29):
@@ -236,6 +233,8 @@ var tree_open := false
 ## Over and under the tree during a run: the free points, and the Reset.
 var _tree_points: Label
 var _tree_reset: Button
+## Beside the Reset: every free point into the nodes at once (`Inventory.fill_tree`; the user's, 2026-12-09).
+var _tree_fill: Button
 ## Items and Equipment (`SIDE_TABS`), shown only while `tabbed`.
 var _side_tabs: Array[Button] = []
 ## Held upright the filter's tabs, one a `FILTERS` key in its order, hang down the panel's left edge in the
@@ -261,26 +260,19 @@ var _tree: SkillTreeView
 ## The question standing over the page (`_ask`), or null.
 var _confirm: Control
 
-## The rule over the trays, `_fold_button` (the chevron) in its middle.
-var _orb_rule: HBoxContainer
-var _fold_button: Button
-## The trays folded away by the chevron. The session's, never saved.
-var _trays_hidden := false
-var _rune_tray: HBoxContainer
+var _orb_rule: ColorRect
 var _orb_tray: HBoxContainer
 var _orb_card: OrbCard
 ## What a spent orb rolls with. Unseeded: a test that wants a known answer seeds it.
 var _craft_rng := RandomNumberGenerator.new()
-## The orb or rune in hand, or "". Only ever assign it: the setter makes it the cursor and
+## The orb in hand, or "". Only ever assign it: the setter makes it the cursor and
 ## tells the listeners. What picks it up and puts it down: DESIGN.md, "Use an orb one way".
 var _armed := "":
 	set(orb):
 		if orb == _armed:
 			return
 		_armed = orb
-		var mark: Texture2D = null if orb == "" else RuneTable.icon(orb) if RuneTable.has(orb) else OrbTable.icon(orb)
-		# A rune's mark is made at the tray's 16, an orb's cut at 32.
-		Cursors.hold(mark, 2 if RuneTable.has(orb) else 1)
+		Cursors.hold(null if orb == "" else OrbTable.icon(orb))
 		_show_held_card()
 		held_changed.emit(orb)
 
@@ -410,20 +402,10 @@ func _build_top(rows: VBoxContainer) -> void:
 	rows.add_child(_filter_tabs)
 
 
-## The footer under the grid: the rule with the chevron in its middle, then the runes over the orbs.
+## The footer under the grid: a rule, then the orbs.
 func _build_trays(rows: VBoxContainer) -> void:
-	_orb_rule = HBoxContainer.new()
-	_orb_rule.add_theme_constant_override("separation", 0)
+	_orb_rule = UITheme.rule()
 	rows.add_child(_orb_rule)
-	_orb_rule.add_child(_long_rule())
-	_fold_button = UITheme.button("", UITheme.BARE_BUTTON, "")
-	_fold_button.pressed.connect(func() -> void:
-		_trays_hidden = not _trays_hidden
-		refresh())
-	_orb_rule.add_child(_fold_button)
-	_orb_rule.add_child(_long_rule())
-	_rune_tray = _tray_row()
-	rows.add_child(_rune_tray)
 	_orb_tray = _tray_row()
 	rows.add_child(_orb_tray)
 
@@ -620,6 +602,16 @@ func column_origin(gap: float, top: float) -> Vector2:
 	return Vector2(_panel.position.x + (_panel.size.x + gap) * _ui_scale, top)
 
 
+## What the page covers, in window pixels: the bag and the sheet beside or over it (the main scene's
+## `_fight_popup_room`, which stands a fight's verdict clear of it).
+func extent() -> Rect2:
+	var out := Rect2(_panel.position, _panel.size * _ui_scale)
+	var over := _beside()
+	if over != null:
+		out = out.merge(Rect2(over.position, over.size * _ui_scale))
+	return out
+
+
 ## Across a window, the doll's sheet grown down to `bottom` (window pixels: the foot of the corner column the
 ## main scene stood beside it), so no button hangs past it (the user's, 2026-11-06). Emits no `laid_out`: the
 ## main scene calls it from what that signal runs, and `layout` sets the sheet back to its least first.
@@ -757,17 +749,14 @@ func _section_heading(level: int) -> HBoxContainer:
 	row.add_child(_long_rule())
 	if _heirlooms or _transcending:
 		return row
-	var auto := UITheme.button("", UITheme.BARE_BUTTON,
-			("Continue" if ruled else "Stop") + " collecting level %d loot" % level)
+	var auto := _heading_mark(("Continue" if ruled else "Stop") + " collecting level %d loot" % level,
+			MARK_REACH, SLOT_GAP / 2.0)
 	auto.icon = load(AUTO_ON_ICON if ruled else AUTO_ICON)
 	auto.toggle_mode = true
 	auto.button_pressed = ruled
 	auto.toggled.connect(_on_autodiscard_toggled.bind(level))
 	row.add_child(auto)
-	var clear := _clear_button(level)
-	row.add_child(clear)
-	for mark: Button in [auto, clear]:
-		UITheme.big_mark(mark, UITheme.narrow(get_viewport_rect().size, _ui_scale))
+	row.add_child(_clear_button(level))
 	return row
 
 
@@ -777,16 +766,38 @@ func _clear_button(level: int) -> Button:
 	var held := loose.size()
 	var selling := _buys(TownServices.GEAR)
 	var things := "item" if held == 1 else "items"
-	var clear := UITheme.button("", UITheme.BARE_BUTTON,
-			"Sell %d level %d %s for %s gold" % [held, level, things,
+	var clear := _heading_mark("Sell %d level %d %s for %s gold" % [held, level, things,
 				BigNumber.format(TownPrices.sell_total(loose))] if selling
-			else "Discard %d level %d %s" % [held, level, things])
+			else "Discard %d level %d %s" % [held, level, things], SLOT_GAP / 2.0, MARK_REACH)
 	clear.icon = load(SELL_ICON if selling else CLEAR_ICON)
 	clear.disabled = held == 0
 	clear.pressed.connect(_ask.bind("sell" if selling else "clear", "Sell all" if selling else "Discard",
 			clear.tooltip_text + "?", "Sell" if selling else "Discard",
 			"LightButton" if selling else "LightDangerButton", _drop_level.bind(level, selling)))
 	return clear
+
+
+## A level's mark drawn at its 16 px but pressed in a larger box round it on a touchscreen (the user's,
+## 2026-12-09), reaching only into air: `SLOT_GAP` over and under (the grid under the row is a later sibling
+## and keeps its own rect), half of it toward the other mark, `MARK_REACH` past the outer side.
+class HeadingMark extends Button:
+	var left := 0.0
+	var right := 0.0
+	var tall := 0.0
+
+	func _has_point(point: Vector2) -> bool:
+		return Rect2(Vector2.ZERO, size).grow_individual(left, tall, right, tall).has_point(point)
+
+
+func _heading_mark(tooltip: String, left: float, right: float) -> HeadingMark:
+	var made := HeadingMark.new()
+	made.theme_type_variation = UITheme.BARE_BUTTON
+	made.tooltip_text = tooltip
+	if DisplayServer.is_touchscreen_available():
+		made.left = left
+		made.right = right
+		made.tall = SLOT_GAP
+	return made
 
 
 ## What a level's bin or Sell all would take: a locked piece stays, one a loadout remembers, and whatever the
@@ -895,23 +906,13 @@ func _input(event: InputEvent) -> void:
 		_armed = ""
 		refresh()
 	elif event.button_index == MOUSE_BUTTON_LEFT and _confirm == null \
-			and ItemCard.square_at(get_tree(), event.position) == null and not _over_tray(event.position) \
-			and not (RuneTable.has(_armed) and _off_the_bag()):
-		# A rune goes on the map: a press on bare map is the map's (`rune_on`), and keeps it in hand.
+			and ItemCard.square_at(get_tree(), event.position) == null and not _over_tray(event.position):
 		_armed = ""
 		_put_down = true
 
 
-## Whether the cursor is on nothing of this page's: bare map, or the tile panel a finger's first tap on
-## a tile puts up over the bag (the main scene's `_on_cell_aimed`), whose X goes back to the bag with the
-## rune still in hand.
-func _off_the_bag() -> bool:
-	var over := get_viewport().gui_get_hovered_control()
-	return over == null or not is_ancestor_of(over)
-
-
 func _over_tray(at: Vector2) -> bool:
-	return (_orb_tray.get_children() + _rune_tray.get_children()).any(func(orb: Control) -> bool:
+	return _orb_tray.get_children().any(func(orb: Control) -> bool:
 		return orb.is_visible_in_tree() and orb.get_global_rect().has_point(at))
 
 
@@ -1605,6 +1606,9 @@ func _dress_tree() -> void:
 		SkillsPage.fill_view(_purse, _tree)
 	if not _stones:
 		SkillsPage.show_points(_purse, _tree_points, _tree_reset)
+		var why := _purse.why_not_fill()
+		_tree_fill.disabled = not why.is_empty()
+		_tree_fill.tooltip_text = why if not why.is_empty() else FILL_TIP
 		# The cream's inks cannot be read on the wood: outlined instead, as the tree's corner words are.
 		if not tree_first():
 			_tree_points.add_theme_color_override("font_color",
@@ -1615,6 +1619,13 @@ func _dress_tree() -> void:
 			_dim_for_orb(_tree.squares[path], placed)
 			if _armed != "" and not _takes_orb(placed):
 				_tree.squares[path].modulate = OrbSlot.DIM
+
+
+func _on_tree_fill_pressed() -> void:
+	if _purse.fill_tree() > 0:
+		_save()
+		_dress_tree()
+		points_moved.emit()
 
 
 func _on_tree_reset_pressed() -> void:
@@ -1644,6 +1655,8 @@ func _show_tree() -> void:
 		_tree_reset = UITheme.priced_button("Reset", 0.0, "SmallButton", SkillsPage.RESET_TIP)
 		_tree_reset.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_tree_reset.pressed.connect(_on_tree_reset_pressed)
+		_tree_fill = UITheme.button("Spend all", "SmallButton", FILL_TIP)
+		_tree_fill.pressed.connect(_on_tree_fill_pressed)
 	_dress_tree()
 	# On the black screen and as the star's main panel a titled panel of its own, the bag's twin; otherwise during
 	# a run bare on the sheet's wood (the user's, 2026-11-05).
@@ -1671,7 +1684,12 @@ func _show_tree() -> void:
 		body.add_child(_tree_points)
 	body.add_child(over)
 	if not _stones:
-		body.add_child(_tree_reset)
+		var foot := HBoxContainer.new()
+		foot.alignment = BoxContainer.ALIGNMENT_CENTER
+		foot.add_theme_constant_override("separation", int(WORN_GAP))
+		foot.add_child(_tree_fill)
+		foot.add_child(_tree_reset)
+		body.add_child(foot)
 	over.add_child(scroll)
 	var zoom := SkillTreeView.zoom_buttons(view)
 	zoom.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -1697,6 +1715,10 @@ func _show_tree() -> void:
 		box = Vector2(minf(most.x, TREE_MOST), most.y)
 	elif not _stones:
 		box.x = minf(maxf(box.x, Doll.extent().x), most.x)
+	# Held upright under the star, all the height over the nodes (`TREE_BAG_SHARE`), however small the tree: a
+	# shorter panel would hand the room back to the bag.
+	if tree_first() and _narrow():
+		box.y = most.y
 	scroll.custom_minimum_size = box
 	# Kept, so the next redraw draws the tree at the same zoom.
 	view.zoomed.connect(func() -> void: _tree_zoom = view.zoom)
@@ -1704,11 +1726,12 @@ func _show_tree() -> void:
 
 ## Panel pixels the tree's panel may stand: across a window the bag's height on the black screen; held
 ## upright what is left above the bag once it is docked (`UITheme.dock`: as tall as it holds, half the
-## window at most).
+## window at most, `TREE_BAG_SHARE` of it under the star).
 func _tree_height(room: Rect2) -> float:
 	if not _narrow():
 		return room.size.y / _ui_scale - 2 * UITheme.EDGE if tree_first() else _transcend_height(room)
-	var most := minf(room.size.y, get_viewport_rect().size.y / 2.0) / _ui_scale - 2 * UITheme.EDGE
+	var share := TREE_BAG_SHARE if tree_first() else 0.5
+	var most := minf(room.size.y, get_viewport_rect().size.y * share) / _ui_scale - 2 * UITheme.EDGE
 	return room.size.y / _ui_scale - 2 * UITheme.EDGE - minf(UITheme.natural_height(_panel), most) - WORN_GAP
 
 
@@ -1887,9 +1910,6 @@ func orb_in_hand() -> String:
 ## open piece.
 func refresh_orbs() -> void:
 	UITheme.clear(_orb_tray)
-	UITheme.clear(_rune_tray)
-	_rune_tray.hide()
-	_fold_button.hide()
 	# The square the card described has just been freed.
 	_show_held_card()
 	if _transcending and not _stones:
@@ -1897,21 +1917,12 @@ func refresh_orbs() -> void:
 		_orb_tray.hide()
 		_orb_rule.hide()
 		return
-	# No tray until the first orb; once seen it stays, even with every orb spent. The runes the same,
-	# on the ordinary bag alone, and with them the chevron that folds both rows away.
+	# No tray until the first orb; once seen it stays, even with every orb spent.
 	var orbs := _purse.total_orbs() > 0 or "first_orb" in _purse.tips
-	var runes := not (_heirlooms or _transcending) \
-			and (not _purse.runes.is_empty() or Inventory.FIRST_RUNE in _purse.tips)
-	_orb_rule.visible = orbs or runes
-	_fold_button.visible = runes
-	_fold_button.icon = _chevron(_trays_hidden)
-	_fold_button.tooltip_text = "Show the orbs and runes" if _trays_hidden else "Hide the orbs and runes"
-	_orb_tray.visible = orbs and not _trays_hidden
-	_rune_tray.visible = runes and not _trays_hidden
+	_orb_rule.visible = orbs
+	_orb_tray.visible = orbs
 	for orb: String in OrbTable.orbs():
 		_orb_tray.add_child(_tray_slot(orb, _purse.orb_count(orb)))
-	for rune: String in RuneTable.names() if runes else []:
-		_rune_tray.add_child(_tray_slot(rune, _purse.rune_count(rune)))
 
 
 func _tray_slot(orb: String, count: int) -> OrbSlot:
@@ -1921,32 +1932,6 @@ func _tray_slot(orb: String, count: int) -> OrbSlot:
 	slot.hovered.connect(_on_orb_hovered.bind(slot))
 	slot.unhovered.connect(_show_held_card)
 	return slot
-
-
-## `CHEVRON` in the button brown, flipped to point up when `up`. Made once.
-static func _chevron(up: bool) -> ImageTexture:
-	if _chevrons.is_empty():
-		for flip: bool in [false, true]:
-			var image := UITheme.stamp(CHEVRON, {"#": Palette.BUTTON_BROWN})
-			if flip:
-				image.flip_y()
-			_chevrons.append(ImageTexture.create_from_image(image))
-	return _chevrons[int(up)]
-
-
-## The rune in hand pressed on the map's tile at world `spot`, which carries `own` modifiers (the main
-## scene calls this): spent where it does something (`Inventory.use_rune`), saved, and kept in hand
-## while any are left, as an orb is. Returns whether it was spent.
-func rune_on(spot: Vector2i, own: Array) -> bool:
-	if not RuneTable.has(_armed) or not _purse.use_rune(_armed, spot, own, _craft_rng):
-		return false
-	print("Spent %s on %s" % [_armed, spot])
-	_save()
-	if _purse.rune_count(_armed) <= 0:
-		_armed = ""
-	refresh_orbs()
-	_orb_applied()
-	return true
 
 
 ## A press in the tray picks the orb up, or puts the held one down. With a piece open it shuts the
@@ -1961,9 +1946,9 @@ func _on_orb_pressed(orb: String) -> void:
 	refresh()
 
 
-## How many of `orb` (or the rune) the player has to spend.
+## How many of `orb` the player has to spend.
 func _count_of(orb: String) -> int:
-	return _purse.rune_count(orb) if RuneTable.has(orb) else _purse.orb_count(orb)
+	return _purse.orb_count(orb)
 
 
 ## The held orb on a piece that is not the bag's: one off a vendor's shelf. `written` is called between

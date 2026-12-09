@@ -1,5 +1,6 @@
 """The six rune icons (`RuneTable.RUNES`), drawn in code at the 16 px the orb tray shows them: a tumbled labradorite
-stone off the user's reference photo (2026-12-04) with a gold-cut Elder Futhark glyph picked for what the rune does.
+stone off the user's reference photo (2026-12-04) with a gold-cut glyph that shows what the rune does
+(the user's picks, 2026-12-09, which replaced Elder Futhark letters).
 
 Plain Python and Pillow, no Godot. With no arguments it writes the preview `tools/qa/runes.png` (8x, 1x and 2x) only;
 `--export` also writes `Assets/Runes/<rune name>.png`. Run the Godot import after it.
@@ -29,62 +30,60 @@ GLOSS = hx("c3c8bd")
 SHEEN = [hx("5a7f8a"), hx("6f98a3")]  # labradorite's blue flash
 GOLD = hx("ffc825")
 
-# 7 rows each, '#' a cut. Keyed by the rune's name in `RuneTable.RUNES`, which is the file's name.
+# At most 7 by 7, '#' a cut, centred on the stone. Keyed by the rune's name in `RuneTable.RUNES`, which is the file's name.
 GLYPHS = {
     "Rune of Shifting": """
-..#..
-..##.
-..#.#
-..#..
-#.#..
-.##..
-..#..
-""",  # Eihwaz: turning, change
+.#.....
+###..#.
+.#...#.
+.#...#.
+.#...#.
+.#..###
+.....#.
+""",  # up and down: the tiers move
     "Rune of Upheaval": """
-#...#
-#...#
-##..#
-#.#.#
-#..##
-#...#
-#...#
-""",  # Hagalaz: hail, disruption
+....#..
+.....#.
+#######
+.......
+#######
+.#.....
+..#....
+""",  # swap: each modifier for another
     "Rune of Unrest": """
-#...
-##..
-#.#.
-#..#
-#.#.
-##..
-#...
-""",  # Thurisaz: chaos, force
+.....#.
+....###
+..#..#.
+..#....
+#####..
+..#....
+..#....
+""",  # plus and a spark: a new modifier
     "Rune of Stillness": """
-#
-#
-#
-#
-#
-#
-#
-""",  # Isa: ice, stillness
+#...#
+.#.#.
+..#..
+.#.#.
+#...#
+""",  # cross: one taken away
     "Rune of Depth": """
 ..#..
-..#..
-..#..
-..#..
-#.#.#
 .#.#.
-..#..
-""",  # Tiwaz turned down
+.....
+.###.
+#.#.#
+#####
+.#.#.
+""",  # skull under a chevron: the enemies a level up
     "Rune of Ascent": """
-..#..
-.#.#.
-#.#.#
-..#..
-..#..
-..#..
-..#..
-""",  # Tiwaz: upward
+...#...
+.#...#.
+..###..
+#.###.#
+..###..
+.#...#.
+...#...
+""",  # sun: ascended
 }
 
 
@@ -128,7 +127,7 @@ def stone(seed):
 
 def carve(im, rune):
     rows = GLYPHS[rune].strip("\n").split("\n")
-    ox, oy = 8 - (len(rows[0]) + 1) // 2, 4
+    ox, oy = 8 - (len(rows[0]) + 1) // 2, 8 - (len(rows) + 1) // 2
     cut = {(ox + x, oy + y) for y, r in enumerate(rows) for x, c in enumerate(r) if c == "#"}
     for (x, y) in cut:  # the cut's shadow, down and right of each stroke
         for dx, dy in ((1, 1), (0, 1), (1, 0)):

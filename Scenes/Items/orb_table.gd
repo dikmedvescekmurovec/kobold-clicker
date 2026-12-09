@@ -282,12 +282,13 @@ static func chance_for(enemy_name: String, orb_find := 0.0) -> float:
 	return minf(tier * size * (1.0 + maxf(orb_find, 0.0) / 100.0), 1.0)
 
 
-## One kill's orb, or "". The chance is drawn first and alone, as `LootTable.roll`'s is.
+## One kill's orb, or "". The chance is drawn first and alone, as `LootTable.roll`'s is; `kept_back`
+## (Dissolve) leaves the draw, so its share goes to the rest and the chance of an orb never moves.
 static func roll(enemy_name: String, rng: RandomNumberGenerator, guaranteed := false,
-		orb_find := 0.0, walls := EVERY_WALL) -> String:
+		orb_find := 0.0, walls := EVERY_WALL, kept_back: Array = []) -> String:
 	if not guaranteed and rng.randf() >= chance_for(enemy_name, orb_find):
 		return ""
-	return _weighted(rng, walls)
+	return _weighted(rng, walls, kept_back)
 
 
 ## An orb for a vendor's shelf: two draws and the rarer kept, so the shops lean on the drop weights
@@ -298,8 +299,10 @@ static func roll_favoured(rng: RandomNumberGenerator, walls := EVERY_WALL) -> St
 	return first if int(ORBS[first]["weight"]) <= int(ORBS[second]["weight"]) else second
 
 
-## An orb picked by weight among those `walls` unlocks (`LootTable.weighted_index`).
-static func _weighted(rng: RandomNumberGenerator, walls := EVERY_WALL) -> String:
-	var pool := unlocked(walls)
+## An orb picked by weight among those `walls` unlocks but `kept_back` (`LootTable.weighted_index`); "" when none.
+static func _weighted(rng: RandomNumberGenerator, walls := EVERY_WALL, kept_back: Array = []) -> String:
+	var pool := unlocked(walls).filter(func(orb: String) -> bool: return orb not in kept_back)
+	if pool.is_empty():
+		return ""
 	var weights := pool.map(func(orb: String) -> int: return int(ORBS[orb]["weight"]))
 	return pool[LootTable.weighted_index(weights, rng)]

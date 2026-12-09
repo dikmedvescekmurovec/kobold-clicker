@@ -157,7 +157,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The cursor over bare map, which no Control answers for: the closed hand while the map is pulled
 ## about, the pointing one over a point a press would select -- but the arrow, which wears it, while
-## something is in the hand (a rune, `Cursors.hold`).
+## something is in the hand (an orb, `Cursors.hold`).
 func _point() -> void:
 	Input.set_default_cursor_shape(Cursors.GRAB if _dragging
 			else Cursors.HAND if hovered_cell != NO_CELL and not Cursors.holding() else Cursors.ARROW)

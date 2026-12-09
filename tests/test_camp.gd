@@ -247,7 +247,8 @@ func _test_the_map_camps_and_strikes_camp() -> bool:
 	main.inventory.set_autodiscard(unwanted.level, true)
 	var dropped: Array[Item] = [wanted, unwanted]
 	var orbs: int = main.inventory.orb_count(OrbTable.FIRST_ORB)
-	var banked: Dictionary = main._bank_camp_finds({Camp.ITEMS: dropped, Camp.ORBS: {OrbTable.FIRST_ORB: 2}})
+	var banked: Dictionary = main._bank_camp_finds({Camp.ITEMS: dropped, Camp.ORBS: {OrbTable.FIRST_ORB: 2}},
+			wanted.level)
 	_check(banked[Camp.ITEMS] == [wanted] and int(banked["left"]) == 1,
 			"a camp keeps the find the player's rule keeps and leaves the other (%s)" % [banked])
 	_check(main.inventory.items.has(wanted) and not main.inventory.items.has(unwanted),

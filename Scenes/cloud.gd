@@ -39,8 +39,8 @@ const LEGACY_PATHS := ["user://leaderboard.cfg", "user://leaderboard_dev.cfg"]
 const TIMEOUT := 10.0
 ## On the way out of the game: a slow server must not hold the window open for long.
 const QUIT_TIMEOUT := 4.0
-## How many of the top the board page asks for; the server gives at most 100.
-const TOP := 50
+## How many of the top the board page asks for and shows (the user's, 2026-12-09); the server gives at most 100.
+const TOP := 20
 ## How often the game's tick runs, and uploads at most: a tick asks the cloud nothing unless a sync is
 ## owed (`_behind`), so an hour played costs about one upload each `UPLOAD_EVERY` (the user's, 2026-10-30).
 ## Leaving the game and a descent upload at once.

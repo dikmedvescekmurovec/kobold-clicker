@@ -444,6 +444,7 @@ The dev's skip and the tests' `chart` of a wall without a walk generate in place
 `can_chart` wants generated land or wall beside a charted tile, **seen or not**, and `chart` floors its sight at 0: none at all (the Thick Fog's, no torch held) uncovers the tile taken and nothing round it.
 With a ring of sight every such tile is already seen, so this is the old rule for everyone else.
 **Under the Nightwalkers the reach is further** (`dark_reach`, a Callable the main scene points at `Inventory.dark_reach`; `reach()` is 1 without it): any generated land or wall up to that many steps out, across land (the wall only ever ends a way).
+**Auto-chart's next fight is `delve_step(steps)`** (the main scene's Nightwalkers button, 2026-12-09): the same walk out (`_reachable`, which also gives each node's steps), the deepest node of it with the fewest steps, and the first node of `_way_in` to it -- always one beside the charted land, so it is charted as any click's.
 `can_chart` reads `_chartable`, one walk out from all charted land at once, cleared by `_show`, `_break_wall`, `place_cave` and a changed reach, because the hover asks on every mouse move.
 **Distant charting** (`distant`, the fourth wall's unlock, which the main scene's `_credit_walls` sets off `WallUnlocks.DISTANT`; its setter clears `_chartable`) adds every **seen** tile that seen land leads to from the charted, however far -- never a hidden one, never across the dark.
 `dark_path(cell)` is the way in (fewest tiles, then the start nearest the player;
@@ -452,7 +453,7 @@ With a ring of sight every such tile is already seen, so this is the old rule fo
 `HexMap.can_pick` (the builder sets it to `can_chart`) is what lets the hover and a click land on an undrawn cell; its `get_tile_info` is `{}`, so whoever handles the click asks the builder (`env_at`, `level_of`) and **must not ask `name_of`, which would name it**.
 
 #### Derive `mods_of`
-**`mods_of(cell, wild)` is derived, like `has_chest`:** `TileMods.for_cell` off `env_seed` and `ring_of` (not `Encounter.walls_inside`: the count follows the walls that actually stand, Ring of Walls and all), and `[]` for anything but open land -- a settlement, a chest, the wall, the wasteland, and any ring a wall stood on (`on_wall_ring`), fallen or not. `wild` is the Wild Tiles curse, which the builder cannot know.
+**`mods_of(cell)` is derived, like `has_chest`:** `TileMods.for_cell` off `env_seed` and `ring_of` (not `Encounter.walls_inside`: the count follows the walls that actually stand, Ring of Walls and all), and `[]` for anything but open land -- a settlement, a chest, the wall, the wasteland, and any ring a wall stood on (`on_wall_ring`), fallen or not. Wild Tiles changes no tile's draw since 2026-12-09, only how hard each bites (`Encounter.wild`).
 
 #### Keep one Gollux cave a world, saved
 **The Gollux cave (`cave`, `place_cave(near)`, `can_enter_cave`, `_draw_cave`) is one a world and saved** (`MapSave` version 4, `cave` absent for none): **placed beside the wall tile just broken** (the user's, 2026-10-09): `chart` keeps that tile as `breach` (not saved), and `place_cave(breach)` -- the main scene's, asked only once Gollux is unlocked: `WallUnlocks.GOLLUX`,

@@ -10,9 +10,14 @@
 - A beaten boss runs off to his next stop on the map, so you can see where he went.
 - A bounty's **Claim** walks you to the town and opens it when you arrive. It is greyed during a fight.
 - A bounty board doesn't show impossible bounties
+- Runes go on a tile from its panel now, on a phone too: pick one under **Runes** and press **Apply Rune**. It stays picked until you run out or press it again.
+- A small skull button finds the Gollux cave and takes you to it.
+- Wearing the Nightwalkers, **Auto-chart** fights up to 5, 10, 20 or 40 stops deeper on its own, through ice walls too. A death ends the run.
 
 ### The town
 - Blacksmith gets **Refine** option, which allows the player to reroll modifier values
+- The fortuneteller's **Hunt** marks the nearest boss you haven't seen. The mark follows him when he runs.
+- The fortuneteller's **Dissolve** stops an orb you pick from dropping for the rest of the world, and the others drop more often in its place. The first costs 10M and each other one ten times the last; bringing one back is free.
 - Sell your gear in any town, from any tab, merchant or not.
 
 ### Fights
@@ -22,19 +27,64 @@
 - Open your character sheet in the middle of a fight, from your character panel.
 - Items on the ground have some thickness and swivel left and right as they lie there.
 - While your hero walks to the next monster, the ground slides by at the monster's own pace.
+- **Overkill**: the damage left over from a killing blow carries into the next monster, and the next.
+- Past the seventh ice wall, every wall you break doubles your damage.
+- Pages stay open into and through a fight.
 
 ### Items
 - Your bag starts with **20** squares. Every ice wall you break still adds 10.
 - Stats and modifiers are always listed in the same order, on every item.
 - Item lines show the range each modifier rolled in, out of the box. Turn it off in Settings.
+- The **Item filter** has a button of its own beside the settings, and the **F** key, once the sixth ice wall is down.
+- The item filter's level counts down from the land an item drops on, so **Land -5** keeps up as you go deeper.
+- A tile shows its **Item level** under its level: the level of what drops there, and the filter's **Land**.
 
 ### Skill tree
 - Skill nodes roll lines in the same three forms as gear: **increased**, **to** and **multiplied by**.
 - A node's item level alone decides what it can roll: **increased** first, **to** four levels later and **multiplied by** four after that.
 - Click, Swing, Elite and First Blow Damage can roll on a node as **increased** or **multiplied by**.
+- **Spend all** spends every skill point you can at once.
+- From the seventh ice wall, new skill nodes fill the tree on their own, nearest the root first.
+- On a phone, the tree takes two thirds of the screen and the nodes the rest.
 
 ### Transcending
 - You're asked before you step into a new world: **Transcend** or **Cancel**, with **Don't show this again**.
+
+### Leaderboard
+- The top three stand on a podium, and the board shows the top 20.
+- Your own row is lit. Ranked below the top 20, it stays pinned under the board.
+- The boards are **Gollux**, **Icebreaker** (ice walls broken) and **Pathfinder** (deepest tile charted), each with a line saying what it counts.
+
+### Skulls and curses
+- Each Gollux depth pays more skulls: depth 1 gives one, depth 2 two more, depth 3 three more, and so on. You keep them all.
+- Every skull you don't spend on a curse gives you **+10% damage**.
+- Curse rewards now multiply, and most are much bigger:
+
+| Curse | Reward |
+|---|---|
+| Iron Foes | 3 times the gold |
+| Short Days | Gear drops 2 times as often |
+| No Rest | 2 times the experience |
+| Restless | A camp pays 4 times the gold and experience |
+| Lean Pickings | One find in 3 is +1, one in 20 +2, one in 100 +3 |
+| Pauper | 2 times the experience |
+| Wild Tiles | Tile modifiers pay 2 times as much |
+| Thick Fog | Uniques drop 4 times as often |
+| Hard Lessons | Skill points are worth 3 times as much |
+| Pacifist Hands | Swings deal 2 times the damage |
+| Berserker's World | Clicks deal 4 times the damage |
+| Glass World | 3 times the damage in a fight with a clock |
+| Raw Finds | Orbs drop 5 times as often |
+| Homeland | At home: gear 3 times as often, 2 times the rarity, uniques 5 times as often |
+| Forgotten | Its uniques count 3 times in the log |
+| Long Winter | Damage times 1.25 for every ice wall broken |
+| Ring of Walls | Damage times 1.25 for every ice wall broken |
+| Lone Heir | The heirloom you make is +2 |
+| No Second Chances | Gear 2 times as often, 2 times the rarity, gold and experience |
+
+- **Wild Tiles** makes tile modifiers 50% stronger, instead of starting them a wall sooner with one more on every tile.
+- **Pacifist Hands** no longer makes your weapon swing twice as fast.
+- **Specialist** is gone. In its place, **Gucci Hobo** (3 skulls): you can only wear unique items, heirlooms too, and nothing drops but uniques, skill nodes and orbs, for **10 times the item rarity**.
 
 ### Little things
 - A red dot marks what's new in the collection log and the achievements.

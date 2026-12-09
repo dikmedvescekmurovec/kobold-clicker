@@ -9,6 +9,8 @@ extends RefCounted
 ## The readings, which are also the keys of `TownPrices.FORTUNE_BODIES`.
 const ROADS := "roads"
 const TREASURE := "treasure"
+## A mark on the nearest boss not yet seen, kept on him until he is won for good (`LAIR`).
+const HUNT := "hunt"
 const APPRAISE := "appraise"
 const SCOUR := "scour"
 const HOMECOMING := "homecoming"
@@ -18,25 +20,31 @@ const TRANSCEND := "transcend"
 ## Neither a reading nor a great spell: a unique the player picks is kept out of this world's drops
 ## (`dropping`), offered only once `BANISH_FROM` uniques are unlocked.
 const BANISH := "banish"
+## Neither a reading nor a great spell either: an orb the player picks drops no more in this world, as many as are
+## paid for, each dearer than the last (`DISSOLVED`, read by `main_scene._hand_drops`; `TownPrices.DISSOLVE_GOLD`;
+## the user's, 2026-12-09). Bringing one back is free.
+const DISSOLVE := "dissolve"
 ## The order her buttons stand in.
-const READINGS := [ROADS, TREASURE, APPRAISE, SCOUR, HOMECOMING, TRANSCEND, BANISH]
+const READINGS := [ROADS, TREASURE, HUNT, APPRAISE, SCOUR, HOMECOMING, DISSOLVE, TRANSCEND, BANISH]
 
 ## Which half a spell is in is the whole of its rule. A reading (`COMMON`) is asked as often as the
 ## player pays for it, at the town's own price every time; a great spell (`GREAT`) is one a settlement,
 ## written in that town's drawer under `ASKED` and refused there from then on. Written out, not derived
 ## from `READINGS`, which is the grid's order; `test_town` holds the three lists together.
-const COMMON := [ROADS, TREASURE, APPRAISE]
+const COMMON := [ROADS, TREASURE, HUNT, APPRAISE]
 const GREAT := [SCOUR, HOMECOMING]
 
 ## What each reading's button says.
 const LABELS := {
 	ROADS: "Roads",
 	TREASURE: "Treasure",
+	HUNT: "Hunt",
 	APPRAISE: "Appraise",
 	SCOUR: "Scour",
 	# "Homecoming" is two letters wider than a shelf square, and a name on her grid is clipped rather
 	# than allowed to widen the page.
 	HOMECOMING: "Return",
+	DISSOLVE: "Dissolve",
 	TRANSCEND: "Transcend",
 	BANISH: "Banish",
 }
@@ -46,8 +54,12 @@ const LABELS := {
 const ASKED := "fortune_"
 ## `inventory.fortunes`' keys: the chest the star is over, the uniques banished from this world's drops,
 ## and how many banishings have been paid for here -- the price's exponent, which bringing one back never
-## lowers. All three go with the world: a transcension carries no `fortunes`.
+## lowers; the lair the hunt's mark is on, by the world spot of the stop it was rolled on (a boss who runs
+## keeps it, `MapBuilder.lair_stand`), and the orbs dissolved out of this world's drops. All go with the
+## world: a transcension carries no `fortunes`.
 const CHEST := "chest"
+const LAIR := "lair"
+const DISSOLVED := "dissolved"
 const BANISHED := "banished"
 const BANISH_PAID := "banish_paid"
 
@@ -110,10 +122,40 @@ static func scour_cells(center: Vector2i, radius := SCOUR_RADIUS) -> Array[Vecto
 	return HexMap.near(center, radius)
 
 
-## The world spot of the chest the star was bought for, `TownWorld.NO_SPOT` for none. Read through
-## `int()`, because JSON hands whole numbers back as floats.
+## The world spot of the chest the star was bought for, `TownWorld.NO_SPOT` for none.
 static func chest(fortunes: Dictionary) -> Vector2i:
-	var saved: Variant = fortunes.get(CHEST, null)
+	return _spot(fortunes, CHEST)
+
+
+## The world spot of the lair the hunt's mark is on, `TownWorld.NO_SPOT` for none.
+static func lair(fortunes: Dictionary) -> Vector2i:
+	return _spot(fortunes, LAIR)
+
+
+## The orbs dissolved out of this world's drops, by name.
+static func dissolved(fortunes: Dictionary) -> Array:
+	var saved: Variant = fortunes.get(DISSOLVED, null)
+	if typeof(saved) != TYPE_ARRAY:
+		return []
+	return (saved as Array).filter(func(orb: Variant) -> bool: return typeof(orb) == TYPE_STRING)
+
+
+## `orb` out of this world's drops.
+static func dissolve(fortunes: Dictionary, orb: String) -> void:
+	if not dissolved(fortunes).has(orb):
+		fortunes[DISSOLVED] = dissolved(fortunes) + [orb]
+
+
+## `orb` back in this world's drops, for nothing.
+static func undissolve(fortunes: Dictionary, orb: String) -> void:
+	var gone := dissolved(fortunes)
+	gone.erase(orb)
+	fortunes[DISSOLVED] = gone
+
+
+## A world spot written under `key`, read through `int()`, because JSON hands whole numbers back as floats.
+static func _spot(fortunes: Dictionary, key: String) -> Vector2i:
+	var saved: Variant = fortunes.get(key, null)
 	if typeof(saved) != TYPE_ARRAY or (saved as Array).size() != 2:
 		return TownWorld.NO_SPOT
 	return Vector2i(int(saved[0]), int(saved[1]))

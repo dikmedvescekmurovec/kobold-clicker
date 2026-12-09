@@ -14,6 +14,7 @@ func _run() -> void:
 	_check(_test_starter() == true, "starter tests ran to the end")
 	_check(_test_paths() == true, "path tests ran to the end")
 	_check(_test_spending() == true, "spending tests ran to the end")
+	_check(_test_fill() == true, "spend all tests ran to the end")
 	_check(_test_stacking() == true, "stacking tests ran to the end")
 	_check(_test_tree_lines() == true, "tree line tests ran to the end")
 	_check(_test_respec() == true, "reset tests ran to the end")
@@ -147,6 +148,41 @@ func _test_spending() -> bool:
 	_check(saved.rank_of("") == 6, "its points are saved (%d)" % saved.rank_of(""))
 	_check(Skills.from_dict(rooted.tree_dict(), rooted.ranks, 5).ranks.is_empty(),
 			"and handed back with the rest when the level cannot pay for them")
+	return true
+
+
+## Spend all and the seventh wall's auto-fill (the user's, 2026-12-09): nearest the root first, each node filled
+## to its most before the next, an inert one passed by, and never the root, which would take every point.
+func _test_fill() -> bool:
+	var player := Inventory.new()
+	player.level = 12
+	player.skills.stones["0"] = _stone("Strength Node", 1, 2)
+	player.skills.stones["0.0"] = _stone("Strength Node", 2)
+	player.skills.stones["0.1"] = _stone("Dexterity Node", 2)
+	player.skills.stones["0.1"].inert = true
+	_check(player.why_not_fill().is_empty() and player.fill_tree() == 7, "seven points go in")
+	_check(player.skills.rank_of("0") == 3 and player.skills.rank_of("0.0") == 4 and player.skills.rank_of("0.1") == 0
+			and player.skills.rank_of("") == 0, "each node to its most, the inert one and the root passed by")
+	_check(player.skills.points(player.level) == 4 and player.why_not_fill() == "No node can take a point",
+			"the rest kept for the player")
+	var short := Inventory.new()
+	short.level = 3
+	short.skills.stones["0"] = _stone("Strength Node", 1, 1)
+	short.skills.stones["0.0"] = _stone("Strength Node", 2)
+	_check(short.fill_tree() == 2 and short.skills.rank_of("0") == 2 and short.skills.rank_of("0.0") == 0,
+			"short of points, the node nearest the root fills first")
+	_check(short.why_not_fill() == "No skill points left", "and with none left there is nothing to spend")
+
+	var before := Inventory.new()
+	before.farthest_land = MapBuilder.START_LAND_RADIUS + (WallUnlocks.WALL[WallUnlocks.AUTOFILL] - 1) * MapBuilder.WALL_STEP
+	before.skills.stones["0"] = _stone("Strength Node", 1)
+	_check(before.add_xp(PlayerLevel.xp_to_next(1)) == 1 and before.skills.rank_of("0") == 0,
+			"short of the seventh wall a level's point waits to be spent")
+	var after := Inventory.new()
+	after.farthest_land = before.farthest_land + MapBuilder.WALL_STEP
+	after.skills.stones["0"] = _stone("Strength Node", 1)
+	_check(after.add_xp(PlayerLevel.xp_to_next(1)) == 1 and after.skills.rank_of("0") == 1,
+			"once it has fallen the point goes in by itself")
 	return true
 
 
@@ -869,7 +905,7 @@ func _play_out(fight: Encounter) -> void:
 
 ## A root the walls have widened past ten branches: a branch's step is then two digits long, where a
 ## node's own are one, and nothing that reads a path takes branch 1 for branch 10 -- not a slot, not
-## what a narrower node pushes out, not the save, not the Specialist.
+## what a narrower node pushes out, not the save.
 func _test_wide_root() -> bool:
 	SkillTree.root_slots = 11
 	var skills := Skills.new()
@@ -897,12 +933,5 @@ func _test_wide_root() -> bool:
 	var back := Skills.from_dict(skills.tree_dict(), skills.ranks, 5)
 	_check(back.tree_dict() == skills.tree_dict() and back.ranks == skills.ranks,
 			"the save keeps a node on the eleventh branch, and its points (%s)" % [back.stones.keys()])
-	var player := Inventory.new()
-	player.level = 5
-	player.skills = back
-	player.curses = [Curses.SPECIALIST]
-	_check(player.why_not_skill("1").begins_with("Specialist")
-			and not player.why_not_skill("10").begins_with("Specialist"),
-			"and the Specialist tells branch 1 from branch 10")
 	SkillTree.root_slots = SkillTree.ROOT_CONNECTORS
 	return true

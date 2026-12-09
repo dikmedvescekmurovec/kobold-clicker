@@ -16,7 +16,7 @@ const ARROW_REST := 21.0
 const ARROW_BEAT := 5.0
 const BEAT_SECONDS := 0.45
 
-## The cell pointed at, HexMap.NO_CELL for none. The main scene sets it (`_sync_chest`, `_process`).
+## The cell pointed at, HexMap.NO_CELL for none. The main scene sets it (`_sync_marks`, `_process`).
 var target := HexMap.NO_CELL
 ## The part of the window, in window pixels, the map is seen through: the target is on screen inside it
 ## (less `MARGIN`), and the badge stands in it. Empty is the whole window.

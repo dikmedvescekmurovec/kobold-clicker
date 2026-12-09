@@ -611,6 +611,17 @@ func _test_item_card() -> bool:
 	_check(card.write_second(told) and (card._worn_rows.get_child(0) as Label).text == "Drumroll",
 			"and held, Alt writes that card")
 	told.free()
+	# An achievement's square stands its card under it, centred, not beside it.
+	open.set_meta(ItemCard.UNDER, true)
+	card._shown = open
+	card.show()
+	var anchor := open.get_global_rect()
+	card._place(anchor)
+	_check(card.position.y == anchor.end.y + ItemCard.GAP * 2.0
+			and is_equal_approx(card.position.x + card.get_combined_minimum_size().x, anchor.get_center().x),
+			"a square carrying UNDER has its card right under it")
+	card._shown = null
+	card.hide()
 	row.free()
 	for node: Node in [box, open, card]:
 		node.queue_free()
@@ -1205,6 +1216,15 @@ func _test_fingers() -> bool:
 	card.hide()  # As `_process` would on the null.
 	_check(card.hovered(Vector2(110, 110), true) == null and card.hovered(Vector2(110, 110), false) == square,
 			"a third tap brings it back")
+	# The tap that spends the last orb empties the hand before the finger lifts: the card stays to be read.
+	Cursors.hold(OrbTable.icon("Orb of Chaos"))
+	card.hovered(Vector2(110, 110), false)
+	card._shown = square
+	card.visible = true
+	card.hovered(Vector2(110, 110), true)
+	Cursors.hold(null)
+	_check(card.hovered(Vector2(110, 110), false) == square, "the tap that spent the last orb leaves the card up")
+	card.hovered(Vector2(5, 5), false)
 
 	# What a finger taps is selected first, and applied by the next tap on the same thing.
 	_check(not Cursors.applies("a"), "a finger's first tap on a thing only selects it")

@@ -7,8 +7,9 @@ One **Cloudflare Worker** (a small JavaScript program run on Cloudflare's server
 - **Cloud saves.** Play on one computer and carry on on another. If two devices both played offline,
   the player is asked which save to keep. A save is taken at its word: the player is trusted not to cheat.
 - **Three leaderboards.** Gollux: each signed-in player's deepest descent as a depth and a floor
-  (**Depth 3, floor 14** is depth 3 with 14 of its floors beaten). Walls: every ice wall they have
-  broken, in every world. Deepest: the level of the deepest tile they have charted, in any world. Each is the best any
+  (**Depth 3, floor 14** is depth 3 with 14 of its floors beaten). Walls (the game's Icebreaker tab):
+  every ice wall they have broken, in every world. Deepest (its Pathfinder tab): the level of the deepest tile they
+  have charted, in any world. Each is the best any
   of their saves reached; of two equal scores, whoever reached it first stands higher.
 
 At this game's scale it costs **$0 a month**, with no servers to patch. The Worker is one JavaScript

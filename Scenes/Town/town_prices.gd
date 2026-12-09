@@ -40,6 +40,7 @@ const REROLL_GROWTH := 2.0
 const FORTUNE_BODIES := {
 	"roads": 300.0,
 	"treasure": 60.0,
+	"hunt": 60.0,
 	"appraise": 15.0,
 	"scour": 1000.0,
 	"homecoming": 200.0,
@@ -47,6 +48,10 @@ const FORTUNE_BODIES := {
 	"banish": 200.0,
 }
 const FORTUNE_GROWTH := 2.0
+## Dissolve alone is quoted in gold, not bodies (the user's, 2026-12-09): the first orb dissolved this much, each
+## other one dissolved now `DISSOLVE_GROWTH` times the last, the same in every town.
+const DISSOLVE_GOLD := 10000000.0
+const DISSOLVE_GROWTH := 10.0
 
 ## What each rarity step multiplies a piece's price by, indexed by `ItemRarity.Rarity`'s own order:
 ## common, uncommon, rare, elite, unique. A list, not a Dictionary keyed by the enum, for the cycle
@@ -121,8 +126,10 @@ static func reroll_price(town_cell: Vector2i, rerolls: int) -> float:
 
 
 ## What the fortuneteller in the town on `town_cell` asks for `reading`; 0 for one this build does not
-## have. `cast` is how many times it has been paid for already, which only the banishing counts.
+## have. `cast` is how many banishings were paid for already, or how many orbs are dissolved now.
 static func fortune_price(reading: String, town_cell: Vector2i, cast := 0) -> float:
+	if reading == "dissolve":
+		return DISSOLVE_GOLD * pow(DISSOLVE_GROWTH, maxi(cast, 0))
 	if not FORTUNE_BODIES.has(reading):
 		return 0.0
 	var bodies := float(FORTUNE_BODIES[reading])

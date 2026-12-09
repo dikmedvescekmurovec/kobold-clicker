@@ -22,7 +22,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 | `backdrop.gdshader` | The thick fog behind the map |
 | `cave_glow.gdshader` | The dark red light out of the Gollux cave's pit |
 | `ambient.gd` (`Ambient`) | Weather particles and a `CanvasModulate` day cycle |
-| `map_pointer.gd` (`MapPointer`) | A badge pinned to the window's edge toward a cell (a found chest, the hero) |
+| `map_pointer.gd` (`MapPointer`) | A badge pinned to the window's edge toward a cell (a found chest, a marked boss, the hero) |
 | `cave_sense.gd` / `cave_sense.gdshader` (`CaveSense`) | The Gollux cave as the hero feels it: a red band on the map room's edge toward it |
 
 ## Rules
@@ -46,6 +46,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 - **Sight stops at the standing wall** (`Chart.along`'s `deepest`): nothing past it is seen until it falls. (DESIGN.md: "The chart (2026-11-06)")
 - **A walk cut short ends on a node** (`PlayerToken.stops_on`), never a bend. (DESIGN.md: "The chart (2026-11-06)")
 - **Fight for every node of `dark_path(cell)` in turn** (the main scene's `_dark_way`): `walk_onto` refuses a node further out, and a lost fight retreats across the bends to `chart_from(cell)`. (DESIGN.md: "Chart the first tile blind")
+- **Hand Auto-chart only a node beside the charted land** (`delve_step`: the first of the way to the deepest in reach), so its fight is charted as a click's. (DESIGN.md: "Chart the first tile blind")
 - **Let distant charting (`distant`) add seen nodes only,** never a hidden one. (DESIGN.md: "Chart the first tile blind")
 - **Clear `_chartable` whenever what may be charted changes** (`_show`, `_break_wall`, `place_cave`, a changed reach, `distant`): the hover asks `can_chart` on every mouse move. (DESIGN.md: "Chart the first tile blind")
 - **Read a torch once, as a node is charted:** `main_scene._sight()` is passed to `chart` there only. (DESIGN.md: "Read a torch once, as a tile is charted")

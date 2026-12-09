@@ -1224,6 +1224,7 @@ FORTUNE_SYMBOLS = {"roads", "treasure", "relic", "appraise", "scour", "homecomin
 SKILL_CORNER_REACH = 3
 SKILL_CORNER_DARKEST = 0.09
 
+# Hunt and Dissolve are drawn, not listed here: tools/fortune_marks.py, written by main().
 # The fortuneteller's seven spells, off the same pack in the one colourway neither skill tree uses:
 # purple is hers alone, so a spell on her grid is never mistaken for a skill. Placeholder art -- the
 # pack draws no fortuneteller, and these stand in until something is drawn for her.
@@ -2727,6 +2728,12 @@ def main():
         else:
             spell = _cut((SKILL_ROOT + src, 0, 0, SKILL_SIDE, SKILL_SIDE, 1), trim=False)
         writes.append((spell, os.path.join(FORTUNE_OUT, name + ".png")))
+    # The two drawn in code (tools/fortune_marks.py), 32 px in the badge's own pixels, so `_badge` lays them
+    # down unmoved; Hunt's bare symbol again for the map's pointer at the boss (`main_scene._lair_pointer`).
+    import fortune_marks
+    for name, symbol in fortune_marks.symbols().items():
+        writes.append((_badge(frame, "teller", symbol), os.path.join(FORTUNE_OUT, name + ".png")))
+    writes.append((fortune_marks.hunt(), os.path.join(FORTUNE_OUT, "hunt_mark.png")))
 
     # Loose as well: the frame and its bars are drawn at their own size, and the bars are clipped
     # rather than stretched as they empty.

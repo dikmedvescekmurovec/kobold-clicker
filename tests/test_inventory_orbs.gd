@@ -17,6 +17,7 @@ func _run() -> void:
 	_check(_test_player_level() == true, "player level tests ran to the end")
 	_check(await _test_crafting_from_the_bag() == true, "crafting tests ran to the end")
 	_check(await _test_a_finger_selects_first() == true, "finger crafting tests ran to the end")
+	_check(await _test_runes_in_the_tile_panel() == true, "tile panel rune tests ran to the end")
 	_check(await _test_tips() == true, "tip tests ran to the end")
 	_check(await _test_first_steps() == true, "first step tests ran to the end")
 	_check(_test_unique_table() == true, "unique table tests ran to the end")
@@ -67,9 +68,9 @@ func _test_orb_tables() -> bool:
 
 
 ## The walls' ladder (the user's, 2026-10-09), read off the deepest wall ever broken so a transcension
-## keeps it: the orbs two a wall, Gollux and the runes at the third, distant charting at the fourth, two
-## root branches at the fifth, the filter at the sixth, the abilities at the seventh, a branch a wall
-## after -- and the root's slots set as a save loads, before its tree, so a stone out on a branch the
+## keeps it: the orbs two a wall, Gollux and the runes at the third, distant charting at the fourth,
+## loadouts at the fifth, the filter at the sixth, the abilities and the auto-fill at the seventh, a branch
+## and twice the damage a wall from the eighth -- and the root's slots set as a save loads, before its tree, so a stone out on a branch the
 ## walls opened comes back.
 func _test_wall_unlocks() -> bool:
 	var player := Inventory.new()
@@ -80,43 +81,48 @@ func _test_wall_unlocks() -> bool:
 	_check(player.walls_ever() == 3 and player.transcended().walls_ever() == 3,
 			"three walls ever, and a transcension keeps them")
 	var opens := {WallUnlocks.GOLLUX: 3, WallUnlocks.RUNES: 3, WallUnlocks.DISTANT: 4, WallUnlocks.LOADOUTS: 5,
-			WallUnlocks.FILTER: 6, WallUnlocks.ABILITIES: 7}
+			WallUnlocks.FILTER: 6, WallUnlocks.ABILITIES: 7, WallUnlocks.AUTOFILL: 7}
 	for id: String in opens:
 		_check(not WallUnlocks.has(opens[id] - 1, id) and WallUnlocks.has(opens[id], id)
 				and WallUnlocks.has(opens[id] + 5, id), "%s opens at wall %d and stays open" % [id, opens[id]])
 	var branches := []
 	for walls in 11:
 		branches.append(WallUnlocks.root_branches(walls))
-	_check(branches == [1, 1, 1, 2, 2, 3, 3, 3, 4, 5, 6],
-			"the root's branches: one, one more at the third and fifth walls and a wall from the eighth (%s)" % [branches])
+	_check(branches == [1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 4],
+			"the root's branches: one, and one more a wall from the eighth (%s)" % [branches])
 	var hours := []
 	for walls in 4:
 		hours.append(WallUnlocks.camp_hours(walls))
 	_check(hours == [1, 2, 3, 4], "a camp holds an hour, and an hour more a wall (%s)" % [hours])
-	_check(player.capacity() == Inventory.CAPACITY + 3 * WallUnlocks.BAG_SLOTS_A_WALL
-			and player.transcended().capacity() == player.capacity()
-			and Inventory.new().capacity() == Inventory.CAPACITY
-			and player.stash().capacity() == Inventory.STASH_CAPACITY,
-			"the bag holds a wall's squares more a wall ever broken, the heirlooms' stash none (%d)" % player.capacity())
+	_check(WallUnlocks.damage_times(7) == 1.0 and WallUnlocks.damage_times(8) == 2.0
+			and WallUnlocks.damage_times(10) == 8.0, "twice the damage a wall past the seventh, compounding")
+	var doubled := Inventory.new()
+	doubled.equipment.equip(Equipment.Socket.WEAPON, _plain("Wooden Sword"))
+	doubled.farthest_land = MapBuilder.START_LAND_RADIUS + 7 * MapBuilder.WALL_STEP
+	var at_seven: float = doubled.stats()["damage"]
+	doubled.farthest_land += MapBuilder.WALL_STEP
+	_check(at_seven > 0.0 and is_equal_approx(doubled.stats()["damage"], at_seven * 2.0),
+			"and the hero's damage is twice it")
+	_check(player.capacity() == Inventory.CAPACITY and player.stash().capacity() == Inventory.STASH_CAPACITY,
+			"a wall adds no room to the bag (%d)" % player.capacity())
 	var hour := "+1 camp hour"
-	var slots := "+%d bag slots" % WallUnlocks.BAG_SLOTS_A_WALL
 	var named := func(wall: int) -> Array:
 		return WallUnlocks.of_wall(wall).map(func(unlock: Dictionary) -> String: return unlock["name"])
-	_check(named.call(0).is_empty() and named.call(1) == ["Orb of Alchemy", "Orb of Divinity", hour, slots]
-			and named.call(2) == ["Orb of Chaos", "Orb of Exaltation", hour, slots]
-			and named.call(3) == ["Gollux", "Runes", "+1 skill branch", hour, slots]
-			and named.call(4) == ["Distant charting", hour, slots]
-			and named.call(5) == ["Loadouts", "+1 skill branch", hour, slots]
-			and named.call(6) == ["Item filter", hour, slots] and named.call(7) == ["Abilities", hour, slots]
-			and named.call(9) == ["+1 skill branch", hour, slots],
+	_check(named.call(0).is_empty() and named.call(1) == ["Orb of Alchemy", "Orb of Divinity", hour]
+			and named.call(2) == ["Orb of Chaos", "Orb of Exaltation", hour]
+			and named.call(3) == ["Gollux", "Runes", hour] and named.call(4) == ["Distant charting", hour]
+			and named.call(5) == ["Loadouts", hour] and named.call(6) == ["Item filter", hour]
+			and named.call(7) == ["Abilities", "Auto-fill", hour]
+			and named.call(8) == ["+1 skill branch", "x2 damage", hour]
+			and named.call(9) == ["+1 skill branch", "x2 damage", hour],
 			"each wall's panel names what it opens (%s, %s)" % [named.call(3), named.call(9)])
 	for wall in range(1, 10):
 		for unlock: Dictionary in WallUnlocks.of_wall(wall):
 			_check(load(unlock["icon"]) != null and not str(unlock["tip"]).is_empty(),
 					"%s has a mark and a tooltip" % unlock["name"])
 
-	# The root's slots: a stone on the third branch, out on a fifth wall, comes back off the save.
-	player.farthest_land = MapBuilder.START_LAND_RADIUS + 5 * MapBuilder.WALL_STEP
+	# The root's slots: a stone on the third branch, out on a ninth wall, comes back off the save.
+	player.farthest_land = MapBuilder.START_LAND_RADIUS + 9 * MapBuilder.WALL_STEP
 	SkillTree.root_slots = WallUnlocks.root_branches(player.walls_ever())
 	var stone := _node("Dexterity Node", "global_increased_attack_speed")
 	_check(player.skills.place(stone, "2").is_empty() and player.skills.stones.has("2"),
@@ -126,8 +132,16 @@ func _test_wall_unlocks() -> bool:
 	var back := Inventory.load_from(TEST_PATH)
 	_check(SkillTree.root_slots == 3 and back.skills.stones.has("2"),
 			"the save sets the root's slots before its tree, so the stone stays")
-	_check(back.reach(MapBuilder.START_LAND_RADIUS + 8 * MapBuilder.WALL_STEP) and SkillTree.root_slots == 4,
-			"an eighth wall's land grows the root again")
+	_check(back.reach(MapBuilder.START_LAND_RADIUS + 10 * MapBuilder.WALL_STEP) and SkillTree.root_slots == 4,
+			"a tenth wall's land grows the root again")
+	# A node on a branch the walls no longer open (the 3rd's and the 5th's went 2026-12-09) comes back in the bag.
+	player.farthest_land = MapBuilder.START_LAND_RADIUS + 5 * MapBuilder.WALL_STEP
+	stone.inert = true
+	player.save(TEST_PATH)
+	var moved := Inventory.load_from(TEST_PATH)
+	var bagged: Array = moved.items.filter(func(item: Item) -> bool: return item.type == stone.type)
+	_check(not moved.skills.stones.has("2") and bagged.size() == 1 and not bagged[0].inert and moved.lost.is_empty(),
+			"a node with no slot left loads into the bag, awake, and nothing is lost")
 	Inventory.load_from("user://no_such_save.json")
 	_check(SkillTree.root_slots == SkillTree.ROOT_CONNECTORS, "and a fresh start is the root's one")
 	SkillTree.root_slots = SkillTree.ROOT_CONNECTORS
@@ -768,8 +782,8 @@ func _test_crafting_from_the_bag() -> bool:
 	await process_frame
 	_clear_save()
 	return true
-## Under a finger whatever a held orb or rune is pressed on is selected by the first tap and takes it on
-## the next (`Cursors.applies`): a piece keeps the orb unspent, and a tile puts its panel up over the bag.
+## Under a finger whatever a held orb is pressed on is selected by the first tap and takes it on the next
+## (`Cursors.applies`): a piece or a node keeps the orb unspent.
 func _test_a_finger_selects_first() -> bool:
 	_clear_save()
 	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
@@ -788,7 +802,6 @@ func _test_a_finger_selects_first() -> bool:
 	var second := Item.rolled("Leather Boots", ItemRarity.Rarity.COMMON, rng, 2)
 	main.inventory.add(second)
 	main.inventory.add_orb("Orb of Transmutation", 2)
-	main.inventory.add_rune(RuneTable.UNREST)
 	main._on_bag_pressed()
 	for i in 2:
 		await process_frame
@@ -858,19 +871,6 @@ func _test_a_finger_selects_first() -> bool:
 	main._on_bag_pressed()
 	await process_frame
 
-	var ground: Vector2i = main.view.best_farm()
-	bag._on_orb_pressed(RuneTable.UNREST)
-	Cursors.taps += 1
-	main._on_cell_aimed(ground)
-	_check(main.tile_panel.panel.visible and bag.visible and main.map.selected_cell == ground
-			and bag._armed == RuneTable.UNREST and main.inventory.rune_count(RuneTable.UNREST) == 1,
-			"a finger's first tap on a tile puts its panel up over the bag, the rune still in hand")
-	_check(main.tile_panel.panel.get_index() > bag.get_index(), "in front of the bag, which is drawn after it otherwise")
-	Cursors.taps += 1
-	main._on_cell_aimed(ground)
-	_check(main.inventory.rune_count(RuneTable.UNREST) == 0 and main.inventory.has_runes(main.view.origin + ground),
-			"and the next tap there spends it")
-
 	# And on the black screen's tree, whose bag is not the run's: a tap on the node's card still reaches it.
 	node.inert = false
 	node.rarity = ItemRarity.Rarity.COMMON
@@ -899,6 +899,74 @@ func _test_a_finger_selects_first() -> bool:
 	return true
 
 
+## Runes are picked in the tile panel's row and spent by Apply Rune, in Farm's place (the user's,
+## 2026-12-09): picked until the last is spent or it is pressed again, and a second tap on the tile walks
+## there rather than spending it.
+func _test_runes_in_the_tile_panel() -> bool:
+	_clear_save()
+	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
+	main.world_seed = WORLD_SEED
+	main.map_seed = 1
+	main.inventory_path = TEST_PATH
+	main.map_path = TEST_MAP_PATH
+	root.add_child(main)
+	for i in 3:
+		await process_frame
+	var panel: TilePanel = main.tile_panel
+	var inv: Inventory = main.inventory
+	var view: MapBuilder = main.view
+	inv.farthest_land = MapBuilder.START_LAND_RADIUS + MapBuilder.WALL_STEP * WallUnlocks.WALL[WallUnlocks.RUNES]
+	var ground := view.best_farm()
+	var pick := func(cell: Vector2i) -> void:
+		main.map.select_cell(cell)
+		main._on_tile_clicked(cell, main.map.get_tile_info(cell))
+	var press := func(rune: String) -> void:
+		(panel._slots[rune] as OrbSlot).pressed.emit(rune)
+	pick.call(ground)
+	_check(ground == view.player_cell and not panel.rune_rows.visible, "no runes on the panel before the first")
+	inv.add_rune(RuneTable.UNREST, 2)
+	inv.add_rune(RuneTable.STILLNESS)
+	pick.call(ground)
+	_check(panel.rune_rows.visible and panel._slots.size() == RuneTable.names().size(),
+			"the first rune found brings the row of six")
+	_check(not panel._slots[RuneTable.STILLNESS]._live, "one that would do nothing here is grey")
+	_check(panel.farm_button.visible and not panel.rune_button.visible, "Farm until a rune is picked")
+	press.call(RuneTable.UNREST)
+	_check(panel.rune == RuneTable.UNREST and panel.rune_button.visible and not panel.farm_button.visible
+			and panel.main_button() == panel.rune_button and panel._card.visible,
+			"a press picks it: Apply Rune, green, in Farm's place, and its card up")
+	main._on_tile_reclicked(ground)
+	_check(inv.rune_count(RuneTable.UNREST) == 2, "a second tap on the tile stood on spends nothing")
+	panel.rune_button.pressed.emit()
+	_check(inv.rune_count(RuneTable.UNREST) == 1 and RuneTable.mods_of(inv.rune_work(view.origin + ground)).size() == 1
+			and panel.rune == RuneTable.UNREST and panel.rune_button.visible,
+			"Apply Rune spends it on the tile, and it stays picked")
+	_check(Inventory.load_from(TEST_PATH).rune_count(RuneTable.UNREST) == 1, "and is saved")
+	_check(panel._slots[RuneTable.STILLNESS]._live, "a rune with something to do there now is lit")
+	press.call(RuneTable.UNREST)
+	_check(panel.rune == "" and panel.farm_button.visible and not panel._card.visible, "pressed again it is put down")
+
+	# Off the tile Move here stands before Apply Rune: a second tap walks there and spends nothing. Charting
+	# the next node walks the hero onto it, so the first is the one off the tile.
+	var far: Vector2i = view.next_nodes(ground).keys()[0]
+	view.chart(far)
+	main.map.player.advance(PlayerToken.SECONDS_PER_TILE * 8.0)
+	_check(view.player_cell == far and view.can_move_to(ground), "the hero stands a node on")
+	press.call(RuneTable.UNREST)
+	pick.call(ground)
+	_check(panel.rune == RuneTable.UNREST and panel.rune_button.visible and panel.main_button() == panel.move_button,
+			"the rune stays picked as the tile is chosen again, Move here green")
+	main._on_tile_reclicked(ground)
+	_check(view.walking and inv.rune_count(RuneTable.UNREST) == 1, "and a second tap there walks to it")
+	panel.rune_button.pressed.emit()
+	_check(inv.rune_count(RuneTable.UNREST) == 0 and panel.rune == "" and not panel.rune_button.visible,
+			"the last one spent puts it down")
+	main.queue_free()
+	await process_frame
+	_clear_save()
+	return true
+
+
 ## A first find and a first level each put up one pop-up, once, and bring on the corner button they
 ## are about, pulsing until it is pressed.
 func _test_tips() -> bool:
@@ -921,26 +989,6 @@ func _test_tips() -> bool:
 	main.inventory.orbs.clear()
 	main.bag_page.refresh_orbs()
 	_check(not main.bag_page._orb_tray.visible, "gone again if it was never seen and none is held")
-	# The runes stand over the orbs once one is found, and the chevron on the rule folds both away.
-	var bag: BagPage = main.bag_page
-	_check(not bag._rune_tray.visible and not bag._fold_button.visible, "no runes before the first")
-	main.inventory.add_rune(RuneTable.UNREST)
-	bag.refresh_orbs()
-	_check(bag._rune_tray.visible and bag._rune_tray.get_child_count() == RuneTable.names().size()
-			and bag._fold_button.visible, "the first rune brings the runes' row and the chevron")
-	bag._fold_button.pressed.emit()
-	_check(not bag._rune_tray.visible and bag._fold_button.visible, "the chevron folds them away")
-	bag._fold_button.pressed.emit()
-	_check(bag._rune_tray.visible, "and brings them back")
-	# Picked up in the bag and pressed on a tile: the map is aimed at while one is held.
-	var ground: Vector2i = main.view.best_farm()
-	bag._on_orb_pressed(RuneTable.UNREST)
-	_check(ground != HexMap.NO_CELL and main.map.aim_radius == 0, "a rune in hand aims the map")
-	main._on_cell_aimed(ground)
-	_check(main.inventory.rune_count(RuneTable.UNREST) == 0 and main.inventory.has_runes(main.view.origin + ground)
-			and main.map.aim_radius == -1, "it is spent on the tile pressed, and the last one puts the aim away")
-	bag.refresh_orbs()
-	_check(bag._rune_tray.visible, "the row stays once a rune has been found")
 
 	main.inventory.add(_piece(ItemRarity.Rarity.COMMON, 1))
 	main.inventory.level = 2

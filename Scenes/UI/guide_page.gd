@@ -58,6 +58,8 @@ const SECTIONS: Array[Dictionary] = [
 			"Enemies come at you one at a time. Click an enemy to hit it. Your weapon also attacks on its own, "
 					+ "as often as your attack speed allows.",
 			"Defeat every enemy before the **fight clock** runs out to win.",
+			"Damage past what an enemy has left carries into the next one as it arrives. Enough of it "
+					+ "defeats that one too, and the rest carries on.",
 			["Fight", "Enemies, time"],
 			["Open land or road", "10 in 30s"],
 			["Village, town or fortress", "15 in 60s"],
@@ -91,7 +93,8 @@ const SECTIONS: Array[Dictionary] = [
 			"- Click your portrait for your **Character** sheet: your stats, where they come from, and your curses.",
 			"- **Characters** changes the hero you play as. Every hero plays the same.",
 			"- **Heirlooms** appears once you own one.",
-			"- **Leaderboard** ranks players by Gollux depth, ice walls broken and deepest tile charted. "
+			"- **Leaderboard** ranks players by Gollux depth, ice walls broken (**Icebreaker**) and deepest tile "
+					+ "charted (**Pathfinder**). "
 					+ "Sign in with Google or Discord to join it and keep your save in the cloud."]},
 	{"id": "equipment", "title": "Equipment", "group": "Gear", "open": true,
 		"text": [
@@ -172,8 +175,7 @@ const SECTIONS: Array[Dictionary] = [
 					+ "Its base stats stay the same."]},
 	{"id": "bag", "title": "Bag", "group": "Gear", "open": true,
 		"text": [
-			"Your bag holds 20 items, plus 10 for every ice wall you have ever broken, plus what your "
-					+ "equipped bag adds.",
+			"Your bag holds 20 items, plus what your equipped bag adds.",
 			"Past that you are **overencumbered**: you can't start a fight and you walk at half speed. "
 					+ "Loot still drops into a full bag, but you can't buy anything.",
 			"### Sorting",
@@ -188,14 +190,17 @@ const SECTIONS: Array[Dictionary] = [
 			["Shift-click", "Equip or unequip"],
 			["Ctrl-click", "Sell, or discard"],
 			["Hold Alt", "Compare"],
-			"### Loot filter",
-			"From the sixth ice wall, **Settings** has a loot filter. It leaves behind drops below the rarity, "
-					+ "material or item level you choose. Uniques and capstones are never left behind."]},
+			"### Item filter",
+			"From the sixth ice wall, the **Item filter** `F` leaves behind drops below the rarity or material you "
+					+ "choose, or too many levels under the land they drop on. Uniques and capstones are never left "
+					+ "behind. Set the rarity to Unique to keep only uniques and skill nodes."]},
 	{"id": "tree", "title": "Skill Tree", "group": "Gear", "open": true,
 		"text": [
 			"Every level after the first gives one **skill point**. Spend points in the **Skill tree** `K`.",
 			"Click a node to put a point in it. On a phone, tap it, then tap it or its card again. Hold to keep "
 					+ "spending.",
+			"**Spend all** puts every free point into the nodes, nearest the root first, each as full as it goes. "
+					+ "From the seventh ice wall, **Auto-fill** does this every time you level up.",
 			"### The root",
 			"The **root** takes as many points as you like. Each point adds +1 damage and 1% increased damage.",
 			"The root starts with one **skill branch**, a slot for a node below it. Ice walls add more.",
@@ -320,10 +325,14 @@ const SECTIONS: Array[Dictionary] = [
 			"Sells spells, shown as pictures. Hover one to see what it does:",
 			"- Reveal every settlement in your region, and the tiles around each.",
 			"- Mark the nearest chest you haven't seen.",
+			"- Mark the nearest boss you haven't seen. The mark follows him if he runs.",
 			"- **Appraise** the open item: every modifier it can roll, with its range and its odds.",
 			"- Reveal a tile and the two rings of tiles around it.",
 			"- Move to a settlement or the Gollux cave you have charted.",
 			"The last two are **great spells**: each settlement casts them only once.",
+			"She can also **dissolve** an orb you pick: it stops dropping for the rest of the world, and the "
+					+ "others drop more often in its place. Dissolve as many as you like: the first costs 10M, and "
+					+ "each other one ten times the last. Bringing one back is free.",
 			"Once an ice wall has fallen, the fortuneteller can also help you transcend. With 24 uniques "
 					+ "unlocked, you can **banish** a unique from your drops for the rest of the world. "
 					+ "Each banishment costs twice as much as the last."]},
@@ -349,7 +358,7 @@ const SECTIONS: Array[Dictionary] = [
 	{"id": "bosses", "title": "Bosses", "group": "World",
 		"text": [
 			"Every environment has its own **boss**. Bosses wait in **lairs** on open land, and a trail of "
-					+ "footprints leads to each one.",
+					+ "footprints leads to each one. The fortuneteller can mark the nearest one you haven't seen.",
 			"A lair is a single fight against the boss, with 60 seconds on the clock.",
 			"A defeated boss always drops its own unique, which nothing else drops. The lair is then gone for "
 					+ "the rest of the world.",
@@ -371,12 +380,14 @@ const SECTIONS: Array[Dictionary] = [
 			["Unlock", "Wall"],
 			["Orbs of Alchemy and Divinity", "1st"],
 			["Orbs of Chaos and Exaltation", "2nd"],
-			["Gollux, runes, +1 skill branch", "3rd"],
+			["Gollux, runes", "3rd"],
 			["Distant charting", "4th"],
-			["+1 skill branch", "5th"],
-			["Loot filter", "6th"],
+			["Loadouts", "5th"],
+			["Item filter", "6th"],
+			["Auto-fill", "7th"],
 			["+1 skill branch each", "8th on"],
-			["+1 camp hour, +10 bag slots", "Every wall"],
+			["x2 damage each", "8th on"],
+			["+1 camp hour", "Every wall"],
 			"**Distant charting** lets you chart any tile you can see. You fight for each tile on the way there, "
 					+ "one after another.",
 			"Select a wall tile to see what breaking it unlocks."]},
@@ -394,7 +405,7 @@ const SECTIONS: Array[Dictionary] = [
 			"- Your level and skill points. You earn points again as you level up.",
 			"### Heirlooms",
 			"- When you transcend, you can make one item you own an **heirloom**. It moves to the **Heirlooms** menu "
-					+ "`H`, which has equipment slots of its own.",
+					+ "`H`, which has equipment slots of its own, and goes on there by itself if its slot is free.",
 			"- Heirlooms you wear count alongside the rest of your gear.",
 			"- In each new world, heirlooms drop to level 1 and climb back up as you chart higher-level land, up to "
 					+ "the level they had.",
@@ -404,17 +415,19 @@ const SECTIONS: Array[Dictionary] = [
 		"text": [
 			"Breaking the third ice wall opens a **cave** beside it. In every world after that, the cave appears "
 					+ "beside the first wall you break. A red glow at the edge of the screen points toward it.",
-			"Select the cave and press **Enter cave** to start a descent.",
+			"Select the cave and press **Enter cave** to start a descent. The skull button under the corner "
+					+ "buttons finds the cave on the map.",
 			"### The descent",
 			"- The cave is made of **depths** of 15 enemies each. One 60-second clock runs for the whole descent.",
 			"- **Gollux** waits at the bottom of every depth. A depth only counts as won once he falls.",
 			"- When the clock runs out, the descent ends. You lose nothing.",
 			"- Your deepest depth is kept across worlds, and every descent starts at the next one.",
-			"- Each depth won gives you a **skull** to spend on curses.",
+			"- Depth 1 gives you a **skull**, depth 2 two more, depth 3 three more, and so on. You keep them all.",
 			"- Enemies in the cave drop only **runes**: no gold, items or experience. Gollux always drops one.",
 			"### Runes",
-			"Pick up a rune from your bag and click a charted tile you can farm. Its effect lasts for 1,000 kills "
-					+ "on that tile, counted in farm runs.",
+			"Select a charted tile you can farm, pick a rune under its **Runes** and press **Apply Rune**. The rune "
+					+ "stays picked until you run out or press it again. Its effect lasts for 1,000 kills on that tile, "
+					+ "counted in farm runs.",
 			["Rune", "Effect"],
 			[RuneTable.UNREST, "Unrest", "Adds a modifier"],
 			[RuneTable.STILLNESS, "Stillness", "Removes a modifier"],
@@ -425,10 +438,11 @@ const SECTIONS: Array[Dictionary] = [
 			"Runes never change a tile's own modifiers, only the ones runes added."]},
 	{"id": "curses", "title": "Curses", "group": "Endgame",
 		"text": [
-			"Every Gollux depth you have won is a skull. Each time you transcend, you can spend all of your skulls "
-					+ "on **curses** for the next world.",
-			"- Each curse costs 1 to 3 skulls. It makes the world harder in one way and rewards you in another.",
-			"- For example, Pauper halves the gold enemies drop, in exchange for more experience.",
+			"Every **skull** you have gives you %d%% more damage. Each time you transcend, you can spend skulls "
+					% Curses.SKULL_DAMAGE + "on **curses** for the next world.",
+			"- A skull spent on a curse gives no damage in that world.",
+			"- Each curse costs 1 to 3 skulls. It makes the world harder in one way and multiplies a reward in another.",
+			"- For example, Pauper halves the gold enemies drop, and doubles their experience.",
 			"- A curse lasts for one world. Your skulls are all yours again the next time you transcend.",
 			"- Some curses can't be taken together.",
 			"- Your **Character** sheet lists the curses on your current world."]},

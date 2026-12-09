@@ -1,15 +1,17 @@
 class_name SettingsPage
 extends Control
 ## The settings on the left edge, and the Controls, Credits and Developer screens that stand in their
-## place (`_screen`). Every change goes straight into `Settings` and its file; the saves are nothing to
-## do with it, which is why Reset is a signal -- deleting them and reloading is the main scene's.
+## place (`_screen`); with `filter_only`, the item filter alone, a page of its own with its own corner button
+## (the user's, 2026-12-09). Every change goes straight into `Settings` and its file; the saves are nothing
+## to do with it, which is why Reset is a signal -- deleting them and reloading is the main scene's.
 
 signal closed
 ## Delete was pressed under the question Reset asks.
 signal reset_pressed
-## Dev: Gold x10 was pressed, and Skill points +10.
+## Dev: Gold x10 was pressed, Skill points +10, and Orbs +100.
 signal cash_pressed
 signal points_pressed
+signal orbs_pressed
 ## Dev: "Show all uniques" moved (the trophy may have come or gone), and "Show all chests" and "Show all
 ## bosses" (the main scene redraws the map's).
 signal uniques_toggled
@@ -22,6 +24,7 @@ signal laid_out
 const WIDTH := float(BagPage.WIDTH)
 const ROW_GAP := 6
 const TITLE := "Settings"
+const FILTER_TITLE := "Item filter"
 const DEV_TITLE := "Developer"
 const CREDITS_TITLE := "Credits"
 const CONTROLS_TITLE := "Controls"
@@ -33,9 +36,9 @@ const UNIQUES_TIPS := ["A unique among the handful is asked about on its own",
 		"A unique among the handful is left in the bag"]
 const UNIQUES_LABEL := "Uniques when a whole level is sold or discarded"
 ## The loot filter's rows (`_draw_filter`): the least rarity kept, in `ItemRarity.Rarity`'s order from
-## common; the least material, in the materials' order (`LootTable` `material`); the steps the least
-## item level moves by.
-const FILTER_RARITIES := ["Any", "Magic", "Rare", "Epic"]
+## common, Unique keeping only uniques (and skill nodes: the user's, 2026-12-09); the least material, in the materials' order (`LootTable` `material`); the steps the least
+## item level moves by, counted down from the land's (`Settings.filter_below`).
+const FILTER_RARITIES := ["Any", "Magic", "Rare", "Epic", "Unique"]
 const FILTER_MATERIALS := ["Any", "Iron", "Steel", "Gold", "Master"]
 const FILTER_MATERIAL_TIPS := ["Every material", "The second material or better", "The third material or better",
 		"The fourth material or better", "Masterwork only"]
@@ -105,6 +108,8 @@ var inventory_path := ""
 var cloud: Cloud
 ## The controls screen's letters, [key, the page it opens], set by the main scene off its corner buttons.
 var hotkeys: Array = []
+## Set before the page enters the tree: the item filter's page, which draws nothing else.
+var filter_only := false
 var area := Rect2()
 
 var _ui_scale: float
@@ -127,7 +132,8 @@ func _init(ui_scale: float) -> void:
 
 
 func _ready() -> void:
-	_panel = UITheme.titled_panel(TITLE, "Close the settings", closed.emit)
+	_panel = UITheme.titled_panel(FILTER_TITLE if filter_only else TITLE,
+			"Close the item filter" if filter_only else "Close the settings", closed.emit)
 	_panel.scale = Vector2(_ui_scale, _ui_scale)
 	add_child(_panel)
 	var scroll := UITheme.scroll()
@@ -146,8 +152,12 @@ func _ready() -> void:
 ## Redraws the settings themselves: a question left hanging, or a screen opened from them, is put away
 ## by closing the page, whichever way it was closed.
 func open() -> void:
-	UITheme.title_of(_panel).text = TITLE
+	UITheme.title_of(_panel).text = FILTER_TITLE if filter_only else TITLE
 	UITheme.clear(_rows)
+	if filter_only:
+		_draw_filter()
+		layout.call_deferred()
+		return
 	_rows.add_child(UITheme.section("Sound"))
 	_rows.add_child(_volume("Music", "music_volume", Settings.music_volume,
 			func(now: float) -> void: Settings.music_volume = now))
@@ -172,8 +182,6 @@ func open() -> void:
 	_rows.add_child(BountyList.wrapped(UNIQUES_LABEL, WIDTH))
 	_rows.add_child(_choice(UNIQUES_NAMES, UNIQUES_TIPS, Settings.uniques,
 			func(rule: int) -> void: Settings.uniques = rule as Settings.Uniques))
-	if inventory != null and WallUnlocks.has(inventory.walls_ever(), WallUnlocks.FILTER):
-		_draw_filter()
 	if cloud != null and cloud.enabled():
 		_deleting = false
 		_account = UITheme.vbox(ROW_GAP, WIDTH)
@@ -344,7 +352,6 @@ static func stepper(nudges: Array, now: Variant, shown: Label, write: Callable,
 ## The loot filter (`Settings.filter_*`, which `Inventory.leaves_behind` reads as each find drops). The
 ## least item level is never under 1, which keeps every level.
 func _draw_filter() -> void:
-	_rows.add_child(UITheme.section("Loot filter"))
 	_rows.add_child(UITheme.label("Rarity", null, true))
 	_rows.add_child(_choice(FILTER_RARITIES, [], Settings.filter_rarity,
 			func(at: int) -> void: Settings.filter_rarity = at))
@@ -352,15 +359,36 @@ func _draw_filter() -> void:
 	_rows.add_child(_choice(FILTER_MATERIALS, FILTER_MATERIAL_TIPS, Settings.filter_material,
 			func(at: int) -> void: Settings.filter_material = at))
 	_rows.add_child(UITheme.label("Item level", null, true))
+	# A nudge moves the least level kept, so up is fewer levels under the land's.
+	var below := Settings.filter_below
 	var nudges := FILTER_NUDGES.map(func(step: int) -> Array:
-			return ["%+d" % step, "", maxi(1, Settings.filter_level + step)])
-	var least := UITheme.label("Any" if Settings.filter_level <= 1 else "%d+" % Settings.filter_level)
-	_rows.add_child(stepper(nudges, Settings.filter_level, least, func(next: int) -> void:
-		Settings.filter_level = next
+			return ["%+d" % step, "", clampi(below - step, 0, Settings.FILTER_BELOW_ANY)])
+	var least := UITheme.label(_level_floor(below))
+	least.tooltip_text = _level_floor_tip(below)
+	least.mouse_filter = Control.MOUSE_FILTER_PASS
+	_rows.add_child(stepper(nudges, below, least, func(next: int) -> void:
+		Settings.filter_below = next
 		Settings.save()
 		open.call_deferred()))
 	_rows.add_child(_tick("Ascended items only", Settings.filter_ascended,
 			func(on: bool) -> void: Settings.filter_ascended = on))
+
+
+## The least item level the filter keeps, `below` levels under the land's: "Land -5".
+static func _level_floor(below: int) -> String:
+	if below >= Settings.FILTER_BELOW_ANY:
+		return "Any"
+	return "Land" if below == 0 else "Land -%d" % below
+
+
+## What `_level_floor` means, said once in words: the face cannot say whose land.
+static func _level_floor_tip(below: int) -> String:
+	if below >= Settings.FILTER_BELOW_ANY:
+		return "Keeps items of every level"
+	if below == 0:
+		return "Keeps items at the item level of the land they drop on, or higher"
+	var levels := "1 level" if below == 1 else "%d levels" % below
+	return "Keeps items up to %s under the item level of the land they drop on" % levels
 
 
 ## One tick-box row, the bag's own, already showing `on`. `write` puts a change into `Settings`, which
@@ -516,6 +544,7 @@ func _open_dev() -> void:
 	body.add_child(_button("Gold x10", "LightButton", "Multiply your gold by ten", cash_pressed.emit))
 	body.add_child(_button("Skill points +10", "LightButton", "Ten levels, and the ten skill points they earn",
 			points_pressed.emit))
+	body.add_child(_button("Orbs +100", "LightButton", "A hundred of every orb", orbs_pressed.emit))
 	body.add_child(_button("Balancing", "LightButton", "Scale enemy health wall by wall", _open_balance))
 	if inventory != null:
 		body.add_child(_button("Item generator", "LightButton", "Make an item to order", _open_generator))

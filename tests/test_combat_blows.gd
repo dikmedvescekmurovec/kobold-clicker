@@ -510,6 +510,7 @@ func _test_bleed() -> bool:
 	grave.hit()
 	_check(grave._bleed == 10.0, "the wound is open when it falls")
 	grave.hit()
+	grave._spilled = 0.0   # The overkill is not the wound: this is about the wound alone.
 	grave.advance(Encounter.DEATH)
 	_check(grave._bleed == 0.0, "the next body comes on whole")
 	grave.advance(Encounter.WALK_IN)
@@ -877,6 +878,30 @@ func _test_experience() -> bool:
 		gated.advance(0.1)
 	_check(not orb_kills.is_empty(), "orbs fall once the kills are made: %d" % orb_kills.size())
 	_check(orb_kills.is_empty() or orb_kills[0] >= 30, "and never before: first at kill %s" % [orb_kills.slice(0, 1)])
+
+	# An orb a fortuneteller dissolved leaves the draw: all but the commonest kept back, only it falls.
+	var sifted := Encounter.farm(MapBuilder.CENTER + Vector2i(1 * TILES, 0), "grass")
+	var droppable := OrbTable.unlocked(sifted.walls_down)
+	sifted.orbs_kept_back = droppable.slice(1)
+	sifted.damage = 1000000
+	sifted.orb_rng.seed = WORLD_SEED
+	var fell: Array = []
+	sifted.orb_dropped.connect(func(_i: int, orb: String) -> void: fell.append(orb))
+	sifted.start()
+	while sifted.kills() < 400:
+		sifted.hit()
+		sifted.advance(0.1)
+	_check(not fell.is_empty() and fell.all(func(orb: String) -> bool: return orb == droppable[0]),
+			"only the orb not dissolved falls (%d of %s)" % [fell.size(), droppable[0]])
+	# And it takes their share: the chance of an orb is drawn before the kind, so a certain orb is always the one
+	# left, and nothing only once every one is dissolved.
+	var draw := RandomNumberGenerator.new()
+	draw.seed = WORLD_SEED
+	var certain := range(50).map(func(_i: int) -> String:
+		return OrbTable.roll("", draw, true, 0.0, sifted.walls_down, droppable.slice(1)))
+	_check(certain.all(func(orb: String) -> bool: return orb == droppable[0])
+			and OrbTable.roll("", draw, true, 0.0, sifted.walls_down, droppable).is_empty(),
+			"a certain orb is the one not dissolved, and none falls once all are")
 	# The promised orbs come through that gate: `test_inventory`'s promised finds.
 	return true
 

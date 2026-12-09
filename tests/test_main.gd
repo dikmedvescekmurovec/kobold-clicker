@@ -24,12 +24,14 @@ func _run() -> void:
 	_check(await _test_a_second_tap_presses_the_main_button() == true, "second tap tests ran to the end")
 	_check(await _test_a_runes_last_body_is_paid_under_it() == true, "rune tests ran to the end")
 	_check(await _test_a_tip_already_up_holds_a_new_fight() == true, "held fight tests ran to the end")
+	_check(await _test_a_page_stays_up_into_a_fight() == true, "page into a fight tests ran to the end")
 	_check(await _test_a_first_run_opens_on_the_comic() == true, "comic tests ran to the end")
 	_check(await _test_no_key_reaches_under_the_clouds_question() == true, "cloud question tests ran to the end")
 	_check(await _test_a_retry_refused_runs_the_hero_back() == true, "refused retry tests ran to the end")
 	_check(_test_every_tip_has_its_rule() == true, "tip rule tests ran to the end")
 	_check(await _test_every_page_has_its_button_and_key() == true, "page list tests ran to the end")
 	_check(await _test_the_corner_stands_in_groups() == true, "corner group tests ran to the end")
+	_check(await _test_the_skull_finds_the_cave() == true, "Gollux button tests ran to the end")
 	_check(_test_every_setting_is_saved() == true, "settings tests ran to the end")
 	_check(_test_the_web_ships_two_tracks() == true, "web music tests ran to the end")
 	_clear()
@@ -376,6 +378,36 @@ func _test_a_tip_already_up_holds_a_new_fight() -> bool:
 	return true
 
 
+## A page opened on the map stays up as a fight opens under it (the user's, 2026-12-09).
+func _test_a_page_stays_up_into_a_fight() -> bool:
+	_clear()
+	var main := await _launch()
+	main._toggle_left_page(main.settings_page)
+	var door := _next_door(main.view)
+	main._open_fight(Encounter.for_tile(door, main.view.env_at(door), main.view.area_variant(door)), door, false)
+	_check(main._combat != null and main.settings_page.visible, "the page is still up over the fight")
+	# And through its end (the user's, 2026-12-09): the verdict stands clear of it.
+	var fight: Encounter = main._combat.fight
+	_slay(fight, fight.enemies)
+	for i in 3:
+		await process_frame
+	var panel: Control = main.settings_page.get_child(0)
+	var held := Rect2(panel.position, panel.size * main.ui_scale)
+	_check(fight.finished and main.settings_page.visible, "the verdict leaves the page up")
+	_check(not main._fight_popup_room().intersects(held)
+			and main._fight_popup_room().has_point(main._combat.hud._result.position),
+			"and stands beside it (%s, %s)" % [main._fight_popup_room(), held])
+	main._on_combat_finished(true, door)
+	_check(main.settings_page.visible and not main.tile_panel.panel.visible, "back on the map, up still, the tile dropped")
+	var next := _next_door(main.view)
+	main._choose_for_fight(next)
+	_check(main.settings_page.visible and main.map.selected_cell == next,
+			"a tile the game chooses for the next fight leaves it up")
+	main.free()
+	await process_frame
+	return true
+
+
 ## A first run opens on the comic, once: owed only by a save no body has fallen in, never off the
 ## player's own save, marked seen as it is queued, held over the corner keys, let go by Escape; a press
 ## brings on each panel and the one after the last lets it go.
@@ -479,7 +511,9 @@ func _test_every_tip_has_its_rule() -> bool:
 func _test_every_page_has_its_button_and_key() -> bool:
 	_clear()
 	var main := await _launch()
-	var buttons: Array = Array(main._corner_buttons()) + [main._character_button]
+	# The skull opens no page and has no key: it only chooses the cave's tile (`_test_the_skull_finds_the_cave`).
+	var buttons: Array = Array(main._corner_buttons()).filter(func(button: Button) -> bool:
+		return button != main._gollux_button) + [main._character_button]
 	var opened: Array = []
 	for button: Button in buttons:
 		button.pressed.emit()
@@ -503,6 +537,26 @@ func _test_every_page_has_its_button_and_key() -> bool:
 	return true
 
 
+## The skull in the corner (the user's, 2026-12-09): there while this world has a cave and only on bare map, and
+## pressed it chooses the cave's tile, putting a page away as a click on the tile would.
+func _test_the_skull_finds_the_cave() -> bool:
+	_clear()
+	var main := await _launch()
+	main._show_corner(true)
+	_check(not main._gollux_button.visible, "no cave, no skull")
+	var door := _next_door(main.view)
+	main.view.cave = door
+	main._show_corner(true)
+	_check(main._gollux_button.visible, "a cave in the world, and the skull is there")
+	main._toggle_left_page(main.settings_page)
+	main._gollux_button.pressed.emit()
+	_check(main.map.selected_cell == door and main.tile_panel.panel.visible and not main.settings_page.visible,
+			"pressed, the cave's tile is chosen and the page put away")
+	main.free()
+	await process_frame
+	return true
+
+
 ## The column parts its three groups by a gap, and only between groups with a button up. Held upright the
 ## first group is the navigation bar and the other two stay a column under the character panel, a page or none.
 func _test_the_corner_stands_in_groups() -> bool:
@@ -520,10 +574,13 @@ func _test_the_corner_stands_in_groups() -> bool:
 	main._place_corner()
 	var step: float = (main._settings_button.get_combined_minimum_size().y + MAIN.CORNER_GAP) * scale
 	var gap: float = MAIN.CORNER_GROUP_GAP * scale
-	_check(all.slice(0, 4) == main._corner_groups()[0] and all[8] == main._corner_groups()[2][0], "the groups in order")
+	var second: int = main._corner_groups()[0].size()
+	var third: int = second + main._corner_groups()[1].size()
+	_check(all.slice(0, second) == main._corner_groups()[0] and all[third] == main._corner_groups()[2][0],
+			"the groups in order")
 	for i in range(1, all.size()):
 		var apart: float = all[i].position.y - all[i - 1].position.y
-		_check(is_equal_approx(apart, step + (gap if i == 4 or i == 8 else 0.0)),
+		_check(is_equal_approx(apart, step + (gap if i == second or i == third else 0.0)),
 				"%s stands %s under the last" % [all[i].tooltip_text, apart])
 	for button: Button in main._corner_groups()[1]:
 		button.visible = false

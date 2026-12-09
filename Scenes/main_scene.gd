@@ -39,6 +39,8 @@ const COMBAT_SCENE := "res://Scenes/Combat/combat_scene.tscn"
 const DUNGEON_NAME := "The Descent"
 ## How long the game has to have been shut before a camp pays at all, in seconds (the user's, 2026-11-08).
 const CAMP_LEAST := 300.0
+## The marked boss's badge: Hunt's own symbol, bare (`tools/fortune_marks.py`, written by `ui_kit.py`).
+const HUNT_MARK := "res://Assets/Fortune/hunt_mark.png"
 
 ## The corner buttons' marks.
 const CHEST_ICON := "res://Assets/UI/ui_icon_chest.png"
@@ -55,18 +57,25 @@ const HEIRLOOM_ICON := "res://Assets/UI/ui_icon_heirloom.png"
 const ROSTER_ICON := "res://Assets/UI/ui_icon_stall.png"
 ## A stand-in: the collection log's "i", until the guide has a mark of its own.
 const GUIDE_ICON := "res://Assets/UI/ui_icon_info.png"
+## The funnel the sixth wall's unlock wears (`WallUnlocks.FILTER`).
+const FILTER_ICON := "res://Assets/UI/ui_icon_filter.png"
+## The skull the third wall's Gollux wears (`WallUnlocks.SHOWN`).
+const GOLLUX_ICON := "res://Assets/UI/ui_icon_skull.png"
 ## The red pip over a corner button's top-right corner while its page has something new (`_mark_new`).
 const NEW_PIP := "res://Assets/UI/ui_pip_new.png"
 ## What the chest's pip is for, and nothing else in the bag is: the first of each of these to reach it,
 ## by the id `inventory.tips` has it under. The next time the bag is up each is `SEEN` + its id there.
-const BAG_FIRSTS: Array[String] = ["first_item", "first_orb", "first_stone", "first_unique", Inventory.FIRST_RUNE]
+const BAG_FIRSTS: Array[String] = ["first_item", "first_orb", "first_stone", "first_unique"]
 const SEEN := "seen_"
+## In `inventory.tips` once the item filter's button has been pressed, which takes its red pip away for good.
+const FILTER_OPENED := "opened_filter"
 ## The corner's keys -> the button each presses (`_unhandled_input`). Letters only, and none the item
 ## card answers to (Shift, Ctrl, Alt).
 const HOTKEYS := {
 	KEY_I: "_bag_button", KEY_K: "_skills_button", KEY_C: "_character_button", KEY_J: "_bounty_button",
 	KEY_L: "_collection_button", KEY_Y: "_achievements_button", KEY_H: "_heirloom_button",
 	KEY_P: "_leaderboard_button", KEY_O: "_settings_button", KEY_R: "_roster_button", KEY_G: "_guide_button",
+	KEY_F: "_filter_button",
 }
 ## The keys that press loadout 1, 2 and 3 on the bag page standing (`BagPage.loadout_button`).
 const LOADOUT_KEYS := [KEY_1, KEY_2, KEY_3]
@@ -242,6 +251,12 @@ var _retreat_cell := HexMap.NO_CELL
 ## won fight walks on to the next by itself. A loss ends it, and so does anything that stops the next
 ## fight opening; Retry keeps it.
 var _dark_way: Array[Vector2i] = []
+## Auto-chart's fights still to fight (the Nightwalkers' button, the user's 2026-12-09), 0 for no run: each win
+## spends one and plans the next from the land as it then stands (`MapBuilder.delve_step`), so a wall the run
+## breaks opens what lies past it. A loss ends it, Retry or not; so do a full bag and Stop.
+var _auto_left := 0
+## Set only while `_choose_for_fight` selects a tile, so `_on_tile_clicked` leaves the page up.
+var _keeping_page := false
 ## The left-hand pages (`_left_pages`). They share the edge, so only one is ever up.
 var bag_page: BagPage
 ## The heirlooms: a second bag page over `inventory.stash()`, and the one left-hand page that can also
@@ -250,6 +265,8 @@ var heirloom_page: BagPage
 var skills_page: SkillsPage
 var bounty_page: BountyList
 var settings_page: SettingsPage
+## The item filter: the settings page's `filter_only`, on its own button once the sixth wall has fallen.
+var filter_page: SettingsPage
 var collection_page: CollectionPage
 var achievements_page: AchievementsPage
 var character_page: CharacterPage
@@ -269,11 +286,14 @@ var _bag_button: Button
 var _skills_button: Button
 var _bounty_button: Button
 var _settings_button: Button
+var _filter_button: Button
 var _collection_button: Button
 var _achievements_button: Button
 var _leaderboard_button: Button
 var _guide_button: Button
 var _roster_button: Button
+## No page: the cave's tile chosen and the camera over it (`_on_gollux_pressed`), there while this world has one.
+var _gollux_button: Button
 ## There while an heirloom is held, and the one corner button a town leaves standing: pressed there it
 ## swaps the bag and the heirlooms at the counter.
 var _heirloom_button: Button
@@ -320,14 +340,21 @@ var _flashes := {}
 var _camp: CampScene
 ## The levels that pay brought, celebrated once its screen is gone.
 var _camp_levels := 0
+## While a camp's finds are banked: the bag is drawn once after them, not once a find, which on a phone's
+## web build made a long camp's start-up take minutes (`_bank_camp_finds`, 2026-12-09).
+var _banking := false
 ## The weather and the day over the map.
 var _ambient: Ambient
-## The badge pointing at the chest a fortuneteller was paid to find (`_sync_chest`).
+## The badge pointing at the chest a fortuneteller was paid to find (`_sync_marks`).
 var _chest_pointer: MapPointer
+## The badge pointing at the boss she was paid to mark, wherever he has run to (`_sync_marks`).
+var _lair_pointer: MapPointer
 ## The badge pointing at the hero once they are off screen; a press brings the camera back (`_find_hero`).
 var _hero_pointer: MapPointer
 ## Floating at the map's foot while a walk can be cut short (`_on_stop_pressed`).
 var _stop_button: Button
+## Floating at the map room's foot right, while the Nightwalkers are worn and a run could start (`_auto_chart`).
+var _auto_button: Button
 var _camera_glide: Tween
 ## The red light at the map's edge the way this world's Gollux cave lies, until it is seen.
 var _cave_sense: CaveSense
@@ -504,7 +531,7 @@ func _ready() -> void:
 	map.add_child(_ambient)
 	_ambient.setup(camera)
 	_update_weather()
-	_sync_chest()
+	_sync_marks()
 	# The world is decided the moment it is generated, so it is written down then: a first run
 	# killed before the player moves would otherwise come back as somewhere else entirely.
 	_save_map()
@@ -571,17 +598,26 @@ func _on_cloud_asked() -> void:
 	_ui_layer.add_child(_cloud_question)
 
 
-## Points the badge at the chest a fortuneteller was paid to find, for as long as it stands: a chest
-## goes when its tile is charted, and the badge and what was written down go with it. Nothing points
-## at a chest for nothing any more.
-func _sync_chest() -> void:
+## Points the badges at the chest and the boss a fortuneteller was paid to find, for as long as each stands:
+## a chest goes when its tile is charted and a boss when he is won for good, and the badge and what was
+## written down go with it. A marked boss who runs is followed to his new stop.
+func _sync_marks() -> void:
 	var spot := FortuneTeller.chest(inventory.fortunes)
 	var cell := spot - view.origin if spot != TownWorld.NO_SPOT else HexMap.NO_CELL
+	var spent := false
 	if cell != HexMap.NO_CELL and not view.has_chest(cell):
 		inventory.fortunes.erase(FortuneTeller.CHEST)
-		_save_inventory()
+		spent = true
 		cell = HexMap.NO_CELL
 	_chest_pointer.target = cell
+	var lair := FortuneTeller.lair(inventory.fortunes)
+	var boss := view.lair_stand(lair - view.origin) if lair != TownWorld.NO_SPOT else HexMap.NO_CELL
+	if lair != TownWorld.NO_SPOT and boss == HexMap.NO_CELL:
+		inventory.fortunes.erase(FortuneTeller.LAIR)
+		spent = true
+	_lair_pointer.target = boss
+	if spent:
+		_save_inventory()
 	# Dev: a fallen wall adds hidden land, whose chests and bosses only a full pass draws.
 	if Settings.show_all_chests():
 		view.redraw_chests()
@@ -667,6 +703,9 @@ func _process(delta: float) -> void:
 	if _coords_label != null and view != null:
 		_coords_label.text = str(view.player_cell)
 	if view != null and view.walking:
+		# A glide tweens after `_process` and would pull the camera off the hero for its whole length.
+		if _camera_glide != null:
+			_camera_glide.kill()
 		camera.position = _clamp_to_map(map.player.position)
 	if _hero_pointer != null:
 		# None while walking (the camera follows, and `player_cell` is already the tile walked to), nor
@@ -680,6 +719,14 @@ func _process(delta: float) -> void:
 		var room := _map_room()
 		_stop_button.position = (Vector2(room.get_center().x, room.end.y - MapPointer.MARGIN)
 				- _stop_button.size * ui_scale / 2.0).round()
+	if _auto_button != null:
+		# Off the hero's badge in the middle of the foot, and on bare map only.
+		_auto_button.visible = (_auto_left == 0 and not view.walking and _combat == null and _camp == null
+				and _transcend_page == null and not _left_page_up() and not town_page.visible
+				and not inventory.encumbered() and "nightwalker" in inventory.effects())
+		var room := _map_room()
+		_auto_button.position = (Vector2(room.end.x - MapPointer.MARGIN / 2.0 - _auto_button.size.x * ui_scale,
+				room.end.y - MapPointer.MARGIN - _auto_button.size.y * ui_scale / 2.0)).round()
 	if _cave_sense != null:
 		_cave_sense.room = _map_room()
 	if banner != null:
@@ -719,6 +766,8 @@ func _build_ui() -> void:
 	_chest_pointer = MapPointer.new(map, view, ui_scale,
 			MapPointer.cut(MapBuilder.CHEST_TEXTURE, MapBuilder.CHEST_REGION))
 	layer.add_child(_chest_pointer)
+	_lair_pointer = MapPointer.new(map, view, ui_scale, load(HUNT_MARK))
+	layer.add_child(_lair_pointer)
 	_hero_pointer = MapPointer.new(map, view, ui_scale, load(Characters.path(inventory.character, "badge")),
 			"Find the hero", _find_hero)
 	layer.add_child(_hero_pointer)
@@ -729,6 +778,12 @@ func _build_ui() -> void:
 	_stop_button.pressed.connect(_on_stop_pressed)
 	_stop_button.hide()
 	layer.add_child(_stop_button)
+	_auto_button = UITheme.button("Auto-chart", "LightButton", "")
+	_auto_button.theme = UITheme.theme()
+	_auto_button.scale = Vector2(ui_scale, ui_scale)
+	_auto_button.pressed.connect(_on_auto_chart_pressed)
+	_auto_button.hide()
+	layer.add_child(_auto_button)
 
 	tile_panel = TilePanel.new(layer, map, view, inventory, ui_scale)
 	tile_panel.room = _pages_room
@@ -737,6 +792,7 @@ func _build_ui() -> void:
 	tile_panel.chart_button.pressed.connect(_on_chart_pressed)
 	tile_panel.move_button.pressed.connect(_on_move_pressed)
 	tile_panel.farm_button.pressed.connect(_on_farm_pressed)
+	tile_panel.rune_button.pressed.connect(_on_apply_rune_pressed)
 	# Visiting a town is being there: pressed from afar it walks the player there first
 	# (`_town_target`), as Chart and Farm do.
 	tile_panel.town_button.pressed.connect(_on_town_pressed)
@@ -786,7 +842,7 @@ func _banner_top() -> float:
 ## window, out of a town, and the panel stands mirrored on the other side of it, so it stays in view.
 func _character_right() -> bool:
 	var page := _left_page()
-	# Nor beside the tile panel, which has that edge: a rune in a finger's hand has both up (`_on_cell_aimed`).
+	# Nor beside the tile panel, which has that edge.
 	# The star's tree takes that corner's width for itself (`BagPage.tree_first`).
 	return (page is BagPage or page == skills_page) and not town_page.visible and not _narrow() \
 			and not tile_panel.panel.visible and not bag_page.tree_first()
@@ -871,11 +927,13 @@ func _build_pages(layer: CanvasLayer) -> void:
 			["_bag_button", CHEST_ICON, "Items", _on_bag_pressed],
 			["_bounty_button", SCROLL_ICON, "Bounties", _on_bounty_pressed],
 			["_settings_button", COG_ICON, "Settings", _on_settings_pressed],
+			["_filter_button", FILTER_ICON, SettingsPage.FILTER_TITLE, _on_filter_pressed],
 			["_collection_button", BOOK_ICON, "Collection", _on_collection_pressed],
 			["_achievements_button", ROSETTE_ICON, "Achievements", _on_achievements_pressed],
 			["_leaderboard_button", PODIUM_ICON, "Leaderboard",
 					func() -> void: _toggle_left_page(leaderboard_page)],
 			["_heirloom_button", HEIRLOOM_ICON, "Heirlooms", _on_heirlooms_pressed],
+			["_gollux_button", GOLLUX_ICON, "Gollux's cave", _on_gollux_pressed],
 			["_guide_button", GUIDE_ICON, GuidePage.TITLE, func() -> void: _toggle_left_page(guide_page)]]:
 		var button := UITheme.icon_button(load(made[1]), made[2], ui_scale)
 		button.pressed.connect(made[3])
@@ -931,6 +989,8 @@ func _build_pages(layer: CanvasLayer) -> void:
 	settings_page.cloud = cloud
 	settings_page.inventory = inventory
 	settings_page.inventory_path = inventory_path
+	filter_page = SettingsPage.new(ui_scale)
+	filter_page.filter_only = true
 	# Each corner button's key: its picture on the button's tip card (`TipCard.KEY`), and on the
 	# settings' controls screen beside the page's name, which is the button's tooltip.
 	for key: int in HOTKEYS:
@@ -953,12 +1013,19 @@ func _build_pages(layer: CanvasLayer) -> void:
 		_save_inventory()
 		_sync_character()
 		_check_tips())
+	# Dev only: every orb there is, walls or not.
+	settings_page.orbs_pressed.connect(func() -> void:
+		for orb: String in OrbTable.orbs():
+			inventory.add_orb(orb, 100)
+		_save_inventory()
+		bag_page.refresh_orbs())
 	# The town page stands on the other edge, but it is closed by the same X rule and hidden by the
 	# same fight, so it is built and wired here with the pages that share the left one.
 	town_page = TownPage.new(inventory, inventory_path, ui_scale)
 	town_page.view = view
 	town_page.tab_changed.connect(_on_town_tab_changed)
-	town_page.chest_bought.connect(func(_cell: Vector2i) -> void: _sync_chest())
+	town_page.chest_bought.connect(func(_cell: Vector2i) -> void: _sync_marks())
+	town_page.boss_marked.connect(_sync_marks)
 	town_page.spell_aimed.connect(_on_spell_aimed)
 	town_page.towns_revealed.connect(_save_map)
 	town_page.transcend_pressed.connect(_on_transcend_pressed)
@@ -992,6 +1059,7 @@ func _build_pages(layer: CanvasLayer) -> void:
 		page.laid_out.connect(_place_corner)
 	town_page.piece_dropped.connect(func(item: Item) -> void: _counter_page().select_piece(item))
 	settings_page.laid_out.connect(_place_corner)
+	filter_page.laid_out.connect(_place_corner)
 	leaderboard_page = LeaderboardPage.new(cloud, func() -> int: return inventory.dungeon_floors, ui_scale)
 	roster_page = RosterPage.new(inventory, inventory_path, ui_scale)
 	roster_page.changed.connect(_wear_character)
@@ -1037,10 +1105,6 @@ func _build_pages(layer: CanvasLayer) -> void:
 	bag_page.place_asked.connect(func(item: Item) -> void:
 		_open_bag(true)
 		bag_page.select_piece(item))
-	# A rune in the bag's hand goes on a tile: the map is aimed at while one is held (`_rune_on`).
-	bag_page.held_changed.connect(func(orb: String) -> void:
-		if _aiming.is_empty():
-			map.aim_radius = 0 if RuneTable.has(orb) else -1)
 	# Every `tooltip_text` there is, on the same cream card and the same layer.
 	top.add_child(TipCard.new(ui_scale))
 	rewards = BountyRewards.new(town_page, _item_card, ui_scale)
@@ -1061,16 +1125,24 @@ func _is_new_unique(item: Item) -> bool:
 	return not item.unique.is_empty() and not inventory.uniques_found.has(item.unique)
 
 
-## The rune in the bag's hand pressed on a tile of the map, which is aimed at while one is held: spent
-## there where the tile is ground a farm run can be fought on and the rune does something to it
-## (`BagPage.rune_on`, which saves), and the tile panel says what it did if it shows that tile.
-func _rune_on(cell: Vector2i) -> void:
+## The rune picked in the tile panel spent on the selected tile (`Inventory.use_rune`, which refuses one
+## that would do nothing there, as Apply Rune's greyed tooltip says), saved, and the panel redrawn. The
+## rune stays picked while any are left (the user's, 2026-12-09).
+func _on_apply_rune_pressed() -> void:
+	var cell := map.selected_cell
+	var rune := tile_panel.rune
 	if _combat != null or not view.can_farm_ground(cell) \
-			or not bag_page.rune_on(view.origin + cell, TileMods.farmable(_mods_of(cell))):
+			or not inventory.use_rune(rune, view.origin + cell, TileMods.farmable(_mods_of(cell))):
 		return
-	if map.selected_cell == cell:
-		tile_panel.show_runes(cell)
-		_layout_ui()
+	print("Spent %s on %s" % [rune, view.origin + cell])
+	_save_inventory()
+	for layer: AudioStream in BagPage.ORB_APPLIED_SOUNDS:
+		Juice.sound(layer)
+	tile_panel.show_runes(cell)
+	tile_panel.update_buttons()
+	_layout_ui()
+	# The rune's lines grow the panel, which held upright can cover the tile.
+	_keep_above_sheet(cell)
 
 
 ## The tile panel is a column top-right as tall as it holds, its buttons at its foot. The
@@ -1124,18 +1196,16 @@ func _under_column(room: Rect2) -> Rect2:
 
 func _on_tile_clicked(cell: Vector2i, info: Dictionary) -> void:
 	# A tile chosen has the screen to itself: any page closes, as opening a page drops the tile
-	# (`_toggle_left_page`). Not in a town, whose page keeps the map's edge and the tile panel hidden.
-	# Nor while a rune in the bag's hand aims the map (a finger's first tap on a tile, `_on_cell_aimed`):
-	# the bag put away would put the rune down, so the panel stands with it -- and in front of it, since
-	# held upright both are sheets along the foot and the pages are drawn after the panel.
-	if map.aim_radius >= 0:
-		tile_panel.panel.move_to_front()
-	elif _town_cell == HexMap.NO_CELL and _left_page_up():
+	# (`_toggle_left_page`). Not in a town, whose page keeps the map's edge and the tile panel hidden. Nor
+	# for a fight's own tile chosen by the game (`_choose_for_fight`): the page stays up into it, the panel
+	# shut under it.
+	var keep := _keeping_page and _left_page_up()
+	if _town_cell == HexMap.NO_CELL and _left_page_up() and not keep:
 		_on_left_page_closed()
 	tile_panel.update_buttons()
 	# The map is still clickable behind an open town page, which has this edge until the player leaves
 	# it -- and `_close_town` is what brings the panel back, already filled in for whatever was clicked.
-	tile_panel.panel.visible = _town_cell == HexMap.NO_CELL
+	tile_panel.panel.visible = _town_cell == HexMap.NO_CELL and not keep
 	_layout_ui()
 	tile_panel.fill(cell, info)
 	# The rows are filled after `_layout_ui` ran, and the level line can be wider than the rows that
@@ -1145,12 +1215,13 @@ func _on_tile_clicked(cell: Vector2i, info: Dictionary) -> void:
 
 
 ## The selected tile tapped again presses the panel's main button (the user's, 2026-11-08), the panel
-## being up: never in a town, nor while a rune aims the map (that tap is `_on_cell_aimed`'s).
+## being up: never in a town. Never Apply Rune either: under a picked rune the tap walks there, Move here
+## standing before it in `main_button`, and stood on, it does nothing (the user's, 2026-12-09).
 func _on_tile_reclicked(_cell: Vector2i) -> void:
 	if not tile_panel.panel.visible or _town_cell != HexMap.NO_CELL:
 		return
 	var main := tile_panel.main_button()
-	if main != null:
+	if main != null and main != tile_panel.rune_button:
 		main.pressed.emit()
 
 
@@ -1235,7 +1306,7 @@ func _on_chart_pressed() -> void:
 	var chest := view.has_chest(cell) or view.dug_chest(cell, float(inventory.stats().get("chest_chance", 0.0)))
 	if chest:
 		print("A treasure chest waits on %s" % cell)
-	_open_fight(Encounter.for_tile(cell, env, variant, chest, _mods_of(cell)), cell, false)
+	_open_fight(Encounter.for_tile(cell, env, variant, chest, _mods_of(cell), _wild()), cell, false)
 
 
 ## Farm: the selected tile's enemies coming forever, with no clock and nothing riding on it. It takes
@@ -1254,7 +1325,7 @@ func _on_farm_pressed() -> void:
 	# the Ascent. A farm run alone carries them -- never the camp.
 	var work := inventory.rune_work(view.origin + cell)
 	var fight := Encounter.farm(cell, env, variant, _mods_of(cell) + RuneTable.mods_of(work),
-			RuneTable.deeper(work))
+			RuneTable.deeper(work), _wild())
 	fight.ascended = RuneTable.ascended(work)
 	_open_fight(fight, cell, true)
 
@@ -1293,7 +1364,7 @@ func _camp_while_away(left_at: float) -> void:
 		return
 	var env: String = map.get_tile_info(cell).get("env", "")
 	# Armed exactly as `_open_fight` arms one, and for the same reason: a camp is that fight.
-	var fight := Encounter.farm(cell, env, view.area_variant(cell), _mods_of(cell))
+	var fight := Encounter.farm(cell, env, view.area_variant(cell), _mods_of(cell), 0, _wild())
 	_arm(fight)
 	var drops := _hand_camp_drops(fight)
 	var camp := Camp.make(cell, view.name_of(cell), fight, left_at,
@@ -1303,7 +1374,7 @@ func _camp_while_away(left_at: float) -> void:
 		return
 	inventory.gold += float(earned[Camp.GOLD])
 	_camp_levels = inventory.add_xp(int(earned[Camp.XP]))
-	var found := _bank_camp_finds(Camp.finds(fight, int(earned[Camp.KILLS]) if drops else 0))
+	var found := _bank_camp_finds(Camp.finds(fight, int(earned[Camp.KILLS]) if drops else 0), fight.item_level())
 	_save_inventory()
 	print("Camped %s on %s, %s: %s gold, %d experience, %d driven off, %d find(s) kept and %d left"
 			% [Camp.spell_time(float(earned["seconds"])), view.name_of(cell), cell,
@@ -1336,14 +1407,15 @@ func _hand_camp_drops(fight: Encounter) -> bool:
 ## What a camp's bodies dropped (`Camp.finds`) into the bag, each find asked of the player's own rule
 ## as a fight asks it (`Inventory.leaves_behind`) and one left behind salvaged as a fight's is. Nothing
 ## is written here: the camp's one save follows. Returns what was kept, `Camp.ITEMS` and `Camp.ORBS`,
-## and how many finds were `left`.
-func _bank_camp_finds(found: Dictionary) -> Dictionary:
+## and how many finds were `left`. `land` is the camp's fight's `item_level`.
+func _bank_camp_finds(found: Dictionary, land: int) -> Dictionary:
 	var kept: Array[Item] = []
 	var left := 0
 	# A run's ledger writes nothing of its own, which is what a camp's hundred finds want.
 	ledger.farming = true
+	_banking = true
 	for item: Item in found[Camp.ITEMS]:
-		if inventory.leaves_behind(item):
+		if inventory.leaves_behind(item, land):
 			left += 1
 			_on_loot_autodiscarded(0, item)
 		else:
@@ -1353,6 +1425,8 @@ func _bank_camp_finds(found: Dictionary) -> Dictionary:
 		for one in int(found[Camp.ORBS][orb]):
 			_on_orb_gained(orb)
 	ledger.farming = false
+	_banking = false
+	bag_page.refresh()
 	return {Camp.ITEMS: kept, Camp.ORBS: found[Camp.ORBS], "left": left}
 
 
@@ -1395,6 +1469,8 @@ func _hand_drops(fight: Encounter) -> void:
 	fight.uniques_after = maxi(0, UniqueTable.FIRST_UNIQUE_KILLS - inventory.kills)
 	# Less whatever a fortuneteller has banished from this world's drops.
 	fight.unlocked = FortuneTeller.dropping(Achievements.unlocked(inventory), inventory.fortunes)
+	# Less the orbs she has dissolved; a scripted orb is no roll and still comes.
+	fight.orbs_kept_back = FortuneTeller.dissolved(inventory.fortunes)
 
 
 ## The map and every Control out of the way of what stands over them: a fight, the dungeon or a camp.
@@ -1402,14 +1478,15 @@ func _cover_map() -> void:
 	# The map keeps its state but stops running, so nothing walks on underneath.
 	map.hide()
 	map.process_mode = Node.PROCESS_MODE_DISABLED
+	# A town's bag at the counter goes with the town (one thing on screen); a page opened on the map stays
+	# up over the fight as one opened during it does (the user's, 2026-12-09).
+	if town_page.visible:
+		_close_left_pages()
 	# Before the panel is hidden: leaving a town brings the tile panel back, which a fight then takes away.
 	_close_town()
 	tile_panel.panel.hide()
-	# The pages go and the corner buttons stay (`_show_corner`); the tile panel and the character
-	# button do not, since a Control takes the mouse before the fight sees it.
-	_close_left_pages()
+	# The corner buttons stay (`_show_corner`, which also shows the character panel unless a page covers it).
 	_show_corner(false)
-	_character.show()
 
 
 ## The map back and running, the corner buttons with it: what `_cover_map` took away.
@@ -1422,8 +1499,12 @@ func _uncover_map() -> void:
 		bounty_page.open()
 
 
-## The tile panel back for the tile still chosen, as a fight, a camp or a town gives the screen back.
+## The tile panel back for the tile still chosen, as a fight, a camp or a town gives the screen back -- but
+## under a page kept up through the fight the tile is dropped, as opening a page drops it (`_toggle_left_page`).
 func _restore_panel() -> void:
+	if _left_page_up() and _town_cell == HexMap.NO_CELL:
+		_on_close_pressed()
+		return
 	if map.selected_cell != HexMap.NO_CELL:
 		tile_panel.panel.show()
 	tile_panel.update_buttons()
@@ -1454,7 +1535,7 @@ func _open_fight(fight: Encounter, cell: Vector2i, farming: bool) -> void:
 	# Not `Encounter.loot_dropped`: the fight applies the player's autodiscard rule, and everything
 	# downstream believes the fight. A second listener applying the rule a second way is how the
 	# counter and the bag would come to disagree about what a fight found.
-	_combat.autodiscard = inventory.leaves_behind
+	_combat.autodiscard = inventory.leaves_behind.bind(fight.item_level())
 	# The Nightwalkers and distant charting take a won tile's loot for the player, so a way runs by itself.
 	_combat.auto_collect = not farming and (view.distant or "nightwalker" in inventory.effects())
 	_combat.loot_kept.connect(_on_loot_dropped)
@@ -1492,10 +1573,12 @@ func _stage(fight: Encounter, cell: Vector2i, place: String, variant := "plain")
 	_show_damage()
 
 
-## The bag can be opened over every fight: the loot popup and the verdict put it away, since the pages
-## stand on a layer above the fight's, and Escape is the bag's while it is up.
+## The bag can be opened over every fight: the loot popup puts it away, since the pages stand on a layer
+## above the fight's, and Escape is the bag's while it is up. The verdict leaves it up and takes the corner.
 func _let_bag_over() -> void:
 	_combat.hud.panel_up.connect(_on_left_page_closed)
+	_combat.hud.verdict_up.connect(_show_corner.bind(false))
+	_combat.hud.popup_room = _fight_popup_room
 	_combat.page_up = _left_page_up
 	# Held upright a page covers half the fight, and a tap beside it is a tap out of it, not a swing.
 	_combat.click_out = func() -> bool:
@@ -1503,6 +1586,23 @@ func _let_bag_over() -> void:
 			return false
 		_on_left_page_closed()
 		return true
+
+
+## Where a fight's verdict stands, in window pixels (`FightHud.popup_room`): the window, less a page kept up
+## through the fight (the user's, 2026-12-09) -- beside it across a window, over its sheet held upright.
+## Every page's own panel is its first child; the bag's sheet stands beside or over it (`BagPage.extent`).
+func _fight_popup_room() -> Rect2:
+	var room := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	var page := _left_page()
+	if page == null:
+		return room
+	var panel: Control = page.get_child(0)
+	var held: Rect2 = (page as BagPage).extent() if page is BagPage else Rect2(panel.position, panel.size * ui_scale)
+	if _narrow():
+		room.size.y = held.position.y
+	else:
+		room = Rect2(held.end.x, 0.0, room.end.x - held.end.x, room.size.y)
+	return room
 
 
 ## A piece put on, taken off or crafted in the bag mid-fight counts from the next blow. Effects and
@@ -1559,7 +1659,6 @@ func _on_dungeon_finished(_won: bool) -> void:
 func _on_rune_gained(rune: String) -> void:
 	inventory.add_rune(rune)
 	_cave_runes += 1
-	bag_page.refresh_orbs()
 
 
 ## Writes down the depths the open descent has won, if any, and the runes it found: on the way out of
@@ -1608,6 +1707,8 @@ func _on_combat_finished(won: bool, cell: Vector2i, retrying := false) -> void:
 		print("Farmed %s, %d slain" % [cell, kills])
 	elif won:
 		_chart_won(cell)
+		# A marked boss won for good takes his badge; one who ran is followed. A chest won takes its star.
+		_sync_marks()
 	else:
 		print("Lost the fight for %s; it stays uncharted" % cell)
 	var world_lost := not won and not ledger.farming and Curses.NO_SECOND_CHANCES in inventory.curses
@@ -1620,6 +1721,8 @@ func _on_combat_finished(won: bool, cell: Vector2i, retrying := false) -> void:
 		next = _dark_way.pop_front()
 	elif not retrying:
 		_dark_way.clear()
+	if _auto_left > 0:
+		_auto_left = _auto_left - 1 if won and not ledger.farming else 0
 	_tile_lost = not won and not ledger.farming
 	ledger.farming = false
 	# A run counts the runes on its tile down.
@@ -1632,10 +1735,12 @@ func _on_combat_finished(won: bool, cell: Vector2i, retrying := false) -> void:
 	# filled on the way, which stops the fights and so the way.
 	if next != HexMap.NO_CELL:
 		if view.can_chart(next) and not inventory.encumbered():
-			map.select_cell(next)
+			_choose_for_fight(next)
 			_walk_to_fight(next, false)
 		else:
 			_dark_way.clear()
+	elif _auto_left > 0 and not world_lost:
+		_auto_chart()
 	# No Second Chances: the tile's fight was the world's. Last, so everything the fight earned is
 	# banked and saved before the black screen, on which nothing may be.
 	if world_lost:
@@ -1708,7 +1813,13 @@ func _settle_homeland() -> void:
 
 ## What the land on `cell` does to its own fight, under this world's curses.
 func _mods_of(cell: Vector2i) -> Array[String]:
-	return view.mods_of(cell, Curses.WILD_TILES in inventory.curses)
+	return view.mods_of(cell)
+
+
+## Whether this world is under Wild Tiles, which every fight with a tile's modifiers is told as it is
+## built (`Encounter.wild`).
+func _wild() -> bool:
+	return Curses.WILD_TILES in inventory.curses
 
 
 ## Retry under a lost verdict. Out through the one door every fight leaves by, so what it earned is
@@ -1717,7 +1828,7 @@ func _on_combat_retry(cell: Vector2i) -> void:
 	_on_combat_finished(false, cell, true)
 	# Under No Second Chances the loss just ended the world, and there is no second go.
 	if _transcend_page == null:
-		map.select_cell(cell)
+		_choose_for_fight(cell)
 		_on_chart_pressed()
 	# A retry that did not open a fight (a full bag, No Second Chances) is back on the map.
 	if _combat == null:
@@ -1728,6 +1839,31 @@ func _on_combat_retry(cell: Vector2i) -> void:
 			_dark_way.clear()
 			view.move_to(_retreat_cell)
 			tile_panel.update_buttons()
+
+
+## Auto-chart (the Nightwalkers' button): as many fights as their rank reaches, each for the next node toward the
+## deepest it can reach, with nobody pressing anything; won tiles collect their own loot (`auto_collect`).
+func _on_auto_chart_pressed() -> void:
+	_auto_left = inventory.dark_reach()
+	_auto_chart()
+
+
+## The run's next fight, opened as Chart opens one (`_on_chart_pressed`); none to be had or a full bag ends it.
+func _auto_chart() -> void:
+	var step := view.delve_step(_auto_left)
+	if step == HexMap.NO_CELL or inventory.encumbered():
+		_auto_left = 0
+		return
+	_choose_for_fight(step)
+	_on_chart_pressed()
+
+
+## A tile chosen by the game on its way into a fight -- the walk's end, the next of a way or of Auto-chart, a
+## Retry -- where a click would put the page up away: it stays up into the fight (the user's, 2026-12-09).
+func _choose_for_fight(cell: Vector2i) -> void:
+	_keeping_page = true
+	map.select_cell(cell)
+	_keeping_page = false
 
 
 func _on_move_pressed() -> void:
@@ -1744,6 +1880,7 @@ func _on_stop_pressed() -> void:
 	_fight_target = HexMap.NO_CELL
 	_town_target = HexMap.NO_CELL
 	_dark_way.clear()
+	_auto_left = 0
 	map.player.stop_walk()
 
 
@@ -1753,14 +1890,14 @@ func _on_stop_pressed() -> void:
 func _on_player_arrived(cell: Vector2i) -> void:
 	print("Arrived at %s" % cell)
 	_update_weather()
-	_sync_chest()
+	_sync_marks()
 	_save_map()
 	tile_panel.update_buttons()
 	if _fight_target != HexMap.NO_CELL:
 		var target := _fight_target
 		_fight_target = HexMap.NO_CELL
 		# Selecting it again is what the fight reads, in case the player clicked elsewhere on the way.
-		map.select_cell(target)
+		_choose_for_fight(target)
 		if _fight_farms:
 			_on_farm_pressed()
 		else:
@@ -1802,19 +1939,24 @@ func _map_room() -> Rect2:
 	return room
 
 
+## The skull in the corner (the user's, 2026-12-09): the cave's tile chosen as a click on it would be, which
+## puts any page away and its panel up, and the camera over it. The way there is the panel's.
+func _on_gollux_pressed() -> void:
+	map.select_cell(view.cave)
+	_centre_on(view.cave)
+
+
 ## The hero's badge pressed: the camera back over them, in the middle of the map the panels leave.
 func _find_hero() -> void:
 	_centre_on(view.player_cell)
 
 
 ## The journal's "Claim at": the town that posted a finished bounty chosen, which puts the page away
-## and its tile panel up (`_on_tile_clicked`), and brought into the middle of the map that leaves; then
-## the hero walks there and the town opens on arrival, as Enter town does (the user's, 2026-12-08). Never
-## over a fight: the journal greys its Claim there (`BountyList.fighting`).
+## and its tile panel up (`_on_tile_clicked`); then the hero walks there, the camera on them and never
+## glided to the town first (the user's, 2026-12-09), and the town opens on arrival, as Enter town does
+## (2026-12-08). Never over a fight: the journal greys its Claim there (`BountyList.fighting`).
 func _show_town(spot: Vector2i) -> void:
-	var cell := spot - view.origin
-	map.select_cell(cell)
-	_centre_on(cell)
+	map.select_cell(spot - view.origin)
 	_on_town_pressed()
 
 
@@ -1871,7 +2013,10 @@ func _on_loot_dropped(_index: int, item: Item) -> void:
 	ledger.add_loot(item)
 	if first:
 		banner.unique(item)
-	bag_page.refresh()
+	# Only an open bag: rebuilding a shut one cost every drop ~70 ms on a 20-piece bag, more as it fills
+	# (2026-12-09), and every way a bag page comes up (`open`, `shop`) rebuilds it anyway.
+	if not _banking and bag_page.visible:
+		bag_page.refresh()
 
 
 func _on_gold_gained(amount: float) -> void:
@@ -1884,7 +2029,8 @@ func _on_orb_gained(orb: String) -> void:
 	if orb == OrbTable.SECOND_ORB and Inventory.FIRST_AUGMENT not in inventory.tips:
 		inventory.tips.append(AUGMENT_STEP)
 	ledger.add_orb(orb)
-	bag_page.refresh_orbs()
+	if not _banking and bag_page.visible:
+		bag_page.refresh_orbs()
 
 
 ## The gems of one body have landed in the bar. The panel fills here rather than when the experience
@@ -2112,8 +2258,8 @@ func _fit_cell(button: Button, width: float, here := false, dim := false) -> voi
 ## column (`CORNER_GROUP_GAP`), and held upright the first alone is the navigation bar, the rest that column.
 func _corner_groups() -> Array[Array]:
 	return [[_bag_button, _heirloom_button, _skills_button, _bounty_button],
-			[_roster_button, _collection_button, _achievements_button, _leaderboard_button],
-			[_guide_button, _settings_button]]
+			[_roster_button, _collection_button, _achievements_button, _leaderboard_button, _gollux_button],
+			[_guide_button, _filter_button, _settings_button]]
 
 
 func _corner_buttons() -> Array[Button]:
@@ -2160,8 +2306,11 @@ func _show_corner(shown: bool) -> void:
 	# Nothing earns the settings: they are there from the first step.
 	_settings_button.visible = buttons
 	_guide_button.visible = buttons
+	_filter_button.visible = buttons and WallUnlocks.has(inventory.walls_ever(), WallUnlocks.FILTER)
 	# Nor the heroes, but never over a fight: a fighter is dressed as it is staged, not mid-swing.
 	_roster_button.visible = shown
+	# A tile to go to, so the bare map's alone.
+	_gollux_button.visible = shown and view.cave != HexMap.NO_CELL
 	_character_button.visible = (shown or _combat != null) and _character.visible
 	# Over a fight it opens the sheet as the corner buttons open theirs, until the verdict (`buttons`); after
 	# it stays only for the experience bar's tooltip (`xp_hover`, which lets every press through), taking
@@ -2543,6 +2692,7 @@ func _mark_new() -> void:
 		_collection_button: not inventory.uniques_new.is_empty(),
 		_achievements_button: not inventory.achievements_new.is_empty(),
 		_guide_button: GuidePage.has_new(inventory),
+		_filter_button: FILTER_OPENED not in inventory.tips,
 	}
 	for button: Button in has_new:
 		(button.get_node(^"New") as CanvasItem).visible = has_new[button]
@@ -2570,7 +2720,7 @@ func _skill_point_free() -> bool:
 ## Every page that stands against the left edge. They share it, so opening one closes the rest and
 ## there is one place that knows which those are: what is wired, laid out and closed is this list.
 func _left_pages() -> Array[Control]:
-	return [bag_page, heirloom_page, skills_page, bounty_page, settings_page, collection_page,
+	return [bag_page, heirloom_page, skills_page, bounty_page, settings_page, filter_page, collection_page,
 			achievements_page, character_page, leaderboard_page, roster_page, guide_page]
 
 
@@ -2624,6 +2774,9 @@ func _on_left_page_closed() -> void:
 	_close_left_pages()
 	_close_town()
 	_show_corner(true)
+	# A verdict stood clear of the page (`_fight_popup_room`) goes back to the middle.
+	if _combat != null:
+		_combat.hud.recentre()
 
 
 ## A corner button or the character panel pressed: its page, redrawn because what it shows moves
@@ -2747,6 +2900,12 @@ func _on_settings_pressed() -> void:
 	_toggle_left_page(settings_page)
 
 
+## The filter's red pip is for its first appearance alone (the user's, 2026-12-09): gone at the first press.
+func _on_filter_pressed() -> void:
+	_stop_flash(FILTER_OPENED)
+	_toggle_left_page(filter_page)
+
+
 ## Inside the settlement the player is standing on: the town page takes the tile panel's edge and the
 ## bag opens on the other one in shop mode, so what is being sold is already laid out beside the
 ## counter buying it. The two are one thing on screen and close together.
@@ -2796,14 +2955,8 @@ func _on_spell_aimed(reading: String, price: float, spot: Vector2i) -> void:
 ## charted -- is refused and the aim stays up, so the town's one casting is never spent on nothing.
 func _on_cell_aimed(cell: Vector2i) -> void:
 	# A finger's first tap on a tile only chooses it, and the next does the deed (`Cursors.applies`):
-	# the outline stands on it either way (`HexMap`), and under a rune its panel comes up to be read,
-	# the bag left standing (`_on_tile_clicked`).
+	# the outline stands on it either way (`HexMap`).
 	if not Cursors.applies(cell):
-		if _aiming.is_empty() and map.has_tile(cell):
-			map.select_cell(cell)
-		return
-	if _aiming.is_empty():
-		_rune_on(cell)
 		return
 	if _aim_price <= 0.0 or inventory.gold < _aim_price:
 		return

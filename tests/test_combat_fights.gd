@@ -29,6 +29,7 @@ func _run() -> void:
 	_check(await _test_the_map_hands_over_and_takes_back() == true,
 			"the map hands over and takes back tests ran to the end")
 	_check(await _test_the_nightwalkers_fight_their_way() == true, "the nightwalkers fight their way tests ran to the end")
+	_check(await _test_auto_chart() == true, "auto-chart tests ran to the end")
 	_report("combat: fights")
 
 
@@ -82,16 +83,27 @@ func _test_health() -> bool:
 		for steps in range(first, wall_ring + walls * MapBuilder.WALL_STEP + 1):
 			_check(Encounter.walls_inside(Vector2i(steps * TILES, 0)) == walls,
 					"%d wall(s) stand inside step %d" % [walls, steps])
+	var expected := Encounter.FIRST_WALL_HP
+	var over_last := 0.0
 	for walls in range(1, 11):
 		var first := wall_ring + (walls - 1) * MapBuilder.WALL_STEP + 1
 		var wall_hp := Encounter.for_wall(Vector2i((first - 1) * TILES, 0)).hp
-		_check(wall_hp == roundf(Encounter.FIRST_WALL_HP * pow(Encounter.WALL_GROWTH, walls - 1)),
-				"wall %d is the first wall times WALL_GROWTH a wall (%s)" % [walls, BigNumber.format(wall_hp)])
+		_check(wall_hp == roundf(expected),
+				"wall %d is the wall before it times a step WALL_GROWTH_STEP more than the last (%s)"
+				% [walls, BigNumber.format(wall_hp)])
+		expected *= Encounter.WALL_GROWTH + Encounter.WALL_GROWTH_STEP * (walls - 1)
 		_check(Encounter.base_hp(Vector2i(first * TILES, 0)) == roundf(wall_hp / Encounter.WALL_BODIES),
 				"the first ring past wall %d is the wall over WALL_BODIES" % walls)
 		var on := Encounter.base_hp(Vector2i((first + 5) * TILES, 0))
-		_check(absf(on / (wall_hp / Encounter.WALL_BODIES * pow(Encounter.HP_GROWTH, 5)) - 1.0) < 0.001,
-				"and five columns on, HP_GROWTH a column past wall %d" % walls)
+		_check(absf(on / (wall_hp / Encounter.WALL_BODIES * pow(Encounter.column_growth(walls), 5)) - 1.0) < 0.001,
+				"and five columns on, column_growth a column past wall %d" % walls)
+		# The land keeps pace with the walls: the next wall is the same multiple of the last body before it.
+		var last := Encounter.base_hp(Vector2i((first + MapBuilder.WALL_STEP - 2) * TILES, 0))
+		var ahead := Encounter.for_wall(Vector2i((first + MapBuilder.WALL_STEP - 1) * TILES, 0)).hp
+		if walls == 1:
+			over_last = ahead / last
+		_check(absf(ahead / last / over_last - 1.0) < 0.001,
+				"wall %d is %.0fx the last body before it, as wall 2 is" % [walls + 1, ahead / last])
 
 	for enemy in EnemyRoster.names():
 		_check(Encounter.hp_of(enemy, near) >= 1, "%s is worth at least one click" % enemy)
@@ -486,6 +498,69 @@ func _test_the_nightwalkers_fight_their_way() -> bool:
 	await process_frame
 	_clear_saves()
 	return true
+
+
+## Auto-chart (the Nightwalkers' button, the user's 2026-12-09): a press fights node after node toward the
+## deepest the rank reaches with nobody pressing anything, each win spending a fight of the run; a loss ends
+## it, and Retry then fights that tile alone.
+func _test_auto_chart() -> bool:
+	_clear_saves()
+	var main: Node = load("res://Scenes/main_scene.tscn").instantiate()
+	main.world_seed = WORLD_SEED
+	main.map_seed = 5
+	main.inventory_path = SCRATCH_INVENTORY
+	main.map_path = SCRATCH_MAP
+	root.add_child(main)
+	for i in 3:
+		await process_frame
+	_check(not main._auto_button.visible, "no Auto-chart without the Nightwalkers")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED
+	var boots := Item.rolled_unique("nightwalkers", rng, 1)
+	main.inventory.add(boots)
+	main.inventory.equip(boots, Equipment.Socket.BOOTS)
+	# Every tip read: a tip up holds the fight still, and its automatic Collect with it.
+	for tip: Array in main.TIPS:
+		main.inventory.tips.append(tip[0])
+	await process_frame
+	_check(main._auto_button.visible, "worn, Auto-chart stands on the map")
+	var reach: int = main.inventory.dark_reach()
+	var deepest := _deepest(main.view, reach)
+	var first: Vector2i = main.view.delve_step(reach)
+	main._on_auto_chart_pressed()
+	main.map.player.finish_walk()
+	_check(main._combat != null and main._combat.cell == first and main._auto_left == reach,
+			"the first fight is the first node of the way in")
+	_play(main._combat.fight, 10000)
+	await create_timer(CombatScene.AUTO_COLLECT_SECONDS + Juice.LEAVE_TIME + 0.3).timeout
+	_check(main.view.charted(first) and main._auto_left == reach - 1 and main.view.walking,
+			"won, the tile is charted, a fight of the run spent and the hero walks on")
+	_check(_deepest(main.view, reach - 1) >= deepest,
+			"the step was on the way: the deepest node is still within the fights left")
+	main.map.player.finish_walk()
+	_check(main._combat != null and main._combat.cell != first, "and the next fight opens by itself")
+	var second: Vector2i = main._combat.cell
+	main._combat.fight.give_up()
+	main._combat.retry.emit()
+	_check(main._auto_left == 0 and main._combat != null and main._combat.cell == second,
+			"a loss ends the run, and Retry fights that tile alone")
+	_play(main._combat.fight, 10000)
+	await create_timer(CombatScene.AUTO_COLLECT_SECONDS + Juice.LEAVE_TIME + 0.3).timeout
+	_check(main.view.charted(second) and main._combat == null and not main.view.walking,
+			"won, nothing more follows")
+	await process_frame
+	_check(main._auto_button.visible, "and Auto-chart is back")
+	main.queue_free()
+	await process_frame
+	_clear_saves()
+	return true
+
+
+func _deepest(view: MapBuilder, steps: int) -> int:
+	var most := 0
+	for cell: Vector2i in view._reachable(steps, false):
+		most = maxi(most, MapBuilder.steps_of(cell))
+	return most
 
 
 ## The runes in a fight (`RuneTable`, the third wall's): the cave's bodies carry them once the main
@@ -1076,6 +1151,7 @@ func _test_unique_effects() -> bool:
 	glass.start()
 	glass.advance(Encounter.WALK_IN)
 	glass.hit()
+	glass._spilled = 0.0   # Or the overkill fells every body at its stand.
 	_check(glass.time_left == glass.seconds, "the clock is never pushed past its start (%s)" % glass.time_left)
 	glass.advance(5.0)
 	var before := glass.time_left
@@ -1233,6 +1309,7 @@ func _test_more_unique_effects() -> bool:
 
 	# Duelist's Buckler: the first blow on each enemy crits, with no crit chance at all.
 	var duel := _standing(["opening_strike"], {"damage": 9.0, "crit_damage": 100.0}, 25.0)
+	duel.health[1] = 25.0   # Whole enough to stand the 5 the first one had over.
 	listen.call(duel)
 	duel.hit()
 	duel.hit()
@@ -1313,7 +1390,7 @@ func _test_more_unique_effects() -> bool:
 		var tally := [0]
 		wound.loot_dropped.connect(func(_i: int, item: Item) -> void: tally[0] += int(item.rarity) * 100 + item.level)
 		wound.start()
-		_play(wound, 300)
+		_play(wound, 300, false)
 		worth[kind] = tally[0]
 	_check(worth["lucky"] > worth["plain"], "two rolls and the better kept (%s)" % [worth])
 	_check(worth["no crit"] == worth["plain"], "and only where a crit landed")
@@ -1334,7 +1411,7 @@ func _test_more_unique_effects() -> bool:
 			tally[0] += int(item.rarity) * 100 + item.level
 			tally[1] += 1)
 		wound.start()
-		_play(wound, 300)
+		_play(wound, 300, false)
 		opened[kind] = tally
 	_check(opened["plain"][1] == Encounter.ENEMIES and opened["lucky"] == opened["plain"],
 			"a crit that did not kill buys no second roll (%s)" % [opened])
@@ -1342,7 +1419,8 @@ func _test_more_unique_effects() -> bool:
 
 
 ## Dominoes: what a one-blow kill had left over goes into the next body at its rank's share as that body
-## takes its stand, a body it fells passes its own leftover on, and nothing of it reaches an elite.
+## takes its stand, on top of the overkill every fight carries, a body it fells passes its own leftover on,
+## and nothing of the share reaches an elite.
 func _test_dominoes() -> bool:
 	var share := UniqueTable.dial("dominoes", "share") / 100.0
 	# A thousand into a hundred leaves nine hundred over.
@@ -1352,11 +1430,12 @@ func _test_dominoes() -> bool:
 	fall.advance(Encounter.DEATH)
 	_check(fall.hp == 1.0e6, "the next comes on whole (%s)" % fall.hp)
 	fall.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(fall.hp, 1.0e6 - 900.0 * share), "and takes the share as it stands (%s)" % (1.0e6 - fall.hp))
+	_check(is_equal_approx(fall.hp, 1.0e6 - 900.0 - 900.0 * share),
+			"and takes the overkill and the share as it stands (%s)" % (1.0e6 - fall.hp))
 
 	# A body the carry is enough for falls as it stands, a one-blow kill, and its leftover goes on.
 	var chain := _standing(["domino"], {"damage": 999.0}, 100.0)
-	chain.health[1] = 900.0 * share - 10.0
+	chain.health[1] = 900.0 + 900.0 * share - 10.0
 	chain.health[2] = 1.0e6
 	chain.hit()
 	chain.advance(Encounter.DEATH)
@@ -1364,7 +1443,7 @@ func _test_dominoes() -> bool:
 	_check(chain.index == 1 and chain.phase == Encounter.Phase.DYING, "the carry fells a body it is enough for")
 	chain.advance(Encounter.DEATH)
 	chain.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(chain.hp, 1.0e6 - 10.0 * share),
+	_check(is_equal_approx(chain.hp, 1.0e6 - 10.0 - 10.0 * share),
 			"and what that had left over goes on at the same share (%s)" % (1.0e6 - chain.hp))
 	_check(chain.tally.get("domino_streak") == 2, "a body it fells is a one-blow kill (%s)" % [chain.tally])
 
@@ -1373,20 +1452,22 @@ func _test_dominoes() -> bool:
 	var last := elite.enemies - 1
 	elite.index = last - 1
 	elite.health[last - 1] = 100.0
+	elite.health[last] = 1.0e6
 	elite.hp = 100.0
 	elite.hit()
 	elite.advance(Encounter.DEATH)
 	elite.advance(Encounter.WALK_IN)
-	_check(EnemyRoster.tier_of(elite.lineup[last]) == EnemyRoster.Tier.ELITE and elite.hp == elite.health[last],
-			"nothing is carried into an elite")
+	_check(EnemyRoster.tier_of(elite.lineup[last]) == EnemyRoster.Tier.ELITE and elite.hp == 1.0e6 - 900.0,
+			"only the overkill is carried into an elite (%s)" % (1.0e6 - elite.hp))
 
 	# A body that took two blows carries nothing.
 	var slow := _standing(["domino"], {"damage": 59.0}, 100.0)
+	slow.health[1] = 1000.0
 	slow.hit()
 	slow.hit()
 	slow.advance(Encounter.DEATH)
 	slow.advance(Encounter.WALK_IN)
-	_check(slow.hp == slow.health[1], "two blows topple nothing")
+	_check(slow.hp == 1000.0 - 20.0, "two blows of sixty topple no share, only the overkill (%s)" % slow.hp)
 
 	# Cleave beside it: the whole of what was over comes off before the body is out, and the share on top.
 	var both := _standing(["domino", "cleave"], {"damage": 999.0}, 100.0)
@@ -1395,7 +1476,8 @@ func _test_dominoes() -> bool:
 	both.advance(Encounter.DEATH)
 	_check(both.hp == 1.0e6 - 900.0, "Cleave takes all of it off as the body comes on (%s)" % both.hp)
 	both.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(both.hp, 1.0e6 - 900.0 - 900.0 * share), "and Dominoes its share as it stands")
+	_check(is_equal_approx(both.hp, 1.0e6 - 900.0 - 900.0 - 900.0 * share),
+			"and the overkill and Dominoes its share as it stands")
 	return true
 
 
@@ -1511,7 +1593,7 @@ func _test_unique_ranks() -> bool:
 	fall.hit()
 	fall.advance(Encounter.DEATH)
 	fall.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(fall.hp, 1.0e6 - 900.0 * four.call("dominoes", "share") / 100.0), "Dominoes at IV")
+	_check(is_equal_approx(fall.hp, 1.0e6 - 900.0 - 900.0 * four.call("dominoes", "share") / 100.0), "Dominoes at IV")
 	return true
 
 
@@ -1640,8 +1722,9 @@ func _test_rank_four() -> bool:
 	elite.hit()
 	elite.advance(Encounter.DEATH)
 	elite.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(elite.hp, elite.health[last] - 900.0 * UniqueTable.dial("dominoes", "share", iv) / 100.0
-			* Encounter.DOMINO_BIG), "Dominoes at IV reaches an elite at half")
+	_check(is_equal_approx(elite.hp, elite.health[last] - 900.0
+			- 900.0 * UniqueTable.dial("dominoes", "share", iv) / 100.0 * Encounter.DOMINO_BIG),
+			"Dominoes at IV reaches an elite at half")
 
 	# Gambler's Die: the first blow on each enemy is drawn twice and the better kept.
 	var die := _told(["gamble"], {"gamblers_die": iv}, {"damage": 999.0})

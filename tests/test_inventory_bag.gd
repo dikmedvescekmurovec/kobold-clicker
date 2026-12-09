@@ -104,6 +104,15 @@ func _test_heirlooms() -> bool:
 	_check(bag.make_heirloom(worn) and bag.equipment.worn.is_empty() and bag.stash().items.has(worn)
 			and bag.total() == Inventory.CAPACITY, "a worn piece comes off the doll past a full bag, which is left alone")
 	_check(worn.level == 9, "and nothing about the piece has moved")
+	var dressed := Inventory.new()
+	var first_heir := _plain("Wooden Sword")
+	var second_heir := _plain("Wooden Sword")
+	dressed.items.append_array([first_heir, second_heir])
+	_check(dressed.make_heirloom(first_heir) and dressed.stash().equipment.item_at(Equipment.Socket.WEAPON) == first_heir
+			and dressed.stash().items.is_empty(), "an heirloom made goes on the heirlooms' doll where it is bare")
+	_check(dressed.make_heirloom(second_heir) and dressed.stash().items.has(second_heir)
+			and dressed.stash().equipment.item_at(Equipment.Socket.WEAPON) == first_heir,
+			"but it takes nothing off: the next waits in the stash")
 
 	# The save, and a file from before there were heirlooms.
 	_check(bag.stash().remove(worn) and bag.stash().equipment.equip(Equipment.Socket.WEAPON, worn).is_empty(),
@@ -307,7 +316,7 @@ func _test_mod_tiers() -> bool:
 	var target_20 := (float(old_20[0]) + float(old_20[1])) / 2.0
 	_check(absf(total / 2000.0 - target_20) < target_20 * 0.05,
 			"two thousand rolls average what they did: %.1f against %.1f" % [total / 2000.0, target_20])
-	for id: String in ["added_fight_clock", "added_gold_find"]:
+	for id: String in ["added_fight_clock", "added_elite_chance"]:
 		_check(not ModifierTable.tiered(id) and not ModifierTable.rolled_mod(id, rng, 20).has("under"),
 				"%s has one band, and so no tier" % id)
 
@@ -485,67 +494,75 @@ func _test_capacity() -> bool:
 
 
 ## The loot filter, the sixth wall's (`Inventory.leaves_behind`, `Settings.filter_*`): nothing until the
-## wall has fallen in some world, then the least rarity, material and level and ascended pieces only --
-## never a unique, a kind with one material never short of one, a skill stone by its rarity alone -- and
-## a level's own rule all along.
+## wall has fallen in some world, then the least rarity and material, a level counted down from the find's
+## land, and ascended pieces only -- never a unique, a kind with one material never short of one, a skill
+## stone by its rarity alone -- and a level's own rule all along.
 func _test_loot_filter() -> bool:
+	# The item level of the land every find here drops on.
+	const LAND := 12
 	var player := Inventory.new()
 	var plain := _piece(ItemRarity.Rarity.COMMON, 3)
 	Settings.filter_rarity = ItemRarity.Rarity.RARE
-	Settings.filter_level = 10
-	_check(not player.leaves_behind(plain), "before the sixth wall the filter is not there")
+	Settings.filter_below = 0
+	_check(not player.leaves_behind(plain, LAND), "before the sixth wall the filter is not there")
 	player.set_autodiscard(3, true)
-	_check(player.leaves_behind(plain), "but a level's own rule always is")
+	_check(player.leaves_behind(plain, LAND), "but a level's own rule always is")
 	player.set_autodiscard(3, false)
 	player.farthest_land = MapBuilder.START_LAND_RADIUS + 6 * MapBuilder.WALL_STEP
 	Settings.filter_rarity = 0
-	Settings.filter_level = 1
-	_check(not player.leaves_behind(plain), "a filter keeping everything leaves nothing")
+	Settings.filter_below = Settings.FILTER_BELOW_ANY
+	_check(not player.leaves_behind(plain, LAND), "a filter keeping everything leaves nothing")
 
 	Settings.filter_rarity = ItemRarity.Rarity.RARE
 	var rare := _piece(ItemRarity.Rarity.RARE, 3)
-	_check(player.leaves_behind(plain) and not player.leaves_behind(rare), "under the least rarity it is left")
+	_check(player.leaves_behind(plain, LAND) and not player.leaves_behind(rare, LAND),
+			"under the least rarity it is left")
 	var unique := _piece(ItemRarity.Rarity.UNIQUE, 1)
-	_check(not player.leaves_behind(unique), "a unique never is")
+	_check(not player.leaves_behind(unique, LAND), "a unique never is")
 	Settings.filter_rarity = 0
 
-	Settings.filter_level = 5
-	_check(player.leaves_behind(plain) and not player.leaves_behind(_piece(ItemRarity.Rarity.COMMON, 5)),
-			"under the least level it is left")
-	Settings.filter_level = 1
+	Settings.filter_below = LAND - 5
+	_check(player.leaves_behind(plain, LAND) and not player.leaves_behind(_piece(ItemRarity.Rarity.COMMON, 5), LAND),
+			"more levels under its land than the filter allows, it is left")
+	_check(not player.leaves_behind(plain, 3 + Settings.filter_below),
+			"and the same find on land nearer its level is kept")
+	Settings.filter_below = Settings.FILTER_BELOW_ANY
 
 	Settings.filter_material = 2
 	var steel := _piece(ItemRarity.Rarity.COMMON, 6)
 	steel.type = "Steel Sword"
 	var ring := _piece(ItemRarity.Rarity.COMMON, 6)
 	ring.type = "Gold Ring"
-	_check(player.leaves_behind(plain) and not player.leaves_behind(steel),
+	_check(player.leaves_behind(plain, LAND) and not player.leaves_behind(steel, LAND),
 			"a wooden sword is short of steel, a steel one is not")
-	_check(not player.leaves_behind(ring), "jewellery has one material and is never short of one")
+	_check(not player.leaves_behind(ring, LAND), "jewellery has one material and is never short of one")
 	# A kind that names its own levels is worth the material of each: the torch's three are the
 	# plainest's, steel's and the masterwork's, and the greaves begin at iron.
-	var made := func(type: String) -> Item:
+	var left := func(type: String) -> bool:
 		var item := _piece(ItemRarity.Rarity.COMMON, 6)
 		item.type = type
-		return item
-	_check(player.leaves_behind(made.call("Wooden Torch")) and not player.leaves_behind(made.call("Blazing Torch"))
-			and player.leaves_behind(made.call("Iron Greaves")) and not player.leaves_behind(made.call("Steel Greaves")),
+		return player.leaves_behind(item, LAND)
+	_check(left.call("Wooden Torch") and not left.call("Blazing Torch")
+			and left.call("Iron Greaves") and not left.call("Steel Greaves"),
 			"a Blazing Torch and Steel Greaves are steel's, a Wooden Torch and Iron Greaves short of it")
 	Settings.filter_material = LootTable.TIER_MIN_LEVEL.size() - 1
-	_check(player.leaves_behind(made.call("Blazing Torch")) and not player.leaves_behind(made.call("Masterwork Torch"))
-			and not player.leaves_behind(made.call("Masterwork Greaves"))
-			and not player.leaves_behind(made.call("Masterwork Sword")),
+	_check(left.call("Blazing Torch") and not left.call("Masterwork Torch")
+			and not left.call("Masterwork Greaves") and not left.call("Masterwork Sword"),
 			"and masterwork only keeps the Masterwork Torch with every other masterwork")
 	Settings.filter_material = 0
 
 	Settings.filter_ascended = true
 	var ascended := _piece(ItemRarity.Rarity.COMMON, 3)
 	ascended.plus = 1
-	_check(player.leaves_behind(plain) and not player.leaves_behind(ascended), "ascended only keeps a +1")
+	_check(player.leaves_behind(plain, LAND) and not player.leaves_behind(ascended, LAND), "ascended only keeps a +1")
 	var stone := _node("Dexterity Node", "global_increased_attack_speed")
-	_check(not player.leaves_behind(stone), "a skill stone answers to the rarity alone")
+	_check(not player.leaves_behind(stone, LAND), "a skill stone answers to the rarity alone")
 	Settings.filter_rarity = ItemRarity.Rarity.RARE
-	_check(player.leaves_behind(stone), "and an uncommon one is under rare")
+	_check(player.leaves_behind(stone, LAND), "and an uncommon one is under rare")
+	Settings.filter_ascended = false
+	Settings.filter_rarity = ItemRarity.Rarity.UNIQUE
+	_check(player.leaves_behind(_piece(ItemRarity.Rarity.ELITE, 3), LAND) and not player.leaves_behind(unique, LAND)
+			and not player.leaves_behind(stone, LAND), "uniques only leaves an epic, keeping the uniques and the nodes")
 	Settings.filter_rarity = 0
 	Settings.filter_ascended = false
 	return true
@@ -1038,17 +1055,12 @@ func _test_kinds() -> bool:
 						"a level-%d %s has %s %s, not the %s the curve alone gives it"
 								% [level, type, stats[stat], stat, want])
 
-	# Item rarity is the jewellery's line and the shovel's (the user's, 2026-11-05), and gold find's band is written
-	# flat so
-	# that The Tithe reads the same at level 30 as at level 1.
+	# Item rarity is the jewellery's line and the shovel's (the user's, 2026-11-05).
 	for type in LootTable.items():
 		var jewel: bool = LootTable.slot_of(type) in ["ring", "amulet"] or type == "Intelligence Node" \
 				or LootTable.kind_of(type) == "shovel"
 		_check(("added_item_rarity" in ModifierTable.pool_for(type)) == jewel,
 				"%s %s roll item rarity" % [type, "should" if jewel else "should not"])
-	_check(ModifierTable.band_for("added_gold_find", 30) == ModifierTable.band_for("added_gold_find", 1),
-			"gold find's band is the same at level 30 as at level 1 (%s)"
-					% [ModifierTable.band_for("added_gold_find", 30)])
 	return true
 
 
@@ -1247,16 +1259,13 @@ func _test_curses() -> bool:
 	_check(Curses.effect(Curses.IRON_FOES) in leaving.effects()
 			and not Curses.effect(Curses.THICK_FOG) in leaving.effects(),
 			"the fight hears of the world's curses, and not of the ones only chosen")
-	_check(float(leaving.stats().get("gold_find", 0.0)) == float(Curses.CURSES[Curses.IRON_FOES]["stats"]["gold_find"]),
-			"and Iron Foes pays its gold find in the stats")
+	_check(float(leaving.stats().get("gold_find", 0.0)) == 0.0,
+			"Iron Foes adds nothing to the stats: its gold multiplies the fight's purse")
 	var next := leaving.transcended()
 	_check(next.curses == [Curses.THICK_FOG, Curses.NO_SECOND_CHANCES] and next.pending_curses.is_empty(),
 			"the chosen ones are the next world's, the old world's are left in it (%s)" % [next.curses])
-	var paid := 0.0
-	for curse: String in next.curses:
-		paid += float(Curses.CURSES[curse].get("stats", {}).get("item_rarity", 0.0))
-	_check(paid > 0.0 and float(next.stats().get("item_rarity", 0.0)) == paid
-			and float(next.stats().get("gold_find", 0.0)) == 0.0, "with what they pay")
+	_check(float(next.stats().get("item_rarity", 0.0)) == 0.0 and float(next.stats().get("drop_rate", 0.0)) == 0.0,
+			"and No Second Chances' loot is the fight's to multiply, never points in the stats")
 	_check(next.total() == 1 and next.items[0].type == LootTable.BROKEN_TORCH
 			and float(next.items[0].effective_stats().get("sight", 0.0)) == 1.0 and next.items[0].mods.is_empty(),
 			"the Thick Fog's world begins with a Broken Torch: a ring of sight and nothing else")
@@ -1285,33 +1294,33 @@ func _test_curses() -> bool:
 			"a version 17 save is a world under none")
 	_clear_save()
 
-	# Hard Lessons' pay: every skill point counts double, flat and percent alike.
+	# Hard Lessons' pay: every skill point counts `LESSONS_WORTH` times over, flat and percent alike.
 	var student := Inventory.new()
 	student.level = 10
 	student.skills.stones["0"] = _node("Strength Node", "added_damage")
 	_check(student.skills.rank_up("0", student.level), "a point goes into a strength stone")
 	var taught := float(student.stats().get("damage", 0.0))
 	student.curses = [Curses.HARD_LESSONS]
-	_check(taught > 0.0 and float(student.stats().get("damage", 0.0)) == taught * 2.0 and student.skill_worth() == 2,
-			"under Hard Lessons the point is worth double (%s against %s)" % [student.stats().get("damage", 0.0), taught])
+	_check(taught > 0.0 and is_equal_approx(float(student.stats().get("damage", 0.0)), taught * Inventory.LESSONS_WORTH)
+			and student.skill_worth() == Inventory.LESSONS_WORTH,
+			"under Hard Lessons the point is worth more (%s against %s)" % [student.stats().get("damage", 0.0), taught])
 	_check(Inventory.new().skill_worth() == 1, "and nothing doubles it without the curse")
 	_check(student.effects().count(Curses.effect(Curses.HARD_LESSONS)) == 1, "the fight hears of it once")
 
-	# The Long Winter's and the Ring of Walls' pay: more damage for every wall down in this world, the
-	# two one multiplier.
+	# The Long Winter's and the Ring of Walls' pay: the damage multiplied once for every wall down in this
+	# world, compounding, and the two multiplying each other.
 	var winter := Inventory.new()
 	winter.equipment.equip(Equipment.Socket.WEAPON, _piece(ItemRarity.Rarity.COMMON, 1))
 	var bare := float(winter.stats()["damage"])
 	winter.curses = [Curses.LONG_WINTER]
 	_check(is_equal_approx(float(winter.stats()["damage"]), bare), "with no wall down the Long Winter pays nothing")
 	winter.credit_walls(2)
-	var per := Curses.WINTER_WALL_DAMAGE * 2
-	_check(is_equal_approx(float(winter.stats()["damage"]), bare * (1.0 + per / 100.0)),
-			"two walls down are +%d%% damage" % per)
+	_check(is_equal_approx(float(winter.stats()["damage"]), bare * pow(Curses.WINTER_WALL_TIMES, 2)),
+			"two walls down are its factor twice over (%s)" % winter.stats()["damage"])
 	winter.curses = [Curses.LONG_WINTER, Curses.RING_OF_WALLS]
-	per = (Curses.WINTER_WALL_DAMAGE + Curses.RING_WALL_DAMAGE) * 2
-	_check(is_equal_approx(float(winter.stats()["damage"]), bare * (1.0 + per / 100.0)),
-			"and the Ring of Walls' adds to it")
+	_check(is_equal_approx(float(winter.stats()["damage"]),
+			bare * pow(Curses.WINTER_WALL_TIMES, 2) * pow(Curses.RING_WALL_TIMES, 2)),
+			"and the Ring of Walls' multiplies it")
 	_check(winter.transcended().walls_credited == 0, "a new world starts with none down")
 
 	# An ascended find: one plus more, every modifier still in its place in the band.
@@ -1340,35 +1349,43 @@ func _test_more_curses() -> bool:
 	var pacifist := Inventory.new()
 	_check(float(pacifist.stats().get("attack_speed", 0.0)) == 0.0, "bare hands swing at nothing of their own")
 	pacifist.curses = [Curses.PACIFIST_HANDS]
-	_check(is_equal_approx(float(pacifist.stats()["attack_speed"]), Inventory.PACIFIST_SWINGS * Inventory.PACIFIST_FASTER),
+	_check(is_equal_approx(float(pacifist.stats()["attack_speed"]), Inventory.PACIFIST_SWINGS),
 			"under Pacifist Hands they swing (%s a second)" % pacifist.stats()["attack_speed"])
 
-	# The Specialist: one branch, and every point worth half again -- added to Hard Lessons', never compounded.
-	# The root has one slot today (`SkillTree.ROOT_CONNECTORS`), so two branches are stood in by hand: the
-	# rule is the branch's, whatever the root holds.
-	var student := Inventory.new()
-	student.level = 10
-	var first := "1"
-	var second := "2"
-	student.skills.stones[first] = _node("Strength Node", "added_damage")
-	student.skills.stones[second] = _node("Intelligence Node", "added_crit")
-	_check(student.rank_up_skill(first), "a point goes into the first branch")
-	_check(student.why_not_skill(second).is_empty(), "and without the curse the second branch is open")
-	student.curses = [Curses.SPECIALIST]
-	_check("Specialist" in student.why_not_skill(second) and not student.rank_up_skill(second)
-			and student.skills.rank_of(second) == 0,
-			"a Specialist is refused a second branch (%s)" % student.why_not_skill(second))
-	student.curses = []
-	student.skills.ranks.erase(first)
-	student.skills.stones["1"].mods.append({"id": "added_stone_ranks", "value": 1})
-	student.curses = [Curses.SPECIALIST]
-	_check(student.rank_up_skill(first) and not "Specialist" in student.why_not_skill(first),
-			"and never the branch already begun")
-	_check(student.rank_up_skill("") and student.why_not_skill(first).is_empty(),
-			"the root is on no branch: a Specialist puts points in it beside the one begun")
-	_check(is_equal_approx(student.skill_worth(), 1.5), "every point is worth half again")
-	student.curses = [Curses.HARD_LESSONS, Curses.SPECIALIST]
-	_check(is_equal_approx(student.skill_worth(), 2.5), "and beside Hard Lessons the two add (%s)" % student.skill_worth())
+	# The Gucci Hobo: only uniques go on, on either doll; its world begins with the heirlooms that are none
+	# taken off, and a loadout puts back only its uniques.
+	var hobo := Inventory.new()
+	var rag := Item.rolled("Wooden Sword", ItemRarity.Rarity.RARE, rng, 1)
+	var gem := Item.rolled_unique("metronome", rng, 1)
+	hobo.items.append_array([rag, gem])
+	var hand: Equipment.Socket = hobo.equipment.sockets_for(rag)[0]
+	_check(hobo.why_not_equip(rag, hand).is_empty(), "without the curse any piece goes on")
+	hobo.curses = [Curses.GUCCI_HOBO]
+	_check("Gucci Hobo" in hobo.why_not_equip(rag, hand) and not hobo.equip(rag, hand),
+			"under the Gucci Hobo a rare is refused (%s)" % hobo.why_not_equip(rag, hand))
+	_check(hobo.equip(gem, hobo.equipment.sockets_for(gem)[0]), "and a unique goes on")
+	var kept_rag := Item.rolled("Leather Boots", ItemRarity.Rarity.RARE, rng, 1)
+	hobo.stash().items.append(kept_rag)
+	_check("Gucci Hobo" in hobo.stash().why_not_equip(kept_rag, hobo.stash().equipment.sockets_for(kept_rag)[0]),
+			"on the heirlooms' doll too")
+	var heirs := Inventory.new()
+	var plain_heir := Item.rolled("Leather Boots", ItemRarity.Rarity.RARE, rng, 1)
+	var unique_heir := Item.rolled_unique("metronome", rng, 1)
+	for piece: Item in [plain_heir, unique_heir]:
+		heirs.stash().items.append(piece)
+		_check(heirs.stash().equip(piece, heirs.stash().equipment.sockets_for(piece)[0]), "%s goes on" % piece.type)
+	heirs.pending_curses = [Curses.GUCCI_HOBO]
+	var hobo_world := heirs.transcended()
+	var still_on: Array = hobo_world.stash().equipment.items()
+	_check(still_on.size() == 1 and not (still_on[0] as Item).unique.is_empty() and hobo_world.stash().items.size() == 1,
+			"its world begins with the unique heirloom still on and the other in the stash")
+	var dresser := Inventory.new()
+	var blade := Item.rolled("Wooden Sword", ItemRarity.Rarity.RARE, rng, 1)
+	dresser.items.append(blade)
+	_check(dresser.equip(blade, hand) and dresser.switch_loadout(1), "a blade worn in one loadout, and another put on")
+	dresser.curses = [Curses.GUCCI_HOBO]
+	_check(dresser.switch_loadout(0) and dresser.equipment.worn.is_empty() and blade in dresser.items,
+			"and back under the Gucci Hobo the rare is left off")
 
 	# Forgotten: no damage off the log this world, and its new finds count twice from the next one on.
 	var ids := UniqueTable.ids()
@@ -1379,8 +1396,8 @@ func _test_more_curses() -> bool:
 	_check(was == UniqueTable.COLLECTION_DAMAGE and collector.collection_bonus() == 0, "the Forgotten's log adds nothing")
 	_check(collector.note_unique(ids[1]) and collector.uniques_doubled == [ids[1]], "a find made under it is marked")
 	var remembered := collector.transcended()
-	_check(remembered.collection_bonus() == 3 * UniqueTable.COLLECTION_DAMAGE,
-			"and counts twice in every world after (%d%%)" % remembered.collection_bonus())
+	_check(remembered.collection_bonus() == (1 + Curses.FORGOTTEN_TIMES) * UniqueTable.COLLECTION_DAMAGE,
+			"and counts its times over in every world after (%d%%)" % remembered.collection_bonus())
 
 	# Lone Heir: the world begins with the heirlooms' doll bare, one may go on, and the heirloom made
 	# at its end is made +1.
@@ -1407,36 +1424,40 @@ func _test_more_curses() -> bool:
 			"the ordinary doll, and an uncursed world's heirlooms, wear what they like")
 	var kept := Item.rolled("Wooden Sword", ItemRarity.Rarity.RARE, rng, 8)
 	lone.items.append(kept)
-	_check(lone.make_heirloom(kept) and kept.plus == 1, "the heirloom made at the end of that world is +1")
+	_check(lone.make_heirloom(kept) and kept.plus == Curses.LONE_HEIR_PLUS,
+			"the heirloom made at the end of that world is ascended (+%d)" % kept.plus)
 	var plain_kept := Item.rolled("Wooden Sword", ItemRarity.Rarity.RARE, rng, 8)
 	heir.items.append(plain_kept)
 	_check(heir.make_heirloom(plain_kept) and plain_kept.plus == 0, "and no other world's is")
 
-	# The skulls are Gollux's alone: walls broken and curses carried pay none, each depth won is one
-	# skull, and the depth and its skulls are kept through a transcension.
+	# The skulls are Gollux's alone: walls broken and curses carried pay none, depth n pays n skulls,
+	# and the depth and its skulls are kept through a transcension.
 	var climber := Inventory.new()
 	climber.walls_credited = 3
 	climber.curses = [Curses.PAUPER, Curses.IRON_FOES]
-	_check(climber.skull_allowance() == 0, "three walls and three skulls carried earn nothing")
+	_check(climber.skull_allowance() == 0 and climber.free_skulls() == 0,
+			"three walls and three skulls carried earn nothing, and an overspent world is no fewer than none")
 	var delver := Inventory.new()
 	delver.walls_credited = 1
 	delver.dungeon_depth = 4
-	delver.curses = [Curses.PAUPER, Curses.IRON_FOES, Curses.LONG_WINTER]
-	_check(delver.skull_allowance() == 4 and delver.transcended().skull_allowance() == 4,
-			"four depths won are four skulls, and again in the next world (%d)" % delver.skull_allowance())
+	_check(delver.skull_allowance() == 10 and delver.transcended().skull_allowance() == 10,
+			"four depths won are 1 + 2 + 3 + 4 skulls, and again in the next world (%d)" % delver.skull_allowance())
+	# Every skull this world's curses left unspent is more damage, one multiplier on the finished figure.
+	delver.equipment.equip(Equipment.Socket.WEAPON, _piece(ItemRarity.Rarity.COMMON, 1))
+	var unskulled := Inventory.new()
+	unskulled.equipment.equip(Equipment.Socket.WEAPON, _piece(ItemRarity.Rarity.COMMON, 1))
+	var plain := float(unskulled.stats()["damage"])
+	_check(is_equal_approx(float(delver.stats()["damage"]), plain * (1.0 + 10.0 * Curses.SKULL_DAMAGE / 100.0)),
+			"ten skulls unspent are ten times SKULL_DAMAGE more damage (%s)" % delver.stats()["damage"])
+	delver.curses = [Curses.PAUPER, Curses.IRON_FOES, Curses.NO_SECOND_CHANCES]
+	_check(delver.free_skulls() == 4
+			and is_equal_approx(float(delver.stats()["damage"]), plain * (1.0 + 4.0 * Curses.SKULL_DAMAGE / 100.0)),
+			"and the six spent on curses are not (%s)" % delver.stats()["damage"])
 	_check(Curses.skulls_of([Curses.LONG_WINTER, Curses.IRON_FOES]) == 4
 			and Curses.fits(Curses.IRON_FOES, [Curses.LONG_WINTER], 4)
 			and not Curses.fits(Curses.PAUPER, [Curses.LONG_WINTER], 4)
 			and not Curses.fits(Curses.BERSERKERS_WORLD, [Curses.PACIFIST_HANDS], 99),
 			"a curse fits the skulls left, and still not beside one it cannot stand with")
-
-	# No Second Chances pays in loot, as a row's `stats`.
-	var gambler := Inventory.new()
-	var plain_stats := gambler.stats()
-	gambler.curses = [Curses.NO_SECOND_CHANCES]
-	_check(float(gambler.stats().get("drop_rate", 0.0)) == float(plain_stats.get("drop_rate", 0.0)) + 40.0
-			and float(gambler.stats().get("item_rarity", 0.0)) == float(plain_stats.get("item_rarity", 0.0)) + 40.0,
-			"No Second Chances adds drop rate and item rarity")
 
 	# The Homeland's lands reach the fight, and both new lists come back off the save.
 	var settler := Inventory.new()

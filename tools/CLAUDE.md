@@ -18,7 +18,8 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `frozen_golem.py` | Recolours the Stone Golem's sheets into ice for the Frost's Frozen Golem (snow caps, icicles). |
 | `pips.py` | Draws the pips of the fight's kill bar and the bounty boards, lit and spent (the user's design, 2026-10-03). |
 | `skill_stones.py` | Carves numerals I to IX into the user's three pixellab stones; draws the tree's 16 px nodes and its root. |
-| `runes.py` | Draws the six rune icons, 16 px: a tumbled labradorite stone with a gold Futhark glyph. |
+| `runes.py` | Draws the six rune icons, 16 px: a tumbled labradorite stone with a gold glyph of what it does. |
+| `fortune_marks.py` | Draws the fortuneteller's Hunt and Dissolve symbols for `ui_kit.py` to frame; alone, a preview only. |
 | `npc_portraits.py` | Cuts the dialogue portraits out of the NPC pack, each speaker's idle as one strip for `DialogueBox`. |
 | `characters.py` | Cuts the other heroes out of the CraftPix packs: each one's idle, walk and attack, its dialogue portrait, corner face and map badge; prints the rows for `Characters.ROSTER`. |
 | `seeing_stone.py` | Draws the Seeing Stone: **unused since 2026-10-03**, when `CaveSense` replaced the stone, and nothing loads its files. |
@@ -32,6 +33,8 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `fonts/` | Montserrat Bold and its licence (SIL OFL), for the clips' told captions; `.gdignore`d. |
 | `landing_media.py` | Cuts the landing page's five shorts (four reels and the craft clip) and four stills out of the recorders' frames into `build/landing/`. |
 | `app_icon.py` | Draws the game's icon, `icon.png` (`config/icon`): the kobold before three beams, the hand tapping. |
+| `build_search.gd` | Scores random builds on the game's own code (idle and click damage), reports what crowds the top and breeds the best (a genetic search); GDScript, run headless. |
+| `build_weights.py` | Fits each line's weight on each metric over a `build_search.gd` store (builds.csv), by ridge regression on the metric's log. |
 | `check.py` | Parses GDScript with Godot's own checker (`--check-only`): the changed scripts, or `--all`. |
 
 ## Rules

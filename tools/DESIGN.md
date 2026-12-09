@@ -304,7 +304,8 @@ The nine capstones' badges (`SKILLS`, capstone id -> its node's base, whose tint
 - Output: `Assets/Skills/<capstone id>.png`
 - Preview in `tools/qa/`: `ui_kit_skills.png`
 
-The fortuneteller's eight spells (`FORTUNE`, the way out's cracked orb included): the user's pixellab symbols (`FORTUNE_SYMBOLS`, `Fortune/<reading>.png`) on the skills' frame in its purple "teller" tint (`SKILL_TINTS`), 32 px; a reading not listed falls back to the pack's purple 16 px icon
+The fortuneteller's eight spells (`FORTUNE`, the way out's cracked orb included): the user's pixellab symbols (`FORTUNE_SYMBOLS`, `Fortune/<reading>.png`) on the skills' frame in its purple "teller" tint (`SKILL_TINTS`), 32 px; a reading not listed falls back to the pack's purple 16 px icon.
+Hunt and Dissolve (2026-12-09) are drawn, not pixellab: `tools/fortune_marks.py` draws each on a 32 px canvas in the badge's own pixels, so `_badge` lays it down unmoved (the user picked Dissolve's orb 2 px below centre), in her crown's colours; `main` writes them with Hunt's bare symbol again as `hunt_mark.png`, the map pointer's picture. The user picked both from mockups: `tools/qa/fortune_new_spell_options.png` (Hunt "3, Skull in sights") and `fortune_orb_options_2..4.png` (Dissolve, "J11 smaller, 2 px down")
 - Source: `Ability Icons/`
 - Output: `Assets/Fortune/<reading>.png`
 - Preview in `tools/qa/`: `ui_town_fortune.png` (the page itself)
@@ -350,7 +351,7 @@ It also draws the skill tree's nodes (the user's, 2026-10-09, mock A of `tools/q
 No arguments writes `tools/qa/skill_stones.png` and `skill_nodes.png` (6x); `--export` writes `Assets/Skills/Stones/<attr>_<n>.png` (the bag's), `<attr>_small.png` and `base_small.png` (the tree's) and `Assets/Skills/root.png`. At 16 px the capstones' badges are mush, so they are not drawn small.
 
 #### runes.py
-`tools/runes.py` draws the six rune icons in code (2026-12-04), after the user's pixellab tries did not come out and they asked for them to be drawn here, off a reference photo of tumbled labradorite rune stones with gold-cut glyphs. Each is 16 px, the size the orb tray shows it (`RuneTable.ICON_SIDE`), so nothing is lost to a downscale: a squarish-ellipse stone (`inside`) in five grey-greens lit from the top left, an ink edge, a three-pixel gloss on the upper-left shoulder, four dark flecks and a 2x2 patch of blue sheen placed by a seed, and a 7-row Elder Futhark glyph (`GLYPHS`) cut in gold with the stone's darkest shade down and right of each stroke. The glyphs were picked for what each rune does: Eihwaz (turning) for Shifting, Hagalaz (hail) for Upheaval, Thurisaz (chaos) for Unrest, Isa (ice) for Stillness, Tiwaz turned down for Depth and upright for Ascent. The user saw two rows, gold glyphs and glyphs in each rune's `glow`, and approved the set; gold was taken, my pick, as nearest the photo and set apart from the orbs, which are all colour. The rune's `glow` is still its loot beam's colour. The PixelLab prompts for a hexagonal tablet and tinted glyphs, never made, were taken out of `pixellab_prompts.py`.
+`tools/runes.py` draws the six rune icons in code (2026-12-04), after the user's pixellab tries did not come out and they asked for them to be drawn here, off a reference photo of tumbled labradorite rune stones with gold-cut glyphs. Each is 16 px, the size the orb tray shows it (`RuneTable.ICON_SIDE`), so nothing is lost to a downscale: a squarish-ellipse stone (`inside`) in five grey-greens lit from the top left, an ink edge, a three-pixel gloss on the upper-left shoulder, four dark flecks and a 2x2 patch of blue sheen placed by a seed, and a glyph of at most 7 by 7 (`GLYPHS`), centred and cut in gold with the stone's darkest shade down and right of each stroke. The first glyphs were Elder Futhark letters picked by their meaning (Eihwaz, Hagalaz, Thurisaz, Isa, Tiwaz down and up); the user found they did not match what the runes do (2026-12-09), and from a sheet of five pictograms a rune picked: arrows up and down for Shifting (the tiers move), a swap for Upheaval, a plus with a spark for Unrest (a new modifier), a cross for Stillness, a skull under a chevron for Depth (the enemies a level up; Tiwaz turned down had said the opposite) and a sun for Ascent. Turned down on that sheet: a die, tier bars, a shuffle, a cycle, a crack, a bolt, plain and ringed plus and minus, +1, chevrons, steps, a crown, a gem. The user saw two rows, gold glyphs and glyphs in each rune's `glow`, and approved the set; gold was taken, my pick, as nearest the photo and set apart from the orbs, which are all colour. The rune's `glow` is still its loot beam's colour. The PixelLab prompts for a hexagonal tablet and tinted glyphs, never made, were taken out of `pixellab_prompts.py`.
 No arguments writes `tools/qa/runes.png` (8x, 1x, 2x); `--export` writes `Assets/Runes/<rune name>.png`.
 
 #### npc_portraits.py
@@ -381,6 +382,38 @@ Needs ffmpeg on the path; skips a file another program holds open.
 #### pixel_flatten.py
 `tools/pixel_flatten.py` is the other tool here that touches enemies: it flattens an AI-generated creature's frames to the bought packs' look (one median-cut palette across every frame, lightness stretched to the packs' range, despeckled). Preview only into `tools/qa/pixel_flatten.png`;
 `--export` overwrites the sprites.
+
+#### build_search.gd
+The user's ask (2026-12-09): find overpowered combinations. It surveys random builds (the lift tables and
+`builds.csv`), then breeds each metric's best with a genetic search in place of the hill climb it had first, so a
+great weapon from one build can meet a great tree from another. Its choices:
+- **The points are a gene** (path -> points), not a seed for spending them at random: a seed spends somewhere else
+  on another tree, so a child inherited no allocation. The root holds whatever the nodes leave, and `_hero` writes
+  back what it could spend, so a mutation moves points the build holds.
+- **Crossover grafts a whole subtree** of one parent at a slot the other has: every path in it stays one its parent's
+  connector opens. Swapping only the root's branches would do nothing while the root has one.
+- **Tournament, not a wheel weighted by score:** one random build was 3,406x the median (L100 D36), and would take
+  every ticket.
+- **Bred builds never go into `builds.csv`:** `build_weights.py`'s regression needs a random sample.
+- **Idle and click damage alone** (the user's, 2026-12-09): gold, experience and finds an hour went, with the farm
+  run played for them, which was nearly all of a run's time (11 min became 24 s). Both are read off the armed fight
+  with no dice, so a build scores the same every time: the new seed a generation and the mean over five fresh
+  fights that the played metrics needed (one seed's lucky drops were bred in) went with them. An older store keeps
+  its header and old rows; a new row leaves gold, xp and loot empty.
+- **300 generations by default:** at level 30 the best was still growing 100-fold past the first 30, and stopped
+  near 250.
+- **The swap table answers "what does wearing it do"** (the user's ask: the Abacus took their damage x3,333), which
+  a weight cannot: a weight is a typical effect on the log, pulled to x1 where rare, and missed the Abacus's tail.
+  Each unique goes in place of its slot's piece in the first `--swaps` random builds; the median, 90th percentile
+  and best of after / before. Swapped into the bred builds it measured the piece it took off (each other amulet
+  x0.00 beside a bred Abacus), so it is not.
+- **Pairs are judged by synergy** (the user's ask, 2026-12-09): both worn over each alone multiplied, in the same
+  build with the same rolls, so x1.00 is two independent multipliers and only what one does to the other shows.
+  Ranked by the raw "both" figure, every pair with the Abacus would top the list. Every pair in every build
+  (~1,100 at 52 uniques, ~8 s a build at level 123); if that grows past bearing, try only the best singles' pairs.
+  The first run's tops were attribute pairs round the Zealot's Brand (with the Scholar's Circlet x8.5).
+- **A store is a level, a depth and a rank** (`L<level>_D<depth>_R<rank>`): a rank IV run beside a rank I one would
+  mix two kinds of build into one regression. The folders from before were renamed `_R1`, every one a rank I run.
 
 ### Rules in full
 

@@ -204,8 +204,11 @@ func _pages(hero: Inventory) -> Dictionary:
 		# The cloud is no part of the tree: it goes with the page.
 		page.tree_exited.connect(page.cloud.free)
 		return page
-	var board := func(scale: float, signed_in: bool, named: String) -> LeaderboardPage:
+	# `rank` the server's place for the player: 12 is a row of the board, 312 one pinned under it.
+	var board := func(scale: float, signed_in: bool, named: String, rank: int) -> LeaderboardPage:
 		var cloud := _cloud(signed_in, named)
+		for key: String in Cloud.BOARDS:
+			cloud.boards[key].me.rank = rank
 		var page := LeaderboardPage.new(cloud, func() -> int: return 20, scale)
 		root.add_child(page)
 		page.tree_exited.connect(cloud.free)
@@ -347,6 +350,12 @@ func _pages(hero: Inventory) -> Dictionary:
 			page._banish_pick = UniqueTable.ids()[0]
 			page.redraw()
 			return page,
+		"town_dissolve": func(scale: float) -> Control:
+			var page: TownPage = counter.call(scale, TownServices.FORTUNE)
+			page._dissolving = true
+			page._dissolve_pick = OrbTable.orbs()[0]
+			page.redraw()
+			return page,
 		"board_reward": func(scale: float) -> Control: return reward.call(scale, 1),
 		"board_reward_rays": func(scale: float) -> Control: return reward.call(scale, 3),
 		"black_choice": func(scale: float) -> Control: return black.call(scale),
@@ -384,6 +393,13 @@ func _pages(hero: Inventory) -> Dictionary:
 			page._on_finish_pressed()
 			return page,
 		"settings": func(scale: float) -> Control: return settings.call(scale),
+		"item_filter": func(scale: float) -> Control:
+			# Its widest level face, "Land -10".
+			Settings.filter_below = 10
+			var page := SettingsPage.new(scale)
+			page.filter_only = true
+			root.add_child(page)
+			return page,
 		"settings_reset": func(scale: float) -> Control:
 			var page: SettingsPage = settings.call(scale)
 			page._ask(true)
@@ -430,9 +446,12 @@ func _pages(hero: Inventory) -> Dictionary:
 			root.add_child(page)
 			page.pick("samurai_commander")
 			return page,
-		"leaderboard_sign_in": func(scale: float) -> Control: return board.call(scale, false, ""),
-		"leaderboard_name": func(scale: float) -> Control: return board.call(scale, true, ""),
-		"leaderboard": func(scale: float) -> Control: return board.call(scale, true, "Adventurer"),
+		"leaderboard_sign_in": func(scale: float) -> Control: return board.call(scale, false, "", 12),
+		"leaderboard_name": func(scale: float) -> Control: return board.call(scale, true, "", 12),
+		# The twelfth row's name, so it is lit where it stands.
+		"leaderboard": func(scale: float) -> Control:
+			return board.call(scale, true, "Adventurer the 11th of Long Names", 12),
+		"leaderboard_below": func(scale: float) -> Control: return board.call(scale, true, "Adventurer", 312),
 		"bounties": func(scale: float) -> Control:
 			var page := BountyList.new(hero, _view, SAVE, scale)
 			root.add_child(page)
@@ -853,7 +872,8 @@ func _test_answer_in_a_smaller_window() -> bool:
 
 
 ## The leaderboard: a name being typed is not lost to a redraw, the board is read only once the save
-## has gone up, and a tab opens its board.
+## has gone up, a tab opens its board, the top three stand on the podium, and the player's row is lit in
+## the table or pinned under it.
 func _test_leaderboard() -> bool:
 	var cloud := _cloud(true)
 	var sent: Array = []
@@ -881,8 +901,8 @@ func _test_leaderboard() -> bool:
 			"with its cursor where it was (%s, %d)" % [field.text, field.caret_column])
 	var under := field.get_parent()
 	_check(under.get_child(field.get_index() + 1) == _button(page, "Choose name")
-			and under.get_child(field.get_index() - 1) is HBoxContainer,
-			"and it stands where it stood: under \"You\", over its button")
+			and under.get_child(field.get_index() - 1).name == LeaderboardPage.NOTE_NAME,
+			"and it stands where it stood: under the board's line, over its button")
 	_check(not _button(page, "Choose name").disabled, "whose button was made again, live")
 
 	# Opened, the page sends the save first and reads the board after: a board read before the upload
@@ -899,18 +919,49 @@ func _test_leaderboard() -> bool:
 			"me": {"score": 7, "rank": 1}}
 	cloud.changed.emit()
 	_check(page.find_children("*", "LineEdit", true, false).is_empty(), "a name chosen takes the field away")
-	_button(page, "Walls").pressed.emit()
+	_button(page, "Icebreaker").pressed.emit()
 	var said := page.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
-	_check("Walls" in said and "7" in said and not "Depth" in said,
-			"the Walls tab opens its board under its own heading (%s)" % [said])
+	_check(LeaderboardPage.BOARDS["walls"][1] in said and "Walls" in said and "7" in said and not "Depth" in said,
+			"the Icebreaker tab opens its board under the line saying what it counts (%s)" % [said])
 	# A beta tester's row wears the mark, and only theirs.
 	cloud.boards["walls"] = {"top": [{"rank": 1, "name": "Ada", "score": 7, "reached_at": 0, "beta": 1},
 			{"rank": 2, "name": "Bo", "score": 6, "reached_at": 0, "beta": 0}, {"rank": 3, "name": "Cy", "score": 5,
 			"reached_at": 0}], "me": {"score": 7, "rank": 1, "beta": 1}}
 	cloud.changed.emit()
 	var marks := page.find_children(LeaderboardPage.BETA_NAME, "", true, false)
-	_check(marks.size() == 2 and marks.all(func(mark: Control) -> bool: return mark.tooltip_text == "Beta tester"),
-			"the badge is on the beta tester's two rows and no other (%d)" % marks.size())
+	_check(marks.size() == 1 and marks.all(func(mark: Control) -> bool: return mark.tooltip_text == "Beta tester"),
+			"the badge is on the beta tester's place on the podium and no other (%d)" % marks.size())
+
+	# A long board: the top three on the podium, the table from the fourth; a player the server places
+	# below it is pinned under the scroll, over Refresh.
+	var long := []
+	for place in Cloud.TOP:
+		long.append({"rank": place + 1, "name": "P%d" % (place + 1), "score": 100 - place, "reached_at": 0})
+	cloud.player_name = "Zed"
+	cloud.boards["walls"] = {"top": long, "me": {"score": 0, "rank": 312}}
+	cloud.changed.emit()
+	said = page.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	_check(["4", "P4", str(Cloud.TOP), "P%d" % Cloud.TOP, "P1"].all(func(text: String) -> bool: return text in said)
+			and not ["1", "2", "3"].any(func(text: String) -> bool: return text in said),
+			"the table runs from the fourth place to the last, the top three on the podium (%s)" % [said])
+	var pinned := page.find_children(LeaderboardPage.PINNED_NAME, "", true, false)
+	var scroll: ScrollContainer = page.find_children("*", "ScrollContainer", true, false)[0]
+	_check(pinned.size() == 1 and not scroll.is_ancestor_of(pinned[0])
+			and pinned[0].get_parent().get_child(pinned[0].get_index() + 1) == _button(page, "Refresh")
+			and "312" in pinned[0].find_children("*", "Label", true, false)
+			.map(func(label: Label) -> String: return label.text),
+			"a player placed below the board is pinned under the scroll, over Refresh")
+	# Placed on it, the row is lit where it stands and nothing is pinned.
+	cloud.player_name = "P12"
+	cloud.boards["walls"] = {"top": long, "me": {"score": 89, "rank": 12}}
+	cloud.changed.emit()
+	var mine: Label = page.find_children("*", "Label", true, false).filter(
+			func(label: Label) -> bool: return label.text == "P12")[0]
+	var lit := mine.get_parent().get_parent() as PanelContainer
+	_check(page.find_children(LeaderboardPage.PINNED_NAME, "", true, false).is_empty()
+			and scroll.is_ancestor_of(lit)
+			and (lit.get_theme_stylebox("panel") as StyleBoxFlat).bg_color == Palette.BONE,
+			"a player on the board is lit in the table, and nothing is pinned")
 	# The call the tab made is still out: the cloud outlives it.
 	await _frames(3)
 	page.queue_free()

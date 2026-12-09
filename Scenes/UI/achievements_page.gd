@@ -128,6 +128,9 @@ static func tile(player: Inventory, id: String, known: Dictionary) -> ItemSlot:
 			Settings.show_all_uniques() or player.uniques_found.has(id)))
 	# The unique it unlocks, named where Alt is said to show it.
 	slot.set_meta(ItemCard.KEYS, {"alt": UniqueTable.UNIQUES[id]["name"]})
+	# Its card right under it, and a click keeps it up rather than putting it away (the user's, 2026-12-08).
+	slot.set_meta(ItemCard.UNDER, true)
+	slot.set_meta(ItemCard.STAYS, true)
 	# No rarity frame: a square here is an achievement, not a piece (the user's call, 2026-09-28).
 	var frame := slot.get_node_or_null(ItemSlot.FRAME_NAME)
 	if frame != null:

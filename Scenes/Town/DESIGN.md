@@ -432,6 +432,38 @@ Not built: any mark on a banished unique in the collection log -- the screen is 
 with the doll's sheet open has room for its heading and nothing under it -- her two grids as much as
 this screen (`ui_town_fortune.png` there shows only "Readings"). At 360 x 780 both stand whole.
 
+## Hunt and Dissolve (2026-12-09)
+The user asked for two more spells: one that stops orbs dropping, one that finds a boss. Their icons were picked
+from drawn mockups (`tools/qa/fortune_new_spell_options.png`, `fortune_orb_options_2..4.png`): Hunt is "3, Skull in
+sights", Dissolve "J11 smaller, 2 px down", an orb crumbling to dust. Both are drawn in code by
+`tools/fortune_marks.py`, not pixellab, and `ui_kit.py` lays them on her frame. Dissolve was first built to stop
+every orb at once; the user's ruling the same day: "Dissolve should stop dropping only the selected orb. Player can
+cast the spell multiple times." Its price is the user's too: "Dissolve should be 10m and then 10x for each other
+orb" (`TownPrices.DISSOLVE_GOLD`, `DISSOLVE_GROWTH`), in gold, not bodies, the same in every town -- the one
+price `Scenes/DESIGN.md`'s "Make money only in TownPrices" does not quote in bodies. Hunt was built on a default the user was offered and did not rule on: a pointer
+only, never the boss and his trail drawn through the fog.
+
+- **Hunt is a reading** (`COMMON`), Treasure's twin: it marks the nearest boss not yet seen (`MapBuilder.nearest_lair
+  (true)`) with a `MapPointer` (`main_scene._lair_pointer`, wearing Hunt's bare symbol, `hunt_mark.png`), and is
+  greyed while that boss still stands. The mark is kept by the stop the lair was rolled on (`LAIR`, a world spot),
+  because that is what `fled` keys a boss by, so a boss who runs after a fall keeps it: `lair_stand` is where he
+  stands now. `_sync_marks` runs after every tile won as well as on arrival, so the badge follows him at once, and
+  forgets the mark once he is won for good.
+- **Dissolve is neither half** (the banishing's place, among the great spells, its square never greyed): pressed, it
+  opens a screen in her list's place built as the banishing's is (`TownPage._fill_dissolve`) -- the orbs that can
+  drop (`OrbTable.unlocked(walls_ever)`) as the orb vendor's squares, a dissolved one greyed, the arrow back beside
+  Dissolve and its price, or Restore, for nothing, while a dissolved one is picked. Each orb dissolved is written in
+  `DISSOLVED`, a list, for the rest of the world; `main_scene._hand_drops` hands it to the fight
+  (`Encounter.orbs_kept_back`), so it covers tile fights, runs and camps. A kept-back orb leaves the draw
+  (`OrbTable.roll`'s `kept_back`): the chance of an orb never moves, so the others take its share (the user's,
+  2026-12-09), and with every one dissolved none falls. The two scripted first orbs still come (they are `_due`, not the
+  chance), and the orb vendor, bounty bundles and salvage are untouched.
+- **Dissolve's price counts the orbs dissolved now,** not every one ever paid for as the banishing's does: one
+  restored brings the next back down, and dissolving it again costs what it did. My reading of "each other orb".
+- **Mine, and the user's to change:** the names, Hunt's price (60 bodies, as Treasure), Hunt's answer's words, no floor (every
+  orb may be dissolved), and Hunt marking a boss anywhere on made land, past a standing wall included, as Treasure
+  marks any chest.
+
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 
 What `CLAUDE.md` held before it was cut down to short rules, word for word. Its rules point here by
@@ -457,8 +489,9 @@ Every price is whole coins and never under one (`_coins`).
 `reroll_price(town_cell, rerolls)` is `REROLL_BODIES` at the town's level times `REROLL_GROWTH ^ rerolls`.
 `fortune_price(reading, town_cell)` is `FORTUNE_BODIES[reading]` at the town's level, the same every time it is asked -- **but `transcend`,
 which is bodies at `transcend_steps()`** (the second ring of land behind the first wall), the same in every town and world, and never cast twice -- **and `banish`, bodies on that same ground times `FORTUNE_GROWTH` (2)
-for every one paid for in this world** (`fortune_price(reading, cell, cast)`; nothing else passes `cast`).
-Dials: `SELL_BODIES`, `SELL_SHARE`, `ORB_BODIES`, `RARITY_MULT`, `UPGRADE_BODIES`, `LOCK_BODIES`, `REROLL_BODIES`, `REROLL_GROWTH`, `FORTUNE_BODIES`, `FORTUNE_GROWTH`
+for every one paid for in this world** (`fortune_price(reading, cell, cast)`) -- **and `dissolve`, no bodies at all: `DISSOLVE_GOLD`
+times `DISSOLVE_GROWTH` for every orb dissolved now** (the user's, 2026-12-09), the same in every town. Only those two pass `cast`.
+Dials: `SELL_BODIES`, `SELL_SHARE`, `ORB_BODIES`, `RARITY_MULT`, `UPGRADE_BODIES`, `LOCK_BODIES`, `REROLL_BODIES`, `REROLL_GROWTH`, `FORTUNE_BODIES`, `FORTUNE_GROWTH`, `DISSOLVE_GOLD`, `DISSOLVE_GROWTH`
 
 #### blacksmith.gd
 
@@ -520,7 +553,9 @@ uniques are unlocked (or at once under the dev's `Settings.banish_unlocked()`, w
 **`dropping(unlocked, fortunes)` is the unlocked list less the banished, and is what every source of a unique is handed**;
 `why_not_banish(id, unlocked, fortunes)` refuses one already gone and any that would leave fewer than `BANISH_LEAVES` (10) dropping; `banish(fortunes, id)` counts one more paid,
 `restore(fortunes, id)` brings one back for nothing and leaves the count.
-Also the key and reader of `inventory.fortunes`: `chest`.
+`HUNT` is a reading and `DISSOLVE` in neither half (2026-12-09, "Hunt and Dissolve"): `dissolve(fortunes, orb)` and
+`undissolve(fortunes, orb)` write the list `dissolved(fortunes)` reads.
+Also the key and reader of `inventory.fortunes`: `chest`, `lair` (`LAIR`), `dissolved` (`DISSOLVED`).
 The Relic reading (a unique shown) was removed on 2026-09-28: the achievements page is how the player learns what to hunt, and an old save's `peeked` key is ignored
 
 #### vendor_stock.gd
@@ -636,6 +671,19 @@ A ban counts from the next fight opened, a board's options already written in a 
 **The floor is what keeps the list from emptying**, which `BountyBoard.reward_item` and `roll_choice` rely on: both index straight into it.
 Its screen is paid on the page, like a reading, and is never marked `ASKED`.
 
+#### Point Hunt at an unseen boss, and follow him
+
+**Hunt only ever marks a standing boss the player has not seen** (`MapBuilder.nearest_lair(true)`), kept by the stop
+his lair was rolled on (`FortuneTeller.LAIR`), never by where he stands: `fled` keys him that way, and `lair_stand`
+finds him after he runs. `main_scene._sync_marks` drops the mark once `lair_stand` says he is won for good.
+
+#### Keep a dissolved orb out of the chance, in one place
+
+**`DISSOLVED` is read only by `main_scene._hand_drops`**, which every fight that drops orbs goes through (tile, run,
+camp), into `Encounter.orbs_kept_back`: `OrbTable.roll` draws among the rest, so they take its share. The promised
+Transmutation and Augmentation are `_due`, no roll, and still come. One is dissolved on her screen, the first for
+`TownPrices.DISSOLVE_GOLD` and each other one dissolved now ten times the last, and restored for nothing.
+
 #### Point Treasure at an unseen chest
 
 **Treasure only ever points at a chest the player has not seen** (`MapBuilder.nearest_chest(true)`): a seen chest is drawn on its tile, and `MapPointer` hides itself over one that is seen and on screen,
@@ -657,8 +705,8 @@ Escape and the panel's X cost nothing.
 
 #### Write `FORTUNE_BODIES`' keys as literals
 
-**`FORTUNE_BODIES`' keys are `FortuneTeller`'s reading names as literals** (a `const` naming another class's const is where the cycle checker bites); `test_town` holds them together with `LABELS`,
-and `COMMON` + `GREAT` + `TRANSCEND` + `BANISH` against `READINGS`.
+**`FORTUNE_BODIES`' keys are `FortuneTeller`'s reading names as literals** (a `const` naming another class's const is where the cycle checker bites); `test_town` holds them together with `LABELS`
+(all but `dissolve`, priced in gold), and `COMMON` + `GREAT` + `TRANSCEND` + `BANISH` + `DISSOLVE` against `READINGS`.
 Where the **first** casting stands: roads 15 fights, treasure 6, appraise 1.5, homecoming 20, scour 100, every time.
 
 #### Use a town only when it can be visited

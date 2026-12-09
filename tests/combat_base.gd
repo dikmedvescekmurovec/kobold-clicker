@@ -97,15 +97,18 @@ func _on_last(fight: Encounter, hp := 1.0e9) -> Encounter:
 
 
 ## Clicks the fight to its end at a steady rate, stepping the clock between clicks. Returns the clicks
-## it took. `limit` stops a broken encounter from looping forever.
-func _play(fight: Encounter, limit: int) -> int:
+## it took. `limit` clicks or bodies down stops it: a run never ends, and its overkill can fell body after
+## body at their stands with no click between. `spill` false drops the overkill, so every body falls to a blow.
+func _play(fight: Encounter, limit: int, spill := true) -> int:
 	var clicks := 0
 	var step := 1.0 / 8.0   # A brisk but human eight clicks a second.
-	while not fight.finished and clicks < limit:
+	while not fight.finished and clicks < limit and fight.kills() < limit:
 		if not fight.hit():
 			fight.advance(step)      # Walking in or dying: let the clock run.
 			continue
 		clicks += 1
+		if not spill:
+			fight._spilled = 0.0
 		fight.advance(step)
 	return clicks
 

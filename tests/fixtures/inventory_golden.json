@@ -556,6 +556,22 @@
 			},
 			"stone_tier": 3,
 			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 4,
+			"mods": [
+				{
+					"id": "added_crit",
+					"value": 6
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 10.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
 		}
 	],
 	"kills": 4321,
@@ -601,8 +617,7 @@
 		"": 2,
 		"0": 1,
 		"0.0": 1,
-		"0.1": 1,
-		"1": 1
+		"0.1": 1
 	},
 	"skill_tree": {
 		"0": {
@@ -677,22 +692,6 @@
 			},
 			"stone_tier": 2,
 			"type": "Strength Node"
-		},
-		"1": {
-			"broken": false,
-			"level": 4,
-			"mods": [
-				{
-					"id": "added_crit",
-					"value": 6
-				}
-			],
-			"rarity": "uncommon",
-			"stats": {
-				"intelligence": 10.0
-			},
-			"stone_tier": 1,
-			"type": "Intelligence Node"
 		}
 	},
 	"tally": {

@@ -67,9 +67,11 @@ const SALVAGE_ORB := 0.05         ## of the pieces thrown away that leave an orb
 const PURIST_MODS := 1.25         ## what a pure piece's modifiers count for, Purist's Seal
 const HOARD_DIGIT := 10.0         ## percent more damage a digit of the gold held, Hoardheart
 
-## Pacifist Hands: swings a second the hands make on their own, before everything is doubled.
+## Pacifist Hands: swings a second more, so bare hands, which a new world begins with, still fight; its pay
+## is the swings' damage (`Encounter.PACIFIST_MORE`).
 const PACIFIST_SWINGS := 1.5
-const PACIFIST_FASTER := 2.0
+## What a skill point is worth under Hard Lessons.
+const LESSONS_WORTH := 3.0
 
 ## Gold changed hands: something was bought (any drop in the purse) or sold (`sell_for`).
 signal traded
@@ -241,14 +243,14 @@ func total() -> int:
 	return items.size()
 
 
-## `CAPACITY`, the walls' squares (`WallUnlocks.bag_slots` of `walls_ever()`), the bags worn on both dolls
+## `CAPACITY`, the bags worn on both dolls
 ## (the user's, 2026-11-05), and `PACKMULE_ROOM` more while a rank IV Packmule's Harness is worn on either.
 ## The heirlooms' stash keeps to `STASH_CAPACITY`.
 func capacity() -> int:
 	if keeper != null:
 		return STASH_CAPACITY
 	var worn: float = equipment.totals({}, {}, stash().equipment).get("bag_slots", 0.0)
-	var room := CAPACITY + WallUnlocks.bag_slots(walls_ever()) + int(worn)
+	var room := CAPACITY + int(worn)
 	if "packmule" in effects() and _peak("packmule"):
 		room += PACKMULE_ROOM
 	return room
@@ -346,21 +348,25 @@ func autodiscards(level: int) -> bool:
 
 
 ## Whether a find is left behind as it drops (`CombatScene._on_loot_dropped`): its level's rule, or
-## once the sixth wall has opened it (`WallUnlocks.FILTER`) the loot filter's (`Settings.filter_*`).
+## once the sixth wall has opened it (`WallUnlocks.FILTER`) the loot filter's (`Settings.filter_*`), its
+## least level counted down from `land`, the item level the find's land drops at (`Encounter.item_level`).
 ## Never a unique nor a capstone, which the rarity says alike. A skill stone answers to the rarity
-## alone: it has no material, and its level is not what it is worth.
-func leaves_behind(item: Item) -> bool:
+## alone: it has no material, and its level is not what it is worth. Uniques only keeps every stone, which
+## never rolls one (the user's, 2026-12-09).
+func leaves_behind(item: Item, land: int) -> bool:
 	if item.rarity == ItemRarity.Rarity.UNIQUE:
 		return false
 	if autodiscards(item.level):
 		return true
 	if not WallUnlocks.has(walls_ever(), WallUnlocks.FILTER):
 		return false
+	if item.is_stone():
+		return item.rarity < Settings.filter_rarity and Settings.filter_rarity != ItemRarity.Rarity.UNIQUE
 	if item.rarity < Settings.filter_rarity:
 		return true
-	if item.is_stone():
-		return false
-	if item.level < Settings.filter_level or (Settings.filter_ascended and item.plus < 1):
+	if Settings.filter_below < Settings.FILTER_BELOW_ANY and item.level < land - Settings.filter_below:
+		return true
+	if Settings.filter_ascended and item.plus < 1:
 		return true
 	var materials: Array = LootTable.KINDS[LootTable.kind_of(item.type)]["tiers"]
 	return materials.size() > 1 and int(LootTable.ITEMS[item.type]["material"]) < Settings.filter_material
@@ -423,12 +429,14 @@ func can_equip(item: Item, socket: Equipment.Socket) -> bool:
 	return why_not_equip(item, socket).is_empty()
 
 
-## Why `item` cannot go on at `socket`, or "" where it can: it does not fit, the bag has no room for
-## what comes off, this doll is at `most_worn` and the press would add a piece rather than swap one, or
-## the player is short of the attribute it asks for (`LootTable.requirement`).
+## Why `item` cannot go on at `socket`, or "" where it can: it does not fit, it is no unique under the
+## Gucci Hobo, the bag has no room for what comes off, this doll is at `most_worn` and the press would add
+## a piece rather than swap one, or the player is short of the attribute it asks for (`LootTable.requirement`).
 func why_not_equip(item: Item, socket: Equipment.Socket) -> String:
 	if not Equipment.fits(socket, item):
 		return "It does not go there"
+	if not _may_wear(item):
+		return "Gucci Hobo: only unique items may be worn"
 	var displaced := equipment.displaced_by(socket, item)
 	var off := displaced.size()
 	# One leaves the bag for each coming back, but a two-hander takes the offhand's piece off as well.
@@ -438,6 +446,13 @@ func why_not_equip(item: Item, socket: Equipment.Socket) -> String:
 	if most_worn >= 0 and equipment.worn.size() - off + 1 > most_worn:
 		return "Lone Heir: only one heirloom may be worn"
 	return _short_of(item, displaced)
+
+
+## Whether the Gucci Hobo lets `item` be worn: a unique, or any piece in a world not under it. The
+## heirlooms ask the player's curses through `keeper`, knowing none of their own.
+func _may_wear(item: Item) -> bool:
+	var player: Inventory = self if keeper == null else keeper.get_ref()
+	return not item.unique.is_empty() or player == null or not Curses.GUCCI_HOBO in player.curses
 
 
 ## "Needs n Strength" where the attribute `item` asks for is not there with `off` taken off, or "".
@@ -455,7 +470,8 @@ func _short_of(item: Item, off: Array[Item]) -> String:
 
 ## Puts on loadout `n` (the user's rulings, 2026-11-06): what is worn is remembered as the loadout it was,
 ## everything comes off into the bag, and every piece `n` remembers that is still held goes back on. A piece gone,
-## past the Lone Heir's one or short of its attribute over the new set is left off, and forgotten. Never refused
+## past the Lone Heir's one, no unique under the Gucci Hobo or short of its attribute over the new set is left off,
+## and forgotten. Never refused
 ## for room: a smaller set may leave the bag over its cap (`encumbered`). False for the loadout already worn.
 func switch_loadout(n: int) -> bool:
 	if n == loadout or n < 0 or n >= LOADOUTS:
@@ -470,7 +486,7 @@ func switch_loadout(n: int) -> bool:
 			wanted[piece.loadouts[n]] = piece
 			piece.loadouts.erase(n)
 	for socket: Equipment.Socket in Equipment.sockets():
-		if wanted.has(socket) and (most_worn < 0 or equipment.worn.size() < most_worn):
+		if wanted.has(socket) and (most_worn < 0 or equipment.worn.size() < most_worn) and _may_wear(wanted[socket]):
 			items.erase(wanted[socket])
 			items.append_array(equipment.equip(socket, wanted[socket]))
 	# One at a time, since each piece taken off may leave another short.
@@ -627,11 +643,14 @@ static func _spend(counts: Dictionary, which: String) -> bool:
 	return true
 
 
-## Banks `amount` experience and returns how many levels that paid for.
+## Banks `amount` experience and returns how many levels that paid for. Once the seventh wall has fallen
+## (`WallUnlocks.AUTOFILL`) the points those levels pay go straight into the tree (`fill_tree`).
 func add_xp(amount: int) -> int:
 	var after := PlayerLevel.add(level, xp, amount)
 	level = after["level"]
 	xp = after["xp"]
+	if after["gained"] > 0 and WallUnlocks.has(walls_ever(), WallUnlocks.AUTOFILL):
+		fill_tree()
 	return after["gained"]
 
 
@@ -718,16 +737,15 @@ func stats() -> Dictionary:
 	# The Novice's Primer: experience, until the player has outgrown it.
 	if level < NOVICE_UNTIL and "novice" in worn:
 		_add(out, "xp_more", NOVICE_XP * worn.count("novice"))
-	# Pacifist Hands: the hands swing for themselves, and then everything that swings swings faster.
+	# Pacifist Hands: the hands swing for themselves.
 	if Curses.PACIFIST_HANDS in curses:
-		out["attack_speed"] = (float(out.get("attack_speed", 0.0)) + PACIFIST_SWINGS) * PACIFIST_FASTER
-	# What the world's curses pay in numbers, added like any other percent of that kind.
-	for curse: String in curses:
-		var pays: Dictionary = Curses.CURSES[curse].get("stats", {})
-		for stat: String in pays:
-			_add(out, stat, float(pays[stat]))
-	# A wall-paying curse's damage for every wall down in this world, one multiplier for all of them.
-	_scale(out, "damage", Curses.wall_damage(curses) * walls_credited)
+		out["attack_speed"] = float(out.get("attack_speed", 0.0)) + PACIFIST_SWINGS
+	# A wall-paying curse's factor for every wall down in this world, compounding.
+	_scale(out, "damage", (Curses.wall_times(curses, walls_credited) - 1.0) * 100.0)
+	# The skulls this world's curses left unspent (the user's, 2026-12-09).
+	_scale(out, "damage", skull_damage())
+	# Every wall ever broken past the ladder's last unlock (`WallUnlocks.damage_times`).
+	_scale(out, "damage", (WallUnlocks.damage_times(walls_ever()) - 1.0) * 100.0)
 	return out
 
 
@@ -818,11 +836,10 @@ func attributes(worn := effects(), dolls := _counted_dolls(worn), tree := _tree(
 	return out
 
 
-## What a stone's rank is worth against what it carries: double under Hard Lessons, half again under the
-## Specialist, and a percent more for every so much intelligence (its rank's) under each Sage's Abacus.
+## What a stone's rank is worth against what it carries: `LESSONS_WORTH` under Hard Lessons, and a percent
+## more for every so much intelligence (its rank's) under each Sage's Abacus.
 func skill_worth(worn := effects(), points := {}) -> float:
-	var worth := 1.0 + (1.0 if Curses.HARD_LESSONS in curses else 0.0) \
-			+ (0.5 if Curses.SPECIALIST in curses else 0.0)
+	var worth := LESSONS_WORTH if Curses.HARD_LESSONS in curses else 1.0
 	var abaci := worn.count("abacus")
 	if abaci > 0:
 		if points.is_empty():
@@ -831,13 +848,9 @@ func skill_worth(worn := effects(), points := {}) -> float:
 	return worth
 
 
-## Why a point cannot go into the stone at `path`, or "" where it can: the tree's own rules, and before
-## them the Specialist's -- only one of the root's branches may hold points, the root on none of them.
+## Why a point cannot go into the stone at `path`, or "" where it can: the tree's own rules, at the
+## player's level and the points the inventory counts (`node_points`).
 func why_not_skill(path: String) -> String:
-	if Curses.SPECIALIST in curses and not path.is_empty():
-		for held: String in skills.ranks:
-			if not held.is_empty() and SkillTree.branch_of(held) != SkillTree.branch_of(path):
-				return "Specialist: only one branch may hold points"
 	return skills.why_not(path, level, node_points())
 
 
@@ -847,6 +860,35 @@ func rank_up_skill(path: String) -> bool:
 	if FIRST_POINT not in tips:
 		tips.append(FIRST_POINT)
 	return true
+
+
+## Every free point into the placed nodes, nearest the root first and each filled to its most before the
+## next (the user's, 2026-12-09: the tree's Spend all, and the seventh wall's auto-fill). Never the root, which
+## has no most and would take them all. Returns how many went in.
+func fill_tree() -> int:
+	var paths: Array = skills.stones.keys()
+	paths.sort_custom(func(a: String, b: String) -> bool:
+		return SkillTree.depth_of(a) < SkillTree.depth_of(b) or SkillTree.depth_of(a) == SkillTree.depth_of(b) and a < b)
+	# The books' points, once: nothing a point does moves them.
+	var more := node_points()
+	var went := 0
+	for path: String in paths:
+		while skills.rank_up(path, level, more):
+			went += 1
+	if went > 0 and FIRST_POINT not in tips:
+		tips.append(FIRST_POINT)
+	return went
+
+
+## Why `fill_tree` would put nothing in, or "".
+func why_not_fill() -> String:
+	if skills.points(level) <= 0:
+		return "No skill points left"
+	var more := node_points()
+	for path: String in skills.stones:
+		if skills.why_not(path, level, more).is_empty():
+			return ""
+	return "No node can take a point"
 
 
 ## Attribute -> how many skill points more each node of that base takes, off the worn books.
@@ -989,11 +1031,13 @@ func _counted_dolls(worn := effects()) -> Array[Equipment]:
 
 
 ## What the collection log adds to the player's damage, in percent: `UniqueTable.COLLECTION_DAMAGE`
-## for every unique found, whether or not it is still owned.
+## for every unique found, whether or not it is still owned, and a Forgotten world's finds
+## `Curses.FORGOTTEN_TIMES` over.
 func collection_bonus() -> int:
 	if Curses.FORGOTTEN in curses:
 		return 0
-	return (uniques_found.size() + uniques_doubled.size()) * UniqueTable.COLLECTION_DAMAGE
+	return (uniques_found.size() + uniques_doubled.size() * (Curses.FORGOTTEN_TIMES - 1)) \
+			* UniqueTable.COLLECTION_DAMAGE
 
 
 ## What changes how a fight plays rather than a number: the capstones learned, the uniques worn on each
@@ -1063,9 +1107,22 @@ func raise_heirlooms(land_level: int) -> bool:
 
 
 ## The skulls the black screen may spend on the next world (`Curses.fits`). **Only Gollux pays them**
-## (the user's, 2026-10-03: walls broken pay none): one a depth won, kept through every transcension.
+## (the user's, 2026-10-03: walls broken pay none), and depth n pays n (2026-12-09): all the depths won
+## add up, kept through every transcension.
 func skull_allowance() -> int:
-	return dungeon_depth
+	return dungeon_depth * (dungeon_depth + 1) / 2
+
+
+## The skulls this world's curses left unspent, never fewer than none: a skull spent on a curse is no
+## longer damage (the user's, 2026-12-09).
+func free_skulls() -> int:
+	return maxi(0, skull_allowance() - Curses.skulls_of(curses))
+
+
+## What the unspent skulls add to the damage, in percent: `Curses.SKULL_DAMAGE` each, added up, one
+## multiplier on the finished damage (`stats`).
+func skull_damage() -> float:
+	return Curses.SKULL_DAMAGE * free_skulls()
 
 
 ## Whether `item` can be made an heirloom: a piece the player holds or wears, not a broken one, and
@@ -1077,8 +1134,9 @@ func can_make_heirloom(item: Item) -> bool:
 
 
 ## The piece leaves the bag, or comes straight off the doll without passing through the bag -- so a
-## full bag is no obstacle -- and lies in the heirlooms' stash. It is not put on for the player, and
-## it never comes back.
+## full bag is no obstacle -- and lies in the heirlooms' stash, or on their doll where a socket it fits
+## is empty and the doll would take it by hand (the user's, 2026-12-09): it never takes a piece off. It
+## never comes back.
 func make_heirloom(item: Item) -> bool:
 	if not can_make_heirloom(item):
 		return false
@@ -1086,10 +1144,15 @@ func make_heirloom(item: Item) -> bool:
 		equipment.unequip(equipment.worn.find_key(item))
 	# The player's loadouts are not the heirlooms'.
 	item.loadouts.clear()
-	# The Lone Heir's pay: the heirloom made at the end of a world played under it is made +1.
+	# The Lone Heir's pay: the heirloom made at the end of a world played under it is made the better.
 	if Curses.LONE_HEIR in curses:
-		item.ascend()
-	stash().items.append(item)
+		for i in Curses.LONE_HEIR_PLUS:
+			item.ascend()
+	var heirs := stash()
+	heirs.items.append(item)
+	for socket: Equipment.Socket in heirs.equipment.sockets_for(item):
+		if heirs.equipment.displaced_by(socket, item).is_empty() and heirs.equip(item, socket):
+			break
 	return true
 
 
@@ -1134,9 +1197,11 @@ func transcended() -> Inventory:
 		next.stash().items.append(Item.from_dict(item.to_dict()))
 	next.stash().equipment = Equipment.from_dict(stash().equipment.to_dict())
 	next.stash().loadout = stash().loadout
-	# The Lone Heir's world begins with the heirlooms' doll bare, so which one is worn is chosen.
-	if Curses.LONE_HEIR in next.curses:
-		for socket: Equipment.Socket in next.stash().equipment.worn.keys():
+	# The Lone Heir's world begins with the heirlooms' doll bare, so which one is worn is chosen; the Gucci
+	# Hobo's with its uniques alone left on.
+	for socket: Equipment.Socket in next.stash().equipment.worn.keys():
+		var piece: Item = next.stash().equipment.worn[socket]
+		if Curses.LONE_HEIR in next.curses or (Curses.GUCCI_HOBO in next.curses and piece.unique.is_empty()):
 			next.stash().items.append(next.stash().equipment.unequip(socket))
 	for item: Item in next.stash().items + next.stash().equipment.items():
 		item.transcend()

@@ -511,7 +511,8 @@ static var _halves := {}
 
 
 ## Held upright, a button of a mark alone that a thumb must find wears it at twice its size (the user's,
-## 2026-11-08): the corner's column, a fight's loot counter and Terminate, a level's Auto, bin and Sell all.
+## 2026-11-08): the corner's column, a fight's loot counter and Terminate. Not a level's Auto, bin and Sell all
+## (the user's, 2026-12-09: too big).
 ## A whole step, so the mark stays crisp, and the button grows round it. Safe to call every frame.
 static func big_mark(button: Button, big: bool) -> void:
 	if button.icon == null:
