@@ -1,7 +1,8 @@
 extends "res://tests/short.gd"
-## Short: never trust a chest (`shorts-scenarios.md` #1). The map close on a chest, "FREE LOOT?", the cursor
-## picking it; a hard cut to the fight a chest is, the mimic alone, clicked down; the coin toss a chest makes
-## (`Encounter.MIMIC_UNIQUE`) coming up a unique, its beam and the collection log's banner, "WORTH IT.". The
+## Short: never trust a chest (`shorts-scenarios.md` #1, its cards in the kobold's voice of `shorts-guidelines.md`).
+## The map close on a chest, the cursor picking it; a hard cut to the fight a chest is, the mimic alone (the
+## reveal, told nothing), clicked down; the coin toss a chest makes (`Encounter.MIMIC_UNIQUE`) coming up a
+## unique, its beam and the collection log's banner, the payoff card naming it. The
 ## toss and the unique are the game's own rolls, on seeds picked up front (`_toss_seed`, `_unique_seed`).
 
 ## How many clicks the mimic takes: a few seconds of frantic clicking.
@@ -20,6 +21,8 @@ func _run() -> void:
 	# Deep enough that the mimic's experience raises no "Level up" over the captions.
 	inventory.level = 60
 	main._sync_character()
+	# The scratch save stands two walls deep: its achievements raised quietly, or one lands on the payoff.
+	_earn_quietly()
 	var view: MapBuilder = main.view
 	var chest := view.nearest_chest()
 	if chest == HexMap.NO_CELL:
@@ -47,7 +50,7 @@ func _run() -> void:
 	_pointer = on_screen + Vector2(60, 90)
 
 	_start()
-	_say("FREE LOOT?", "")
+	_say("a chest!! unguarded!!", "")
 	await _glide(on_screen, 0.5)
 	await create_timer(0.35).timeout
 	await _click(0.06, 0.05)
@@ -74,15 +77,25 @@ func _run() -> void:
 		if item.rarity == ItemRarity.Rarity.UNIQUE:
 			won[0] = true
 			# Under the collection log's banner, which stands where the captions do.
-			_tell(0.47, "caption", "WORTH IT."))
+			_tell(0.47, "caption", "gambler's die. MINE"))
 	_fight(fight, env, "plain", 2, "golden")
 	_pointer = Vector2(root.size) + Vector2(40, 40)
-	_say("NOPE.", "")
+	_say("", "")
 	await _standing(fight)
+	# A huge body at `CombatScene.ENEMY_X` runs off a narrow window's right edge: drawn far enough left to
+	# stand whole, its loot moved the same way, and the verdict's panel kept off the payoff.
+	var width := root.size.x as float
+	var shift := maxf(0.0, _right_edge(combat._enemy) + 6.0 - width)
+	print("Mimic drawn %d px to the left" % shift)
+	RenderingServer.frame_pre_draw.connect(func() -> void:
+		if is_instance_valid(combat):
+			combat._enemy.position.x = width * CombatScene.ENEMY_X - shift
+			combat.hud._result.hide())
+	fight.loot_dropped.connect(func(_index: int, _item: Item) -> void: combat._ground_drops.position.x -= shift)
+	await process_frame
 	var home := _enemy_spot()
 	_pointer = home + Vector2(24, 30)
 	await _glide(home, 0.2)
-	_say("IT'S A MIMIC.", "")
 	var jitter := RandomNumberGenerator.new()
 	jitter.seed = WORLD_SEED
 	var clicks := 0
@@ -93,8 +106,10 @@ func _run() -> void:
 		_pointer = home + Vector2(jitter.randf_range(-5, 5), jitter.randf_range(-5, 5)).round()
 		await _click(0.04, 0.07)
 		clicks += 1
-		if clicks == CLICKS / 2:
-			_say("HIT IT!", "")
+		if clicks == 2:
+			_say("...it has teeth", "")
+		elif clicks == 10:
+			_say("bonk it anyway", "")
 	# Seconds of the Short, not of the unique's slowed-down game.
 	await create_timer(2.4, true, false, true).timeout
 	if not won[0]:
@@ -102,6 +117,21 @@ func _run() -> void:
 	_pointer = Vector2(root.size) + Vector2(40, 40)
 	await _end_card(whole)
 	await _end()
+
+
+## The rightmost pixel any frame of any of the actor's animations draws, in the window: `drawn_size` is its
+## idle's standing box, and a mimic stands a closed chest only until it is hit.
+func _right_edge(actor: CombatActor) -> float:
+	var most := -INF
+	for animation in actor.sprite_frames.get_animation_names():
+		for i in actor.sprite_frames.get_frame_count(animation):
+			var image := actor.sprite_frames.get_frame_texture(animation, i).get_image()
+			var used := image.get_used_rect()
+			var right := used.position.x if actor.flip_h else used.end.x
+			var half := image.get_width() / 2.0
+			var local := half - right if actor.flip_h else right - half
+			most = maxf(most, (local + actor.offset.x) * actor.scale.x)
+	return actor.global_position.x + most
 
 
 ## A loot seed whose first draw, the chest's toss (`Encounter._pay`), comes up the unique.

@@ -168,21 +168,23 @@ func _test_attribute_uniques() -> bool:
 	_check(zeal.attributes()["strength"] == 60.0 * UniqueTable.dial("zealots_brand", "times", UniqueTable.PEAK),
 			"and at rank IV to its rank's times the highest (%s)" % zeal.attributes())
 
-	# The Scholar's Circlet: intelligence gives damage at five times the rate, and no experience.
-	var reader: Inventory = armed.call([{"added_intelligence": 50}])
-	var plain: float = reader.stats()["damage"]
-	_check(reader.stats()["xp_more"] == 10.0, "fifty intelligence is 10%% experience (%s)" % reader.stats()["xp_more"])
+	# The Scholar's Grimoire: its rank's share of the intelligence counts as strength too, experience kept.
+	var reader: Inventory = armed.call([{"added_intelligence": 400}])
+	var bare_strength: float = reader.attributes()["strength"]
 	var scholar: Item = unique.call("scholars_circlet")
 	scholar.stats = {}
 	wear.call(reader, scholar)
-	_check(is_equal_approx(reader.stats()["damage"], plain * 1.5) and not reader.stats().has("xp_more"),
-			"and under the Circlet 50%% damage instead (%s from %s)" % [reader.stats()["damage"], plain])
-	_check(reader.attribute_gift("intelligence", 50.0) == ["damage", 50.0], "which the character page is told")
+	var share_i := UniqueTable.dial("scholars_circlet", "share", 1)
+	_check(is_equal_approx(reader.attributes()["strength"] - bare_strength, 400.0 * share_i / 100.0)
+			and reader.attributes()["intelligence"] == 400.0 and reader.stats().has("xp_more"),
+			"the Grimoire counts %s%% of the intelligence as strength (%s)" % [share_i, reader.attributes()])
+	_check(reader.attribute_gift("intelligence", 50.0) == ["xp_more", 10.0], "and intelligence still gives experience")
 
-	# The Sage's Abacus: a percent more of every skill for every five intelligence.
+	# The Sage's Abacus: a percent more of every skill for every so much intelligence (its rank's).
 	var sage: Inventory = armed.call([{"added_intelligence": 50}])
 	wear.call(sage, unique.call("sages_abacus"))
-	_check(is_equal_approx(sage.skill_worth(), 1.1), "fifty intelligence, skills 10%% stronger (%s)" % sage.skill_worth())
+	_check(is_equal_approx(sage.skill_worth(), 1.0 + 50.0 / UniqueTable.dial("sages_abacus", "intelligence", 1) / 100.0),
+			"fifty intelligence, skills that much stronger (%s)" % sage.skill_worth())
 
 	# The three that turn points into another stat.
 	var ogre: Inventory = armed.call([{"added_strength": 100}])
@@ -207,8 +209,8 @@ func _test_attribute_uniques() -> bool:
 			"the Knuckle at IV (%s)" % (ogre.stats()["damage"] - weak))
 	_check(butcher.stats()["bleed"] == 100.0 / at.call("butchers_cleaver", "strength"), "the Cleaver at IV")
 	_check(quick.stats()["spawn_speed"] == 50.0 * at.call("quickdraw_boots", "times"), "the Boots at IV")
-	_check(reader.attribute_gift("intelligence", 50.0) == ["damage", 10.0 * at.call("scholars_circlet", "times")],
-			"the Circlet at IV")
+	_check(is_equal_approx(reader.attributes()["strength"] - bare_strength,
+			400.0 * at.call("scholars_circlet", "share") / 100.0), "the Grimoire at IV (%s)" % reader.attributes())
 	_check(is_equal_approx(sage.skill_worth(), 1.0 + 50.0 / at.call("sages_abacus", "intelligence") / 100.0),
 			"the Abacus at IV (%s)" % sage.skill_worth())
 	_check(even.attributes()["strength"] == 100.0 * at.call("crown_of_accord", "times"), "the Crown at IV")
@@ -225,7 +227,7 @@ func _test_attribute_uniques() -> bool:
 			"and its card writes the rank's number")
 	_check(UniqueTable._written(3.0) == "3" and UniqueTable._written(2.5) == "2.5",
 			"a whole number is written without a point, and a half with one")
-	_check(UniqueTable.effect_text("sages_abacus", 0).contains("every 5/4/3/2 intelligence")
+	_check(UniqueTable.effect_text("sages_abacus", 0).contains("every 500/300/200/100 intelligence")
 			and UniqueTable.effect_text("hourglass_amulet", 0).contains("puts 1/1.5/2/3 seconds back"),
 			"rank 0 writes every rank's numbers, four sentences at IV's wording")
 	UniqueTable.ranks = {}
@@ -1192,7 +1194,7 @@ func _test_character_sheet() -> bool:
 			and squares[0].has_meta(ItemCard.NO_COMPARE), "a worn unique is a square held against nothing")
 	_check((squares[1] as ItemSlot).item == assassin and squares[1].has_meta(ItemCard.NO_COMPARE),
 			"and a capstone holding a point another")
-	_check(_sheet_value(page, "crit_chance") == "25%", "Beginner's Luck's crit chance is the one the fight uses")
+	_check(_sheet_value(page, "crit_chance") == "%d%%" % Encounter.BEGINNERS_LUCK, "Beginner's Luck's crit chance is the one the fight uses")
 	page.queue_free()
 
 	# The curses written out, and nothing on the page folds (the user's, 2026-12-09), however often it is

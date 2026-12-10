@@ -68,6 +68,9 @@ func _run() -> void:
 	_say("BUT NOW...", "")
 	while fight.kills() < KILLS:
 		await _standing(fight)
+		# Each click the standing body's health to the point: a bigger one would carry its overkill through
+		# every body after it (`Encounter._take_carried`), none would stand to be clicked and the Short hung.
+		fight.arm({"damage": fight.hp - Encounter.BARE_DAMAGE, "attack_speed": 0.1, "spawn_speed": 60.0})
 		await _click(0.04, 0.05)
 		if fight.kills() == 2:
 			_say("ONE CLICK", "EACH")

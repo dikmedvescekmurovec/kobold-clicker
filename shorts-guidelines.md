@@ -20,7 +20,7 @@ General rules for planning, scripting and editing a Short, written so a person o
    - **Extreme:** the biggest, fastest, most absurd or most broken thing.
    - **Mid-action:** start in the middle of the most exciting moment.
    - **Challenge:** "You probably missed this…" or "Only 1% of players know…"
-7. **The hook must be clear with the sound off.** Put a short line of text on screen (6 words or fewer) in the first second.
+7. **The hook must be clear with the sound off.** Put a line of text on screen in the first second, written by the on-screen text rules under section 7, and 7 words at most so it can be read in that second.
 8. **The hook must be true.** Whatever it promises, the Short must deliver. Misleading hooks make people swipe away, and YouTube stops showing the Short.
 
 ## 3. Length and pacing
@@ -55,6 +55,36 @@ General rules for planning, scripting and editing a Short, written so a person o
 25. **The title repeats or adds to the hook.** Keep it under 50 characters, with the most important word first.
 26. **Use 2–3 hashtags:** one wide (#gaming), one niche (the genre), and optionally one for the game's name.
 27. **Show the game or brand name on screen near the end.** Most viewers never read the description.
+
+### On-screen text (the user's rules, 2026-12-10)
+
+The text adds what the footage can't show: a joke, stakes, a number or personality. It never describes what the
+viewer can already see.
+
+- **Voice:** a greedy, excitable, slightly dim kobold thinking out loud. Lowercase and casual; caps on one word at
+  most, once a clip. Funny through attitude, not puns.
+- **3–5 cards a clip.** Card 1, the hook in the first second, is a temptation, a claim or a mistake about to happen,
+  specific to what's on screen. The main reveal or twist has no text. The payoff card holds a concrete reward: an
+  exact number, an item's name or a stat. The last card is the link, lowercase: play.koboldclicker.online
+- **Rhythm:** vary line length (not every line a 1–3 word fragment) and punctuation (…, !!, ?, none; not every line
+  ending in a period). No "Question? Nope. Statement." or any other ad-copy formula. Never say the same thing
+  twice: if one card implies the twist, no other card spells it out.
+- **Banned:** captions that describe the action ("it's a mimic", "hit it"), commands the viewer can't follow in the
+  moment, empty hype (epic, insane, crazy, worth it, you won't believe), emojis unless the user asks.
+- **Card 1 is 7 words at most.** It has to be read in the first second.
+- **A silent `[reveal]` only where there is a twist.** Leave the main surprise without text, but a Short with no
+  surprise (a list, a time-lapse, a number climbing) gets no `[reveal]` slot. It is not part of a template.
+- **The payoff card reacts; it doesn't read out the tooltip.** The item's card and the number are already on screen,
+  so the payoff gives the number or name plus the kobold's reaction ("{dps} a second. just the cord. it's cold"),
+  never a restated effect ("headsman: dead below {share}% health").
+- **Don't narrate counters or lists.** "+1... +2...", "rat number {k}...", "knight. dog. bull..." repeat what the
+  screen shows. A build-up card says what the kobold feels about it, or is left out.
+- **Don't reuse one joke across Shorts.** The same ironic confidence ("probably", "i'm fine", "not worried at all")
+  in every script becomes a formula. Vary the mood: greedy, petty, smug, scared, fond, deadpan.
+- **Cards are the whole of the text.** **Shows** adds no stamps or labels; anything the viewer reads is a card.
+- **Write each Short's cards with timings** (`[0–1s]`, `[build-up]`, `[reveal]`, `[after]`, `[payoff]`, `[end]`) and
+  two other hooks for card 1 (rule 32). Where the payoff depends on the recording, give both versions. The end card
+  is the logo, play.koboldclicker.online and the Google Play badge. `shorts-scenarios.md` holds them for all 100.
 
 ## 8. Comments and call to action
 

@@ -141,7 +141,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
   - **Leave the Stat Stick (`wayfarers_torch`) the one unique with no rule** (the user's stat stick); `test_inventory` allows it for that id alone.
 - **Tell the fight one `UniqueTable.effect_of` a worn unique** (`Equipment.effects()`), a home piece as `"home:<env>"`. The Pilgrim's set went on 2026-09-29 (the user's, "for now"). (DESIGN.md)
 - **Carry what a unique asks of the player in `Inventory.stats()`:** an attribute unique's flat goes in with the skill tree's flat damage, so the percents scale it. (DESIGN.md)
-  - **Put the attributes through `attributes()` first** (both dolls, the Echo, the Pendant, then the Brand); everything reads those counted points.
+  - **Put the attributes through `attributes()` first** (both dolls, the Echo, the Pendant, the Grimoire's intelligence as strength, then the Brand); everything reads those counted points.
 - **Only ever grow `uniques_found`** (`Inventory.note_unique`, beside each `add`: `FightLedger.add_loot`, `TownPage`). (DESIGN.md)
   - **Apply the collection bonus in `Inventory.stats()`, never in `Equipment.totals`:** its own multiplier after gear and skills.
 

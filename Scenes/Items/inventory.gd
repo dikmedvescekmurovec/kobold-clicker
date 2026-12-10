@@ -765,12 +765,9 @@ static func attribute_bonus(points: float) -> float:
 
 
 ## What `points` of `attribute` add, as [the stat, the percent]: `ATTRIBUTE_GIVES`' stat at
-## `attribute_bonus`, but intelligence gives damage at its rank's times under the Scholar's Grimoire --
-## and all of it a quarter more under the Zealot's Brand at IV.
+## `attribute_bonus`, all of it a quarter more under the Zealot's Brand at IV.
 func attribute_gift(attribute: String, points: float, worn := effects()) -> Array:
 	var gift := [ATTRIBUTE_GIVES[attribute], attribute_bonus(points)]
-	if attribute == "intelligence" and "scholar" in worn:
-		gift = ["damage", attribute_bonus(points) * _dial("scholars_circlet", "times")]
 	if "zealot" in worn and _peak("zealots_brand"):
 		gift[1] = float(gift[1]) * ZEALOT_GIFT
 	return gift
@@ -805,8 +802,8 @@ static func _points(totals: Dictionary, attribute: String) -> float:
 ## The three attributes as everything that reads one counts them, **in this order**: added up over both
 ## dolls like any stat (the user's ruling) with the skill tree's (`Skills.attributes`: here, never at
 ## `skill_worth`, which the Abacus reads them to work out); then the heirlooms' doll's again for every
-## Heirloom's Echo, to its rank's times over; then the Pendant of Accord's test of those sums; and the
-## Zealot's Brand last, so it can take what the Pendant gave. The dolls are the counted ones
+## Heirloom's Echo, to its rank's times over; then the Pendant of Accord's test of those sums; the Scholar's
+## Grimoire's share of intelligence as strength; and the Zealot's Brand last, so it can take what the Pendant gave. The dolls are the counted ones
 ## (`_counted_dolls`), so an heirloom the Echo at IV lifts a plus lifts its attribute lines with it.
 ## `stats` hands over what it has already worked out; anyone else asks with nothing.
 func attributes(worn := effects(), dolls := _counted_dolls(worn), tree := _tree(worn, dolls)) -> Dictionary:
@@ -825,6 +822,10 @@ func attributes(worn := effects(), dolls := _counted_dolls(worn), tree := _tree(
 	if "accord" in worn and high > 0.0 and out.values().min() >= high * within:
 		for attribute: String in out:
 			out[attribute] *= 1.0 + (_dial("crown_of_accord", "times") - 1.0) * worn.count("accord")
+	# The Scholar's Grimoire: its rank's share of the intelligence counts as strength too (the user's,
+	# 2026-12-10; it turned intelligence into damage before), ahead of the Zealot's Brand so the Brand sees it.
+	if "scholar" in worn:
+		out["strength"] += out["intelligence"] * _dial("scholars_circlet", "share") / 100.0 * worn.count("scholar")
 	# The Zealot's Brand brings the two lower up to its rank's times the highest (the user's,
 	# 2026-09-29). One on each doll counts twice, as every attribute unique does.
 	if "zealot" in worn:

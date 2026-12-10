@@ -1347,7 +1347,8 @@ func _test_more_unique_effects() -> bool:
 	# And the Patchwork Coat and the Purist's Seal, theirs.
 	var patch := _standing(["patchwork"], {"damage": 9.0, "attribute_lines": 10})
 	patch.hit()
-	_check(patch.hp == 1.0e9 - 12.0, "2%% an attribute line (%s)" % (1.0e9 - patch.hp))
+	_check(patch.hp == 1.0e9 - roundf(10.0 * (1.0 + UniqueTable.dial("patchwork_coat", "more", 1) / 100.0 * 10.0)),
+			"its rank's percent an attribute line (%s)" % (1.0e9 - patch.hp))
 	var pure := _standing(["purist"], {"damage": 9.0, "pure_pieces": 5})
 	pure.hit()
 	_check(pure.hp == 1.0e9 - 15.0, "10%% a piece without one (%s)" % (1.0e9 - pure.hp))
@@ -1678,13 +1679,18 @@ func _test_rank_four() -> bool:
 		_check(is_equal_approx(swung, UniqueTable.dial("knucklebone_ring", "most", rank) / 100.0 if rank == iv else 0.0),
 				"a full Knucklebone reaches the swings only at IV (rank %d: %s)" % [rank, swung])
 
-	# Duelist's Buckler: an opening crit on an elite adds its crit damage twice.
+	# Duelist's Buckler: at IV an opening blow deals double, on an elite and on a common alike.
 	for rank in [3, iv]:
 		var duel := _on_last(_told(["opening_strike"], {"duelists_buckler": rank}, {"damage": 9.0, "crit_damage": 100.0}))
 		duel._blows = 0
 		listen.call(duel)
 		duel.hit()
-	_check(blows == [20.0, 30.0], "the Buckler's opening crit on an elite, at III and at IV (%s)" % [blows])
+	var common := _told(["opening_strike"], {"duelists_buckler": iv}, {"damage": 9.0, "crit_damage": 100.0})
+	listen.call(common)
+	common.hit()
+	var opened := 20.0 * Encounter.DUELIST_PEAK_TIMES
+	_check(blows == [20.0, opened, opened], "the Buckler's opening crit at III, then at IV on an elite and a common (%s)"
+			% [blows])
 	blows.clear()
 
 	# Serpent's Eye: a crit keeps half of what was built.
@@ -1771,9 +1777,10 @@ func _test_rank_four() -> bool:
 
 	# Brawler's Wraps: strength and dexterity both, on clicks and on swings.
 	var brawl := _told(["brawler"], {"brawlers_wraps": iv}, {"damage": 9.0, "strength": 50.0, "dexterity": 100.0})
-	var each := UniqueTable.dial("brawlers_wraps", "more", iv) / 100.0 * 150.0
-	_check(is_equal_approx(brawl.unique_more(false), each) and is_equal_approx(brawl.unique_more(true), each),
-			"the Wraps at IV count both on both")
+	var each := 1.0 + UniqueTable.dial("brawlers_wraps", "more", iv) / 100.0 * 150.0
+	_check(is_equal_approx(brawl.tree_more(false, false, false), each)
+			and is_equal_approx(brawl.tree_more(true, false, false), each) and brawl.unique_more(false) == 0.0,
+			"the Wraps at IV count both on both, as increased damage")
 
 	# Dominoes: into an elite, half of the carry.
 	var elite := _told(["domino"], {"dominoes": iv}, {"damage": 999.0}, 100.0)

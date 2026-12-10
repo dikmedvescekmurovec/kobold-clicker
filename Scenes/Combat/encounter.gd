@@ -221,7 +221,8 @@ var gamble_rng := RandomNumberGenerator.new()
 ## unless said.
 var damage: float = BARE_DAMAGE  ## what a blow takes off a body, before everything that multiplies it
 const CRIT_CAP := 100.0
-const BEGINNERS_LUCK := 25.0  ## the crit chance Beginner's Luck sets, whatever the gear says
+const DUELIST_PEAK_TIMES := 2.0  ## what the Duelist's Buckler's opening blows deal at IV, on every enemy
+const BEGINNERS_LUCK := 33.0  ## the crit chance Beginner's Luck sets, whatever the gear says
 var crit_chance := 0.0
 var crit_damage := 0.0    ## what a crit adds, not what it multiplies to: 50 is half again
 ## The most swings a second, after everything that multiplies them (the user's dial, 2026-10-03).
@@ -1108,9 +1109,10 @@ func _strike(automatic: bool) -> bool:
 		else:
 			_serpent += _dial("serpents_eye", "step") * effects.count("serpent")
 	_crit_kill = crit
-	# The Duelist's Buckler at IV adds crit damage twice with an opening blow on an elite or a boss.
-	var crit_more := crit_damage * (2.0 if opening and big and _peak("duelists_buckler") else 1.0)
-	var dealt := maxf(1.0, roundf(damage * (1.0 + crit_more / 100.0))) if crit else damage
+	var dealt := maxf(1.0, roundf(damage * (1.0 + crit_damage / 100.0))) if crit else damage
+	# The Duelist's Buckler at IV: its opening blows deal double, on every enemy (the user's, 2026-12-10).
+	if opening and _peak("duelists_buckler"):
+		dealt *= DUELIST_PEAK_TIMES
 	if "giant_slayer" in effects and big:
 		dealt *= GIANT_SLAYER_TIMES
 	# The two sums, each applied once: the gear's just before the uniques', never inside it.
@@ -1237,6 +1239,13 @@ func tree_more(automatic: bool, big: bool, first: bool, clicked := false) -> flo
 	if clicked:
 		increase += after_click_increase
 		times *= 1.0 + after_click_times / 100.0
+	# Brawler's Wraps, increased damage since 2026-12-10 (the user's; "more" before): strength on the hand and
+	# dexterity on the weapon -- and at IV both on both.
+	if "brawler" in effects:
+		var points := _dexterity if automatic else _strength
+		if _peak("brawlers_wraps"):
+			points = _strength + _dexterity
+		increase += _dial("brawlers_wraps", "more") * points * effects.count("brawler")
 	return (1.0 + (tree_increase + increase) / 100.0) / (1.0 + tree_increase / 100.0) * times
 
 
@@ -1281,12 +1290,6 @@ func unique_more(automatic: bool) -> float:
 		more += _dial("patchwork_coat", "more") / 100.0 * _attribute_lines * effects.count("patchwork")
 	if "purist" in effects:
 		more += _dial("purists_seal", "more") / 100.0 * _pure_pieces * effects.count("purist")
-	if "brawler" in effects:
-		# Strength on the hand and dexterity on the weapon -- and at IV both on both.
-		var points := _dexterity if automatic else _strength
-		if _peak("brawlers_wraps"):
-			points = _strength + _dexterity
-		more += _dial("brawlers_wraps", "more") / 100.0 * points * effects.count("brawler")
 	return more
 
 

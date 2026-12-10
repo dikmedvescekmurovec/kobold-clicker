@@ -13,7 +13,9 @@ const LINK := "play.koboldclicker.online"
 const LOGO := "res://build/logo.png"
 ## The film's height, which the encoder draws the link at `LINK_SIZE` on.
 const FILM_HEIGHT := 1920.0
-const LINK_SIZE := 62.0
+const LINK_SIZE := 77.0
+## How long the end card stands, the logo, the link and the badge whole (guideline 14).
+const CARD_SECONDS := 2.85
 ## The tile a hand-built fight stands on, when a Short does not care which: far enough out for some health.
 const CELL := Vector2i(6, 0)
 
@@ -38,7 +40,8 @@ func _tell(middle: float, style: String, big: String, small := "") -> void:
 	print("SAY %d %.4f %s\t%s\t%s" % [Engine.get_frames_drawn(), middle, style, big.replace("\n", "|"), small])
 
 
-## The logo over `view`, darkened, then the link, the two together in its middle, the logo bobbing; then all
+## The logo over `view`, darkened, then the link, the two together in its middle, the logo bobbing, and the
+## Google Play badge `tools/clip_video.py` lays over the film low down for as long as the link stands; then all
 ## of it falls away again, so the last frame is the view as it stood.
 func _end_card(view: Rect2) -> void:
 	_say("", "")
@@ -71,7 +74,7 @@ func _end_card(view: Rect2) -> void:
 	var bob := create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	bob.tween_property(logo, "position:y", logo.position.y - times * 1.5, 0.35)
 	bob.tween_property(logo, "position:y", logo.position.y, 0.35)
-	await create_timer(1.85).timeout
+	await create_timer(CARD_SECONDS).timeout
 	_say("", "")
 	var out := create_tween().set_parallel()
 	out.tween_property(shade, "color:a", 0.0, 0.25)
@@ -96,6 +99,10 @@ func _fight(fight: Encounter, env: String, variant := "plain", layout := 1, sky 
 		combat.queue_free()
 	combat = next
 	main._combat = next
+	# The corner's per click and per second are the fight's own, every frame: a Short arms its fights by hand,
+	# some again mid-Short, and the panel would otherwise show the scratch save's (the user's, 2026-12-10).
+	if not RenderingServer.frame_pre_draw.is_connected(main._show_damage):
+		RenderingServer.frame_pre_draw.connect(main._show_damage)
 	return next
 
 

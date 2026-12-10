@@ -78,7 +78,7 @@ const UNIQUES := {
 		"name": "Beginner's Luck", "base": "Jade Ring",
 		"mods": ["added_crit_damage", "added_damage"],
 		"effect": "beginners_luck",
-		"effect_text": "Your crit chance is 25%.",
+		"effect_text": "Your crit chance is 33%.",
 	},
 	"worry_stone": {
 		"name": "Worry Stone", "base": "Emerald Amulet",
@@ -246,7 +246,7 @@ const UNIQUES := {
 				"Your first {blows} blows against every enemy are crits.",
 				"Your first {blows} blows against every enemy are crits."],
 		"ranks": {"blows": [1, 2, 3, 4]},
-		"peak": "The opening blows against an elite or boss deal double critical damage.",
+		"peak": "The opening blows deal double damage.",
 	},
 	"overflowing_chalice": {
 		"name": "Overflowing Chalice", "base": "Wooden Torch",
@@ -350,11 +350,11 @@ const UNIQUES := {
 	},
 	"scholars_circlet": {
 		"name": "Scholar's Grimoire", "base": "Tattered Book of Magic",
-		"hint": "Intelligence gives damage instead of experience.",
+		"hint": "Some of your intelligence counts as strength too.",
 		"mods": ["added_intelligence", "increased_intelligence"],
 		"effect": "scholar",
-		"effect_text": "Your intelligence gives damage instead of experience, at {times} times the rate.",
-		"ranks": {"times": [5, 6, 8, 10]},
+		"effect_text": "{share}% of your intelligence counts as strength too.",
+		"ranks": {"share": [25, 50, 75, 100]},
 		"peak": "Every ten intelligence is 1% critical damage.",
 	},
 	"sages_abacus": {
@@ -363,8 +363,8 @@ const UNIQUES := {
 		"mods": ["added_intelligence", "added_crit"],
 		"effect": "abacus",
 		"effect_text": "Your skills are 1% stronger for every {intelligence} intelligence.",
-		"ranks": {"intelligence": [5, 4, 3, 2]},
-		"peak": "Every node holding a point counts one rank higher.",
+		"ranks": {"intelligence": [500, 300, 200, 100]},
+		"peak": "Every node holding a point works as if it held one point more.",
 	},
 	"crown_of_accord": {
 		"name": "Pendant of Accord", "base": "Gold Amulet",
@@ -394,7 +394,7 @@ const UNIQUES := {
 		"mods": ["added_strength", "added_dexterity", "added_intelligence"],
 		"effect": "patchwork",
 		"effect_text": "{more}% more damage for every attribute modifier you wear.",
-		"ranks": {"more": [2, 4, 6, 8]},
+		"ranks": {"more": [4, 6, 8, 12]},
 		"peak": "You may wear any item, whatever attribute it needs.",
 	},
 	"purists_seal": {
@@ -408,10 +408,10 @@ const UNIQUES := {
 	},
 	"brawlers_wraps": {
 		"name": "Brawler's Wraps", "base": "Opal Ring",
-		"hint": "Strength adds to your clicks, and dexterity to your weapon's swings.",
+		"hint": "Strength increases your clicks, and dexterity your weapon's swings.",
 		"mods": ["added_strength", "added_dexterity"],
 		"effect": "brawler",
-		"effect_text": "{more}% more damage for every point of strength on your clicks, "
+		"effect_text": "{more}% increased damage for every point of strength on your clicks, "
 				+ "and of dexterity on your weapon's swings.",
 		"ranks": {"more": [1, 1.5, 2, 3]},
 		"peak": "Strength and dexterity each count on both clicks and swings.",
