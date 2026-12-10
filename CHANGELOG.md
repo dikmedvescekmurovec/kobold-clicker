@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.14.1 (2026-12-10)
+
+### Uniques
+- **Beginner's Luck** sets your crit chance to 33%, up from 25%.
+- **Duelist's Buckler** at rank IV: its opening blows deal double damage on every enemy, not just double crit damage on elites and bosses.
+- **Brawler's Wraps** gives increased damage instead of more damage: 4, 6, 8 or 12% per point, by rank.
+- **Scholar's Grimoire** counts 25, 50, 75 or 100% of your intelligence as strength too, instead of turning it into damage.
+- **Sage's Abacus** makes your skills 0.2% stronger for every 500, 300, 200 or 100 intelligence, by rank. At rank IV, every node holding a point works as if it held one point more.
+
+### Items
+- A shovel's chest chance stops at 10%.
+- Move speed counts up to +400%. Past that, your hero runs no faster.
+
+### Ice walls
+- The 7th wall no longer promises Abilities. It opens the auto-fill.
+
+### Looks
+- Held upright, a fight shows real earth and cave rock under the backdrop instead of repeated stripes.
+- New app icon: the kobold's head and shoulders, moved so a phone's rounded mask doesn't clip the snout.
+
 ## v0.14.0 (2026-12-09)
 
 ### The map

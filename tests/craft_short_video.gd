@@ -1,11 +1,10 @@
 extends "res://tests/short.gd"
-## The Short made by `shorts-guidelines.md`: a common Masterwork Greatsword crafted in the real bag to a god
-## roll, one rarity a press (Transmutation, Alchemy, Alchemy), Chaos spammed until every line is offence,
-## then Exaltation spammed up the tiers, ending on the logo and the link. It opens on the finished card in
-## the close-up it ends on, and the end card falls away off it, so the end loops into the start. Rarity steps
-## spark; captions sit mid-screen and just appear, drawn by the encoder (`_say`), each headed by the hero's
-## total damage a second with the sword as it stands worn (the user's, 2026-12-04). The rolls are the game's
-## own, off the one seed `_seed` picks up front.
+## Short: trash to this (`shorts-scenarios.md` #5). A common Masterwork Greatsword crafted in the real bag to a
+## god roll, one rarity a press (Transmutation, Alchemy, Alchemy), Chaos spammed until every line is offence,
+## then Exaltation spammed up the tiers, ending on the logo and the link. It opens on the common card in the
+## close-up it ends on, so the god roll loops back into the trash it was. Rarity steps spark; four cards in the
+## kobold's voice (`shorts-guidelines.md`), none over the spam (the reveal), the payoff the hero's damage a
+## second with the sword worn. The rolls are the game's own, off the one seed `_seed` picks up front.
 
 const SWORD := "Masterwork Greatsword"
 const SWORD_LEVEL := 18
@@ -27,8 +26,6 @@ const CARD_VIEW := Vector2(216, 384)
 var sword: Item
 ## The hero's damage a second with the sword worn, before any press and after each (`_dps_of`).
 var dps: Array[float] = []
-## Presses made on the sword so far, which `dps` is read at.
-var pressed := 0
 
 
 func _run() -> void:
@@ -69,43 +66,41 @@ func _run() -> void:
 			clampf(shown.end.y + 70.0 - FRAME.y, 0.0, root.size.y - FRAME.y), FRAME.x, FRAME.y)
 	_show(wide)
 	var close := _card_view()
-	await create_timer(0.3).timeout
-
-	# The hook: the end first.
-	_start()
-	_cut(close)
-	_say("Trash to\nTHIS?", _dps_text(dps.size() - 1))
-	await create_timer(1.6).timeout
-	# Then where it began: the same sword, common.
+	# Over the doll in the wide view and in the rows over the card in the close-up: never on the card.
+	caption_middle = 0.075
+	# The common it began as, in the close-up the god roll will stand in.
 	await _swap(common)
 	main.bag_page._craft_rng.seed = craft_seed
 	await _card_up()
+	await create_timer(0.3).timeout
+
+	_start()
+	_cut(close)
+	_say("nobody wants\nthis sword. mine", "")
+	await create_timer(1.6).timeout
 	_cut(wide)
-	_shown("Common")
-	await create_timer(1.0).timeout
+	_say("it just needs\na little love", "")
+	await create_timer(0.4).timeout
 	var held := ""
-	for step in [[TRANSMUTE, "Magic"], [ALCHEMY, "Rare"], [ALCHEMY, "EPIC!"]]:
+	for orb: String in [TRANSMUTE, ALCHEMY, ALCHEMY]:
 		# An orb stays in hand after a press, and pressing its square again would put it down.
-		if step[0] != held:
-			held = step[0]
+		if orb != held:
+			held = orb
 			await _glide(_orb_spot(held), GLIDE)
 			await _click()
 		await _glide(_sword_spot(), GLIDE)
 		await _hit(0.08, 0.15, true)
-		_shown(step[1])
 		await create_timer(0.5).timeout
 	await _glide(_orb_spot(CHAOS), GLIDE)
 	await _click()
 	await _glide(_sword_spot(), GLIDE)
-	_shown("Chaos")
+	# The reveal, told nothing.
+	_say("", "")
 	for press in 2:
 		await _hit()
-		_shown("Chaos: nope.")
 		await create_timer(0.6).timeout
 	for press in range(3, chaos + 1):
 		await _hit(0.04, 0.12)
-		_shown("Chaos x%d" % press)
-	_shown("All DPS lines.")
 	await create_timer(1.0).timeout
 	await _glide(_orb_spot(EXALT), GLIDE)
 	await _click()
@@ -114,18 +109,15 @@ func _run() -> void:
 	for press in EXALTS - 1:
 		await _hit(0.04, 0.25)
 		climb.append(_tiers(sword))
-		_shown("Tier up x%d" % (press + 1))
 	# The last press lands in the close-up the Short opened on.
 	_cut(close)
 	await _hit(0.08, 0.15, true)
 	climb.append(_tiers(sword))
 	# Each press a tier more, or a press went nowhere.
 	print("EXALTED tiers ", climb)
-	_say("", "")
 	await create_timer(0.3).timeout
-	_shown("GOD ROLL.")
-	await create_timer(1.3).timeout
-	_say("", "")
+	_say("%s a second.\nstill my garbage" % BigNumber.format(dps[-1]), "")
+	await create_timer(2.4).timeout
 	await _end_card(close)
 	print("Seed %d, chaos x%d: %s" % [craft_seed, chaos, ", ".join(sword.mod_lines(true))])
 	await _end()
@@ -134,18 +126,8 @@ func _run() -> void:
 ## A press on the sword; with `burst`, a rarity step, sparks in the sword's new rarity.
 func _hit(hold := 0.08, after := 0.15, burst := false) -> void:
 	await _click(hold, after)
-	pressed += 1
 	if burst:
 		Juice.burst(_cursor.get_parent(), _pointer, ItemRarity.BORDER_COLORS[sword.rarity], 28, 170.0, 4.0, 0.6)
-
-
-## The damage a second as it stands, over `step`.
-func _shown(step: String) -> void:
-	_say(_dps_text(pressed), step)
-
-
-func _dps_text(press: int) -> String:
-	return "%s DPS" % BigNumber.format(dps[press])
 
 
 ## The hero's damage a second with `piece` in the weapon socket, as the character panel works it out; what

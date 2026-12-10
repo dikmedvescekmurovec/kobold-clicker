@@ -362,7 +362,7 @@ const UNIQUES := {
 		"hint": "Intelligence makes your skills stronger.",
 		"mods": ["added_intelligence", "added_crit"],
 		"effect": "abacus",
-		"effect_text": "Your skills are 1% stronger for every {intelligence} intelligence.",
+		"effect_text": "Your skills are 0.2% stronger for every {intelligence} intelligence.",
 		"ranks": {"intelligence": [500, 300, 200, 100]},
 		"peak": "Every node holding a point works as if it held one point more.",
 	},

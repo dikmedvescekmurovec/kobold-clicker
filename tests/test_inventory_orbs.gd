@@ -69,7 +69,7 @@ func _test_orb_tables() -> bool:
 
 ## The walls' ladder (the user's, 2026-10-09), read off the deepest wall ever broken so a transcension
 ## keeps it: the orbs two a wall, Gollux and the runes at the third, distant charting at the fourth,
-## loadouts at the fifth, the filter at the sixth, the abilities and the auto-fill at the seventh, a branch
+## loadouts at the fifth, the filter at the sixth, the auto-fill at the seventh, a branch
 ## and twice the damage a wall from the eighth -- and the root's slots set as a save loads, before its tree, so a stone out on a branch the
 ## walls opened comes back.
 func _test_wall_unlocks() -> bool:
@@ -81,7 +81,7 @@ func _test_wall_unlocks() -> bool:
 	_check(player.walls_ever() == 3 and player.transcended().walls_ever() == 3,
 			"three walls ever, and a transcension keeps them")
 	var opens := {WallUnlocks.GOLLUX: 3, WallUnlocks.RUNES: 3, WallUnlocks.DISTANT: 4, WallUnlocks.LOADOUTS: 5,
-			WallUnlocks.FILTER: 6, WallUnlocks.ABILITIES: 7, WallUnlocks.AUTOFILL: 7}
+			WallUnlocks.FILTER: 6, WallUnlocks.AUTOFILL: 7}
 	for id: String in opens:
 		_check(not WallUnlocks.has(opens[id] - 1, id) and WallUnlocks.has(opens[id], id)
 				and WallUnlocks.has(opens[id] + 5, id), "%s opens at wall %d and stays open" % [id, opens[id]])
@@ -112,7 +112,7 @@ func _test_wall_unlocks() -> bool:
 			and named.call(2) == ["Orb of Chaos", "Orb of Exaltation", hour]
 			and named.call(3) == ["Gollux", "Runes", hour] and named.call(4) == ["Distant charting", hour]
 			and named.call(5) == ["Loadouts", hour] and named.call(6) == ["Item filter", hour]
-			and named.call(7) == ["Abilities", "Auto-fill", hour]
+			and named.call(7) == ["Auto-fill", hour]
 			and named.call(8) == ["+1 skill branch", "x2 damage", hour]
 			and named.call(9) == ["+1 skill branch", "x2 damage", hour],
 			"each wall's panel names what it opens (%s, %s)" % [named.call(3), named.call(9)])

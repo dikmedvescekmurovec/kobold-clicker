@@ -11,11 +11,10 @@ const RUNES := "runes"
 const DISTANT := "distant"
 const FILTER := "filter"
 const LOADOUTS := "loadouts"
-const ABILITIES := "abilities"
 const AUTOFILL := "autofill"
 
 ## The wall that opens each.
-const WALL := {GOLLUX: 3, RUNES: 3, DISTANT: 4, LOADOUTS: 5, FILTER: 6, ABILITIES: 7, AUTOFILL: 7}
+const WALL := {GOLLUX: 3, RUNES: 3, DISTANT: 4, LOADOUTS: 5, FILTER: 6, AUTOFILL: 7}
 ## The first wall that adds a branch to the skill tree's root; every wall from it adds one (none short of
 ## it since 2026-12-09, the user's: the 3rd's and the 5th's went).
 const BRANCH_FROM := 8
@@ -33,8 +32,6 @@ const SHOWN := {
 			"tip": "Three sets of gear for each doll, switched in one press"},
 	FILTER: {"name": "Item filter", "icon": "res://Assets/UI/ui_icon_filter_brown.png",
 			"tip": "Leave behind the loot you do not want"},
-	ABILITIES: {"name": "Abilities", "icon": "res://Assets/UI/ui_icon_star.png",
-			"tip": "Skill nodes that put a button in the fight"},
 	AUTOFILL: {"name": "Auto-fill", "icon": "res://Assets/UI/ui_icon_tree.png",
 			"tip": "Skill points go into the tree's nodes by themselves, nearest the root first"},
 }

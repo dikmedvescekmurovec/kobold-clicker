@@ -57,9 +57,11 @@ func _run() -> void:
 	await _standing(fight)
 	var home := _enemy_spot()
 	_pointer = home + Vector2(30, 40)
+	# In the sky over the fighters' heads: the default stands on them.
+	caption_middle = 0.26
 
 	_start()
-	_say("i'm clicking once. ONCE", "")
+	_say("i'm clicking once.\nONCE", "")
 	await _glide(home, 0.5)
 	await create_timer(0.3).timeout
 	await _click(0.06, 0.1)
@@ -73,7 +75,7 @@ func _run() -> void:
 	if fight.kills() != KILLS:
 		push_error("The click felled %d, not %d" % [fight.kills(), KILLS])
 	print("The last of the ten died to %s" % BigNumber.format(last[0]))
-	_say("the last one died to %s damage.\nembarrassing" % BigNumber.format(last[0]), "")
+	_say("killed by leftovers.\n%s of them" % BigNumber.format(last[0]), "")
 	await create_timer(2.6).timeout
 	await _end_card(whole)
 	await _end()

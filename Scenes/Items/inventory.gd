@@ -18,6 +18,8 @@ const CAPACITY := 20
 const STASH_CAPACITY := 40
 ## An overencumbered player's pace on the map, as a share of the usual.
 const ENCUMBERED_SPEED := 0.5
+## The most Move Speed counts for (the user's, 2026-12-10): x5, a tile in a fifth of a second, still a run.
+const MOVE_SPEED_MOST := 400.0
 
 ## What an unnamed character is called, and the most letters a name keeps.
 const DEFAULT_NAME := "Adventurer"
@@ -313,7 +315,7 @@ func encumbered() -> bool:
 ## worn line says it does not (`unburdened`; the fights stay refused all the same).
 func walk_speed() -> float:
 	var worn := stats()
-	var speed := float(worn.get("move_speed", 0.0))
+	var speed := minf(float(worn.get("move_speed", 0.0)), MOVE_SPEED_MOST)
 	if encumbered() and float(worn.get("unburdened", 0.0)) <= 0.0:
 		return (100.0 + speed) * ENCUMBERED_SPEED - 100.0
 	return speed
@@ -837,15 +839,19 @@ func attributes(worn := effects(), dolls := _counted_dolls(worn), tree := _tree(
 	return out
 
 
-## What a stone's rank is worth against what it carries: `LESSONS_WORTH` under Hard Lessons, and a percent
-## more for every so much intelligence (its rank's) under each Sage's Abacus.
+## What the Sage's Abacus adds, in percent, for every so much intelligence (the user's 0.2, 2026-12-10).
+const ABACUS_PERCENT := 0.2
+
+
+## What a stone's rank is worth against what it carries: `LESSONS_WORTH` under Hard Lessons, and
+## `ABACUS_PERCENT` more for every so much intelligence (its rank's) under each Sage's Abacus.
 func skill_worth(worn := effects(), points := {}) -> float:
 	var worth := LESSONS_WORTH if Curses.HARD_LESSONS in curses else 1.0
 	var abaci := worn.count("abacus")
 	if abaci > 0:
 		if points.is_empty():
 			points = attributes(worn)
-		worth *= 1.0 + abaci * float(points["intelligence"]) / _dial("sages_abacus", "intelligence") / 100.0
+		worth *= 1.0 + abaci * float(points["intelligence"]) / _dial("sages_abacus", "intelligence") * ABACUS_PERCENT / 100.0
 	return worth
 
 

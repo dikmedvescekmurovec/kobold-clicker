@@ -20,10 +20,11 @@ ORANGE, ORANGE_HOT = (255, 80, 0), (255, 162, 20)
 # Centre x, half width, colours, how far down the dither reaches (1 = 16 rows), on the 64 px grid.
 BEAMS = [(14, 4, GOLD, GOLD_HOT, 0.8), (50, 4, ORANGE, ORANGE_HOT, 0.8), (32, 7, LILAC, LILAC_HOT, 1.0)]
 SPARKS = [(8, 10), (57, 8)]
-HEAD_AT = (6, 26)
+# Centred and nudged left so the snout clears a phone's mask (the user, 2026-12-10); the bust sits on the foot.
+HEAD_AT = (3, 12)
 # The hand's corner on the 64 px grid. It is turned at 2x, the icon's own pixel size: turned at 16 px it
 # turned to mush.
-HAND_AT = (43, 13)
+HAND_AT = (40, 38)
 TILT = 25
 # Written at 256: Godot shrinks the icon to the web's touch icon (180) and favicon, and shrinking blurs less.
 OUT_SIZE = 256
@@ -51,10 +52,10 @@ def draw() -> Image.Image:
     for x, y in SPARKS:
         for dx, dy in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]:
             img.putpixel((x + dx, y + dy), WHITE + (255,))
-    # The head alone: the frame's tail loop, which rises beside it at the bottom left, wiped.
-    kobold = Image.open(ROOT / "Assets/NPC/player.png").convert("RGBA").crop((0, 0, 52, 38))
+    # The bust: the frame's tail loop, which rises beside it at the bottom left, wiped.
+    kobold = Image.open(ROOT / "Assets/NPC/player.png").convert("RGBA").crop((0, 0, 52, 52))
     for x in range(14):
-        for y in range(26, 38):
+        for y in range(26, 52):
             kobold.putpixel((x, y), (0, 0, 0, 0))
     img.paste(kobold, HEAD_AT, kobold)
 

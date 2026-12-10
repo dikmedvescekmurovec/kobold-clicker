@@ -61,7 +61,7 @@ Chests on the map are mimics · Mid-action · ~18 s · New
 - **Title:** One click killed all ten · **Comment:** "Should overkill carry into the boss?"
 
 #### 3. Stronger naked · 9
-Ascetic's Cord (more damage per empty slot) · Question · ~20 s · New
+**Exists:** `naked_short` · Ascetic's Cord (more damage per empty slot) · Question · ~20 s · New
 - **Cards:** [0–1s] "the cord says lose the clothes" → [build-up] "don't look" → [reveal] *no text* → [payoff] "{dps} a second. just the cord. it's cold" → [end] logo, play.koboldclicker.online, Google Play badge
 - **Other hooks:** "my armour is holding me back" · "i trust the cord"
 - **Shows:** full gear, then one item off per cut, the headline moving with each. **Payoff:** only the cord on, at
@@ -70,7 +70,7 @@ Ascetic's Cord (more damage per empty slot) · Question · ~20 s · New
 - **Check:** post only if the recording ends higher; otherwise use the hook "is it close?"
 
 #### 4. It might break · 9
-The blacksmith's upgrade (5% chance to break the piece) · Mid-action · ~18 s · New
+**Exists:** `smith_short` · The blacksmith's upgrade (5% chance to break the piece) · Mid-action · ~18 s · New
 - **Cards:** [0–1s] "5% chance it breaks. tiny number" → [build-up] "just one more" → [reveal] *no text* → [payoff] "+{n}. never doubted it" *(if it broke: "it was a good sword")* → [end] logo, play.koboldclicker.online, Google Play badge
 - **Other hooks:** "95% safe is basically safe" · "one more hit can't hurt"
 - **Shows:** the best weapon held up to the smith, one hammer swing per upgrade, sparks, "+1. +2. +3..", the tension
@@ -530,7 +530,7 @@ The unlock ladder, the damage doubling past the seventh wall · Question · ~25 
   chart anywhere, 3 loadouts, loot filter, the tree fills itself. **Payoff:** walls 8, 9, 10: "x2. x4. x8." **Loop:**
   the next wall standing.
 - **Title:** What's behind every ice wall · **Comment:** "Which unlock matters most?"
-- **Check:** every stamp read from `WallUnlocks`. Abilities are not built: leave them out.
+- **Check:** every stamp read from `WallUnlocks`.
 
 #### 60. The clock that never runs out · 7
 Hourglass Amulet (each kill gives a second back) · Question · ~18 s · New

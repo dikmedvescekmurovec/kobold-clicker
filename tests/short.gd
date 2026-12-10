@@ -20,6 +20,8 @@ const CARD_SECONDS := 2.85
 const CELL := Vector2i(6, 0)
 
 var combat: CombatScene
+## Where this Short's captions stand, where the default would cover its action.
+var caption_middle := CAPTION_MIDDLE
 
 
 ## The main scene, its tile coordinates (a developer's, bottom right) put away.
@@ -31,7 +33,7 @@ func _open_main(clip_name: String) -> Inventory:
 
 ## Captions are drawn by `tools/clip_video.py`: here they are only told, from this frame.
 func _say(big: String, small: String) -> void:
-	_tell(CAPTION_MIDDLE, "caption", big, small)
+	_tell(caption_middle, "caption", big, small)
 
 
 ## A `SAY` line for the encoder: from this frame on, `big` over `small` in `style`, their middle `middle` of

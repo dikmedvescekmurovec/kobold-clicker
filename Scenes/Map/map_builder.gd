@@ -32,6 +32,8 @@ const START_TOWN_DISTANCE := Chart.START_TOWN_DEPTH
 ## tiles times the hexes of land a node stands for (a 96 px cell, about 3.4). Mine, unplayed.
 const CHEST_CHANCE := 0.1
 const CHEST_MIN_DISTANCE := 3
+## The most a shovel's `chest_chance` digs at, whatever the gear totals (the user's, 2026-12-10).
+const DUG_MOST := 10.0
 ## The cave goes down at most this many node steps past the wall point whose breaking put it there.
 const CAVE_NEAR := 3
 const CHEST_TEXTURE := "res://Assets/Chests/Chests.png"
@@ -378,7 +380,7 @@ func dug_chest(cell: Vector2i, chance: float) -> bool:
 	if chance <= 0.0 or not _is_open(cell) or charted(cell) or on_wall_ring(cell) \
 			or steps_of(cell) < CHEST_MIN_DISTANCE:
 		return false
-	return _seeded([env_seed, "dug", cell]).randf() * 100.0 < chance
+	return _seeded([env_seed, "dug", cell]).randf() * 100.0 < minf(chance, DUG_MOST)
 
 
 ## The boss whose lair is on `cell` (`EnemyRoster.LAIRS`, its land's), or "": one of `_lairs`, which holds

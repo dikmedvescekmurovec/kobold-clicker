@@ -183,7 +183,7 @@ func _test_attribute_uniques() -> bool:
 	# The Sage's Abacus: a percent more of every skill for every so much intelligence (its rank's).
 	var sage: Inventory = armed.call([{"added_intelligence": 50}])
 	wear.call(sage, unique.call("sages_abacus"))
-	_check(is_equal_approx(sage.skill_worth(), 1.0 + 50.0 / UniqueTable.dial("sages_abacus", "intelligence", 1) / 100.0),
+	_check(is_equal_approx(sage.skill_worth(), 1.0 + 50.0 / UniqueTable.dial("sages_abacus", "intelligence", 1) * Inventory.ABACUS_PERCENT / 100.0),
 			"fifty intelligence, skills that much stronger (%s)" % sage.skill_worth())
 
 	# The three that turn points into another stat.
@@ -211,7 +211,7 @@ func _test_attribute_uniques() -> bool:
 	_check(quick.stats()["spawn_speed"] == 50.0 * at.call("quickdraw_boots", "times"), "the Boots at IV")
 	_check(is_equal_approx(reader.attributes()["strength"] - bare_strength,
 			400.0 * at.call("scholars_circlet", "share") / 100.0), "the Grimoire at IV (%s)" % reader.attributes())
-	_check(is_equal_approx(sage.skill_worth(), 1.0 + 50.0 / at.call("sages_abacus", "intelligence") / 100.0),
+	_check(is_equal_approx(sage.skill_worth(), 1.0 + 50.0 / at.call("sages_abacus", "intelligence") * Inventory.ABACUS_PERCENT / 100.0),
 			"the Abacus at IV (%s)" % sage.skill_worth())
 	_check(even.attributes()["strength"] == 100.0 * at.call("crown_of_accord", "times"), "the Crown at IV")
 	# The Echo at III: past it, the plus it lifts the heirlooms by is `_test_rank_four_uniques`'.
@@ -341,7 +341,7 @@ func _test_rank_four_uniques() -> bool:
 			_check(orb.is_empty() or OrbTable.ORBS.has(orb), "a real orb (%s)" % orb)
 		_check((orbs == 0) == (rank != iv) and orbs < 60, "orbs from the Sack at rank %d: %d of 400" % [rank, orbs])
 
-	# The Sage's Abacus: every stone holding a point counts one rank higher.
+	# The Sage's Abacus: every stone holding a point works as if it held one point more.
 	var sage := Inventory.new()
 	sage.skills.stones["0"] = _node("Dexterity Node", "global_increased_attack_speed")
 	sage.skills.ranks["0"] = 1

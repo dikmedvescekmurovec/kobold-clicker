@@ -30,6 +30,17 @@ func _run() -> void:
 		await _end()
 		return
 	var env := view.env_at(chest)
+	# Charted up to the stop before it, the hero put down there, so the tile panel offers Chart on the chest.
+	var reach := view.dark_reach
+	view.dark_reach = func() -> int: return 99
+	var way := view.dark_path(chest)
+	if way.size() > 2:
+		# Stood there first, as `jump_to` stands a scour's: `chart` then arrives in place, with no walk.
+		main.map.player.set_cell(way[-2])
+		view.player_cell = way[-2]
+		view.chart(way[-2], 1)
+	view.dark_reach = reach
+	print("Charted %d stops toward the chest; Chart offered: %s" % [way.size() - 2, view.can_chart(chest)])
 	# The chest and the paths round it seen, so it stands in the open and not in the fog.
 	for cell in view.lattice.paths:
 		if Chart.gap(chest, cell) <= 3 and not view.seen(cell):
@@ -48,14 +59,31 @@ func _run() -> void:
 	await create_timer(0.5).timeout
 	var on_screen: Vector2 = (main.get_viewport().canvas_transform * spot).round()
 	_pointer = on_screen + Vector2(60, 90)
+	# In the sky over the fighters' heads, and over the chest on the map: the default stands on the mimic.
+	caption_middle = 0.26
 
 	_start()
-	_say("a chest!! unguarded!!", "")
-	await _glide(on_screen, 0.5)
-	await create_timer(0.35).timeout
+	_say("a chest!!\nunguarded!!", "")
+	await _glide(on_screen, 0.8)
+	await create_timer(0.5).timeout
 	await _click(0.06, 0.05)
+	# The tile panel's Chart pressed as a player would, its own answer let go: it would walk the hero there and
+	# open the game's fight, not the Short's.
+	var chart_button: Button = main.tile_panel.chart_button
+	for wait in 30:
+		if chart_button.is_visible_in_tree():
+			break
+		await process_frame
+	if not chart_button.is_visible_in_tree():
+		push_error("No Chart on the chest's tile")
+	for link: Dictionary in chart_button.pressed.get_connections():
+		chart_button.pressed.disconnect(link["callable"])
+	await create_timer(0.3).timeout
+	await _glide(chart_button.get_global_rect().get_center(), 0.45)
+	await create_timer(0.15).timeout
+	await _click(0.08, 0.1)
 	main.tile_panel.panel.hide()
-	await create_timer(0.45).timeout
+	await create_timer(0.2).timeout
 
 	_fights_only()
 	var fight := Encounter.for_tile(chest, env, "", true)
@@ -76,8 +104,8 @@ func _run() -> void:
 	fight.loot_dropped.connect(func(_index: int, item: Item) -> void:
 		if item.rarity == ItemRarity.Rarity.UNIQUE:
 			won[0] = true
-			# Under the collection log's banner, which stands where the captions do.
-			_tell(0.47, "caption", "gambler's die. MINE"))
+			# Over the collection log's banner, which stands just under the other captions.
+			_tell(0.17, "caption", "%s. mine now.\nteeth and all" % item.display_name().to_lower()))
 	_fight(fight, env, "plain", 2, "golden")
 	_pointer = Vector2(root.size) + Vector2(40, 40)
 	_say("", "")
@@ -106,12 +134,10 @@ func _run() -> void:
 		_pointer = home + Vector2(jitter.randf_range(-5, 5), jitter.randf_range(-5, 5)).round()
 		await _click(0.04, 0.07)
 		clicks += 1
-		if clicks == 2:
-			_say("...it has teeth", "")
-		elif clicks == 10:
+		if clicks == 12:
 			_say("bonk it anyway", "")
 	# Seconds of the Short, not of the unique's slowed-down game.
-	await create_timer(2.4, true, false, true).timeout
+	await create_timer(3.0, true, false, true).timeout
 	if not won[0]:
 		push_error("The chest paid gear, not a unique: the seeds no longer tell the story")
 	_pointer = Vector2(root.size) + Vector2(40, 40)

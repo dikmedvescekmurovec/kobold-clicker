@@ -252,7 +252,7 @@ func _test_a_shovel_digs_up_a_chest() -> bool:
 	var cells: Array = main.view.lattice.paths.keys()
 	var can_dig := func(cell: Vector2i) -> bool:
 		return main.view.dug_chest(cell, 100.0) and not main.view.has_chest(cell) and main.view.boss_at(cell).is_empty()
-	for ring in 6:
+	for ring in 20:
 		var next: Array = cells.filter(func(cell: Vector2i) -> bool: return main.view.can_chart(cell))
 		var digs: Array = next.filter(can_dig)
 		if not digs.is_empty():
