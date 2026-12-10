@@ -25,10 +25,6 @@ func _run() -> void:
 	_no_banners()
 	await _open_tree()
 	var view: SkillTreeView = main.bag_page._tree
-	# In and out again: the zoom's way back lays the whole tree out in its box, its scroll at the start.
-	for step: int in [1, 1, 1, -1, -1, -1]:
-		view.zoom_by(step, view._at("0") + view._canvas.position)
-		await process_frame
 	await create_timer(0.3).timeout
 	var seed_at: Vector2 = view.squares["0"].get_global_rect().get_center()
 	print("Root at ", seed_at)

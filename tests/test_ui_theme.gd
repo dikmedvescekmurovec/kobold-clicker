@@ -1148,8 +1148,8 @@ func _test_responsive() -> bool:
 			"and across a monitor it stands beside the bag again")
 	bag.queue_free()
 
-	# The skills, narrow, over a tree grown three deep: a sheet no taller than half the window, the tree
-	# drawn a whole number of window pixels a pixel and no wider than the window.
+	# The skills, narrow, over a tree grown three deep: a sheet no taller than half the window, its list
+	# scrolling in it, and no wider than the window.
 	var grown := Inventory.new()
 	for path: String in ["0", "1", "2", "0.0", "0.1", "0.2", "1.0", "1.1", "1.2", "2.0", "2.1", "2.2"]:
 		var stone := Item.rolled("Strength Node", ItemRarity.Rarity.COMMON, RandomNumberGenerator.new(), 1, 3, 3)
@@ -1160,11 +1160,10 @@ func _test_responsive() -> bool:
 	skills.layout()
 	await process_frame
 	var upright := skills.get_viewport_rect().size
-	var pixels := skills._view._canvas.scale.x * 4.0
 	_check(skills._panel.size.y * 4.0 <= upright.y / 2.0 + 1.0,
 			"held upright the skills page is a sheet of half the window")
-	_check(is_equal_approx(pixels, roundf(pixels)) and pixels >= 1.0,
-			"its tree a whole window pixel a pixel (%s)" % pixels)
+	_check(skills._view.get_combined_minimum_size().y > skills._scroll.size.y,
+			"its list running past it, to scroll (%s)" % skills._scroll.size.y)
 	_check(skills._panel.size.x * 4.0 <= upright.x, "and no wider than the window (%s)" % skills._panel.size.x)
 	skills._ui_scale = 2.0
 	skills.layout()

@@ -19,7 +19,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Show a scroll bar only on the skill tree's scrolls** (`SCROLL_BAR`, `SCROLL_MODE_AUTO`); `UITheme.scroll` is barless and down-only. (DESIGN.md: "ui_theme.gd")
 - **Work widths out by arithmetic, not taste:** six `OrbSlot.SIDE` and five `ORB_GAP` fit `BagPage.WIDTH` (`test_ui_theme`), and `Doll.SOCKETS` keep 40 px sockets apart (`test_inventory`). (DESIGN.md)
   - **Treat `TownPage.BODY_WIDTH`, `ROW_GAP` and `TranscendPage`'s `CURSE_*_WIDTH` as budgets,** not taste. (DESIGN.md: "town_page.gd", "transcend_page.gd")
-  - **Keep the left pages at `BagPage.WIDTH`:** the skill tree never narrower than the bag, and a zoomed tree scrolling in its box, never widening the page. Only the roster is wider. (DESIGN.md: "skills_page.gd")
+  - **Keep the left pages at `BagPage.WIDTH`:** the skill tree never narrower than the bag, its list scrolling in its box, never widening the page. Only the roster is wider. (DESIGN.md: "skills_page.gd")
 - **Fit three panels in a town's 576 panel pixels:** the bag's grid and the town page's width never move, and the doll stands between them. (DESIGN.md)
   - **Keep `TownPage` as tight down the page as across:** all under the counter's name in `_scrolled`, the tabs and name pinned above, Buy and Restock below. Measure anything added both ways (`Scenes/Town/DESIGN.md`).
   - **Held upright, take `BagPage.least_height()` from the counter** (`LEAST_ROWS` of the grid, and the doll). (DESIGN.md: "bag_page.gd")
@@ -170,19 +170,18 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Open Dissolve the same way** (`_fill_dissolve`, 2026-12-09): the orbs that can drop as `_orb_square`s, whose own press picks one. (`Scenes/Town/DESIGN.md`: "Hunt and Dissolve (2026-12-09)")
 
 ### The skill tree (DESIGN.md: "skill_tree_view.gd", "skills_page.gd")
-- **Build the squares only when the root's slots or the stones change** (`SkillTreeView.fill`, `_shape`): rebuilding hundreds a point froze a grown tree.
-- **Fade, never darken** (`FAINT`, `UNLEARNED`): a dimmed disc lost its base's colour. (DESIGN.md: "The skill tree's look (2026-10-09)")
+- **Draw the tree as a list of wood shelves, one a node,** each `INDENT` in from the one it hangs off (the user's, 2026-12-10; `tools/qa/skill_list_m3.png`): the stone, its points on the level badge at its foot, its lines wrapping, a placed node's grip at the far right. No name, rank bar or + button. (DESIGN.md: "The skill tree as a list (2026-12-10)")
+- **Show a free slot only while a node is held** (`fill`'s `fits`: lifted, open in the bag or carried by its grip), as a socket among the shelves, and ring in gold on its own edge each shelf it would replace and the node carried, never the root. (DESIGN.md: "The skill tree as a list (2026-12-10)")
+- **Build the rows only when the root's slots, the stones, the free slots or the carried node change** (`SkillTreeView.fill`, `_shape`): rebuilding a grown tree at every point made a held press crawl.
 - **Stand the tree in the ordinary bag's doll's place only once the star is pressed, never at a counter** (`BagPage.tree_open`, `_shows_tree`; the user's, 2026-11-05, 2026-11-08): a node open wears Place, which opens it there (`place_asked`). Under the star the tree is the main panel, at most `TREE_MOST` across, and the bag beside it shows only the nodes (`tree_first`). With nothing held it spends points; across a window a node's buttons keep to the bag, or they would hide the slots it is open for. (DESIGN.md: "The skill tree during a run (2026-11-05)")
   - **Held upright, give the star's tree two thirds of the sheet** (`TREE_BAG_SHARE`; the user's, 2026-12-09), and **stand Spend all beside its Reset** (`Inventory.fill_tree`, greyed on `why_not_fill`). (DESIGN.md: "The skill tree during a run (2026-11-05)")
-- **Grey an inert node at full strength with `-` on its corner** (`ItemSlot.grey`, `INERT_MARK`; the user's pick over the fade), but not on the black screen, where it is about to wake. Its card says Inert, and a press on it says why (`tell`), its card going so the two never overlap. (DESIGN.md: "The skill tree during a run (2026-11-05)")
-- **Mark what something can go into (`_rings`) with a light where points are spent** (`_light`, `node_glow.gdshader`; the user's, 2026-10-10) **and a gold ring on the black screen** (`RING`); the light shows at every animation level.
+- **Grey an inert node's whole shelf at full strength with `-` on its badge** (`grey.gdshader`, `INERT_MARK`; the user's pick over the fade), but not on the black screen, where it is about to wake. Its card says Inert, and a press on it says why (`tell`), its card going so the two never overlap. (DESIGN.md: "The skill tree during a run (2026-11-05)")
+- **Mark what something can go into (`_rings`) with a light behind the stone where points are spent** (`_light`, `node_glow.gdshader`, `LIGHTS`; the user's, 2026-10-10) **and a socket or a gold ring where a held node goes** (`RING`); the light shows at every animation level.
   - **Breathe the root's light until the player's first point ever is spent** (`teaching`, `Inventory.FIRST_POINT`), still at `Anim.NONE`.
   - **Flash a node's card as a point goes in** (`SkillsPage.learned` -> `ItemCard.flash`: the node's colour at `POINT_POWER`, no rays; the user's, 2026-10-10), a second light swelling on from where the last had got to.
-- **Stop each line at its slots' edges** (`_reach`), so none shows through a faded slot; into a stone holding a point it is ink.
-- **Stand the corner words in `_marks`,** over the canvas, never scaled or faded with it.
 - **Count a press as it lets go** (`slot_pressed`): past `BagPage.DRAG_THRESHOLD` it drags the scroll, and held still it repeats where it is spending points (`repeating`), saved once as it lets go (`hold_ended`).
-- **Scale the tree in whole steps** (`fit`; `zoom_by` up to `ZOOM_MOST`, the user's, 2026-10-09), and keep `zoom` across redraws.
-- **Keep the nodes small** (the user's, 2026-10-09): a stone is `ItemSlot.bare` with `SkillTree.node_icon`, kept apart by `_room`; the root has one branch, straight down.
+- **Move a placed node only by its grip** (`grip_tapped` -> `BagPage._carry`, a tap then a socket's tap; `lift_asked` -> `_lift`, a drag), into an empty slot, its branch and points with it (`Skills.move`), during a run too. A drag held near the scroll's edge scrolls it (`_scroll_at_edge`). (DESIGN.md: "The skill tree as a list (2026-12-10)")
+- **Replace a node only by a node from the bag** dropped or tapped onto its shelf (`BagPage._put`), during a run too, over a working node as well; what it pushes out goes to the bag awake. (DESIGN.md: "The skill tree as a list (2026-12-10)")
 
 ### The other pages
 - **Read every number on `CharacterPage` off the fight** (`_numbers`: `Encounter.armed(owner, totals)`, never `wear`, which wants a lineup), as the character panel's are. (DESIGN.md: "character_page.gd")
@@ -242,7 +241,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Trust the coin sheet's measured geometry:** `FRAMES` is 9 though the sheet is wider. (DESIGN.md)
 - **In a headless test, move `Input`'s mouse for a drag:** a drop lands there, not where a pushed event says (`test_inventory`'s `_mouse_drag`: `Input.parse_input_event`, a frame an event). (DESIGN.md: "Keep drag and drop a mouse's alone")
 - **Slide out a picture of a page as it hides** (`Juice._slide_out`): Godot draws nothing of a hidden Control. (DESIGN.md: "juice.gd")
-- **Light nothing on the cream in white, a pale grey or gold:** none was seen there, nor the card's `orb_shine` at a node's size -- hence `ROOT_GLOW`, the tree's ink lines and `node_glow.gdshader`. (DESIGN.md: "skill_tree_view.gd", "node_glow.gdshader")
+- **Light nothing on the cream in white, a pale grey or gold:** none was seen there, nor the card's `orb_shine` at a node's size -- hence `ROOT_GLOW`, the tree's ring on the shelf's own edge and `node_glow.gdshader`. (DESIGN.md: "skill_tree_view.gd", "node_glow.gdshader")
 - **Do not read `TownPage.TAB_REST` as the tabs':** it is the fade a posting wears while another bounty is out, and a curse the skulls cannot pay for. (DESIGN.md: "town_page.gd")
 - **Leave a settings slider's `scrollable` off,** so the wheel scrolls the page. (DESIGN.md: "settings_page.gd")
 
@@ -284,7 +283,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `spotlight.gd` (`Spotlight`) | The window shaded but for the next thing a first step makes the player press; every other press and key eaten. |
 | `orb_slot.gd` (`OrbSlot`) | One orb or rune as a square: the bag's tray, a shelf, the tile panel's rune row. |
 | `orb_card.gd` (`OrbCard`) | The floating card for the orb under the cursor. |
-| `skill_tree_view.gd` (`SkillTreeView`) | The skill tree round its root: lays it out, draws, lights and zooms it, and takes its presses. |
+| `skill_tree_view.gd` (`SkillTreeView`) | The skill tree as a list of wood shelves, a node each: builds, lights and rings them, shows the free slots while a node is held, and takes its presses and grips. |
 | `coins.gd` (`Coins`) | The coin's icon and spin, and how many coins an amount is worth. |
 | `kill_pips.gd` (`KillPips`) | A row of pips, one an enemy and its shape its tier: the fight's kill bar and a board's row. |
 | `health_bar.gd` (`HealthBar`) | The enemy's health: a tier frame of three parts, a drawn fill and a ghost that drains. |

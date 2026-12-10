@@ -197,6 +197,8 @@ const SECTIONS: Array[Dictionary] = [
 	{"id": "tree", "title": "Skill Tree", "group": "Gear", "open": true,
 		"text": [
 			"Every level after the first gives one **skill point**. Spend points in the **Skill tree** `K`.",
+			"The tree is a list: each node sits under the one it hangs off, a step further in. Its badge shows the "
+					+ "points in it out of the most it takes.",
 			"Click a node to put a point in it. On a phone, tap it, then tap it or its card again. Hold to keep "
 					+ "spending.",
 			"**Spend all** puts every free point into the nodes, nearest the root first, each as full as it goes. "
@@ -217,12 +219,15 @@ const SECTIONS: Array[Dictionary] = [
 			"### Capstones",
 			"**Capstones** are rare nodes with a special effect. They have no connectors, and orbs can't change them.",
 			"### Placing nodes",
-			"Open a skill node in your bag and press **Place**. The skill tree opens with the node in hand. Click or "
-					+ "tap an empty slot to put it there.",
+			"Drag a skill node from your bag onto the tree. The free slots it fits appear while you hold it. Drop it "
+					+ "on a free slot to place it, or on a node to replace that node.",
+			"You can also open a node in your bag and press **Place**, then click or tap a free slot or a node.",
+			"To move a node, drag it by the grip on its right. Everything under it moves with it, points and all. "
+					+ "Or tap the grip, then tap a free slot.",
 			"A skill node you place during a run remains **inert** and can't accept skill points until you transcend. "
-					+ "During a run you can only place nodes in empty slots or over inert nodes.",
-			"When you transcend, you can rearrange the whole tree. Nodes you take out go to your bag, which you "
-					+ "leave behind.",
+					+ "A node you replace goes back to your bag. Points in nodes that lose the node above them come back "
+					+ "to you.",
+			"When you transcend, the nodes you take out go to your bag, which you leave behind.",
 			"### Reset",
 			"**Reset** refunds every point you have spent, for gold. The higher your level, the more it costs.",
 			"Your nodes stay in the tree when you transcend. Your points start over with your level."]},

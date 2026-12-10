@@ -996,8 +996,8 @@ func _test_key_clicks() -> bool:
 
 ## The ordinary bag's tree, during a run: there only under the star, never at a counter, a node open wearing
 ## Place instead (the user's, 2026-11-08);
-## a node let go on it is placed inert and saved; an orb lands on an inert node alone; and a press on one with
-## nothing in hand says why it does nothing.
+## a node let go on a free slot is placed inert and saved; an orb lands on an inert node alone; a press on one
+## with nothing in hand says why it does nothing; and a placed node moves by its grip, tapped or dragged.
 func _test_tree_in_run() -> bool:
 	var run := Inventory.new()
 	var awake := Item.new()
@@ -1031,8 +1031,8 @@ func _test_tree_in_run() -> bool:
 	page.tree_open = true
 	page.refresh()
 	_check(page._tree != null and page._open_piece() == found, "under the star the tree stands, the node still open")
-	_check(page._tree._rings.has("0.0") and not page._tree._rings.has("0"),
-			"ringing an empty slot, and never a node already working")
+	_check(page._tree.shelves.has("0.0") and page._tree._rings.has("0.0") and page._tree._rings.has("0"),
+			"its free slots standing as sockets, the node already working it would replace ringed")
 	page._select_item(-1)
 	page._doll_hidden = true
 	page.refresh()
@@ -1059,15 +1059,20 @@ func _test_tree_in_run() -> bool:
 	await process_frame
 
 	var main := {"bag_page": page}
-	var spot: Control = page._tree.squares["0.0"]
-	await _mouse_drag(_middle(_bag_squares(main)[0]),
-			spot.get_global_transform_with_canvas() * (spot.get_combined_minimum_size() / 2.0))
+	# A free slot stands only while a node is held: found where it stands with the node open, as the drag will.
+	page._select_item(run.items.find(found))
+	await process_frame
+	await process_frame
+	var spot := _middle(page._tree.shelves["0.0"])
+	page._select_item(-1)
+	await process_frame
+	_check(not page._tree.shelves.has("0.0"), "and goes with nothing held")
+	await _mouse_drag(_middle(_bag_squares(main)[0]), spot)
 	await process_frame
 	_check(run.skills.stones.get("0.0") == found and found.inert and found not in run.items,
-			"a node let go on the tree is placed, inert")
+			"a node let go on a free slot is placed, inert")
 	_check(Inventory.load_from(TEST_PATH).skills.stones["0.0"].inert, "and written at once")
-	_check(page._tree._told.is_empty() and (page._tree.squares["0.0"] as ItemSlot).get_child(0).material != null,
-			"and draws grey")
+	_check(page._tree._told.is_empty() and page._tree.shelves["0.0"].material != null, "and draws grey")
 
 	var orb: String = OrbTable.orbs().filter(func(which: String) -> bool:
 			return OrbTable.can_apply(which, found) and OrbTable.can_apply(which, awake))[0]
@@ -1081,9 +1086,36 @@ func _test_tree_in_run() -> bool:
 	page._on_tree_pressed("0.0")
 	_check(page._tree._told == "0.0" and page._tree.has_meta(TipCard.NOW),
 			"a press on it with nothing in hand says why it does nothing")
+
+	# Moved by its grip (the user's, 2026-12-10): a tap picks it up, the free slots it fits showing and its shelf
+	# ringed, and a tap on one puts it there, still inert; a tap anywhere else puts it down.
+	page._tree.grip_tapped.emit("0.0")
+	_check(page._carried == "0.0" and page._tree.shelves.has("0.1")
+			and page._tree.shelves["0.0"].get_meta("ringed"), "a tap on its grip picks it up")
+	page._on_tree_pressed("0")
+	_check(page._carried.is_empty() and run.skills.stones["0.0"] == found and not page._tree.shelves.has("0.1"),
+			"a tap on a node puts it down")
+	page._tree.grip_tapped.emit("0.0")
 	page._on_tree_pressed("0.1")
-	_check(page._tree._told == "0.1" and page._tree._told_words == SkillTreeView.EMPTY_SLOT,
-			"and one on an empty slot says to find a node for it")
+	_check(run.skills.stones.get("0.1") == found and not run.skills.stones.has("0.0") and found.inert
+			and page._carried.is_empty(), "and one on a free slot moves it there, still inert")
+	_check(Inventory.load_from(TEST_PATH).skills.stones.get("0.1") != null, "written at once")
+	# Dragged by its grip: the drag's slots are the carried node's, so the one aimed for is found that way.
+	await process_frame
+	var shelf: Control = page._tree.shelves["0.1"]
+	var grip := shelf.get_global_transform_with_canvas() * Vector2(shelf.size.x - 4.0, shelf.size.y / 2.0)
+	page._tree.grip_tapped.emit("0.1")
+	await process_frame
+	await process_frame
+	# The slot over it: the one under it stands past the foot of the scroll here.
+	var aim := _middle(page._tree.shelves["0.0"])
+	page._tree.grip_tapped.emit("0.1")
+	await process_frame
+	await process_frame
+	await _mouse_drag(grip, aim)
+	await process_frame
+	_check(run.skills.stones.get("0.0") == found and not run.skills.stones.has("0.1"),
+			"a node dragged by its grip onto a free slot moves there (%s)" % [run.skills.stones.keys()])
 
 	# Spending on the star's tree: a point a press, the head and the Reset following, on the same squares.
 	run.level = 5
@@ -1174,19 +1206,14 @@ func _test_drag_and_drop() -> bool:
 	main.bag_page = stones
 	var tree_view := func() -> SkillTreeView:
 		return stones.find_children("*", "SkillTreeView", true, false)[0]
-	var spot: Control = tree_view.call().squares["0"]
-	await _mouse_drag(_middle(_bag_squares(main)[0]),
-			spot.get_global_transform_with_canvas() * (spot.get_combined_minimum_size() / 2.0),
+	await _mouse_drag(_middle(_bag_squares(main)[0]), _middle(tree_view.call().shelves["0"]),
 			func() -> void:
-				var squares: Dictionary = tree_view.call().squares
-				_check(squares[""].modulate == SkillTreeView.FAINT and squares["0"].modulate == Color.WHITE
-						and tree_view.call()._rings.has("0"),
-						"over the tree the root is faint for a dragged stone, the slot it fits ringed")
-				_check(not marks.call(squares["0"]).is_empty(), "and the slot under it is outlined"))
+				_check(tree_view.call()._rings == ["0"], "over the tree the node a dragged one would replace is ringed")
+				_check(not marks.call(tree_view.call().shelves["0"]).is_empty(), "and the shelf under it outlined"))
 	await process_frame
 	_check(inventory.skills.stones["0"] == stone and starter in inventory.items and stone not in inventory.items,
-			"a stone let go over the tree's slot is placed, and the one it replaces comes back to the bag")
-	_check(tree_view.call().squares[""].modulate == Color.WHITE, "and the root is lit again after")
+			"a stone let go over the tree's node is placed, and the one it replaces comes back to the bag")
+	_check(tree_view.call()._rings.is_empty(), "and nothing is ringed after")
 	stones.queue_free()
 	_check(await _test_tree_in_run() == true, "the tree in a run tests ran to the end")
 	var back := InputEventMouseMotion.new()

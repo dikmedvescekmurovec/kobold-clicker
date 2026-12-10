@@ -1829,21 +1829,15 @@ func _test_tree_builder() -> bool:
 		return page._worn_body.find_children("*", "", true, false).filter(
 				func(node: Node) -> bool: return node is SkillTreeView)[0]
 	page._select_item(inventory.items.find(found))
-	var lit: Array = view.call().squares.keys().filter(func(path: String) -> bool:
-		return not path.is_empty() and view.call().squares[path].modulate == Color.WHITE)
-	lit.sort()
-	_check(lit == ["0"], "a tier-2 stone lights the root's one slot (%s)" % [lit])
-	_check(view.call()._rings == ["0"], "and rings it")
+	_check(view.call()._rings == ["0"], "a tier-2 stone rings the node in the root's one slot (%s)" % [view.call()._rings])
 	view.call().slot_pressed.emit("0")
 	_check(inventory.skills.stones["0"] == found and inventory.items.has(old) and not inventory.items.has(found),
 			"pressed, it stands there and the stone it took the place of is back in the bag")
-	_check(view.call().squares.has("0.0") and view.call().squares.has("0.1"), "with its two slots under it")
-	_check(view.call()._marks.get_child_count() == 0, "with nothing in the hand no slot says its tier")
+	_check(not view.call().shelves.has("0.0") and not view.call().shelves.has("0.1"),
+			"with nothing in the hand no free slot shows")
 	page._select_item(inventory.items.find(old))
-	var numerals: Array = view.call()._marks.get_children().map(func(holder: Control) -> String:
-		return (holder.get_child(0) as Label).text)
-	_check(numerals == ["II", "II"] and view.call()._rings == ["0"],
-			"a tier-1 stone in the hand rings the one slot it fits, the two too deep for it saying II (%s)" % [numerals])
+	_check(view.call()._rings == ["0"] and not view.call().shelves.has("0.0"),
+			"a tier-1 stone in the hand rings the node it would replace, the slots too deep for it showing no socket")
 	page._on_orb_pressed("Orb of Alchemy")
 	view.call().slot_pressed.emit("0")
 	_check(found.rarity == ItemRarity.Rarity.RARE and inventory.orb_count("Orb of Alchemy") == 0,

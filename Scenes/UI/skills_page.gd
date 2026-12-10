@@ -1,8 +1,8 @@
 class_name SkillsPage
 extends Control
-## The skills page on the left edge: the free points and the zoom over the player's skill tree
-## (`SkillTreeView`), and a Reset that buys every point back for gold. A press on a stone puts a point in
-## it, or on an inert one says why not; the tree itself is built from the bag (`BagPage`), never here.
+## The skills page on the left edge: the free points over the player's skill tree (`SkillTreeView`), and a Reset
+## that buys every point back for gold. A press on a node puts a point in it, or on an inert one says why not;
+## the tree itself is built from the bag (`BagPage`), never here.
 
 ## The black screen's card's and its tree panel's too: the tree is "Skill tree" wherever it stands, and
 ## what is placed in it a node (the review of 2026-10-09).
@@ -47,18 +47,14 @@ func _ready() -> void:
 	_points = UITheme.label()
 	_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_points)
-	# Scrolled both ways under the points, which stay pinned: a grown tree is wider than a phone. Its
-	# thin bars show only once the tree is bigger than its box, which says it can be dragged about.
+	# Scrolled under the points, which stay pinned; its thin bar shows only once the list runs past its box.
 	_scroll = UITheme.scroll()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_body.add_child(_scroll)
 	_view = SkillTreeView.new()
 	_view.slot_pressed.connect(_on_stone_pressed)
-	_view.zoomed.connect(layout)
 	_view.hold_ended.connect(func() -> void: inventory.save(_save_path))
 	_scroll.add_child(_view)
-	top.add_child(SkillTreeView.zoom_buttons(_view))
 	_reset = UITheme.priced_button("Reset", 0.0, "SmallButton", RESET_TIP)
 	_reset.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_reset.pressed.connect(_on_respec_pressed)
@@ -91,7 +87,7 @@ static func show_points(player: Inventory, points: Label, reset: Button) -> void
 static func fill_view(player: Inventory, view: SkillTreeView) -> void:
 	# A new player's cue for where a point goes, over once one has ever been spent.
 	view.teaching = Inventory.FIRST_POINT not in player.tips and player.skills.spent() == 0
-	view.fill(player.skills, true, null, player.skills.points(player.level), player.node_points())
+	view.fill(player.skills, true, Callable(), player.skills.points(player.level), player.node_points())
 
 
 ## A press on `path`, of a tree drawn for spending. Whether a point went in; `save` runs unless the press is
@@ -120,22 +116,15 @@ func square(path: String) -> Control:
 	return _view.squares.get(path)
 
 
-## Docked like every left page, the bag's width at the least; the tree scaled into what that leaves it,
-## a whole window pixel at a time, and at the player's zoom scrolled in that box.
+## Docked like every left page, the bag's width at the least and `BagPage.TREE_MOST` at the most, the list
+## scrolling down it.
 func layout() -> void:
 	var room := area if area.has_area() else get_viewport_rect()
-	var window := get_viewport_rect().size
-	var tall := room.size.y
-	if UITheme.narrow(window, _ui_scale):
-		tall = minf(tall, window.y / 2.0)
-	# The frame's sides and everything above and below the scroll, which takes no room of its own.
+	# The frame's sides, the scroll taking no room of its own.
 	_scroll.custom_minimum_size = Vector2.ZERO
-	var outer := _panel.get_combined_minimum_size()
-	var chrome := Vector2(outer.x - _body.get_combined_minimum_size().x, outer.y)
-	var most := Vector2(room.size.x, tall) / _ui_scale - Vector2.ONE * 2.0 * UITheme.EDGE - chrome
-	# As wide as the tree fits (the bag's width at the least), whatever the zoom: zoomed, it scrolls inside.
-	var tree := _view.fit(most, _ui_scale)
-	_scroll.custom_minimum_size.x = maxf(minf(tree.x, most.x), BagPage.WIDTH)
+	var chrome := _panel.get_combined_minimum_size().x - _body.get_combined_minimum_size().x
+	var most := room.size.x / _ui_scale - 2.0 * UITheme.EDGE - chrome
+	_scroll.custom_minimum_size.x = clampf(most, BagPage.WIDTH, BagPage.TREE_MOST)
 	UITheme.dock(_panel, area, _ui_scale, UITheme.Dock.LEFT, layout)
 
 

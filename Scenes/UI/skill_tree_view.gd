@@ -1,535 +1,454 @@
 class_name SkillTreeView
-extends Control
-## The skill tree round its root, in two looks: the skills page's (`ranked`: lights, points, ink lines)
-## and the black screen's (rings and tiers for the stone in the hand). The squares take no mouse, for the
-## bag's reason; this Control hears the presses (`slot_pressed`). Everything stands on `_canvas`, scaled
-## in whole window pixels (`fit`, `zoom_by`), but the corner words, which stand in `_marks`.
+extends VBoxContainer
+## The skill tree as a list (the user's, 2026-12-10; the mock is `tools/qa/skill_list_m3.png`): a wood shelf a
+## node, in the order a walk down the tree meets them, each stepped in a little past the one it hangs off. On a
+## shelf, the node's stone with its points on a badge at its foot (the player's level badge), its lines beside it,
+## and on its right the grip that lifts it. A slot nothing stands in shows only while a node is held, as a socket
+## among the shelves (`fill`'s `fits`). Nothing in it takes the mouse, for the bag's reason: this Control hears
+## every press and works out the shelf (`slot_pressed`, `grip_tapped`, `lift_asked`).
 
-## A press on a slot, by path (`SkillTree`); the root's "" only on the skills page.
+## A press on a shelf or a socket, by path (`SkillTree`), off its grip.
 signal slot_pressed(path: String)
-## The player zoomed: the page gives the tree its new room (`fit` keeps `zoom`).
-signal zoomed
-## A press held on the skills page has let go after pressing at least once (`repeating`).
+## A press on a node's grip let go where it went down: the bag picks the node up, for a tap to put down.
+signal grip_tapped(path: String)
+## A press on a node's grip travelled: the bag lifts the node onto the cursor.
+signal lift_asked(path: String)
+## A press held on a shelf has let go after spending at least once (`repeating`).
 signal hold_ended
 
-## The most of the circle a branch off the root is given, so no branch's lines cross the root.
-const BRANCH_WEDGE := TAU / 3.0
-## The air left between any two slots, in the tree's pixels.
-const GAP := 10
-## How thick the line between a stone and what hangs off it is.
-const LINE := 2
-## Kept clear round the tree for what reaches past a square (light, ring, count). `TEACH_REACH` at the
-## least: the scroll the tree stands in would cut the outermost lights off.
-const MARGIN := 8
-## A slot standing back: an empty one, and on the black screen whatever the stone in the hand cannot go
-## in, the root too.
-const FAINT := Color(1, 1, 1, 0.45)
-## What an empty slot says, hovered or pressed with no node to put in it (the user's words, 2026-11-08).
-const EMPTY_SLOT := "This node is empty. Find and socket a skill node inside."
-## A stone on the skills page holding no point: back, but less than an empty slot, so its base's colour
-## still tells it from one at the smallest the tree is drawn.
-const UNLEARNED := Color(1, 1, 1, 0.7)
-## An inert node's corner, where its points of its most would stand (the user's, 2026-11-05).
-const INERT_MARK := "-"
-## The black screen's ring round a slot the stone in the hand can go into, `RING_GAP` clear of it. Not
-## the skills page's: the user took it off there for the light alone (2026-10-10).
+## How far in each step down the tree stands, the air between two shelves, and a shelf at its shortest.
+const INDENT := 10
+const GAP := 3
+const SHELF_LEAST := 46
+## Where the stone stands on its shelf (the wood's own margins round it), and where the lines start.
+const STONE_AT := Vector2i(5, 3)
+const LINES_AT := 46
+const WOOD_RIGHT := 3
+## The grip: how wide its column answers a press, and its dots (`#`), in `GRIP_INK`.
+const GRIP_ZONE := 12
+const GRIP := ["#.#", "...", "#.#", "...", "#.#", "...", "#.#"]
+const GRIP_INK := Palette.TEXT
+const BADGE := preload("res://Assets/UI/ui_char_badge.png")
+const BADGE_TALL := 14
+## A free slot's socket: sunk into the panel, a dashed bone line inside its edge.
+const SOCKET_TALL := 40
+const SOCKET_FILL := Palette.TEXT_SOFT
+const SOCKET_DASH := Palette.BONE
+## The dashed line over a shelf's own edge, where what is held would replace it or it is the node carried (the
+## mock); outside it, on the cream, gold was not seen.
 const RING := Palette.GOLD
-const RING_GAP := 1.5
-## The tier a depth asks, on each empty slot too deep for the stone in the hand: the bag's carved
-## stones' numerals. Never on a placed stone, where it would only crowd the tree.
-const NUMERALS := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
-## The closest zoom, in window pixels a tree pixel for every step of `ui_scale`: 2 is twice the page's own.
-const ZOOM_MOST := 2
-## How far a trackpad's two fingers spread (or close, by its inverse) to step the zoom once: the map's.
-const PINCH_STEP := 1.3
-## A press held still on the skills page presses again and again (the user's ask, 2026-10-09): the first
-## after `HOLD_DELAY` seconds, each after that `HOLD_SPEEDUP` of the wait before, down to `HOLD_FASTEST`.
+## An inert node's badge (the user's, 2026-11-05).
+const INERT_MARK := "-"
+## A press held still on a shelf presses again and again (the user's ask, 2026-10-09): the first after
+## `HOLD_DELAY` seconds, each after that `HOLD_SPEEDUP` of the wait before, down to `HOLD_FASTEST`.
 const HOLD_DELAY := 0.4
 const HOLD_SPEEDUP := 0.85
 const HOLD_FASTEST := 0.03
-## The light behind a slot a point can go into, and behind its card as one goes in (`glow_of`): a
-## stone's base's colour, grey for the root. ENDESGA 64's middle grey: white and the paler `STONE_LT`
-## were not seen on the cream, and `SLATE` read as a shadow (the user's, 2026-10-10).
+## The light behind a node's card as a point goes in (`glow_of`, `ItemCard.flash`): on the cream, so darker than
+## the shelves' (the user's, 2026-10-10).
 const GLOWS := {"strength": Palette.BRICK_LT, "dexterity": Palette.LEAF_LT, "intelligence": Palette.ICE}
 const ROOT_GLOW := Color("858585")
+## The light round a stone a point can go into, on the wood: its base's brightest (the mock of 2026-12-10).
+const LIGHTS := {"strength": Palette.BRICK_LT, "dexterity": Palette.LEAF_LT, "intelligence": Color("0cf1ff")}
+const ROOT_LIGHT := Color("c7cfdd")
 const NODE_GLOW := preload("res://Scenes/UI/node_glow.gdshader")
-## How solid a slot's light is against its edge, and how far past the slot it falls away, in tree
-## pixels: a small mark (the user's, 2026-10-10).
-const GLOW_ALPHA := 0.7
-const GLOW_REACH := 5.0
-## The root's light while `teaching`: how solid, how far, and how much of it breathes away and back.
-const TEACH_ALPHA := 0.9
-const TEACH_REACH := 8.0
+const GLOW_ALPHA := 1.0
+const GLOW_REACH := 6.0
+## The root's light while `teaching`: further, and breathing but at `Anim.NONE`.
+const TEACH_REACH := 9.0
 const TEACH_PULSE := 0.7
+## A drag held this near the scroll's top or foot scrolls the list, `EDGE_SPEED` of its pixels a second.
+const EDGE_SCROLL := 24.0
+const EDGE_SPEED := 240.0
+const GREY := preload("res://Scenes/UI/grey.gdshader")
 
-## Window pixels a tree pixel the player has zoomed to, or 0 for `fit`'s own choice. Kept across redraws.
-var zoom := 0
-
-## The slots drawn, path -> Control: an `ItemSlot` for a stone and the root, the bare mark for an empty slot.
+## Path -> the stone's square on its shelf (the root's too), or a free slot's socket: what the card reads and a
+## first step lights.
 var squares := {}
-## Whether the root's light is the tutorial's: the skills page's, until the player's first point ever
-## is spent (`Inventory.FIRST_POINT`). Set before `fill`.
+## Path -> the shelf, or a free slot's socket: what a press or a drop lands on.
+var shelves := {}
+## Whether the root's light is the tutorial's, until the player's first point ever is spent
+## (`Inventory.FIRST_POINT`). Set before `fill`.
 var teaching := false
-## The ordinary bag's tree only, set before `fill`: `func(stone, path) -> bool`, where a stone may go during
-## a run (`Inventory.can_place_stone`). Unset on the black screen, where inert nodes are about to wake and
-## draw as any other, and on the skills page, which places nothing.
-var run_fits := Callable()
-## The skills page's lights, path -> Polygon2D, one behind the root and each stone, shown by `fill`.
-var _lights := {}
-var _canvas: Control
-## Over the canvas and never scaled with it: the words on the slots' corners (`_mark_corner`).
-var _marks: Control
+## The black screen's: an inert node is about to wake there, and is drawn as any other. Set before `fill`.
+var black := false
+## The placed node picked up by its grip, or "": ringed, as the mock drew it. Set before `fill`.
+var carried := ""
+## Whether the press held down has pressed already, so letting go presses nothing more.
+var repeating := false
+## The paths something can go into: lit where a point can, or ringed where what is held fits.
+var _rings: Array[String] = []
 var _skills: Skills
 var _ranked := true
-## The skill points to spend.
+var _fits := Callable()
 var _points := 0
 ## Attribute -> points more each node of that base takes (`Inventory.node_points`).
 var _more := {}
-## The paths something can go into: lit on the skills page (`_lights`), ringed on the black screen (`RING`).
-var _rings: Array[String] = []
-## Path -> the centre of its square, the root's at the origin.
-var _centres := {}
-## What the squares were built for: the root's slots and the stones, path -> Item (`fill`).
+## Path -> its light (Polygon2D), its badge's number (Label) and its lines (VBoxContainer).
+var _lights := {}
+var _badges := {}
+var _words := {}
+## What the rows were built for: the root's slots, the stones, the free slots, `carried` (`fill`).
 var _shape := []
-## Where the origin stands on the canvas.
-var _origin := Vector2.ZERO
-var _ui_scale := 1.0
-## A press: where it went down, and how far it has moved since (past `_slop` it drags the scroll, and
-## lets go as no press at all).
+## A press: where it went down, how far it has moved, and the grip it went down on (a path, or null).
 var _press_at := Vector2.INF
 var _dragged := 0.0
-## A trackpad's pinch gathered since its last step.
-var _magnified := 1.0
+var _grip: Variant = null
 ## Seconds until a held press presses again, INF while none is held, and the wait it was last given.
 var _hold_left := INF
 var _hold_every := HOLD_DELAY
-## Whether the press held down has pressed already, so letting go presses nothing more.
-var repeating := false
-## The slot a press asked about (`tell`: an inert node, an empty slot), and the words `_get_tooltip` says
-## for it until the mouse leaves it.
+## The shelf a press asked about (`tell`) and the words `_get_tooltip` says for it until the mouse leaves it.
 var _told := ""
 var _told_words := ""
+static var _grip_art: ImageTexture
+static var _grey: ShaderMaterial
 
 
 func _init() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	_canvas = Control.new()
-	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_canvas.draw.connect(_draw_tree)
-	add_child(_canvas)
-	_marks = Control.new()
-	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_marks)
-	mouse_exited.connect(_forget_told)
-	# The whole of whatever box it stands in, the tree centred in it (`_centre`).
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	resized.connect(_centre)
+	add_theme_constant_override("separation", GAP)
+	mouse_exited.connect(_forget_told)
 
 
-## Draws `skills`' tree: `ranked` the skills page's look, with `points` to spend, otherwise the black
-## screen's, where `held` (a stone in the hand, or null) rings the slots it may go in. `more` is
-## `SkillTree.most_ranks`'.
-func fill(skills: Skills, ranked := true, held: Item = null, points := 0, more := {}) -> void:
+## Draws `skills`' tree: `ranked` for spending `points` (a light where one can go), else for placing. While a node
+## is held, `fits` is `func(path) -> bool`, where it may go: the free slots it fits stand as sockets, and the
+## shelves it would replace are ringed. `more` is `SkillTree.most_ranks`'.
+func fill(skills: Skills, ranked := true, fits := Callable(), points := 0, more := {}) -> void:
 	_skills = skills
 	_ranked = ranked
+	_fits = fits
 	_points = points
 	_more = more
-	UITheme.clear(_marks)
-	_rings = []
-	# Built only when the root's slots or the stones change; a point spent only re-dresses the squares.
-	# Building hundreds again on every point of a held press made a grown tree crawl.
-	var shape := [SkillTree.root_slots, skills.stones.duplicate()]
+	var free: Array[String] = []
+	if fits.is_valid():
+		free.assign(_empty(skills.stones).filter(func(path: String) -> bool: return fits.call(path)))
+	# Built only when the rows change; a point spent only re-dresses them, or a held press crawls.
+	var shape := [SkillTree.root_slots, skills.stones.duplicate(), free, carried]
 	if shape != _shape:
 		_shape = shape
-		_build()
-	for path: String in squares:
-		var square: Control = squares[path]
-		square.modulate = Color.WHITE
-		_dress(square, path, skills.stones.get(path), held)
-	for path: String in _lights:
-		(_lights[path] as Polygon2D).hide()
-	for path: String in _rings:
-		if _lights.has(path):
-			(_lights[path] as Polygon2D).show()
-	# The root's light is the tutorial's while `teaching`: stronger, and breathing but at `Anim.NONE`.
-	if _lights.has(""):
-		var glow := (_lights[""] as Polygon2D).material as ShaderMaterial
-		glow.set_shader_parameter("colour", Color(ROOT_GLOW, TEACH_ALPHA if teaching else GLOW_ALPHA))
-		glow.set_shader_parameter("reach", TEACH_REACH if teaching else GLOW_REACH)
-		glow.set_shader_parameter("pulse",
-				TEACH_PULSE if teaching and Settings.animations != Settings.Anim.NONE else 0.0)
-	_canvas.queue_redraw()
-	_scaled(_canvas.scale.x)
+		_build(free)
+	_rings = free.duplicate()
+	for path: String in shelves:
+		if not path in free:
+			_dress(path)
 
 
-func _build() -> void:
-	UITheme.clear(_canvas)
+## Every slot nothing stands in, under the root or a placed node.
+static func _empty(stones: Dictionary) -> Array:
+	var out := []
+	for parent: String in [""] + stones.keys():
+		for i in SkillTree.connectors_of(parent, stones):
+			var child := SkillTree.child_of(parent, i)
+			if not stones.has(child):
+				out.append(child)
+	return out
+
+
+## The rows in the list's order: the root, then each node followed by all that hangs off it, a free slot
+## (`free`) where it stands.
+func _rows(path: String, free: Array[String], out: Array[String]) -> Array[String]:
+	out.append(path)
+	for i in SkillTree.connectors_of(path, _skills.stones):
+		var child := SkillTree.child_of(path, i)
+		if _skills.stones.has(child):
+			_rows(child, free, out)
+		elif child in free:
+			out.append(child)
+	return out
+
+
+func _build(free: Array[String]) -> void:
+	UITheme.clear(self)
 	squares = {}
+	shelves = {}
 	_lights = {}
-	_centres = _layout(_skills.stones)
-	var low := Vector2.INF
-	var high := -Vector2.INF
-	for path: String in _centres:
-		var half := Vector2.ONE * _side(path, _skills.stones) / 2.0
-		low = low.min(_centres[path] - half)
-		high = high.max(_centres[path] + half)
-	_origin = Vector2.ONE * MARGIN - low
-	_canvas.size = high - low + Vector2.ONE * MARGIN * 2.0
-	for path: String in _centres:
-		var square := _square(path)
-		square.position = (_origin + _centres[path] - Vector2.ONE * _side(path, _skills.stones) / 2.0).round()
-		_canvas.add_child(square)
-		squares[path] = square
-		# Only what takes a point has a light, and only the skills page spends them.
-		if _ranked and square is ItemSlot:
-			_lights[path] = _light(path, square)
-			_canvas.add_child(_lights[path])
+	_badges = {}
+	_words = {}
+	for path: String in _rows("", free, []):
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 0)
+		row.add_child(_air(SkillTree.depth_of(path) * INDENT))
+		var shelf := _socket() if path in free else _shelf(path)
+		shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(shelf)
+		# Air before the scroll's bar.
+		row.add_child(_air(GAP))
+		add_child(row)
+		shelves[path] = shelf
+		if path in free:
+			squares[path] = shelf
 
 
-func _square(path: String) -> Control:
+static func _air(wide: float) -> Control:
+	var air := Control.new()
+	air.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	air.custom_minimum_size.x = wide
+	return air
+
+
+## A placed node's shelf (or the root's): the stone over its light, the badge at its foot, the lines, the grip.
+func _shelf(path: String) -> PanelContainer:
 	var stone: Item = _skills.stones.get(path)
-	var mark := _mark(path, _skills.stones)
-	var square: Control
-	if stone != null or path.is_empty():
-		square = ItemSlot.bare(stone, mark, Callable() if stone != null else _write_root)
-		# A press here is a point, read on the card it is under; an inert node's is `tell`'s tooltip, which
-		# would stand where the card does, so that card goes.
-		if _ranked and (stone == null or not stone.inert):
-			square.set_meta(ItemCard.STAYS, true)
-	else:
-		square = TextureRect.new()
-		(square as TextureRect).texture = mark
-		square.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return square
-
-
-## A slot's look, and into `_rings` where something can go. The black screen's: with a stone in the
-## hand everything it cannot go in faint, the empty slots too deep for it wearing their tier; with none,
-## the empty slots faint. The skills page's: a count on a corner only where a stone can hold more than
-## one point (the fade says a 1/1), the root's once it holds any.
-func _dress(square: Control, path: String, stone: Item, held: Item) -> void:
-	var empty := stone == null and not path.is_empty()
-	# Grey at full strength, not faded: faded it nears an empty slot (the user's pick, 2026-11-05).
-	var asleep := stone != null and stone.inert and (_ranked or run_fits.is_valid())
+	var shelf := PanelContainer.new()
+	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shelf.custom_minimum_size.y = SHELF_LEAST
+	shelf.add_theme_stylebox_override("panel", _wood())
+	shelf.draw.connect(_ring.bind(shelf))
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 0)
+	shelf.add_child(line)
+	var holder := _air(LINES_AT - STONE_AT.x)
+	# The shelf's least height, so the badge stays at the stone's foot however tall the lines make the shelf.
+	holder.custom_minimum_size.y = SHELF_LEAST - 2 * STONE_AT.y
+	holder.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	line.add_child(holder)
+	_lights[path] = _light()
+	holder.add_child(_lights[path])
+	var mark: Texture2D = SkillTree.icon("root") if stone == null else stone.icon()
+	var square := ItemSlot.bare(stone, mark, Callable() if stone != null else _write_root)
+	holder.add_child(square)
+	squares[path] = square
+	holder.add_child(_badge(path))
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(words)
+	_words[path] = words
+	_write(path)
 	if stone != null:
-		(square as ItemSlot).grey(asleep)
-	if asleep:
-		_mark_corner(path, INERT_MARK)
-	if not _ranked:
-		var fits: bool = held != null and (run_fits.call(held, path) if run_fits.is_valid()
-				else SkillTree.can_place(held, path, _skills.stones))
-		if fits:
-			_rings.append(path)
-		elif held != null or empty:
-			square.modulate = FAINT
-		# Every slot there is that a stone cannot take is one too deep for it.
-		var depth := SkillTree.depth_of(path)
-		if held != null and empty and not path in _rings and depth <= NUMERALS.size():
-			_mark_corner(path, NUMERALS[depth - 1])
-		return
-	if empty:
-		square.modulate = FAINT
-		return
-	if asleep:
-		return
-	var rank := _skills.rank_of(path)
-	if SkillTree.can_rank(path, _skills.stones, _skills.ranks, _points, _more):
-		_rings.append(path)
-	if path.is_empty():
-		if rank > 0:
-			_mark_corner(path, str(rank))
-		return
-	if rank == 0:
-		square.modulate = UNLEARNED
-	var most := SkillTree.most_ranks(stone, _more)
-	if most > 1:
-		_mark_corner(path, "%d/%d" % [rank, most])
+		line.add_child(_grip_mark())
+	return shelf
 
 
-## The light behind the slot at `path`, hidden until `fill` says a point can go in: hugging a disc's art
-## (a pixel inside its square) or a capstone's badge, and drawn behind the lines and the squares.
-func _light(path: String, square: Control) -> Polygon2D:
-	var badge := _is_badge(path, _skills.stones)
-	var inset := 0.0 if badge else 1.0
-	var card := square.custom_minimum_size - Vector2.ONE * inset * 2.0
+## The wood under a shelf, its margins round the stone (`STONE_AT`).
+static func _wood() -> StyleBox:
+	var box := UITheme.theme().get_stylebox("panel", "WoodPanel").duplicate() as StyleBox
+	box.content_margin_left = STONE_AT.x
+	box.content_margin_top = STONE_AT.y
+	box.content_margin_bottom = STONE_AT.y
+	box.content_margin_right = WOOD_RIGHT
+	return box
+
+
+## The light behind a stone, hidden until `_dress` says a point can go in: hugging its disc, the stone's top
+## 32 px whatever peaks hang under it.
+func _light() -> Polygon2D:
+	var disc := Vector2.ONE * ItemSlot.ICON
 	var glow := ShaderMaterial.new()
 	glow.shader = NODE_GLOW
-	glow.set_shader_parameter("colour", Color(glow_of(_skills.stones.get(path)), GLOW_ALPHA))
-	glow.set_shader_parameter("box", card)
-	glow.set_shader_parameter("corner", card.x / 2.0)
-	glow.set_shader_parameter("reach", GLOW_REACH)
+	glow.set_shader_parameter("box", disc)
+	glow.set_shader_parameter("corner", disc.x / 2.0)
 	var light := Polygon2D.new()
-	# As far as the strongest light gets, the root's while it teaches.
-	var box := Rect2(Vector2.ZERO, card).grow(TEACH_REACH)
+	var box := Rect2(Vector2.ZERO, disc).grow(TEACH_REACH)
 	light.polygon = PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end,
 			Vector2(box.position.x, box.end.y)])
 	light.material = glow
-	light.position = square.position + Vector2.ONE * inset
-	light.show_behind_parent = true
 	light.hide()
 	return light
 
 
-## The colour a slot is lit in, and its card as a point goes into it; null is the root, which is no stone.
+## The player's level badge under the stone, widened to its number, centred on the stone and standing on the
+## shelf's foot.
+func _badge(path: String) -> PanelContainer:
+	var badge := PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxTexture.new()
+	box.texture = BADGE
+	box.set_texture_margin_all(2)
+	box.content_margin_left = 3
+	box.content_margin_right = 3
+	badge.add_theme_stylebox_override("panel", box)
+	badge.custom_minimum_size = Vector2(BADGE.get_width(), BADGE_TALL)
+	var count := UITheme.label("", Palette.GOLD, true)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(count)
+	_badges[path] = count
+	# A zero rect grown to the badge's least size, both ways about the stone's middle and up off the foot.
+	badge.anchor_top = 1.0
+	badge.anchor_bottom = 1.0
+	badge.offset_left = ItemSlot.ICON / 2.0
+	badge.offset_right = ItemSlot.ICON / 2.0
+	badge.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	return badge
+
+
+## The lines on the shelf at `path`: a capstone's effect, the node's stats and its lines; the root's what its
+## points add up to.
+func _write(path: String) -> void:
+	var words: VBoxContainer = _words[path]
+	UITheme.clear(words)
+	var lines := PackedStringArray()
+	var stone: Item = _skills.stones.get(path)
+	if stone == null:
+		var counted := _skills.root_points()
+		lines = ["+%d Damage" % roundi(SkillTree.ROOT_DAMAGE * counted),
+				"+%d%% increased Damage" % roundi(SkillTree.ROOT_PERCENT * counted)]
+	else:
+		if not stone.effect_text().is_empty():
+			lines.append(stone.effect_text())
+		lines.append_array(stone.stat_lines())
+		lines.append_array(stone.mod_lines(Settings.item_details))
+	for text: String in lines:
+		var label := UITheme.label(text, Palette.BONE, true)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.add_child(label)
+
+
+## The grip's dots, standing in its column on the shelf's right.
+static func _grip_mark() -> TextureRect:
+	if _grip_art == null:
+		var image := Image.create(GRIP[0].length(), GRIP.size(), false, Image.FORMAT_RGBA8)
+		for y in GRIP.size():
+			for x in GRIP[y].length():
+				if GRIP[y][x] == "#":
+					image.set_pixel(x, y, GRIP_INK)
+		_grip_art = ImageTexture.create_from_image(image)
+	var grip := TextureRect.new()
+	grip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grip.texture = _grip_art
+	grip.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	grip.custom_minimum_size.x = GRIP_ZONE
+	return grip
+
+
+## A free slot: a sunk socket with a dashed line inside its edge.
+func _socket() -> Control:
+	var socket := Control.new()
+	socket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	socket.custom_minimum_size.y = SOCKET_TALL
+	socket.draw.connect(func() -> void:
+		var box := Rect2(Vector2.ZERO, socket.size)
+		socket.draw_rect(box, SOCKET_FILL)
+		socket.draw_rect(box.grow(-0.5), Palette.INK, false, 1.0)
+		_dashes(socket, box.grow(-3), SOCKET_DASH))
+	return socket
+
+
+## A shelf's look for what a press on it does now, and into `_rings` where something can go: lit where a point
+## can, ringed where what is held would replace it, grey and `INERT_MARK` while inert but on the black screen.
+func _dress(path: String) -> void:
+	var shelf: Control = shelves[path]
+	var stone: Item = _skills.stones.get(path)
+	var asleep := stone != null and stone.inert and not black
+	_greyed(shelf, asleep)
+	var lit := _ranked and not asleep and SkillTree.can_rank(path, _skills.stones, _skills.ranks, _points, _more)
+	var ringed := _fits.is_valid() and not path.is_empty() and bool(_fits.call(path))
+	if lit or ringed:
+		_rings.append(path)
+	shelf.set_meta("ringed", ringed or not carried.is_empty() and path == carried)
+	shelf.queue_redraw()
+	var light: Polygon2D = _lights[path]
+	light.visible = lit
+	if lit:
+		var teach := teaching and path.is_empty()
+		var glow := light.material as ShaderMaterial
+		glow.set_shader_parameter("colour", Color(ROOT_LIGHT if stone == null else LIGHTS[SkillTree.base_of(stone)],
+				GLOW_ALPHA))
+		glow.set_shader_parameter("reach", TEACH_REACH if teach else GLOW_REACH)
+		glow.set_shader_parameter("pulse", TEACH_PULSE if teach and Settings.animations != Settings.Anim.NONE else 0.0)
+	var rank := _skills.rank_of(path)
+	(_badges[path] as Label).text = INERT_MARK if asleep else str(rank) if stone == null \
+			else "%d/%d" % [rank, SkillTree.most_ranks(stone, _more)]
+	if stone == null:
+		_write(path)
+	# A press here is a point, read on the card it is under; an inert node's is `tell`'s tooltip, which would
+	# stand where the card does, so that card goes.
+	var square: Control = squares[path]
+	if _ranked and not asleep:
+		square.set_meta(ItemCard.STAYS, true)
+	elif square.has_meta(ItemCard.STAYS):
+		square.remove_meta(ItemCard.STAYS)
+
+
+## Drains the whole shelf of its colour, the wood and the words with the stone (`GREY`), or gives it back.
+static func _greyed(shelf: Control, on: bool) -> void:
+	if _grey == null:
+		_grey = ShaderMaterial.new()
+		_grey.shader = GREY
+	shelf.material = _grey if on else null
+	for child: Node in shelf.find_children("*", "CanvasItem", true, false):
+		(child as CanvasItem).use_parent_material = on
+
+
+func _ring(shelf: Control) -> void:
+	if shelf.get_meta("ringed", false):
+		_dashes(shelf, Rect2(Vector2.ZERO, shelf.size), RING)
+
+
+## A dashed line round `box`, a pixel thick: three on and two off, as the mock drew it.
+static func _dashes(on: CanvasItem, box: Rect2, colour: Color) -> void:
+	var low := Vector2i(box.position.round())
+	var high := Vector2i(box.end.round()) - Vector2i.ONE
+	for x in range(low.x + 1, high.x, 5):
+		var long := mini(3, high.x - x)
+		on.draw_rect(Rect2(x, low.y, long, 1), colour)
+		on.draw_rect(Rect2(x, high.y, long, 1), colour)
+	for y in range(low.y + 1, high.y, 5):
+		var long := mini(3, high.y - y)
+		on.draw_rect(Rect2(low.x, y, 1, long), colour)
+		on.draw_rect(Rect2(high.x, y, 1, long), colour)
+
+
+## The colour a node's card flashes as a point goes in; null is the root, which is no stone.
 static func glow_of(stone: Item) -> Color:
 	return ROOT_GLOW if stone == null else GLOWS[SkillTree.base_of(stone)]
 
 
-## `text` hung off the corner of the slot at `path` the way an orb's count is, in `_marks`: at the
-## page's size however small the tree is drawn, and never faded with the slot. Placed by `_place_marks`.
-func _mark_corner(path: String, text: String) -> void:
-	var holder := Control.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.set_meta("path", path)
-	var words := OrbSlot.count_label(text)
-	# Wider than a small slot, it grows off the corner it is aligned to rather than away from it.
-	words.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	words.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	holder.add_child(words)
-	_marks.add_child(holder)
-
-
-func _place_marks() -> void:
-	for holder: Control in _marks.get_children():
-		var square: Control = squares[holder.get_meta("path")]
-		holder.position = _canvas.position + square.position * _canvas.scale
-		holder.size = square.get_combined_minimum_size() * _canvas.scale
-
-
-## The art of the slot at `path`: the root's, a placed stone's node, or an empty slot's.
-static func _mark(path: String, stones: Dictionary) -> Texture2D:
-	if path.is_empty():
-		return SkillTree.icon("root")
-	return SkillTree.node_icon(stones[path]) if stones.has(path) else SkillTree.icon(SkillTree.EMPTY_NODE)
-
-
-## How wide the slot at `path` is drawn: its mark's own size, every one of them square.
-static func _side(path: String, stones: Dictionary) -> float:
-	return _mark(path, stones).get_width()
-
-
-## Every slot to draw, path -> its centre, the root's at the origin. A slot's children split its wedge
-## by the slots at the ends of what hangs off each (`leaves`), so a long arm takes the room it needs; the
-## root's have `BRANCH_WEDGE` each at the most, the first straight down. Each ring stands a gap past the
-## last, and further where two slots side by side on it would come within a gap (`_room`). Worked out,
-## never searched for: a tree of hundreds of stones took seconds pushed out two pixels at a time
-## (2026-10-09).
-static func _layout(stones: Dictionary) -> Dictionary:
-	# Every slot, shallowest first, which is round each ring in turn.
-	var order := [""]
-	var children := {}
-	var next := 0
-	while next < order.size():
-		var path: String = order[next]
-		children[path] = range(SkillTree.connectors_of(path, stones)).map(
-				func(i: int) -> String: return SkillTree.child_of(path, i))
-		order.append_array(children[path])
-		next += 1
-	var leaves := {}
-	for i in range(order.size() - 1, -1, -1):
-		var path: String = order[i]
-		leaves[path] = maxi(1, children[path].reduce(
-				func(sum: int, child: String) -> int: return sum + leaves[child], 0))
-	var angle := {"": PI / 2.0}
-	var wedge := {"": TAU}
-	var rings: Array = [[]]
-	for path: String in order:
-		var count: int = children[path].size()
-		var from := float(angle[path]) - float(wedge[path]) / 2.0
-		for i in count:
-			var child: String = children[path][i]
-			if path.is_empty():
-				wedge[child] = minf(TAU / count, BRANCH_WEDGE)
-				angle[child] = PI / 2.0 + i * float(wedge[child])
-			else:
-				wedge[child] = float(wedge[path]) * leaves[child] / leaves[path]
-				angle[child] = from + float(wedge[child]) / 2.0
-				from += float(wedge[child])
-			var depth := SkillTree.depth_of(child)
-			if rings.size() <= depth:
-				rings.append([])
-			rings[depth].append(child)
-	var centres := {"": Vector2.ZERO}
-	var radius := 0.0
-	var room_before := _room("", stones)
-	for depth in range(1, rings.size()):
-		var ring: Array = rings[depth]
-		var room: float = ring.map(func(path: String) -> float: return _room(path, stones)).max()
-		# Clear of every slot on the ring before, wherever round it they stand...
-		radius += room_before + room + GAP
-		# ...and of the slots either side on its own, the last of the first the long way round.
-		if ring.size() > 1:
-			for i in ring.size():
-				var a: String = ring[i]
-				var b: String = ring[(i + 1) % ring.size()]
-				var apart := fposmod(float(angle[b]) - float(angle[a]), TAU)
-				radius = maxf(radius, (_room(a, stones) + _room(b, stones) + GAP) / (2.0 * sin(apart / 2.0)))
-		for path: String in ring:
-			centres[path] = Vector2.from_angle(angle[path]) * radius
-		room_before = room
-	return centres
-
-
-## How far from its middle a slot needs the gap kept: half its side, every slot a disc (capstone badges
-## round since 2026-11-06).
-static func _room(path: String, stones: Dictionary) -> float:
-	return _side(path, stones) / 2.0
-
-
-## Under the squares: the lines, each stopping at the edges of the two slots it joins (`_reach`) so a
-## faint slot shows none through it -- on the skills page ink into a stone holding a point (gold could
-## not be seen on the cream, the user's, 2026-10-09) and tan into any other, on the black screen ink,
-## and faint into an empty slot on either -- then the black screen's rings.
-func _draw_tree() -> void:
-	for path: String in _centres:
-		if path.is_empty():
-			continue
-		var parent := SkillTree.parent_of(path)
-		var from := _at(parent)
-		var to := _at(path)
-		var along := (to - from).normalized()
-		var colour := Palette.INK
-		if _ranked:
-			colour = Palette.INK if _skills.rank_of(path) > 0 and _skills.stones.has(path) else Palette.SLOT_TAN_DK
-		if not _skills.stones.has(path):
-			colour.a = FAINT.a
-		_canvas.draw_line(from + along * _reach(parent, along), to - along * _reach(path, along), colour, LINE)
-	if _ranked:
-		return
-	for path: String in _rings:
-		_canvas.draw_arc(_at(path), _side(path, _skills.stones) / 2.0 + RING_GAP, 0.0, TAU, 48, RING, 1.0)
-
-
-## The middle of the slot at `path` as drawn, its square's whole pixels and all.
-func _at(path: String) -> Vector2:
-	var square: Control = squares[path]
-	return square.position + square.get_combined_minimum_size() / 2.0
-
-
-## How far from a slot's middle its edge is, `along` a line: a disc's radius, less the pixel its art
-## leaves clear, or a capstone's round badge, whose ring runs to its edge.
-func _reach(path: String, _along: Vector2) -> float:
-	var half := _side(path, _skills.stones) / 2.0
-	return half if _is_badge(path, _skills.stones) else half - 1.0
-
-
-## Whether a capstone's badge stands at `path`, not a small disc.
-static func _is_badge(path: String, stones: Dictionary) -> bool:
-	return stones.has(path) and not (stones[path] as Item).capstone.is_empty()
-
-
-## Scales the tree into `room` (the tree's parent's pixels, which are `ui_scale` window pixels each):
-## its own size when it fits, else the largest whole number of window pixels a tree pixel that does,
-## and at worst one, past which the page scrolls. Returns that size, which is the box the page stands
-## it in: once the player has zoomed (`zoom`), it is drawn at theirs and scrolls in the same box.
-func fit(room: Vector2, ui_scale: float) -> Vector2:
-	_ui_scale = maxf(1.0, roundf(ui_scale))
-	var pixels := int(_ui_scale)
-	var room_rect := Rect2(Vector2.ZERO, room)
-	while pixels > 1 and not room_rect.encloses(Rect2(Vector2.ZERO, _canvas.size * pixels / _ui_scale)):
-		pixels -= 1
-	var box := (_canvas.size * pixels / _ui_scale).ceil()
-	_scaled((clampi(zoom, 1, _most()) if zoom > 0 else pixels) / _ui_scale)
-	return box
-
-
-## One whole step closer (`step` 1) or further (-1), about `at` (this Control's own pixels; the middle of
-## what the scroll it stands in shows, by default), which stays where it was on screen.
-func zoom_by(step: int, at := Vector2.INF) -> void:
-	var now := roundi(_canvas.scale.x * _ui_scale)
-	var to := clampi(now + step, 1, _most())
-	if to == now:
-		return
-	var box := get_parent() as ScrollContainer
-	if at == Vector2.INF:
-		at = (box.size / 2.0 - position) if box != null else size / 2.0
-	var held := (at - _canvas.position) / _canvas.scale
-	var on_screen := at + position
-	zoom = to
-	_scaled(to / _ui_scale)
-	zoomed.emit()
-	if box != null:
-		# Once the scroll has taken the new size in, put the point back under where it was.
-		_hold_point(box, held, on_screen)
-
-
-func _hold_point(box: ScrollContainer, held: Vector2, on_screen: Vector2) -> void:
-	await get_tree().process_frame
-	var there := _canvas.position + held * _canvas.scale - on_screen
-	box.scroll_horizontal = roundi(there.x)
-	box.scroll_vertical = roundi(there.y)
-
-
-func _most() -> int:
-	return int(_ui_scale) * ZOOM_MOST
-
-
-## A − and a + for `view`, for whoever has no wheel (a finger) or wants one.
-static func zoom_buttons(view: SkillTreeView) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	for step: int in [-1, 1]:
-		var button := UITheme.button("-" if step < 0 else "+", "SmallButton",
-				"Zoom out" if step < 0 else "Zoom in")
-		button.pressed.connect(view.zoom_by.bind(step))
-		row.add_child(button)
-	return row
-
-
-func _scaled(by: float) -> void:
-	_canvas.scale = Vector2.ONE * by
-	custom_minimum_size = (_canvas.size * by).ceil()
-	_centre()
-
-
-func _centre() -> void:
-	_canvas.position = ((size - custom_minimum_size).max(Vector2.ZERO) / 2.0).floor()
-	_place_marks()
-
-
 func _gui_input(event: InputEvent) -> void:
-	Cursors.over_squares(self, event, Cursors.holding())
-	if event is InputEventMouseMotion and not _told.is_empty() and slot_at(event.position) != _told:
-		_forget_told()
-	if event is InputEventMagnifyGesture:
-		_magnified *= event.factor
-		if absf(log(_magnified)) >= log(PINCH_STEP):
-			zoom_by(int(signf(_magnified - 1.0)), event.position)
-			_magnified = 1.0
-		accept_event()
-	elif event is InputEventMouseButton \
-			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		if event.pressed:
-			zoom_by(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.position)
-		accept_event()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseMotion:
+		if not _told.is_empty() and slot_at(event.position) != _told:
+			_forget_told()
+		var path: Variant = slot_at(event.position)
+		Cursors.wear(self, Cursors.ARROW if path == null or Cursors.holding()
+				else Cursors.GRAB if _grip_at(event.position) != null else Cursors.HAND)
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		# Before anything redraws: a shelf freed under its own press would let it through to the map behind.
 		accept_event()
 		if event.pressed:
 			_press_at = event.position
 			_dragged = 0.0
-			# Only a point is pressed again: on the black screen a press places a stone or spends an orb.
-			_hold_left = HOLD_DELAY if _ranked else INF
+			_grip = _grip_at(event.position)
+			# Only a point is pressed again: elsewhere a press places a node or spends an orb.
+			_hold_left = HOLD_DELAY if _ranked and _grip == null else INF
 			_hold_every = HOLD_DELAY
 		else:
 			if _press_at != Vector2.INF and _dragged < _slop() and not repeating:
-				_press(_press_at)
+				if _grip != null:
+					grip_tapped.emit(_grip)
+				else:
+					_press(_press_at)
 			_press_at = Vector2.INF
+			_grip = null
 			_end_hold()
 	elif event is InputEventMouseMotion and _press_at != Vector2.INF \
 			and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-		_dragged += event.relative.length()
-		var box := get_parent() as ScrollContainer
-		if _dragged >= _slop():
-			_hold_left = INF
-			if box != null:
-				box.scroll_horizontal -= roundi(event.relative.x)
-				box.scroll_vertical -= roundi(event.relative.y)
 		accept_event()
+		_dragged += event.relative.length()
+		if _dragged < _slop():
+			return
+		_hold_left = INF
+		if _grip != null:
+			var lifted: String = _grip
+			_press_at = Vector2.INF
+			_grip = null
+			lift_asked.emit(lifted)
+			return
+		var box := get_parent() as ScrollContainer
+		if box != null:
+			box.scroll_vertical -= roundi(event.relative.y)
 
 
-## A press held still presses again each time its wait runs out, one press a frame at most.
+## A press held still presses again each time its wait runs out, one press a frame at most; a drag held near the
+## scroll's top or foot scrolls it, a finger having no wheel.
 func _process(delta: float) -> void:
+	_scroll_at_edge(delta)
 	if _hold_left == INF:
 		return
 	if not is_visible_in_tree():
@@ -541,6 +460,17 @@ func _process(delta: float) -> void:
 		_hold_every = maxf(_hold_every * HOLD_SPEEDUP, HOLD_FASTEST)
 		_hold_left = _hold_every
 		_press(_press_at)
+
+
+func _scroll_at_edge(delta: float) -> void:
+	var box := get_parent() as ScrollContainer
+	if box == null or not get_viewport().gui_is_dragging() or not is_visible_in_tree():
+		return
+	var at := box.get_local_mouse_position()
+	if at.x < 0.0 or at.x > box.size.x or at.y < 0.0 or at.y > box.size.y:
+		return
+	var way := -1.0 if at.y < EDGE_SCROLL else 1.0 if at.y > box.size.y - EDGE_SCROLL else 0.0
+	box.scroll_vertical += roundi(way * EDGE_SPEED * delta)
 
 
 func _end_hold() -> void:
@@ -555,11 +485,9 @@ func _slop() -> float:
 	return Cursors.TOUCH_SLOP if Cursors.touched else BagPage.DRAG_THRESHOLD
 
 
-## The square under `at` (this Control's own pixels), pressed: the root only on the skills page, where
-## it takes points.
 func _press(at: Vector2) -> void:
 	var path: Variant = slot_at(at)
-	if path != null and (_ranked or not path.is_empty()):
+	if path != null:
 		slot_pressed.emit(path)
 
 
@@ -575,35 +503,40 @@ func _forget_told() -> void:
 	remove_meta(TipCard.NOW)
 
 
-## An empty slot's words for `TipCard`, and those of an inert node just pressed: a square takes no mouse, so
-## the view answers for it.
+## The words of an inert node just pressed, for `TipCard`: a shelf takes no mouse, so the view answers for it.
 func _get_tooltip(at: Vector2) -> String:
 	var path: Variant = slot_at(at)
-	if path != null and path == _told:
-		return _told_words
-	if path == null or path.is_empty() or _skills.stones.has(path):
-		return ""
-	return EMPTY_SLOT
+	return _told_words if path != null and path == _told else ""
 
 
-## Where `TipCard` stands its card: beside the slot under `at`, not the whole tree.
+## Where `TipCard` stands its card: beside the shelf under `at`, not the whole list.
 func tip_rect(at: Vector2) -> Rect2:
 	var path: Variant = slot_at(at)
 	if path == null:
 		return get_global_rect()
-	var square: Control = squares[path]
-	return _canvas.get_global_transform() * Rect2(square.position, square.get_combined_minimum_size())
+	var shelf: Control = shelves[path]
+	return shelf.get_global_transform() * Rect2(Vector2.ZERO, shelf.size)
 
 
-## The path of the slot under `at` (this Control's own pixels), or null. The bag's too, for a stone
-## dropped on the tree.
+## The path of the shelf or socket under `at` (this Control's own pixels), or null. The bag's too, for a node
+## dropped on the list.
 func slot_at(at: Vector2) -> Variant:
-	var on_tree := (at - _canvas.position) / _canvas.scale
-	for path: String in squares:
-		var square: Control = squares[path]
-		if Rect2(square.position, square.get_combined_minimum_size()).has_point(on_tree):
+	for path: String in shelves:
+		if _rect_of(shelves[path]).has_point(at):
 			return path
 	return null
+
+
+## The placed node whose grip is under `at`, or null: the shelf's right `GRIP_ZONE`, its margin and all.
+func _grip_at(at: Vector2) -> Variant:
+	var path: Variant = slot_at(at)
+	if path == null or not _skills.stones.has(path):
+		return null
+	return path if at.x >= _rect_of(shelves[path]).end.x - GRIP_ZONE - WOOD_RIGHT else null
+
+
+func _rect_of(control: Control) -> Rect2:
+	return get_global_transform().affine_inverse() * control.get_global_transform() * Rect2(Vector2.ZERO, control.size)
 
 
 ## The root's card, written where a stone's would be (`ItemSlot.hint`): the points in it and what they

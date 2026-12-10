@@ -190,10 +190,16 @@ static func reach_of(stone: Item) -> int:
 	return stone.stone_tier + roundi(float(stone.effective_stats().get(DEEPER_STAT, 0.0)))
 
 
-## `can_place` during a run: never over a node already working this world, so nothing placed can lower the
-## world's power and everything under an inert node is inert too (the user's, 2026-11-05).
-static func can_place_in_run(stone: Item, path: String, stones: Dictionary) -> bool:
-	return can_place(stone, path, stones) and (not stones.has(path) or (stones[path] as Item).inert)
+## Whether the stone at `from` may move, with all that hangs off it, into the empty slot `to`: never into its
+## own branch, and none of them deeper than it reaches (the list's drag, the user's, 2026-12-10).
+static func can_move(from: String, to: String, stones: Dictionary) -> bool:
+	if not stones.has(from) or stones.has(to) or to == from or to.begins_with(from + ".") or not exists(to, stones):
+		return false
+	var deeper := depth_of(to) - depth_of(from)
+	for key: String in stones:
+		if (key == from or key.begins_with(from + ".")) and depth_of(key) + deeper > reach_of(stones[key]):
+			return false
+	return true
 
 
 ## Whether a point can reach `path` at all: the root's children always, anything else once the stone

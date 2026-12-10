@@ -921,16 +921,14 @@ func _tree(worn := effects(), dolls := _counted_dolls(worn)) -> Array:
 	return [extra, bases, power]
 
 
-## Whether a stone from the bag may go in `path`. On the black screen, anywhere it may stand: what comes out
-## is lost with the bag. During a run (`in_run`), never over a working node, and only where the bag has room
-## for what comes out, as `why_not_equip` asks; a bag already over the cap may still swap one for one.
+## Whether a stone from the bag may go in `path`: anywhere it may stand, over a working node too (the user's,
+## 2026-12-10). On the black screen what comes out is lost with the bag; during a run (`in_run`) only where the
+## bag has room for it, as `why_not_equip` asks, and a bag already over the cap may still swap one for one.
 func can_place_stone(stone: Item, path: String, in_run := false) -> bool:
-	if not items.has(stone):
+	if not items.has(stone) or not SkillTree.can_place(stone, path, skills.stones):
 		return false
 	if not in_run:
-		return SkillTree.can_place(stone, path, skills.stones)
-	if not SkillTree.can_place_in_run(stone, path, skills.stones):
-		return false
+		return true
 	var trial := Skills.new()
 	trial.stones = skills.stones.duplicate()
 	return items.size() - 1 + trial.place(stone, path).size() <= maxi(capacity(), items.size())

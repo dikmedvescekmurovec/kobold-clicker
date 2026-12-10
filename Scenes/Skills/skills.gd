@@ -3,8 +3,8 @@ extends RefCounted
 ## The player's skill tree: what stands where and what it adds up to. The rules, and what a path is,
 ## are `SkillTree`'s.
 ##
-## The stones are kept from world to world; one placed during a run is inert until the next, and one already
-## working is changed only on the black screen of a transcension (`place`). The ranks are a world's. The points
+## The stones are kept from world to world; one placed during a run is inert until the next (`place`), and
+## one moved keeps its points (`move`). The ranks are a world's. The points
 ## to spend are not stored: they are the level's (`earned`) less what is spent, so a save can never disagree
 ## with itself about how many there are.
 
@@ -202,7 +202,38 @@ func place(stone: Item, path: String) -> Array[Item]:
 			out.append(stones[key])
 			stones.erase(key)
 			ranks.erase(key)
+	settle()
 	return out
+
+
+## Moves the stone at `path`, with all that hangs off it and their points, into the empty slot `to`
+## (`SkillTree.can_move`). Whether it moved.
+func move(path: String, to: String) -> bool:
+	if not SkillTree.can_move(path, to, stones):
+		return false
+	var moved := {}
+	for key: String in stones.keys():
+		if key == path or key.begins_with(path + "."):
+			moved[to + key.substr(path.length())] = [stones[key], rank_of(key)]
+			stones.erase(key)
+			ranks.erase(key)
+	for key: String in moved:
+		stones[key] = moved[key][0]
+		if moved[key][1] > 0:
+			ranks[key] = moved[key][1]
+	settle()
+	return true
+
+
+## Hands back every point nothing leads to any more (`SkillTree.is_open`), shallowest first so a point taken
+## out of a node frees the ones under it too: a swap or a move during a run leaves no point `from_dict` would
+## refuse the whole tree over.
+func settle() -> void:
+	var paths: Array = ranks.keys()
+	paths.sort_custom(func(a: String, b: String) -> bool: return SkillTree.depth_of(a) < SkillTree.depth_of(b))
+	for path: String in paths:
+		if not SkillTree.is_open(path, ranks) or not path.is_empty() and not stones.has(path):
+			ranks.erase(path)
 
 
 ## For the save: path -> the stone's own save.

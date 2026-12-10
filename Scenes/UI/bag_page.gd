@@ -172,8 +172,6 @@ var _transcending := false
 ## The black screen's stones page: only the bag's stones, the ordinary orbs, and the skill tree in the
 ## doll's place (`_show_tree`).
 var _stones := false
-## The tree's `SkillTreeView.zoom`, kept while the page draws it again.
-var _tree_zoom := 0
 var _make_button: Button
 var _save_path: String
 var _ui_scale: float
@@ -280,6 +278,8 @@ var _armed := "":
 var _put_down := false
 ## The piece on the cursor (`_lift`) until the drag ends, or null: what cannot take it is dimmed.
 var _lifted: Item
+## The placed node picked up by a tap on its grip (`_carry`), or "": a tap on a free slot puts it there.
+var _carried := ""
 ## The outline on the square `_lifted` would drop into, or null.
 var _drop_mark: Panel
 
@@ -882,7 +882,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _armed != "":
 		_armed = ""
 		refresh()
-	elif _open_piece() != null:
+	elif _open_piece() != null or not _carried.is_empty():
 		_select_item(-1)
 	else:
 		return
@@ -1090,8 +1090,8 @@ func _lifts() -> bool:
 	return (_finger_lift or not Cursors.touched) and _armed == "" and not _choosing()
 
 
-## `item` onto the cursor, its square centred under it, for the doll, the bag or the stones page's tree
-## to take. Whatever was open shuts: no buttons stand beside a piece being dragged (the user's,
+## `item` onto the cursor, its square centred under it, for the doll, the bag or the tree to take: a node
+## placed already too, lifted by its grip (`SkillTreeView.lift_asked`). Whatever was open shuts: no buttons stand beside a piece being dragged (the user's,
 ## 2026-10-09). The square leaves `ItemSlot.GROUP`, or the hover card would read it rather than
 ## whatever it is held over. A skill stone, capstone or not, travels as its base's small disc, the tree's
 ## node at its smallest (the user's, 2026-11-06).
@@ -1157,7 +1157,7 @@ func _drop_square() -> Control:
 			and (_tree.get_parent() as Control).get_global_rect().has_point(get_global_mouse_position()):
 		var at := _tree.get_local_mouse_position()
 		if _can_drop_on_tree(at, _lifted):
-			return _tree.squares[_tree.slot_at(at)]
+			return _tree.shelves[_tree.slot_at(at)]
 	return null
 
 
@@ -1183,11 +1183,11 @@ func _drop_in_bag(_at: Vector2, data: Variant) -> void:
 
 func _can_drop_on_tree(at: Vector2, data: Variant) -> bool:
 	var path: Variant = _tree.slot_at(at)
-	return data is Item and path is String and _purse.can_place_stone(data, path, not _stones)
+	return data is Item and path is String and _fits(path, data)
 
 
 func _drop_on_tree(at: Vector2, data: Variant) -> void:
-	_place(data, _tree.slot_at(at))
+	_put(data, _tree.slot_at(at))
 
 
 ## Which keys a click on a bag square answers to, for the hover card's foot.
@@ -1263,10 +1263,12 @@ func _select_socket(socket: int) -> void:
 	_select(-1, socket)
 
 
-## Every change of selection puts a held orb down: an open piece and an orb in hand never stand together.
-func _select(index: int, socket: int) -> void:
+## Every change of selection puts a held orb down, and a carried node: an open piece and either in hand never
+## stand together.
+func _select(index: int, socket: int, carried := "") -> void:
 	_selected = index
 	_worn_selected = socket
+	_carried = carried
 	_armed = ""
 	refresh()
 	selection_changed.emit(_open_piece())
@@ -1595,13 +1597,14 @@ func _on_loadout_pressed(n: int) -> void:
 	_select_item(-1)
 
 
-## The tree drawn for what a press on it does now: placing the stone on the cursor, else the one open in the
-## bag, ringing the slots it may go in, or an orb's work; with neither, during a run, spending a point.
+## The tree drawn for what a press on it does now: placing the node held (`_held_stone`), its free slots showing
+## and what it would replace ringed, or an orb's work; with neither, during a run, spending a point.
 func _dress_tree() -> void:
-	var held := _lifted if _lifted != null else _open_piece()
-	var stone: Item = held if held != null and held.is_stone() else null
+	var stone := _held_stone()
+	var from: Variant = _purse.skills.stones.find_key(stone)
+	_tree.carried = "" if from == null else from
 	if _stones or stone != null or _armed != "":
-		_tree.fill(_purse.skills, false, stone)
+		_tree.fill(_purse.skills, false, _fits.bind(stone) if stone != null else Callable())
 	else:
 		SkillsPage.fill_view(_purse, _tree)
 	if not _stones:
@@ -1621,6 +1624,26 @@ func _dress_tree() -> void:
 				_tree.squares[path].modulate = OrbSlot.DIM
 
 
+## The node a press on the tree would put somewhere: the one on the cursor, the placed one carried by its grip,
+## or the one open in the bag; null for none.
+func _held_stone() -> Item:
+	var held: Item = _lifted
+	if held == null and not _carried.is_empty():
+		held = _purse.skills.stones.get(_carried)
+	if held == null:
+		held = _open_piece()
+	return held if held != null and held.is_stone() else null
+
+
+## Whether `stone` may go to `path`: a placed one moving into a slot nothing stands in (`SkillTree.can_move`), one
+## from the bag placed there, over a node too (`Inventory.can_place_stone`).
+func _fits(path: String, stone: Item) -> bool:
+	var from: Variant = _purse.skills.stones.find_key(stone)
+	if from != null:
+		return SkillTree.can_move(from, path, _purse.skills.stones)
+	return _purse.can_place_stone(stone, path, not _stones)
+
+
 func _on_tree_fill_pressed() -> void:
 	if _purse.fill_tree() > 0:
 		_save()
@@ -1637,17 +1660,20 @@ func _on_tree_reset_pressed() -> void:
 
 
 ## The skill tree in the doll's place: under a bar of its own on the stones page, during a run between the free
-## points and the Reset, and scaled into the room `_tree_height` leaves it. What its presses and drops do:
-## `_on_tree_pressed`, `_place`.
+## points and the Reset, in the room `_tree_height` leaves it, at most `TREE_MOST` across. What its presses and
+## drops do: `_on_tree_pressed`, `_put`, `_carry`.
 func _show_tree() -> void:
 	var view := SkillTreeView.new()
 	_tree = view
-	view.zoom = _tree_zoom
+	view.black = _stones
 	view.slot_pressed.connect(_on_tree_pressed)
+	view.grip_tapped.connect(_carry)
+	view.lift_asked.connect(func(path: String) -> void:
+		if _armed == "" and not _choosing() and _purse.skills.stones.has(path):
+			_lift(_purse.skills.stones[path]))
 	view.hold_ended.connect(_save)
 	view.set_drag_forwarding(Callable(), _can_drop_on_tree, _drop_on_tree)
 	if not _stones:
-		view.run_fits = _purse.can_place_stone.bind(true)
 		_tree_points = UITheme.label()
 		if not tree_first():
 			_tree_points.add_theme_color_override("font_outline_color", Palette.INK)
@@ -1658,8 +1684,7 @@ func _show_tree() -> void:
 		_tree_fill = UITheme.button("Spend all", "SmallButton", FILL_TIP)
 		_tree_fill.pressed.connect(_on_tree_fill_pressed)
 	_dress_tree()
-	# On the black screen and as the star's main panel a titled panel of its own, the bag's twin; otherwise during
-	# a run bare on the sheet's wood (the user's, 2026-11-05).
+	# On the black screen and as the star's main panel a titled panel of its own, the bag's twin.
 	var outer: Control = _worn_body
 	var body := _worn_body
 	if _stones or tree_first():
@@ -1671,18 +1696,13 @@ func _show_tree() -> void:
 		_worn_body.add_child(framed)
 		outer = framed
 		body = UITheme.body_of(framed)
-	# Thin bars once zoomed past its box, as on the skills page.
+	# A thin bar once the list runs past its box, as on the skills page.
 	var scroll := UITheme.scroll()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.add_child(view)
-	# The − and + float over the tree's top-right corner: a row of their own would take height the tree
-	# needs, and often the whole step `fit` scales by.
-	var over := MarginContainer.new()
-	over.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if not _stones:
 		body.add_child(_tree_points)
-	body.add_child(over)
+	body.add_child(scroll)
 	if not _stones:
 		var foot := HBoxContainer.new()
 		foot.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1690,14 +1710,8 @@ func _show_tree() -> void:
 		foot.add_child(_tree_fill)
 		foot.add_child(_tree_reset)
 		body.add_child(foot)
-	over.add_child(scroll)
-	var zoom := SkillTreeView.zoom_buttons(view)
-	zoom.size_flags_horizontal = Control.SIZE_SHRINK_END
-	zoom.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	zoom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	over.add_child(zoom)
-	# The bar and the frame: the panel less what stands in the scroll's place, the − and + included.
-	var chrome := outer.get_combined_minimum_size() - over.get_combined_minimum_size()
+	# The bar and the frame: the panel less what stands in the scroll's place.
+	var chrome := outer.get_combined_minimum_size()
 	# Bare on the sheet, its frame is the wood's.
 	if not _stones:
 		chrome += _worn_panel.get_theme_stylebox("panel").get_minimum_size()
@@ -1708,20 +1722,9 @@ func _show_tree() -> void:
 		if not _stones:
 			# The star's tree covers the character panel's corner, as any page but the bag does.
 			most.x -= TREE_COLUMN + (0.0 if tree_first() else CHARACTER_ROOM)
-	var box := view.fit(most, _ui_scale).min(most)
-	# The main panel takes all the room it is given; in the doll's place as wide as the doll at the least, so
-	# opening a node does not move the corner buttons.
-	if tree_first() and not _narrow():
-		box = Vector2(minf(most.x, TREE_MOST), most.y)
-	elif not _stones:
-		box.x = minf(maxf(box.x, Doll.extent().x), most.x)
-	# Held upright under the star, all the height over the nodes (`TREE_BAG_SHARE`), however small the tree: a
-	# shorter panel would hand the room back to the bag.
-	if tree_first() and _narrow():
-		box.y = most.y
-	scroll.custom_minimum_size = box
-	# Kept, so the next redraw draws the tree at the same zoom.
-	view.zoomed.connect(func() -> void: _tree_zoom = view.zoom)
+	# All the room it is given down the page, the list scrolling in it: a shorter panel would hand the room back
+	# to the bag beside or under it, and move as nodes are placed.
+	scroll.custom_minimum_size = Vector2(minf(most.x, TREE_MOST), most.y)
 
 
 ## Panel pixels the tree's panel may stand: across a window the bag's height on the black screen; held
@@ -1740,19 +1743,23 @@ func _transcend_height(room: Rect2) -> float:
 	return floorf((room.size.y / _ui_scale - 2 * UITheme.EDGE) * TRANSCEND_HEIGHT)
 
 
-## A press on the tree's slot `path`: an orb in hand goes into the stone placed there; otherwise the
-## stone open in the bag goes in, if it may; with none open, during a run, it is a point spent there.
+## A press on the tree's shelf or free slot `path`: an orb in hand goes into the node placed there; a node carried
+## by its grip goes there if it may, else is put down; otherwise the node open in the bag goes in, if it may; with
+## none open, during a run, it is a point spent there.
 func _on_tree_pressed(path: String) -> void:
 	var placed: Item = _purse.skills.stones.get(path)
 	if _armed != "":
 		if placed != null and _takes_orb(placed):
 			_orb_on(placed)
 		return
-	var piece := _open_piece()
-	# An empty slot pressed with no node to put in it says so at once (the user's, 2026-11-08).
-	if placed == null and not path.is_empty() and (piece == null or not piece.is_stone()):
-		_tree.tell(path, SkillTreeView.EMPTY_SLOT)
+	if not _carried.is_empty():
+		var carried: Item = _purse.skills.stones[_carried]
+		if _fits(path, carried):
+			_put(carried, path)
+		else:
+			_select_item(-1)
 		return
+	var piece := _open_piece()
 	if not _stones and (piece == null or not piece.is_stone()):
 		if SkillsPage.learn(_purse, path, _tree, _save):
 			_dress_tree()
@@ -1768,13 +1775,36 @@ func _takes_orb(placed: Item) -> bool:
 	return _stones or placed.inert
 
 
-## `stone` into the tree at `path`, if it may stand there: pressed there while open, or dropped there.
+## A tap on a placed node's grip picks it up, its free slots showing, until a tap puts it in one (`_on_tree_pressed`)
+## or anywhere else down; a tap on the grip again puts it down (the user's tap-and-place, 2026-12-10).
+func _carry(path: String) -> void:
+	if _armed == "" and not _choosing():
+		_select(-1, -1, "" if path == _carried else path)
+
+
+## `stone` to `path`: moved there with all that hangs off it if it is placed already, else placed from the bag.
+func _put(stone: Item, path: String) -> void:
+	var from: Variant = _purse.skills.stones.find_key(stone)
+	if from == null:
+		_place(stone, path)
+		return
+	if not _purse.skills.move(from, path):
+		return
+	print("Moved %s from %s to %s" % [stone.display_name(), from, path])
+	_save()
+	_select_item(-1)
+	points_moved.emit()
+
+
+## `stone` into the tree at `path`, if it may stand there: pressed there while open, or dropped there. What it
+## replaces goes to the bag, and points left with nothing leading to them come back (`Skills.settle`).
 func _place(stone: Item, path: String) -> void:
 	if stone == null or not _purse.place_stone(stone, path, not _stones):
 		return
 	print("Placed %s at %s" % [stone.display_name(), path])
 	_save()
 	_select_item(-1)
+	points_moved.emit()
 
 
 ## A click on a filled socket opens it, a second shuts it. Counted as it lets go, as the grid's is, so

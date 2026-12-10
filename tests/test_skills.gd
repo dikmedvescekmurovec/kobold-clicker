@@ -1,8 +1,7 @@
 extends "res://tests/harness.gd"
 ## Headless checks for the skill tree: a new hero's tree, what a path is and where a stone may stand, how
 ## points are earned and spent, what the stones add up to and how that stacks with gear, the paid reset,
-## placing stones on the black screen, the save, the capstones' effects, the page and its radial
-## drawing, what the Fortune stats do to a drop, and how stones drop. Run from the project folder:
+## placing stones on the black screen, moving them, the save, the capstones' effects, the page and its list, what the Fortune stats do to a drop, and how stones drop. Run from the project folder:
 ##   python tests/run_all.py skills
 
 ## Never Inventory.SAVE_PATH: these tests write and delete, and that is the player's own save.
@@ -20,11 +19,12 @@ func _run() -> void:
 	_check(_test_respec() == true, "reset tests ran to the end")
 	_check(_test_placing() == true, "placing tests ran to the end")
 	_check(_test_placing_in_run() == true, "placing in a run tests ran to the end")
+	_check(_test_moving() == true, "moving tests ran to the end")
 	_check(_test_save() == true, "save tests ran to the end")
 	_check(_test_effects() == true, "effect tests ran to the end")
 	_check(await _test_page() == true, "page tests ran to the end")
 	_check(await _test_inert_on_page() == true, "inert node page tests ran to the end")
-	_check(_test_layout() == true, "layout tests ran to the end")
+	_check(await _test_layout() == true, "layout tests ran to the end")
 	_check(_test_rarity() == true, "rarity tests ran to the end")
 	_check(_test_gold_and_orbs() == true, "gold and orb find tests ran to the end")
 	_check(_test_wide_root() == true, "wide root tests ran to the end")
@@ -383,8 +383,8 @@ func _test_placing() -> bool:
 	return true
 
 
-## During a run: a node goes into an empty slot or over an inert one, never over one already working, and
-## stays inert, taking no point and adding nothing, until the next world wakes it.
+## During a run: a node goes into an empty slot or over another, one already working too (the user's, 2026-12-10),
+## and stays inert, taking no point and adding nothing, until the next world wakes it.
 func _test_placing_in_run() -> bool:
 	var inventory := Inventory.new()
 	inventory.level = 20
@@ -399,9 +399,8 @@ func _test_placing_in_run() -> bool:
 	inventory.add(capstone)
 	inventory.add(wide)
 	inventory.add(over)
-	_check(not inventory.place_stone(over, "0", true) and inventory.skills.stones["0"] == awake
-			and inventory.items.has(over), "never over a node already working")
-	_check(inventory.can_place_stone(over, "0"), "which the black screen still allows")
+	_check(inventory.can_place_stone(over, "0", true) and inventory.can_place_stone(over, "0"),
+			"over a node already working too, in a run as on the black screen")
 	_check(inventory.place_stone(wide, "0.0", true) and wide.inert and not inventory.items.has(wide),
 			"an empty slot takes a node, out of the bag and inert")
 	_check(inventory.place_stone(capstone, "0.1", true), "a capstone too")
@@ -449,6 +448,22 @@ func _test_placing_in_run() -> bool:
 	_check(full.place_stone(one_connector, "0", true) and full.skills.stones.has("0.0")
 			and full.items.size() == bag_before, "one for one is no more than it held")
 
+	# Over a node already working: it comes back to the bag awake, its points with it, and the points under it,
+	# which nothing leads to now, come back too.
+	var working := Inventory.new()
+	working.level = 20
+	working.skills.stones["0"] = _stone("Strength Node", 1, 1)
+	working.skills.stones["0.0"] = _stone("Strength Node", 2)
+	working.rank_up_skill("0")
+	working.rank_up_skill("0.0")
+	var replaced: Item = working.skills.stones["0"]
+	var newcomer := _stone("Dexterity Node", 1, 1)
+	working.add(newcomer)
+	_check(working.place_stone(newcomer, "0", true) and newcomer.inert and working.items.has(replaced)
+			and not replaced.inert, "a working node gives way, back to the bag awake, the new one inert")
+	_check(working.skills.stones.has("0.0") and working.skills.spent() == 0,
+			"what hangs off it stays, every point there handed back (%s)" % working.skills.ranks)
+
 	# The next world wakes all of it; the old world's stones stay as they were, for a write that fails.
 	var next := inventory.transcended()
 	_check(next.skills.stones.values().all(func(stone: Item) -> bool: return not stone.inert),
@@ -456,6 +471,31 @@ func _test_placing_in_run() -> bool:
 	_check(next.skills.ranks.is_empty() and next.skills.why_not("0", 5).is_empty(), "and they take points there")
 	_check(inventory.skills.stones["0.1"].inert and inventory.skills.stones["0.0"].inert,
 			"while the world left behind is untouched")
+	return true
+
+
+## A node moves into a slot nothing stands in with all that hangs off it and their points (the list's drag, the
+## user's, 2026-12-10): never onto a node, into its own branch or deeper than any of them reaches, and a point
+## left with nothing leading to it comes back.
+func _test_moving() -> bool:
+	var skills := Skills.new()
+	skills.stones["0"] = _stone("Strength Node", 5, 3)
+	var branch := _stone("Strength Node", 5, 1)
+	skills.stones["0.0"] = branch
+	var leaf := _stone("Intelligence Node", 3)
+	skills.stones["0.0.0"] = leaf
+	skills.stones["0.1"] = _stone("Strength Node", 2, 1)
+	skills.ranks = {"0": 2, "0.0": 1, "0.0.0": 1}
+	_check(not SkillTree.can_move("0.0", "0.1", skills.stones) and not SkillTree.can_move("", "0.2", skills.stones),
+			"never onto a node, and the root never moves")
+	_check(not SkillTree.can_move("0", "0.2", skills.stones), "never into its own branch")
+	_check(not SkillTree.can_move("0.0", "0.1.0", skills.stones) and not skills.move("0.0", "0.1.0")
+			and skills.stones["0.0"] == branch, "nor where one it carries would stand deeper than it reaches: refused whole")
+	_check(skills.move("0.0", "0.2") and skills.stones["0.2"] == branch and skills.stones["0.2.0"] == leaf
+			and not skills.stones.has("0.0") and not skills.stones.has("0.0.0"), "it moves with what hangs off it")
+	_check(skills.ranks == {"0": 2, "0.2": 1, "0.2.0": 1}, "and their points (%s)" % skills.ranks)
+	_check(skills.move("0.2.0", "0.1.0") and skills.stones["0.1.0"] == leaf and skills.ranks == {"0": 2, "0.2": 1},
+			"under a node holding none, its point comes back (%s)" % skills.ranks)
 	return true
 
 
@@ -525,12 +565,31 @@ func _test_effects() -> bool:
 	return true
 
 
-## The light behind the slot at `path` on the skills page.
+## The light round the stone on the shelf at `path`.
 func _glow(view: SkillTreeView, path: String) -> ShaderMaterial:
 	return (view._lights[path] as Polygon2D).material as ShaderMaterial
 
 
-## The page draws the tree, a press on a stone puts a point in it, and the Reset takes them back.
+## The words on the badge at `path`, and the lines on its shelf.
+func _badge(view: SkillTreeView, path: String) -> String:
+	return (view._badges[path] as Label).text
+
+
+func _said(view: SkillTreeView, path: String) -> Array:
+	return (view._words[path] as Node).get_children().map(func(line: Label) -> String: return line.text)
+
+
+## A left press at `at` in the view's own pixels, down or up.
+func _left(at: Vector2, down: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	event.position = at
+	return event
+
+
+## The list draws the tree, a press on a shelf puts a point in its node, a grip lifts one, and the Reset takes
+## the points back.
 func _test_page() -> bool:
 	var inventory := Inventory.new()
 	inventory.level = 3
@@ -538,18 +597,17 @@ func _test_page() -> bool:
 	root.add_child(page)
 	await process_frame
 	var view: SkillTreeView = page._view
-	_check(view.squares.keys().size() == 2 and view.squares[""] is ItemSlot and not view.squares["0"] is ItemSlot,
-			"the root and its one empty slot")
-	_check(view._rings == [""] and view.squares["0"].modulate == SkillTreeView.FAINT,
-			"with points to spend one can go into the root, the empty slot faint (%s)" % [view._rings])
-	# What a point can go into is lit from behind, the root in grey -- and breathing, a new player's cue,
-	# until their first point ever is spent.
+	_check(view.shelves.keys() == [""] and view.squares[""] is ItemSlot,
+			"a new hero's list is the root alone: the slot under it shows only while a node is held")
+	_check(view._rings == [""] and _badge(view, "") == "0", "with points to spend one can go into the root, its badge 0")
+	# What a point can go into is lit, the root in grey -- and breathing, a new player's cue, until their first
+	# point ever is spent.
 	var lit_in := func(path: String) -> Color:
 		return Color(_glow(view, path).get_shader_parameter("colour"), 1.0)
-	_check(view._lights[""].visible and lit_in.call("") == SkillTreeView.ROOT_GLOW
+	_check(view._lights[""].visible and lit_in.call("") == SkillTreeView.ROOT_LIGHT
 			and _glow(view, "").get_shader_parameter("pulse") > 0.0
 			and _glow(view, "").get_shader_parameter("reach") == SkillTreeView.TEACH_REACH,
-			"the root is lit in grey, strong and breathing for the first point")
+			"the root is lit, wide and breathing for the first point")
 	Settings.animations = Settings.Anim.NONE
 	page.open()
 	_check(view._lights[""].visible and _glow(view, "").get_shader_parameter("pulse") == 0.0,
@@ -559,113 +617,108 @@ func _test_page() -> bool:
 	var flashes: Array = []
 	page.learned.connect(func(lit: Color) -> void: flashes.append(lit))
 	view.slot_pressed.emit("")
-	_check(inventory.skills.rank_of("") == 1 and flashes == [SkillTreeView.ROOT_GLOW],
-			"the first point goes into the root, and lights its card in the root's grey (%s)" % [flashes])
+	_check(inventory.skills.rank_of("") == 1 and flashes == [SkillTreeView.ROOT_GLOW] and _badge(view, "") == "1",
+			"the first point goes into the root, on its badge, its card lit in the root's grey (%s)" % [flashes])
 	_check(Inventory.FIRST_POINT in inventory.tips and view._lights[""].visible
-			and _glow(view, "").get_shader_parameter("pulse") == 0.0,
-			"and the breathing is over: the root stands lit and still while a point is left")
-	var small: Color = _glow(view, "").get_shader_parameter("colour")
-	_check(_glow(view, "").get_shader_parameter("reach") == SkillTreeView.GLOW_REACH
-			and is_equal_approx(small.a, SkillTreeView.GLOW_ALPHA)
-			and SkillTreeView.GLOW_REACH < SkillTreeView.TEACH_REACH and SkillTreeView.GLOW_ALPHA < SkillTreeView.TEACH_ALPHA,
-			"as a smaller mark, only to say a point can go in")
+			and _glow(view, "").get_shader_parameter("pulse") == 0.0
+			and _glow(view, "").get_shader_parameter("reach") == SkillTreeView.GLOW_REACH
+			and SkillTreeView.GLOW_REACH < SkillTreeView.TEACH_REACH,
+			"and the breathing is over: the root stands lit, still and nearer, while a point is left")
+	_check(_said(view, "") == ["+1 Damage", "+1% increased Damage"],
+			"its shelf says what its points add up to (%s)" % [_said(view, "")])
 	inventory.gold = 1.0e9
 	page.open()
 	page._reset.pressed.emit()
 	_check(inventory.skills.spent() == 0 and _glow(view, "").get_shader_parameter("pulse") == 0.0,
 			"nor does a Reset bring it back")
 	_check(Inventory.FIRST_POINT in inventory.transcended().tips, "nor a new world, which keeps what was learned")
-	# A stone in the root's slot: lit with the root in its base's colour, faint while it holds no point.
-	inventory.skills.stones["0"] = _stone("Dexterity Node", 1)
+	# A node in the root's slot: a shelf of its own a step in, lit in its base's colour, its points on its badge.
+	var stone := _stone("Dexterity Node", 1, 0, [["global_increased_attack_speed", 4]])
+	inventory.skills.stones["0"] = stone
 	inventory.level = 5
 	page.open()
-	_check(view._rings.has("") and view._rings.has("0") and view.squares["0"].modulate == SkillTreeView.UNLEARNED,
-			"with points to spend one can go into the root or the stone, the stone faint while it holds none")
-	_check(view._lights["0"].visible and lit_in.call("0") == SkillTreeView.GLOWS["dexterity"]
-			and _glow(view, "0").get_shader_parameter("reach") == SkillTreeView.GLOW_REACH,
-			"and the dexterity stone wears the small mark in green (%s)" % [lit_in.call("0")])
-	_check(view._marks.get_child_count() == 1, "a stone carries its points of its most, a root holding nothing no number")
+	await process_frame
+	_check(view.shelves.keys() == ["", "0"]
+			and view.shelves["0"].get_parent().get_child(0).custom_minimum_size.x == SkillTreeView.INDENT,
+			"the node stands on a shelf under the root's, a step in")
+	_check(view._rings.has("") and view._rings.has("0") and _badge(view, "0") == "0/3",
+			"with points to spend one can go into the root or the node, its badge 0 of its 3 (%s)" % _badge(view, "0"))
+	_check(view._lights["0"].visible and lit_in.call("0") == SkillTreeView.LIGHTS["dexterity"],
+			"the dexterity node lit in green (%s)" % [lit_in.call("0")])
+	_check(_said(view, "0") == Array(stone.stat_lines()) + Array(stone.mod_lines(Settings.item_details)),
+			"its shelf writing its lines (%s)" % [_said(view, "0")])
 	view.slot_pressed.emit("0")
-	_check(inventory.skills.rank_of("0") == 1, "a press is a point")
+	_check(inventory.skills.rank_of("0") == 1 and _badge(view, "0") == "1/3", "a press is a point, on the badge")
 	view.slot_pressed.emit("0")
 	view.slot_pressed.emit("0")
 	_check(page._points.text == "1 skill point", page._points.text)
 	_check(flashes.back() == SkillTreeView.GLOWS["dexterity"],
-			"which lights its card in the stone's colour (%s)" % [flashes])
+			"which lights its card in the node's colour (%s)" % [flashes])
 	_check(not view._lights["0"].visible and view._lights[""].visible,
-			"a stone at its most goes dark, the root stays lit while a point is left")
+			"a node at its most goes dark, the root stays lit while a point is left")
 	page.open()
 	page._reset.pressed.emit()
 	_check(inventory.skills.spent() == 0, "and the Reset takes it back")
-	_check(page._scroll.custom_minimum_size.x >= BagPage.WIDTH, "a small tree's page is the bag's width at the least")
+	_check(page._scroll.custom_minimum_size.x >= BagPage.WIDTH
+			and page._scroll.custom_minimum_size.x <= BagPage.TREE_MOST,
+			"the page as wide as the bag at the least, the star's tree at the most")
 
-	# Zoom: whole window pixels a tree pixel, from one to `ZOOM_MOST` times the scale, by the buttons and
-	# the wheel, and kept when the page draws the tree again.
-	var pixels := func() -> int: return roundi(view._canvas.scale.x * 1.0)
-	_check(pixels.call() == 1, "a small tree fits at the page's own size")
-	var buttons := page._panel.find_children("*", "Button", true, false)
-	var across := page._scroll.custom_minimum_size.x
-	(buttons.filter(func(b: Button) -> bool: return b.tooltip_text == "Zoom in")[0] as Button).pressed.emit()
-	_check(pixels.call() == 2 and view.zoom == 2, "+ zooms in a whole step")
-	_check(page._scroll.custom_minimum_size.x == across, "and the page keeps its width, the tree scrolling in it")
-	view.zoom_by(1)
-	_check(pixels.call() == SkillTreeView.ZOOM_MOST, "and no closer than the most")
-	page.open()
-	_check(pixels.call() == 2, "a redraw keeps it")
-	var wheel := InputEventMouseButton.new()
-	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	wheel.pressed = true
-	view._gui_input(wheel)
-	view._gui_input(wheel)
-	_check(pixels.call() == 1, "the wheel zooms out, and no further than one")
-
-	# A press counts as it lets go, and a drag presses nothing.
-	var stone: Control = view.squares["0"]
-	var on := view._canvas.position + (stone.position + stone.get_combined_minimum_size() / 2.0) * view._canvas.scale
+	# A press anywhere on a shelf counts as it lets go, and a drag presses nothing.
+	await process_frame
+	var on: Vector2 = view._rect_of(view.shelves["0"]).get_center()
 	var pressed: Array = []
 	view.slot_pressed.connect(func(path: String) -> void: pressed.append(path))
-	var left := func(down: bool) -> InputEventMouseButton:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.pressed = down
-		event.position = on
-		return event
-	view._gui_input(left.call(true))
+	view._gui_input(_left(on, true))
 	_check(pressed.is_empty(), "nothing as a press goes down")
-	view._gui_input(left.call(false))
-	_check(pressed == ["0"], "and the stone as it lets go (%s)" % [pressed])
+	view._gui_input(_left(on, false))
+	_check(pressed == ["0"], "and the shelf as it lets go (%s)" % [pressed])
 	var drag := InputEventMouseMotion.new()
 	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
-	drag.relative = Vector2(BagPage.DRAG_THRESHOLD * 3.0, 0.0)
-	view._gui_input(left.call(true))
+	drag.relative = Vector2(0.0, BagPage.DRAG_THRESHOLD * 3.0)
+	view._gui_input(_left(on, true))
 	view._gui_input(drag)
-	view._gui_input(left.call(false))
+	view._gui_input(_left(on, false))
 	_check(pressed == ["0"], "a drag presses nothing (%s)" % [pressed])
-	# The root takes a press on this page, and says what its points add up to under the cursor.
-	var middle: Control = view.squares[""]
-	var centre := view._canvas.position + (middle.position + middle.get_combined_minimum_size() / 2.0) * view._canvas.scale
-	for down: bool in [true, false]:
-		var event: InputEventMouseButton = left.call(down)
-		event.position = centre
-		view._gui_input(event)
+	# The root takes a press, and says what its points add up to under the cursor.
+	var centre: Vector2 = view._rect_of(view.shelves[""]).get_center()
+	view._gui_input(_left(centre, true))
+	view._gui_input(_left(centre, false))
 	_check(pressed == ["0", ""], "a press on the root is the root's (%s)" % [pressed])
 	_check(flashes.back() == SkillTreeView.ROOT_GLOW, "and lights its card in its grey (%s)" % [flashes])
-	# The root's card is its own words, written where a stone's would be.
+	var middle: ItemSlot = view.squares[""]
 	var card := VBoxContainer.new()
-	(middle as ItemSlot).hint.call(card, ItemCard.WIDTH)
-	var said := card.get_children().map(func(row: Label) -> String: return row.text)
-	_check("+%d Damage" % inventory.skills.rank_of("") in said, str(said))
+	middle.hint.call(card, ItemCard.WIDTH)
+	var written := card.get_children().map(func(row: Label) -> String: return row.text)
+	_check("+%d Damage" % inventory.skills.rank_of("") in written, str(written))
 	card.free()
-	_check(middle.has_meta(ItemCard.STAYS) and stone.has_meta(ItemCard.STAYS),
+	_check(middle.has_meta(ItemCard.STAYS) and view.squares["0"].has_meta(ItemCard.STAYS),
 			"and a card stays up through the press that spends a point")
+	# The grip, on a node's right and never the root's: a press there let go where it went down picks the node
+	# up, one that travels lifts it, and neither spends a point.
+	var tapped: Array = []
+	var lifted: Array = []
+	view.grip_tapped.connect(func(path: String) -> void: tapped.append(path))
+	view.lift_asked.connect(func(path: String) -> void: lifted.append(path))
+	var shelf_rect: Rect2 = view._rect_of(view.shelves["0"])
+	var grip := Vector2(shelf_rect.end.x - 4.0, shelf_rect.get_center().y)
+	_check(view._grip_at(grip) == "0" and view._grip_at(on) == null
+			and view._grip_at(Vector2(view._rect_of(view.shelves[""]).end.x - 4.0, centre.y)) == null,
+			"a node's grip is its shelf's right, and the root has none")
+	var spent := inventory.skills.spent()
+	view._gui_input(_left(grip, true))
+	view._gui_input(_left(grip, false))
+	_check(tapped == ["0"] and lifted.is_empty(), "a tap on the grip picks the node up (%s)" % [tapped])
+	view._gui_input(_left(grip, true))
+	view._gui_input(drag)
+	view._gui_input(_left(grip, false))
+	_check(lifted == ["0"] and tapped == ["0"], "a drag from it lifts the node (%s)" % [lifted])
+	_check(pressed == ["0", ""] and inventory.skills.spent() == spent, "and neither is a point")
 	# A press held still puts a point in again and again, and letting go adds none more.
 	inventory.level = 20
 	page.open()
 	var ended: Array = []
 	view.hold_ended.connect(func() -> void: ended.append(true))
-	var grip: InputEventMouseButton = left.call(true)
-	grip.position = centre
-	view._gui_input(grip)
+	view._gui_input(_left(centre, true))
 	var before := inventory.skills.rank_of("")
 	view._process(SkillTreeView.HOLD_DELAY / 2.0)
 	_check(inventory.skills.rank_of("") == before, "nothing before the hold's first wait")
@@ -673,9 +726,7 @@ func _test_page() -> bool:
 		view._process(SkillTreeView.HOLD_DELAY)
 	_check(inventory.skills.rank_of("") == before + 3,
 			"then a point each time it runs out (%d)" % inventory.skills.rank_of(""))
-	var up: InputEventMouseButton = left.call(false)
-	up.position = centre
-	view._gui_input(up)
+	view._gui_input(_left(centre, false))
 	_check(inventory.skills.rank_of("") == before + 3 and ended.size() == 1,
 			"letting go adds none and ends the hold (%d, %d)" % [inventory.skills.rank_of(""), ended.size()])
 	# Under a finger a tap on a node only selects it -- its card comes up -- and the next tap learns it.
@@ -695,8 +746,9 @@ func _test_page() -> bool:
 	return true
 
 
-## An inert node on the skills page: grey at full strength, - on its corner, no light; a press spends nothing
-## and says why until the mouse leaves it, its card put away for that; and the black screen draws it as any.
+## An inert node on the skills page: its shelf grey at full strength, - on its badge, no light; a press spends
+## nothing and says why until the mouse leaves it, its card put away for that; and the black screen draws it as
+## any other.
 func _test_inert_on_page() -> bool:
 	var inventory := Inventory.new()
 	inventory.level = 5
@@ -706,21 +758,21 @@ func _test_inert_on_page() -> bool:
 	var page := SkillsPage.new(inventory, TEST_PATH, 1.0)
 	root.add_child(page)
 	await process_frame
+	await process_frame
 	var view: SkillTreeView = page._view
-	var square: ItemSlot = view.squares["0"]
-	_check(square.get_child(0).material != null and square.modulate == Color.WHITE, "grey, and not faded")
-	_check(view._marks.get_children().any(func(holder: Control) -> bool:
-			return (holder.get_child(0) as Label).text == SkillTreeView.INERT_MARK), "with - on its corner")
+	var shelf: Control = view.shelves["0"]
+	_check(shelf.material != null and shelf.modulate == Color.WHITE, "its shelf grey, and not faded")
+	_check(_badge(view, "0") == SkillTreeView.INERT_MARK, "with - on its badge")
 	_check(not view._rings.has("0") and not view._lights["0"].visible, "and no light: a point cannot go in")
-	_check(not square.has_meta(ItemCard.STAYS), "the card goes at a press, for the tooltip's sake")
-	var on := view._canvas.position + (square.position + square.get_combined_minimum_size() / 2.0) * view._canvas.scale
+	_check(not view.squares["0"].has_meta(ItemCard.STAYS), "the card goes at a press, for the tooltip's sake")
+	var on: Vector2 = view._rect_of(shelf).get_center()
 	_check(view._get_tooltip(on).is_empty(), "nothing said before it is pressed")
 	view.slot_pressed.emit("0")
 	_check(inventory.skills.rank_of("0") == 0 and view._get_tooltip(on) == SkillTree.INERT,
 			"a press spends nothing and says why (%s)" % view._get_tooltip(on))
 	_check(view.has_meta(TipCard.NOW), "at once")
 	var away := InputEventMouseMotion.new()
-	away.position = Vector2.ZERO
+	away.position = Vector2(-50, -50)
 	view._gui_input(away)
 	_check(view._get_tooltip(on).is_empty() and not view.has_meta(TipCard.NOW), "until the mouse leaves it")
 	var card := VBoxContainer.new()
@@ -730,8 +782,9 @@ func _test_inert_on_page() -> bool:
 			"its card says so")
 	card.queue_free()
 	var black := SkillTreeView.new()
+	black.black = true
 	black.fill(inventory.skills, false)
-	_check((black.squares["0"] as ItemSlot).get_child(0).material == null and black._marks.get_child_count() == 0,
+	_check(black.shelves["0"].material == null and _badge(black, "0") == "0/3",
 			"the black screen draws it as any other: it is about to wake")
 	black.free()
 	page.queue_free()
@@ -739,45 +792,61 @@ func _test_inert_on_page() -> bool:
 	return true
 
 
-## Round the root: its first branch straight down, the other two up either side; no two squares touching
-## however the tree grows; and a tree too big for its room drawn a whole window pixel a pixel smaller.
+## The list: the root first, then each node followed by all that hangs off it, a step further in each level
+## down; a free slot stands as a socket where it is only while what is held fits it, what it would replace
+## ringed; a node carried fades with its branch; and a shelf grows round its lines.
 func _test_layout() -> bool:
 	var skills := Skills.new()
+	skills.stones["0"] = _stone("Strength Node", 3, 3)
+	skills.stones["0.0"] = _stone("Strength Node", 3, 2)
+	skills.stones["0.0.0"] = _stone("Strength Node", 3)
+	skills.stones["0.1"] = _stone("Strength Node", 3)
 	var view := SkillTreeView.new()
 	view.fill(skills)
-	var at := func(path: String) -> Vector2:
-		var square: Control = view.squares[path]
-		return square.position + square.get_combined_minimum_size() / 2.0
-	_check(at.call("0").y > at.call("").y and is_equal_approx(at.call("0").x, at.call("").x),
-			"the root's one branch goes straight down")
-	# Every slot under full stones of three connectors, three deep under the one branch.
-	for path: String in ["0", "0.0", "0.1", "0.2", "0.0.0", "0.0.1", "0.0.2", "0.1.0", "0.1.1", "0.1.2",
-			"0.2.0", "0.2.1", "0.2.2"]:
-		skills.stones[path] = _stone("Strength Node", 3, 3)
+	_check(view.shelves.keys() == ["", "0", "0.0", "0.0.0", "0.1"],
+			"each node under the one it hangs off, no slot shown (%s)" % [view.shelves.keys()])
+	var stepped := func(path: String) -> bool:
+		var indent: Control = view.shelves[path].get_parent().get_child(0)
+		return indent.custom_minimum_size.x == SkillTree.depth_of(path) * SkillTreeView.INDENT
+	_check(view.shelves.keys().all(stepped), "each a step further in than the last")
+	_check((view.squares["0.1"] as ItemSlot).item == skills.stones["0.1"] and (view.squares[""] as ItemSlot).item == null,
+			"a node's stone a square the card can write, and the root's")
+	_check(view.shelves["0"].get_child(0).get_child_count() == 3 and view.shelves[""].get_child(0).get_child_count() == 2,
+			"a node with its grip on the right, the root with none")
+	view.fill(skills, false, func(_path: String) -> bool: return true)
+	_check(view.shelves.keys() == ["", "0", "0.0", "0.0.0", "0.0.1", "0.1", "0.2"],
+			"held, the free slots stand where they are (%s)" % [view.shelves.keys()])
+	_check(not view.shelves["0.2"] is PanelContainer and view._rings.has("0.2") and view._rings.has("0.0")
+			and not view._rings.has("") and not view.shelves[""].get_meta("ringed"),
+			"as sockets, with the nodes it would replace ringed and never the root")
+	view.fill(skills, false, func(path: String) -> bool: return path == "0.2")
+	_check(view.shelves.keys() == ["", "0", "0.0", "0.0.0", "0.1", "0.2"] and view._rings == ["0.2"],
+			"only those it fits (%s)" % [view._rings])
+	view.carried = "0.0"
+	view.fill(skills, false, func(path: String) -> bool: return path == "0.2")
+	_check(view.shelves["0.0"].get_meta("ringed") and not view.shelves["0.0.0"].get_meta("ringed")
+			and not view.shelves[""].get_meta("ringed")
+			and not view._rings.has("0.0"), "a node carried is ringed, as the mock drew it, but takes nothing")
+	view.carried = ""
 	view.fill(skills)
-	var below := view.squares.keys().all(func(path: String) -> bool:
-		return path.is_empty() or at.call(path).y > at.call("").y)
-	_check(below, "a lone branch keeps its third of the circle and hangs below the root, crossing nothing")
-	# Each slot at its own size: the root's grey stone whole, the stones and the empty slots small.
-	var boxes: Array = view.squares.values().map(func(square: Control) -> Rect2:
-		return Rect2(square.position, square.get_combined_minimum_size()))
-	var crowded := 0
-	for i in boxes.size():
-		for j in range(i + 1, boxes.size()):
-			if (boxes[i] as Rect2).intersects(boxes[j]):
-				crowded += 1
-	_check(boxes.size() == 1 + 1 + 3 + 9 + 27 and crowded == 0,
-			"%d slots and none on another (%d)" % [boxes.size(), crowded])
-	_check((view.squares[""] as Control).get_combined_minimum_size().x
-			> (view.squares["0"] as Control).get_combined_minimum_size().x, "the root stands bigger than a stone")
-	_check(view.squares["0"] is ItemSlot and (view.squares["0"] as ItemSlot).item == skills.stones["0"],
-			"and a stone is still a square the card can write")
-	var whole := view.custom_minimum_size
-	var fitted := view.fit(whole / 2.0, 4.0)
-	_check(fitted.x <= whole.x / 2.0 + 1.0
-			and is_equal_approx(view._canvas.scale.x * 4.0, roundf(view._canvas.scale.x * 4.0)),
-			"too big, it shrinks a whole window pixel at a time (%s)" % view._canvas.scale)
-	view.free()
+	_check(view.shelves.keys() == ["", "0", "0.0", "0.0.0", "0.1"], "and put down, the sockets go")
+	# Long lines wrap, and the shelf grows round them.
+	skills.stones["0.1"] = Item.rolled_capstone("midas", 3, RandomNumberGenerator.new())
+	view.fill(skills)
+	var scroll := UITheme.scroll()
+	scroll.theme = UITheme.theme()
+	scroll.size = Vector2(160, 300)
+	root.add_child(scroll)
+	scroll.add_child(view)
+	await process_frame
+	await process_frame
+	_check(view.shelves["0.1"].size.y > SkillTreeView.SHELF_LEAST
+			and is_equal_approx(view.shelves["0.0.0"].size.y, SkillTreeView.SHELF_LEAST),
+			"a shelf grows round its lines, one with few no shorter than the least (%s, %s)"
+			% [view.shelves["0.1"].size.y, view.shelves["0.0.0"].size.y])
+	_check(view.size.x <= scroll.size.x, "and the list keeps to its scroll's width (%s)" % view.size.x)
+	scroll.queue_free()
+	await process_frame
 	return true
 
 
