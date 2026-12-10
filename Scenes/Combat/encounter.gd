@@ -82,8 +82,10 @@ const PROFILES := {
 }
 ## An ordinary body's health beside the start: ten are a minute of steady clicking with nothing on.
 const BASE_HP := 7
-## What one column of depth multiplies it by inside wall 1 and up to wall 2; past that `column_growth`.
+## What one column of depth multiplies it by from wall 1 up to wall 2; past that `column_growth`.
 const HP_GROWTH := 1.18
+## The same inside wall 1: column 11, the last before the wall, about 500 (the user's, 2026-12-10).
+const HOME_GROWTH := 1.475
 
 ## A purse is `(BASE_GOLD + GOLD_PER_STEP * steps) * GOLD_GROWTH ^ steps` (`gold_at_steps`). GOLD_GROWTH
 ## is set near `LootTable.LEVEL_GROWTH`, not HP_GROWTH: a purse keeps pace with the gear that kills for
@@ -742,7 +744,7 @@ static func circle_first_ring(walls: int) -> int:
 ## before the wall), so every wall is the same multiple of the last body before it (the user's, 2026-12-09).
 static func column_growth(walls: int) -> float:
 	if walls < 1:
-		return HP_GROWTH
+		return HOME_GROWTH
 	var step := WALL_GROWTH + WALL_GROWTH_STEP * (walls - 1)
 	return HP_GROWTH * pow(step / WALL_GROWTH, 1.0 / (MapBuilder.WALL_STEP - 2))
 

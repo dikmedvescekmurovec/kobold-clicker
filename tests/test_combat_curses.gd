@@ -29,7 +29,7 @@ func _run() -> void:
 ## than instead of it.
 func _test_orb_drops() -> bool:
 	# Guaranteed, so the tally is the kill count and not a sample of a 5% chance.
-	var fight := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	fight.always_orb = true
 	var dropped: Array = []
 	fight.orb_dropped.connect(func(_index: int, orb: String) -> void: dropped.append(orb))
@@ -46,7 +46,7 @@ func _test_orb_drops() -> bool:
 
 	# Beside the gear, not against it: one body can hand over both, which is what makes the two rates
 	# independent numbers rather than one number split in two.
-	var both := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
+	var both := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	both.always_drop = true
 	both.always_orb = true
 	# Gathered into Arrays rather than counted into ints: a lambda captures by value, so a counter

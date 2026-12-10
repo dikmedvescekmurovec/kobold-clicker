@@ -807,7 +807,7 @@ func _test_gold() -> bool:
 
 	# Every body pays, unlike every body dropping something: what the fight has earned is the sum of
 	# what fell off it, and nothing is rolled for.
-	var fight := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	var purses: Array = []
 	fight.gold_dropped.connect(func(_index: int, amount: float) -> void: purses.append(amount))
 	fight.start()
@@ -845,7 +845,7 @@ func _test_experience() -> bool:
 		_check(Encounter.xp_of(enemy, far) == maxi(1, roundi(Encounter.base_xp(far) * EnemyRoster.hp_modifier(enemy))),
 				"%s is worth the tile's experience times what its body is worth" % enemy)
 
-	var fight := Encounter.for_tile(Vector2i(4 * TILES, 0), "grass")
+	var fight := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	var drops: Array = []
 	fight.xp_dropped.connect(func(_index: int, amount: int) -> void: drops.append(amount))
 	fight.start()

@@ -67,7 +67,7 @@ func _test_health() -> bool:
 		_check(MapBuilder.steps_of(here) == steps, "cell %d is %d steps out" % [steps, steps])
 		_check(Encounter.base_hp(here) > Encounter.base_hp(back),
 				"step %d is tougher than step %d" % [steps, steps - 1])
-		var want := Encounter.BASE_HP * pow(Encounter.HP_GROWTH, steps)
+		var want := Encounter.BASE_HP * pow(Encounter.column_growth(0), steps)
 		_check(absf(Encounter.base_hp(here) - want) <= 0.5,
 				"step %d is %d, not the curve's %.1f" % [steps, Encounter.base_hp(here), want])
 
@@ -655,7 +655,7 @@ func _test_runes_in_the_fight() -> bool:
 	var deep := Encounter.farm(cell, "grass", "", [], 2)
 	var body := plain.lineup[0]
 	var ratio := deep._raw_health_of(body) / plain._raw_health_of(body)
-	var want := pow(Encounter.HP_GROWTH, MapBuilder.LEVEL_TILES * 2)
+	var want := pow(Encounter.column_growth(0), MapBuilder.LEVEL_TILES * 2)
 	_check(absf(ratio - want) / want < 0.02 and deep._level() == MapBuilder.item_level_of(cell) + 2,
 			"two Depths are two levels on: health as eight rings out, drops two levels up (%.2f)" % ratio)
 
