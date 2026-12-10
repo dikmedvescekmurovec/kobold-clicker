@@ -1,7 +1,7 @@
 extends "res://tests/short.gd"
-## Short: the camp. It opens on what eight hours away came to (the camp screen, as the game works it out for a
-## hero gone that long), then the eight hours themselves: the hero fighting on alone, nobody clicking, a cut an
-## hour under a sky moving from morning to night, then back on the camp, its gold and finds.
+## Short: eight hours, nobody clicking (`shorts-scenarios.md` #32). The eight hours: the hero fighting on alone, a
+## cut an hour under a sky moving from morning to night, then the camp screen as the game works it out for a hero
+## gone that long, its gold and finds, and the level its experience brings the hero to.
 
 const HOURS := 8
 const ENV := "grass"
@@ -18,6 +18,7 @@ func _run() -> void:
 	await _open_main("camp")
 	main.inventory.level = 60
 	main._sync_character()
+	_earn_quietly()
 	_fights_only()
 	var whole := Rect2(Vector2.ZERO, root.size)
 	_show(whole)
@@ -33,24 +34,28 @@ func _run() -> void:
 	var found := Camp.finds(sample, int(earned[Camp.KILLS]))
 	print("Camp: %s gold, %d kills, %d finds" % [BigNumber.format(earned[Camp.GOLD]), earned[Camp.KILLS],
 			found[Camp.ITEMS].size()])
-	var screen := _camp_screen(camp, earned, found)
+	var level: int = PlayerLevel.add(main.inventory.level, main.inventory.xp, int(earned[Camp.XP]))["level"]
+	caption_middle = 0.26
 
 	_start()
-	_tell(OVER_PANEL, "caption", "I LEFT IT FOR\n%d HOURS." % HOURS)
-	await create_timer(1.8).timeout
-	screen.queue_free()
 	for hour in HOURS:
 		var fight := _run_on(SKIES[hour])
 		_fight(fight, ENV, "plain", 2, SKIES[hour])
 		# Cut in on the fighting, past the body's walk-in.
 		while fight.phase != Encounter.Phase.WAITING:
 			fight.advance(0.05)
-		_say("HOUR %d" % (hour + 1), "NOBODY CLICKING" if hour < 2 else "")
+		if hour == 0:
+			_say("game closed.\nkobold still working", "")
+		elif hour == 3:
+			_say("good kobold.\ndon't wait up", "")
+		elif hour == 6:
+			_say("", "")
 		await create_timer(HOUR_CUT).timeout
-	screen = _camp_screen(camp, earned, found)
+	_camp_screen(camp, earned, found)
 	combat.hide()
-	_tell(OVER_PANEL, "caption", "%d HOURS LATER:" % HOURS, "+%s GOLD" % BigNumber.format(earned[Camp.GOLD]))
-	await create_timer(2.2).timeout
+	_tell(OVER_PANEL, "caption", "%d hours: %s gold, level %d.\ni was asleep" % [HOURS,
+			BigNumber.format(earned[Camp.GOLD]), level])
+	await create_timer(2.8).timeout
 	await _end_card(whole)
 	await _end()
 

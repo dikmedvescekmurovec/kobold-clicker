@@ -27,6 +27,8 @@ OUT = ROOT / "Assets/Characters"
 QA = ROOT / "tools/qa"
 ANIMATIONS = ("idle", "walk", "attack")
 PAD = 8  # how far a body may reach past its cell's edge and still be cut whole
+REACH = 24  # how far `registered` may move a frame
+MARGIN = PAD + REACH  # clear columns either side of a cut frame: room for both
 GUTTER = 1  # clear pixels round every exported cell: no neighbour bleeds in at a fractional scale
 ATTACK_LEAST = 4  # CombatScene.SWING_RESTART_FRAME cuts a swing back in at frame 2
 THICK = 7  # a row with this many solid pixels in a run is body; a spear, a bow or a staff is thinner
@@ -69,6 +71,7 @@ KNIGHTS = "craftpix-net-901238-tiny-medieval-knight-pixel-art-sprite-pack/Craftp
 #   portrait  the hero moved (dx, dy) in the dialogue portrait
 #   face      the hero moved (dx, dy) in the corner's face and the map's badge, which are one picture
 #   zoom      how far that picture is drawn back: 1 is the art's own pixels
+#   shift     a strip's move onto the idle by hand, {"walk": dx}, where `registered` misjudges it
 # **An id is for ever:** it is what a save holds, and one renamed is a hero bought and gone. The
 # attack is one of `ATTACK_LEAST` frames or more with no body across a cell's edge.
 CHARACTERS = [
@@ -138,7 +141,7 @@ CHARACTERS = [
 
 
 def frames_of(path: Path, flip: bool = False, side: int = 0) -> list:
-    """A strip's frames, each `PAD` wider than its cell either side so a body cut at the clear column
+    """A strip's frames, each `MARGIN` wider than its cell either side so a body cut at the clear column
     nearest its cell's edge keeps the pixels it had over that edge, where they were."""
     strip = Image.open(path).convert("RGBA")
     side = side or strip.height
@@ -157,12 +160,51 @@ def frames_of(path: Path, flip: bool = False, side: int = 0) -> list:
     cuts.append(strip.width)
     frames = []
     for i in range(len(cuts) - 1):
-        frame = Image.new("RGBA", (side + 2 * PAD, strip.height))
-        frame.paste(strip.crop((cuts[i], 0, cuts[i + 1], strip.height)), (cuts[i] - i * side + PAD, 0))
+        frame = Image.new("RGBA", (side + 2 * MARGIN, strip.height))
+        frame.paste(strip.crop((cuts[i], 0, cuts[i + 1], strip.height)), (cuts[i] - i * side + MARGIN, 0))
         frames.append(frame.transpose(Image.FLIP_LEFT_RIGHT) if flip else frame)
     if solid_count(frames) != int((np.asarray(strip)[:, :, 3] > 0).sum()):
         raise SystemExit(f"{path}: the cut lost or doubled pixels")
     return frames
+
+
+def best_shift(ref: Image.Image, frame: Image.Image) -> int:
+    """How far right `frame` must move for its silhouette to overlap `ref`'s most: the nearest of the best."""
+    a = np.asarray(ref)[:, :, 3] > 0
+    b = np.asarray(frame)[:, :, 3] > 0
+    score = {}
+    for dx in range(-REACH, REACH + 1):
+        moved = np.zeros_like(b)
+        if dx >= 0:
+            moved[:, dx:] = b[:, :b.shape[1] - dx]
+        else:
+            moved[:, :dx] = b[:, -dx:]
+        score[dx] = int((a & moved).sum())
+    top = max(score.values())
+    return min((dx for dx in score if score[dx] == top), key=abs)
+
+
+def moved_by(frame: Image.Image, dx: int) -> Image.Image:
+    out = Image.new("RGBA", frame.size)
+    out.paste(frame, (dx, 0))
+    if solid_count([out]) != solid_count([frame]):
+        raise SystemExit(f"a frame moved {dx} px fell off its cell: raise REACH")
+    return out
+
+
+def registered(raw: dict, fixed: dict) -> dict:
+    """The packs let a body wander in its cell: an idle twitches a frame aside (the orcs' and tengus' 4 px)
+    and a walk or an attack starts a stride off the idle, and played in place each reads as a jump. Every
+    idle frame is moved onto the first, and each other strip moved whole, its first frame onto the idle's:
+    within a walk or an attack the motion is the animation's own, and overlap misjudges a wing's flap or a
+    gallop (the bat's walk, 12 px). `fixed` sets a strip's move by hand where overlap misjudges it."""
+    out = {}
+    for anim, frames in raw.items():
+        if anim == "idle":
+            frames = [moved_by(frame, best_shift(frames[0], frame)) for frame in frames]
+        dx = fixed.get(anim, best_shift(raw["idle"][0], frames[0]))
+        out[anim] = [moved_by(frame, dx) for frame in frames]
+    return out
 
 
 def solid_count(frames: list) -> int:
@@ -273,13 +315,13 @@ def hero(ident: str, name: str, raw: dict, how: dict, mask: Image.Image) -> dict
     moved = how.get("face", (0, 0))
     middle = (head[0] + FACE_FROM_HEAD[0] - moved[0], head[1] + FACE_FROM_HEAD[1] - moved[1])
     zoom = how.get("zoom", 1.0)
-    feet = how["feet"] + PAD if "feet" in how else (stand[0] + stand[2]) / 2
+    feet = how["feet"] + MARGIN if "feet" in how else (stand[0] + stand[2]) / 2
     return {
         "id": ident, "name": name,
         "frames": {anim: [frame.crop(box) for frame in frames] for anim, frames in raw.items()},
         "size": (box[2] - box[0], box[3] - box[1]),
         # Where the crop's corner is in the pack's own cell, as the hero faces right.
-        "cell": (box[0] - PAD, box[1]),
+        "cell": (box[0] - MARGIN, box[1]),
         "stand": (stand[0] - box[0], stand[1] - box[1], stand[2] - stand[0], stand[3] - stand[1]),
         "measured": stand == plain,
         "feet": (feet - box[0], stand[3] - box[1]),
@@ -295,6 +337,7 @@ def heroes(mask: Image.Image) -> list:
     for ident, name, folder, idle, walk, attack, how in CHARACTERS:
         raw = {anim: frames_of(PACKS / folder / (file + ".png"), how.get("flip", False))
                for anim, file in zip(ANIMATIONS, (idle, walk, attack))}
+        raw = registered(raw, how.get("shift", {}))
         if len(raw["attack"]) < ATTACK_LEAST:
             raise SystemExit(f"{ident}: its attack has {len(raw['attack'])} frames, under {ATTACK_LEAST}")
         found.append(hero(ident, name, raw, how, mask))
@@ -310,10 +353,10 @@ def kobold(face: Image.Image) -> dict:
            for anim, file in zip(ANIMATIONS, ("idle", "run", "attack"))}
     him = hero("kobold", "Kobold", raw, {"feet": KOBOLD_FEET}, face.getchannel("A"))
     stand = union(used(frame) for frame in raw["idle"])
-    if (stand[0] - PAD, stand[1], stand[2] - stand[0], stand[3] - stand[1]) != KOBOLD_STAND:
+    if (stand[0] - MARGIN, stand[1], stand[2] - stand[0], stand[3] - stand[1]) != KOBOLD_STAND:
         raise SystemExit(f"the kobold stands at {stand}, not at {KOBOLD_STAND}: this tool measures wrongly")
     _, _, crop = npc_portraits.PORTRAITS["player"]
-    him["portrait"] = stacked(raw["idle"], (crop[0] + PAD, crop[1], crop[2] + PAD, crop[3]))
+    him["portrait"] = stacked(raw["idle"], (crop[0] + MARGIN, crop[1], crop[2] + MARGIN, crop[3]))
     him["face"] = face
     half = BADGE // 2
     him["badge"] = him["portrait"].crop((HEAD_AT[0] - half, HEAD_AT[1] - half, HEAD_AT[0] + half, HEAD_AT[1] + half))

@@ -1,7 +1,7 @@
 extends "res://tests/short.gd"
-## Short: the heroes. It opens on the characters page, every hero bought, then fast cuts: a hero a cut, each on
-## its own ground and sky, felling a body with one click, its name and its place in the roster told; the last
-## the Demon, held longer. Back on the page: "WHICH ONE ARE YOU?".
+## Short: which one are you? (`shorts-scenarios.md` #65). It opens on the characters page, every hero bought,
+## then fast cuts: a hero a cut, each on its own ground and sky, felling a body with one click, its name and its place in the roster told; the last
+## the Demon, held longer. Back on the page for the payoff.
 
 ## One a cut, in the roster's order so the count climbs; the last held, its count not told. Never the Hell
 ## Knight: a fight draws him too wide for an upright window, cut off at its left edge.
@@ -30,7 +30,8 @@ func _run() -> void:
 	await create_timer(0.4).timeout
 
 	_start()
-	_say("%d HEROES." % Characters.ids().size(), "")
+	caption_middle = 0.12
+	_say("i could be\nany of these", "")
 	await create_timer(1.5).timeout
 	main._close_left_pages()
 	_fights_only()
@@ -44,8 +45,11 @@ func _run() -> void:
 		while fight.phase != Encounter.Phase.WAITING:
 			fight.advance(0.05)
 		var last := i == HEROES.size() - 1
-		_say("AND THIS ONE." if last else Characters.name_of(HEROES[i]),
-				"" if last else "%d / %d" % [Characters.ids().find(HEROES[i]) + 1, Characters.ids().size()])
+		if i == 0:
+			caption_middle = 0.26
+			_say("samurai? werewolf?\nthe mushroom??", "")
+		elif i == HEROES.size() / 2:
+			_say("", "")
 		await process_frame
 		_pointer = _enemy_spot()
 		await create_timer(0.9 if last else BEFORE_KILL).timeout
@@ -58,7 +62,8 @@ func _run() -> void:
 	main.map.show()
 	main.inventory.character = HEROES[-1]
 	main._toggle_left_page(main.roster_page)
-	_say("WHICH ONE\nARE YOU?", "")
-	await create_timer(1.8).timeout
+	caption_middle = 0.12
+	_say("%d heroes.\nsame greed" % Characters.ids().size(), "")
+	await create_timer(2.4).timeout
 	await _end_card(whole)
 	await _end()

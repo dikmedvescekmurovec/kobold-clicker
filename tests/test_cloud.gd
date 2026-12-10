@@ -27,7 +27,6 @@ func _run() -> void:
 	_check(await _test_an_answer_is_a_sync_of_its_own() == true, "answer tests ran to the end")
 	_check(await _test_a_tick_reads_the_cloud_only_when_owed() == true, "tick tests ran to the end")
 	_check(await _test_a_held_download_is_the_ticks_to_finish() == true, "held download tests ran to the end")
-	_check(_test_the_waiting_list_follows_the_cloud() == true, "waiting list tests ran to the end")
 	for path: String in [ACCOUNT, INVENTORY, MAP]:
 		SafeFile.remove(path)
 	_report("cloud")
@@ -369,18 +368,4 @@ func _test_a_held_download_is_the_ticks_to_finish() -> bool:
 	await cloud._tick()
 	_check(sent.is_empty(), "after which a tick calls nobody (%s)" % [_routes(sent)])
 	cloud.free()
-	return true
-
-
-## The landing page's waiting list is the cloud's Worker, wherever that is pointed.
-func _test_the_waiting_list_follows_the_cloud() -> bool:
-	var landing: Variant = load("res://Scenes/landing.gd")
-	var was := OS.get_environment("LEADERBOARD_URL")
-	OS.set_environment("LEADERBOARD_URL", "http://localhost:8787/")
-	_check(landing.waitlist() == "http://localhost:8787/waitlist",
-			"a run pointed at a local Worker sends no address to the real list (%s)" % landing.waitlist())
-	if was.is_empty():
-		OS.unset_environment("LEADERBOARD_URL")
-	else:
-		OS.set_environment("LEADERBOARD_URL", was)
 	return true

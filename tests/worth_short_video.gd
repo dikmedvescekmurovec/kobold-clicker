@@ -1,5 +1,5 @@
 extends "res://tests/short.gd"
-## Short, "Is it worth it?" (a series): two amulets in the bag, tried on with Shift-click in turn: a rare one
+## Short: is it worth it? (`shorts-scenarios.md` #64, a series): two amulets in the bag, tried on with Shift-click in turn: a rare one
 ## that does least for damage of the seeds tried, then an epic one that does most. The character panel's own
 ## damage a second says each verdict, read off it after each equip. Amulets ask no attribute, so the equips
 ## are real.
@@ -49,27 +49,25 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 
 	_start()
-	_say("WHICH ONE\nIS WORTH IT?", "")
+	caption_middle = 0.12
+	_say("two amulets.\none is better", "")
 	await create_timer(1.6).timeout
 	var before := _dps()
-	_say("MY DAMAGE:", "%s/S" % BigNumber.format(before))
-	await create_timer(1.2).timeout
-	_say("THIS ONE?", "")
-	await create_timer(0.8).timeout
 	await _click(0.08, 0.2, MOUSE_BUTTON_LEFT, true)
 	await create_timer(0.7).timeout
 	var first := _dps()
-	_say(_change(before, first), "NOPE." if first < before else "MEH." if first < before * (1.0 + MEH) else "OK.")
-	await create_timer(1.4).timeout
+	_say("this one.\nno, this one", "")
+	await create_timer(1.2).timeout
 	await _glide(_spot(epic), GLIDE)
-	_say("OR THIS ONE?", "")
+	_say("", "")
 	await create_timer(0.8).timeout
 	await _click(0.08, 0.2, MOUSE_BUTTON_LEFT, true)
 	await create_timer(0.7).timeout
 	var second := _dps()
 	print("Damage a second: %s, %s, %s" % [before, first, second])
-	_say(_change(first, second), "WORTH IT.")
-	await create_timer(1.8).timeout
+	await create_timer(0.6).timeout
+	_say("%s. +%s a second.\ni knew it" % [epic.display_name().to_lower(), BigNumber.format(second - before)], "")
+	await create_timer(2.6).timeout
 	await _end_card(whole)
 	await _end()
 

@@ -20,7 +20,7 @@ func _run() -> void:
 	inventory.level = 30
 	var view: MapBuilder = main.view
 	var map: HexMap = main.map
-	var town := _smith_town(view)
+	var town := _town_with(TownServices.SMITH)
 	var cap := MapBuilder.circle_level(DEEP)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED
@@ -122,29 +122,3 @@ func _spot(piece: Item) -> Vector2:
 			return slot.get_global_rect().get_center()
 	push_error("%s is not shown" % piece.display_name())
 	return Vector2.ZERO
-
-
-## The nearest town on made land with a smith (the start town has none on this seed).
-func _smith_town(view: MapBuilder) -> Vector2i:
-	var best := HexMap.NO_CELL
-	for cell: Vector2i in view.lattice.towns:
-		var tier := view.town_tier(cell)
-		if not view.is_land(cell) or tier == -1:
-			continue
-		if not TownServices.SMITH in TownServices.services_for(tier, view.origin + cell, main.towns.seed_value):
-			continue
-		if best == HexMap.NO_CELL or Chart.gap(cell, view.player_cell) < Chart.gap(best, view.player_cell):
-			best = cell
-	return best
-
-
-## Charts the way to `cell` and stands the player on it, no walk (`jump_to`, the scour's).
-func _put_down(view: MapBuilder, cell: Vector2i) -> void:
-	var reach := view.dark_reach
-	view.dark_reach = func() -> int: return 99
-	view.chart(cell, 1)
-	view.dark_reach = reach
-	while view.walking:
-		await process_frame
-	if view.player_cell != cell and not view.jump_to(cell):
-		push_error("Could not stand on the town at %s" % cell)

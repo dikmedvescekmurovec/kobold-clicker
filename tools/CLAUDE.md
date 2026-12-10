@@ -26,6 +26,7 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `sound_levels.py` | Cuts the sound effects out of `Sounds/Selected/` into `Sounds/Sfx/`, then sets every file's level (`LEVELS`): the mix. |
 | `pixel_flatten.py` | Flattens an AI-generated creature's frames to the bought packs' look (one palette across every frame). |
 | `web.py` | Exports the web build to `build/web/` with `backend/web/crash_report.js` (the phone's error report) beside it, stamped with `CHANGELOG.md`'s version; `--deploy` uploads it and deploys the Worker that serves it. |
+| `android.py` | Exports the signed Google Play bundle to `build/android/`, its version stamped from `CHANGELOG.md`, signed with the upload key kept outside the repo (`KEYS`). |
 | `recording.py` | What the Movie Maker recorders share (`GODOT`, `ready`, `viewport`); not a tool of its own. |
 | `trailer.py` | Records the hype trailer (`tests/trailer.gd`) with Movie Maker and cuts `build/trailer.mp4`. |
 | `reels.py` | Records the upright reels (`tests/reels.gd`) and cuts each to `build/reels/`. |
@@ -93,7 +94,7 @@ A rule's old text is in `DESIGN.md` under "Rules in full", headed by the rule's 
 - **Carve a numeral with every stroke straight** (one stepped sideways read as a Z), in shades taken from the whole stone's lightness (`DEEP`, `DARK`, `LIGHT`), the user's approved look. (DESIGN.md: "skill_stones.py")
 - **Snap a 16 px node back onto the stone's own colours, its outer ring the darkest** (`small`), so the outline stays one pixel. Capstone badges are not drawn small: at 16 px they are mush. (DESIGN.md: "skill_stones.py")
 - **Cut every portrait `HEIGHT` (52, `DialogueBox.PORTRAIT_HEIGHT`) tall,** one crop for every frame of the idle. The user's picks stay: `player`'s 52 px crop, head to the curl of his tail, and `blacksmith` 68 wide to keep his anvil, cut at the anvil's top. (DESIGN.md: "npc_portraits.py")
-- **Cut a hero's three strips to one crop, facing right, a clear pixel round every cell** (`characters.py`), split at the clear column nearest each cell's edge; a cut that loses a pixel stops the tool. Never rename an id in `CHARACTERS`: a save holds it. (DESIGN.md: "characters.py")
+- **Cut a hero's three strips to one crop, facing right, a clear pixel round every cell** (`characters.py`), split at the clear column nearest each cell's edge; a cut that loses a pixel stops the tool. Every idle frame is moved onto the first and each other strip whole onto the idle (`registered`): the packs let a body wander in its cell. Never rename an id in `CHARACTERS`: a save holds it. (DESIGN.md: "characters.py")
 - **Take a hero's `feet` from the user's marks** (2026-10-11), and cut its corner face and its map badge round one point at one `zoom`, the badge only wider: the user's rule that the two show the same face. The dialogue portrait moves on its own (`portrait`). (DESIGN.md: "characters.py")
 
 ### Sound

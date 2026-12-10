@@ -1,6 +1,5 @@
 extends "res://tests/tree_short.gd"
-## Short: spending the points. A grown tree with every node empty and the points to fill it ("I HAD 94 SKILL
-## POINTS."), then a point a press, shallowest node first, the damage a second the panel reads told over each
+## Short: 94 points (`shorts-scenarios.md` #67). A grown tree with every node empty and the points to fill it, then a point a press, shallowest node first, the damage a second the panel reads told over each
 ## press, faster as it goes; the last point, then the logo and the link.
 
 const NODES := 15
@@ -29,11 +28,16 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 
 	_start()
-	_say("I HAD %d\nSKILL POINTS." % points, "%s DPS" % BigNumber.format(_dps()))
+	var was := _dps()
+	_say("%d points to spend.\nhold me back" % points, "")
 	await create_timer(1.8).timeout
 	for i in paths.size():
 		var path := paths[i]
 		await _glide(_square_spot(path), 0.08)
+		if i == 3:
+			_say("ok one more.\nok one more", "")
+		elif i == paths.size() - 5:
+			_say("", "")
 		var pause := lerpf(FIRST_TAP, LAST_TAP, i / float(paths.size() - 1))
 		while inventory.skills.rank_of(path) < SkillTree.most_ranks(inventory.skills.stones[path]):
 			var before := inventory.skills.rank_of(path)
@@ -41,11 +45,10 @@ func _run() -> void:
 			if inventory.skills.rank_of(path) == before:
 				push_error("A press on %s spent nothing" % path)
 				break
-			_say("%s DPS" % BigNumber.format(_dps()), "%d POINTS LEFT" % inventory.skills.points(inventory.level))
 	_pointer = Vector2(root.size) + Vector2(40, 40)
 	await create_timer(0.3).timeout
-	_say("%s DPS" % BigNumber.format(_dps()), "ALL SPENT.")
-	await create_timer(1.8).timeout
+	_say("%s to %s.\nno notes" % [BigNumber.format(was), BigNumber.format(_dps())], "")
+	await create_timer(2.6).timeout
 	await _end_card(whole)
 	await _end()
 

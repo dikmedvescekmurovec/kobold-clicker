@@ -1,5 +1,5 @@
 extends "res://tests/short.gd"
-## Short: endless exploration, "HOW FAR CAN YOU GO?" (the user's pick of my caption sets, 2026-12-04), on
+## Short: how far can you go? (`shorts-scenarios.md` #30), on
 ## v0.12.0's map, charted four bands deep: the camera rising from the start, where it is one path, drawing back
 ## as it climbs until the band stands the strip's whole width at the first wall (drawn fallen), then rising on
 ## past it, band after band, into the end.
@@ -47,9 +47,8 @@ func _run() -> void:
 	await create_timer(0.5).timeout
 
 	_start()
-	_say("HOW FAR\nCAN YOU GO?", "")
+	_say("the map is\none path", "")
 	await create_timer(1.8).timeout
-	_say("ONE PATH IN.", "")
 	var drift := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	drift.tween_property(camera, "position:y", low.y - 60, 1.8)
 	await create_timer(1.8).timeout
@@ -60,11 +59,11 @@ func _run() -> void:
 	rise.tween_property(camera, "position:y", high.y - speed * ON, ON)
 	# The way out told once the one path has split.
 	await create_timer(CLIMB * 0.25).timeout
-	_say("A HUNDRED\nWAYS OUT.", "")
+	_say("then it splits.\nand splits", "")
 	await create_timer(CLIMB * 0.75).timeout
-	_say("NO EDGE.", "")
+	_say("", "")
 	await create_timer(1.6).timeout
-	_say("NO END.", "")
-	await create_timer(2.0).timeout
+	_say("%d bands and no end.\nmy legs hate this" % (BEYOND + 1), "")
+	await create_timer(2.4).timeout
 	await _end_card(whole)
 	await _end()

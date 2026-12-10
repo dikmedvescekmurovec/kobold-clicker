@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.14.2 (2026-12-10)
+
+### Heroes
+- Heroes stand still while idle and no longer jump sideways when they start walking or attacking. The Green Orc, the Samurai, the tengus, the satyrs and the werewolves jumped the most.
+
+### Looks
+- The front page has one big **Play now** button. No password, no waiting list. Press Enter to play too.
+
 ## v0.14.1 (2026-12-10)
 
 ### Uniques

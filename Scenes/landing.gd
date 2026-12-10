@@ -1,20 +1,17 @@
 extends Control
 ## The landing page, the project's main scene, and the page that sells the game (the user's ask,
 ## 2026-10-11): the cover's loop (`Assets/Landing/cover.ogv`, or `cover_tall.ogv` on a screen held
-## upright) fixed behind a page that scrolls. Its first screen is the cover with the waiting list's
-## email field and Join at its foot and, under them, "Golden door", whose password is asked once a
-## device (`Settings.door_open`). Under that, on a flat ground that hides the cover as it comes up, a
-## row a feature -- a short or a still of the game beside a heading and two sentences -- and the form
-## again. `Scenes/DESIGN.md`, "Landing page", has the why.
+## upright) fixed behind a page that scrolls. Its first screen is the cover with "Play now" at its foot
+## (the Golden door and the waiting list went on 2026-12-10, the user's). Under that, on a flat ground
+## that hides the cover as it comes up, a row a feature -- a short or a still of the game beside a heading
+## and two sentences -- and "Play now" again. Enter plays too. The Android app never shows this page
+## (`project.godot`'s `run/main_scene.android`). `Scenes/DESIGN.md`, "Landing page", has the why.
 
 const GAME := "res://Scenes/main_scene.tscn"
-## What "Golden door" takes, in any case.
-const PASSWORDS := ["goldenkey", "golden key"]
-## How long `_start` waits for the window to come back from under a phone's keyboard, in seconds.
-const KEYBOARD_GONE := 1.5
-## The first form's air below it, which the chevron stands in, and the field's width, in panel pixels.
+## The first Play button's air below it, which the chevron stands in, in panel pixels.
 const FOOT := 44
-const FIELD_WIDTH := 160
+## Play is the page's one press, drawn this many times over (Pixellari breaks up at any other size).
+const PLAY_SCALE := 2.0
 ## Each loop: its stream, its size in the cover's own pixels, and the middle of it that must stay
 ## on screen (`AI-sprites-generator/cover.py`'s `crop_916`). Whole for the 16:9 one; the upright
 ## one is drawn 9:19.5 and may lose sky and grass down to 9:16, and a little off each side.
@@ -86,18 +83,14 @@ const CHEVRON_SECONDS := 0.6
 ## then are the settings read, the game loaded behind it and a headless run sent straight through.
 var _real := false
 var _scale := 1.0
-## The window as the password prompt opened, before a phone's keyboard took half of it (`_start`).
-var _unkeyed := Vector2.ZERO
 var _page: ScrollContainer
 var _hero: Control
-var _form: VBoxContainer
+## The first screen's Play, in the holder that takes its scaled room.
+var _play: Control
 var _chevron: TextureButton
 var _chevron_rest := Vector2.ZERO
-## Both forms' parts, the first screen's first: joining at one locks both.
-var _form_rows: Array[BoxContainer] = []
-var _emails: Array[LineEdit] = []
-var _joins: Array[Button] = []
-var _notes: Array[Label] = []
+## Both Play buttons, greyed together once one is pressed.
+var _plays: Array[Button] = []
 ## A feature's row, its picture (in its frame), the picture's own size, its words and its headings.
 var _rows: Array[BoxContainer] = []
 var _pictures: Array[Control] = []
@@ -115,8 +108,7 @@ func _ready() -> void:
 	if not headless:
 		get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	# The settings before anything asks them: full screen from the first frame where the player chose
-	# it, and whether the door is open already. `Settings.save` writes the whole file, so the door's
-	# flag can only be saved after this load.
+	# it, and the animation level the chevron bobs by. Read only: this page writes nothing.
 	if _real and not headless:
 		Settings.path = Settings.SAVE_PATH
 		Settings.load_settings()
@@ -151,15 +143,12 @@ func _fit() -> void:
 	var narrow := UITheme.narrow(size, _scale)
 	_hero.custom_minimum_size.y = room.y
 	_fit_features(room, narrow)
-	for row: BoxContainer in _form_rows:
-		row.vertical = narrow
 	# The page last, once everything in it has its width: a size is clamped to the minimum of the moment
 	# it is set at, and a form's row not yet turned made the page 340 wide in a 324 px window for good.
 	_page.scale = Vector2.ONE * _scale
 	_page.size = room
-	# Back to what it holds: a row that has just turned leaves the form the size it was.
-	_form.size = _form.get_combined_minimum_size()
-	_form.position = Vector2(floorf((room.x - _form.size.x) / 2.0), room.y - _form.size.y - FOOT)
+	_play.size = _play.custom_minimum_size
+	_play.position = Vector2(floorf((room.x - _play.size.x) / 2.0), room.y - _play.size.y - FOOT)
 	_chevron_rest = Vector2(floorf((room.x - CHEVRON_SIZE.x) / 2.0), room.y - CHEVRON_SIZE.y - CHEVRON_FOOT)
 	_chevron.position = _chevron_rest
 	# After the scroll has laid its children out, which it does on a deferred sort.
@@ -226,15 +215,11 @@ func _build_page() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page.add_child(column)
 
-	# The first screen: nothing of its own but the form and the chevron, so the cover shows through.
+	# The first screen: nothing of its own but Play and the chevron, so the cover shows through.
 	_hero = _quiet(Control.new())
 	column.add_child(_hero)
-	_form = _waitlist_form()
-	var door := UITheme.button("Golden door", UITheme.GOLD_BUTTON, "")
-	door.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	door.pressed.connect(_on_door_pressed)
-	_form.add_child(door)
-	_hero.add_child(_form)
+	_play = _play_button()
+	_hero.add_child(_play)
 	_build_chevron()
 
 	var ground := _quiet(PanelContainer.new()) as PanelContainer
@@ -259,7 +244,9 @@ func _build_page() -> void:
 	for line: Control in heading.get_children():
 		line.set_meta("centred", true)
 	closing.add_child(heading)
-	closing.add_child(_waitlist_form())
+	var again := _play_button()
+	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	closing.add_child(again)
 	features.add_child(closing)
 
 
@@ -359,115 +346,38 @@ func _scroll_down() -> void:
 
 
 ## Out of the mouse's way, so a wheel or a finger's drag over it reaches the scroll: everything on the
-## page that is not a field or a button.
+## page that is not a button.
 static func _quiet(control: Control) -> Control:
 	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return control
 
 
-## A waiting-list form: the email field beside Join -- over it where the window is narrow, the two
-## being wider than a phone -- and the line that answers. The page has two, and joining at one locks both.
-func _waitlist_form() -> VBoxContainer:
-	var form := VBoxContainer.new()
-	var row := BoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var email := UITheme.text_field("Your email", 254, FIELD_WIDTH)
-	email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
-	var join := UITheme.button("Join the waiting list", UITheme.GO_BUTTON, "")
-	row.add_child(email)
-	row.add_child(join)
-	form.add_child(row)
-	var note := UITheme.label("", UITheme.FONT_COLOR, true)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# Outlined: the first stands on the moving cover, not on a panel.
-	note.add_theme_constant_override("outline_size", 4)
-	note.add_theme_color_override("font_outline_color", Palette.INK)
-	note.hide()
-	form.add_child(note)
-	join.pressed.connect(_sign_up.bind(email, note))
-	email.text_submitted.connect(func(_typed: String) -> void: _sign_up(email, note))
-	_form_rows.append(row)
-	_emails.append(email)
-	_joins.append(join)
-	_notes.append(note)
-	return form
+## "Play now" in the gold of the old door, at `PLAY_SCALE`: the Button scaled inside a holder that takes
+## its room, as a heading is.
+func _play_button() -> Control:
+	var holder := _quiet(Control.new())
+	var play := UITheme.button("Play now", UITheme.GOLD_BUTTON, "")
+	play.scale = Vector2.ONE * PLAY_SCALE
+	play.pressed.connect(_start)
+	holder.add_child(play)
+	holder.custom_minimum_size = play.get_combined_minimum_size() * PLAY_SCALE
+	_plays.append(play)
+	return holder
 
 
-## The door stands open on a device that has given its password once.
-func _on_door_pressed() -> void:
-	if Settings.door_open:
+func _unhandled_input(event: InputEvent) -> void:
+	if _real and event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
 		_start()
-	else:
-		_ask_password()
 
 
-## The game's own text box over the cover. A button presses on its release, so the click that leaves
-## this page never lands on the map behind it.
-func _ask_password() -> void:
-	_unkeyed = get_viewport_rect().size
-	var prompt := TextPrompt.new("Password", "", "Enter", 32, _scale)
-	prompt.entered.connect(func(text: String) -> void:
-		if text.strip_edges().to_lower() in PASSWORDS:
-			Settings.door_open = true
-			Settings.save()
-			_start()
-		else:
-			_say(_notes[0], "That is not the password"))
-	add_child(prompt)
-
-
-## Where Join posts: the Worker the cloud calls, so a run pointed at a local one (`LEADERBOARD_URL`)
-## never sends an address to the real list.
-static func waitlist() -> String:
-	return Cloud.url() + "/waitlist"
-
-
-func _sign_up(email: LineEdit, note: Label) -> void:
-	if _joins[0].disabled:
-		return
-	_lock(true, true)
-	var http := HTTPRequest.new()
-	# A server that never answers must not leave Join greyed for ever.
-	http.timeout = Cloud.TIMEOUT
-	add_child(http)
-	http.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray,
-			body: PackedByteArray) -> void:
-		http.queue_free()
-		var answer: Variant = JSON.parse_string(body.get_string_from_utf8())
-		var joined := result == HTTPRequest.RESULT_SUCCESS and code == 201
-		var said := "Could not reach the list, try again"
-		if joined:
-			said = "You are on the list!"
-		elif answer is Dictionary and answer.has("error"):
-			said = str(answer.error)
-		_say(note, said)
-		_lock(joined, not joined))
-	var body := JSON.stringify({"email": email.text.strip_edges()})
-	if http.request(waitlist(), ["Content-Type: application/json"], HTTPClient.METHOD_POST, body) != OK:
-		http.request_completed.emit(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray())
-
-
-## Both forms at once: Join greyed while one is asking and for good once joined, and the fields with it.
-func _lock(join_dead: bool, fields_live: bool) -> void:
-	for join: Button in _joins:
-		join.disabled = join_dead
-	for email: LineEdit in _emails:
-		email.editable = fields_live
-
-
-func _say(note: Label, text: String) -> void:
-	note.text = text
-	note.show()
-	_fit()
-
-
+## A button presses on its release, so the click that leaves this page never lands on the map behind it.
 func _start() -> void:
-	# The main scene picks `ui_scale` once, from the window it starts in, and the web page's canvas shrinks
-	# to a 16:9 box while a phone's keyboard is up: started at once from the password, the game stayed at
-	# scale 1, laid out as across a monitor. A window turned round meanwhile is waited out no longer.
-	var waited := 0.0
-	while _unkeyed != Vector2.ZERO and get_viewport_rect().size != _unkeyed and waited < KEYBOARD_GONE:
-		await get_tree().process_frame
-		waited += get_process_delta_time()
-	# Waits out the rest of the load when the click comes before it is done.
+	if _plays[0].disabled:
+		return
+	for play: Button in _plays:
+		play.disabled = true
+	# Greyed on screen before the load, which blocks the frame when the press beats it.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().change_scene_to_packed(ResourceLoader.load_threaded_get(GAME))

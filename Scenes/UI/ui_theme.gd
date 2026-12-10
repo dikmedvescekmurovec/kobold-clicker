@@ -50,7 +50,7 @@ const BUTTONS := {
 	"LightDangerButton": ["light", "danger"],
 	# The pack's own green, for the one press a counter is there for: Buy, Accept, Claim, Upgrade.
 	"LightGoButton": ["light", "go"],
-	# The landing page's Golden door.
+	# The landing page's Play now.
 	"WoodGoldButton": ["wood", "gold"],
 }
 ## The green and gold faces are lettered in ink, as the pack letters its green bar: cream on them is too pale.

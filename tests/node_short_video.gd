@@ -1,9 +1,8 @@
 extends "res://tests/tree_short.gd"
-## Short: the perfect node, the craft Short on a skill node. On the black screen of a transcension, its Skill tree
-## page open, a common Strength Node in the bag is crafted a rarity a press (Transmutation, Alchemy, Alchemy),
+## Short: god node (`shorts-scenarios.md` #68), the craft Short on a skill node. On the black screen of a
+## transcension, its Skill tree page open, a common Strength Node in the bag is crafted a rarity a press (Transmutation, Alchemy, Alchemy),
 ## Chaos spammed until every line is one for damage, then Exaltation up the tiers; then it is picked up and
-## pressed into the slot the tree rings for it. Each caption is headed by the hero's damage a second with the
-## node as it stands placed there, full of points. It opens on the finished node's card ("ROCK TO THIS?").
+## pressed into the slot the tree rings for it. It opens on the common node.
 ## The rolls are the game's own, off the one seed `_seed` picks up front.
 
 const NODE := "Strength Node"
@@ -78,18 +77,16 @@ func _run() -> void:
 			.clamp(Vector2.ZERO, Vector2(root.size) - FRAME).round(), FRAME)
 	_caption_at = (pages.position.y - view.position.y) / 2.0 / FRAME.y
 	_show(view)
+	await _swap(common)
+	black._stones_page._craft_rng.seed = craft_seed
 	_pointer = _node_spot()
 	await _card_up()
 	await create_timer(0.3).timeout
 
 	_start()
-	_say("ROCK TO\nTHIS?", _dps_text(dps.size() - 1))
-	await create_timer(1.6).timeout
-	await _swap(common)
-	black._stones_page._craft_rng.seed = craft_seed
-	await _card_up()
-	_shown("Common")
-	await create_timer(1.0).timeout
+	_say("this thing is common.\nso was i", "")
+	await create_timer(1.8).timeout
+	_say("", "")
 	var held := ""
 	for step in [[TRANSMUTE, "Magic"], [ALCHEMY, "Rare"], [ALCHEMY, "EPIC!"]]:
 		# An orb stays in hand after a press, and pressing its square again would put it down.
@@ -99,27 +96,23 @@ func _run() -> void:
 			await _click()
 		await _glide(_node_spot(), GLIDE)
 		await _hit(0.08, 0.15, true)
-		_shown(step[1])
 		await create_timer(0.5).timeout
+	_say("it just needs orbs.\nlots", "")
 	await _glide(_orb_spot(CHAOS), GLIDE)
 	await _click()
 	await _glide(_node_spot(), GLIDE)
-	_shown("Chaos")
 	for press in 2:
 		await _hit()
-		_shown("Chaos: nope.")
 		await create_timer(0.6).timeout
 	for press in range(3, chaos + 1):
 		await _hit(0.04, 0.12)
-		_shown("Chaos x%d" % press)
-	_shown("All DPS lines.")
 	await create_timer(1.0).timeout
+	_say("", "")
 	await _glide(_orb_spot(EXALT), GLIDE)
 	await _click()
 	await _glide(_node_spot(), GLIDE)
 	for press in EXALTS:
 		await _hit(0.04, 0.25)
-		_shown("Tier up x%d" % (press + 1))
 	await create_timer(0.4).timeout
 	# The orb put down, the node picked up and pressed into the slot the tree rings for it.
 	await _click(0.08, 0.15, MOUSE_BUTTON_RIGHT)
@@ -129,9 +122,11 @@ func _run() -> void:
 	await _click()
 	if inventory.skills.stones.get(SLOT) != node:
 		push_error("The node never reached the tree")
-	_shown("GOD NODE.")
 	_pointer = Vector2(root.size) + Vector2(40, 40)
-	await create_timer(1.8).timeout
+	await create_timer(0.6).timeout
+	var lines := node.mod_lines()
+	_say("%s, %s.\nplaced. perfect" % [lines[0].to_lower(), lines[1].to_lower()], "")
+	await create_timer(2.6).timeout
 	await _end_card(view)
 	print("Seed %d, chaos x%d: %s" % [craft_seed, chaos, ", ".join(node.mod_lines(true))])
 	await _end()
@@ -148,14 +143,6 @@ func _hit(hold := 0.08, after := 0.15, burst := false) -> void:
 	pressed += 1
 	if burst:
 		Juice.burst(_cursor.get_parent(), _pointer, ItemRarity.BORDER_COLORS[node.rarity], 28, 170.0, 4.0, 0.6)
-
-
-func _shown(step: String) -> void:
-	_say(_dps_text(pressed), step)
-
-
-func _dps_text(press: int) -> String:
-	return "%s DPS" % BigNumber.format(dps[press])
 
 
 ## The damage a second with `piece` at `SLOT` and every node full of points, the level paying for them; the

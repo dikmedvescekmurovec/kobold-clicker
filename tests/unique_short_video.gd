@@ -1,15 +1,15 @@
 extends "res://tests/short.gd"
-## Short: the hunt for a unique. One-click kills on a farm run, every piece or orb that falls called out as
-## trash, then the Sage's Abacus off the last body: its beam, the slow motion and the collection log's
-## banner, "FINALLY!". The rolls are the game's own, on seeds picked up front (`_drop_seeds`, `_unique_seed`),
-## as the loot clip picks them.
+## Short: trash, trash, FINALLY (`shorts-scenarios.md` #9). One-click kills on a farm run, the pieces and the
+## orb that fall shrugged at, then the Sage's Abacus off the last body: its beam, the slow motion and the
+## collection log's banner, untold (the reveal), and the payoff over it. The rolls are the game's own, on seeds
+## picked up front (`_drop_seeds`, `_unique_seed`), as the loot clip picks them.
 
 const KILLS := 14
 const PRIZE := "sages_abacus"
 ## How many bodies leave something before it: all but one a piece, that one an orb.
 const TRASH := 4
-## What is said of each, in turn.
-const NOPES := ["NOPE.", "TRASH.", "STILL NO.", "COME ON..."]
+## What is said of the `TRASH` finds, in turn: nothing but at the second.
+const NOPES := ["", "keeping the socks\nanyway", "", ""]
 ## A late hero's finders, and bodies walking in quickly; slow auto-swings, so the clicks do the killing.
 const HERO := {"drop_rate": 300.0, "item_rarity": 300.0, "spawn_speed": 60.0, "attack_speed": 0.3,
 		"crit_chance": 25.0, "crit_damage": 150.0}
@@ -30,6 +30,7 @@ func _run() -> void:
 	# Deep enough that a few bodies' experience raises no "Level up" over the captions.
 	inventory.level = 60
 	main._sync_character()
+	_earn_quietly()
 	_fights_only()
 	fight = Encounter.farm(CELL, ENV)
 	# Every body the Short fights drawn up front on a seeded generator, so the seeds below mean the same.
@@ -64,7 +65,8 @@ func _run() -> void:
 	_pointer = home + Vector2(30, 40)
 
 	_start()
-	_say("HUNTING FOR\nA UNIQUE", "")
+	caption_middle = 0.26
+	_say("fourteen kills.\nnothing good yet", "")
 	await _glide(home, 0.3)
 	var jitter := RandomNumberGenerator.new()
 	jitter.seed = WORLD_SEED
@@ -75,7 +77,7 @@ func _run() -> void:
 		_pointer = home + Vector2(jitter.randf_range(-4, 4), jitter.randf_range(-4, 4)).round()
 		await _click(0.04, 0.08)
 	# Seconds of the Short, not of the unique's slowed-down game.
-	await create_timer(2.2, true, false, true).timeout
+	await create_timer(3.6, true, false, true).timeout
 	_pointer = Vector2(root.size) + Vector2(40, 40)
 	await _end_card(whole)
 	await _end()
@@ -86,8 +88,14 @@ func _on_find(_index: int, item: Item) -> void:
 		_trash()
 		return
 	_finally = true
-	# Under the collection log's banner, which stands where the captions do.
-	_tell(0.47, "caption", "FINALLY!")
+	_say("", "")
+	_payoff.call_deferred(item)
+
+
+## The payoff once the reveal has stood a beat, over the collection log's banner.
+func _payoff(item: Item) -> void:
+	await create_timer(0.9, true, false, true).timeout
+	_tell(0.43, "caption", "%s.\nno idea what it does. love it" % item.display_name().to_lower())
 
 
 func _trash() -> void:
