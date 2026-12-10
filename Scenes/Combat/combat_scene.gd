@@ -88,10 +88,13 @@ const CAVE_FARTHEST := 7
 ## The cave's floor lies lower than a backdrop's grass band: at `GROUND` everyone floated.
 const CAVE_GROUND := 0.915
 ## Held upright (`UITheme.narrow`) the fight stands this far down the window rather than at its foot:
-## every layer is lifted to put it there (`_lift`), its own bottom `UNDERFOOT_ROWS` repeating under it to
-## the window's foot (`_underfoot`), and the nameplate stands under the feet (`FightHud.PLATE_UNDER`).
+## every layer is lifted to put it there (`_lift`), what runs on under it drawn down to the window's foot
+## (`_underfoot`), and the nameplate stands under the feet (`FightHud.PLATE_UNDER`).
 const GROUND_UPRIGHT := 0.6
 const UNDERFOOT_ROWS := 16
+## How many sideways-slid copies of those rows `_under_art` stacks before its texture repeats: an
+## upright gap is about 48 art rows, so the repeat never shows.
+const UNDERFOOT_REPEATS := 8
 ## The backdrop is drawn this much larger than the window, so a shake never shows its edge.
 const BACKDROP_BLEED := 1.05
 
@@ -433,9 +436,6 @@ func _build() -> void:
 	_enemy.name = "Enemy"
 	_enemy.self_modulate = light
 	_arena.add_child(_enemy)
-	# The cave's nearest rock goes on after them both, so it is what they stand behind.
-	if fight.dungeon:
-		_add_cave_layer(view, CAVE_NEAREST)
 
 	_ground_drops = Node2D.new()
 	_ground_drops.name = "Drops"
@@ -485,9 +485,9 @@ func _feet(across: float) -> Vector2:
 	return Vector2(view.x * across, view.y * _ground())
 
 
-## The cave behind the fighters, back to front; `_build` adds the nearest rock once they are in.
+## The whole cave behind the fighters, back to front: the nearest rock in front hid them (the user's, 2026-12-10).
 func _build_cave(view: Vector2) -> void:
-	for n in range(CAVE_FARTHEST, CAVE_NEAREST, -1):
+	for n in range(CAVE_FARTHEST, CAVE_NEAREST - 1, -1):
 		_add_cave_layer(view, n)
 
 
@@ -513,9 +513,11 @@ func _fit(layer: Sprite2D, view: Vector2) -> void:
 	_underfoot(layer, view)
 
 
-## A lifted layer stops short of the window's foot: its own bottom rows (`UNDERFOOT_ROWS`) repeat on
-## down to it, on a child drawn straight after it and sliding with it (so it is in `_layers` too) --
-## made the first time the layer falls short, and hidden whenever it reaches the foot.
+## A lifted layer stops short of the window's foot: what runs on under it is drawn down to it, on a child
+## drawn straight after it and sliding with it (so it is in `_layers` too) -- made the first time the
+## layer falls short, and hidden whenever it reaches the foot. A ground drawn with its earth's run-on
+## (`under/` beside its picture, `sideview.ground_under`) has that, opaque, so the layers behind never
+## show; any other layer its own bottom `UNDERFOOT_ROWS` repeated, each repeat slid sideways.
 func _underfoot(layer: Sprite2D, view: Vector2) -> void:
 	var under: Sprite2D = layer.get_child(0) if layer.get_child_count() > 0 else null
 	var foot := layer.position.y + layer.texture.get_height() * layer.scale.y
@@ -524,17 +526,33 @@ func _underfoot(layer: Sprite2D, view: Vector2) -> void:
 	if foot >= view.y:
 		return
 	if under == null:
-		var art := layer.texture.get_image()
-		var rows := art.get_region(
-				Rect2i(0, art.get_height() - UNDERFOOT_ROWS, art.get_width(), UNDERFOOT_ROWS))
-		under = layer_sprite(ImageTexture.create_from_image(rows))
-		under.position = Vector2(0.0, art.get_height())
+		under = layer_sprite(_under_art(layer.texture))
+		under.position = Vector2(0.0, layer.texture.get_height())
 		# In step with a layer that has slid already.
 		under.region_rect.position.x = layer.region_rect.position.x
 		layer.add_child(under)
 		_layers.append(under)
 		_rates.append(_rates[_layers.find(layer)])
 	under.region_rect.size.y = ceilf((view.y - foot) / layer.scale.y)
+
+
+## What `_underfoot` draws under `texture`: its drawn run-on, or its bottom rows repeated. Each repeat is
+## slid sideways (by the golden share, so none lines up with another): one strip repeated straight down
+## drew the same colours down every column, in streaks.
+static func _under_art(texture: Texture2D) -> Texture2D:
+	var drawn := texture.resource_path.get_base_dir().path_join("under").path_join(texture.resource_path.get_file())
+	if ResourceLoader.exists(drawn):
+		return load(drawn)
+	var art := texture.get_image()
+	var w := art.get_width()
+	var top := art.get_height() - UNDERFOOT_ROWS
+	var rows := Image.create(w, UNDERFOOT_ROWS * UNDERFOOT_REPEATS, false, art.get_format())
+	for i in UNDERFOOT_REPEATS:
+		var dx := int(i * w * 0.618) % w
+		rows.blit_rect(art, Rect2i(dx, top, w - dx, UNDERFOOT_ROWS), Vector2i(0, i * UNDERFOOT_ROWS))
+		if dx > 0:
+			rows.blit_rect(art, Rect2i(0, top, dx, UNDERFOOT_ROWS), Vector2i(w - dx, i * UNDERFOOT_ROWS))
+	return ImageTexture.create_from_image(rows)
 
 
 ## Lays the arena out to the window again when it changes -- a resize, a phone turned -- as `CampScene`

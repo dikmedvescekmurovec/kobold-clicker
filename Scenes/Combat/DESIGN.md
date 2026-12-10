@@ -133,7 +133,7 @@ The user asked for an infinite dungeon out of what the packs already held, "sole
 - **It pays nothing in the fight, and a skull a depth on the black screen** (the user's, 2026-09-26): `Inventory.skull_allowance` adds the dungeon's skulls to the budget a transcension may spend on curses: depth n was n skulls, every depth won adding up (depth 4 = 10), until 2026-10-03, when the user ruled exactly one skull a depth. Won once, never again a descent. It is handed out whole every time. Until 2026-10-03 it sat on top of a budget the walls raised (and was kept from compounding into it); since then it is the whole of the skulls (the user's: "only get skulls for transcension after killing Gollux"), so a player who has never killed him has no curse to take.
 - **Nothing else is paid,** the camp's rule taken further: a second economy with no ceiling is the one thing an endless mode must not be. The depth is the pay. Milestone rewards were left for later.
 - **Its creatures are one artist's** (Admurin: `Enemy_Galore_I`, Gollux, the cave parallax), cut by `tools/cave_dungeon.py`. The game's own skeletons and gargoyles suit a cave but are drawn three times the size by another hand, and looked pasted on. The cave creatures are 15-32 px tall, so they draw at 5-7 screen pixels a pixel against the hero's 3.4: shown to the user in `tools/qa/cave_dungeon.png`.
-- **The nearest rock is in front of the fighters and they stand lower than on land** (the user, on seeing the first build: "it looks like they are floating"). That first build also drew the pack's `0.png` as the nearest layer; it is the pack's preview of all seven, opaque, and hid them.
+- **The nearest rock is in front of the fighters (moved behind them 2026-12-10: it hid the monsters) and they stand lower than on land** (the user, on seeing the first build: "it looks like they are floating"). That first build also drew the pack's `0.png` as the nearest layer; it is the pack's preview of all seven, opaque, and hid them.
 - **Deferred:** a weekly seed with `TileMods` on it, skull brackets, Gollux's `healing` strip as a rule, the leaderboard itself (Steam's if it ships there, else one small endpoint), an entrance on the map instead of the corner's skull (built 2026-09-26: see *The Gollux cave* below).
 
 ## Health off the walls (2026-12-08)
@@ -337,7 +337,7 @@ Reasoning and the turned-down shapes: `DESIGN.md`.
 
 #### Cave layer 1 goes in front
 **The view of it (`CombatScene`):** the backdrop is the cave's seven layers (`Assets/Area/cave/<n>.png`, **1 the nearest and 7 the flat dark; the pack's 0 is all of them put together, a preview, and is not exported** -- drawn as a layer it hid the rest and there was no parallax at all).
-`_build_cave` lays 7 down to 2 behind the fighters and `_build` adds **1 after them, so the nearest rock stands in front of the hero and the monsters**; each slides at its share of `walk_speed()` while the next floor walks in (`_scroll`,
+`_build_cave` lays 7 down to 1, **all behind the fighters** (the user's, 2026-12-10: with the nearest rock in front of them, as it stood from the first build, the monsters could not be seen); each slides at its share of `walk_speed()` while the next floor walks in (`_scroll`,
 the farthest still and the nearest at the full pace) -- **the one scroll every fight has**: a place's layers go by the same way, the hero playing `walk` until the enemy stands (`_on_enemy_spawned`), none of it at `Settings.Anim.NONE`.
 **The fighters stand at `_ground()`, never at `GROUND`:** `CAVE_GROUND` down there, because the cave's floor lies lower than a backdrop's grass band and at `GROUND` everyone floated.
 The heading's gold half is "Depth n", rewritten in `refresh`; no loot counter; Terminate is `stop()`; the verdict's word is the depth, its second line whether Gollux fell, no finds, and **Leave** in Collect's place.
@@ -435,7 +435,7 @@ lit again by every blow a body survives, for `BURN_SECONDS`; cleared with the bo
 
 #### Unique damage is one sum, `unique_more`
 **Everything a unique adds to a blow goes into one sum, `unique_more(automatic)`, applied once** -- never a multiplier of its own: metronome (swings), berserk (clicks), home, glass_edge, knucklebone, ascetic (a bare socket),
-packmule (a bag piece), patchwork, purist and brawler at their rank's numbers (`_dial`), last_gasp +200% in its rank's window, momentum +2% a kill to +100%.
+packmule (a bag piece), patchwork and purist at their rank's numbers (brawler is increased damage in `tree_more` since 2026-12-10) (`_dial`), last_gasp +200% in its rank's window, momentum +2% a kill to +100%.
 Outside it: the Gambler's Die (a random factor on the finished blow, its own `gamble_rng`), Giant Slayer, crits, and the Bulwark's answer at its rank's share.
 **A new damage unique adds a line to that sum.** Its ranked numbers are its own row's (`UniqueTable`) and the fixed ones stand together among the constants, so a card's sentence and the fight agree.
 One sum the way `Equipment.totals` adds its global percents, and for the same reason: twenty-odd uniques that each multiplied would let a stack of them outrun the map, and every one would beat any crafted piece in its socket. Added, a full stack is worth a stretch of frontier and no more.
@@ -531,7 +531,7 @@ Only a loss has a second line ("Out of time"); a win and a run say nothing under
 **It snaps to `_snap(view)`: the backdrop's pixel, or half of it on a window held upright** (`UITheme.narrow`), whose backdrop is blown up to cover its height and would otherwise draw nobody smaller than a giant.
 The HUD's corners keep to `UITheme.safe_rect`.
 **Held upright the fight stands mid-window:** `_ground()` is `GROUND_UPRIGHT` (0.6) there and `_art_ground()` (`GROUND` or `CAVE_GROUND`) everywhere else, every layer is drawn `_lift(view)` higher to meet it (`_add_layer`;
-none across a monitor), each layer's own bottom `UNDERFOOT_ROWS` repeat under it to the window's foot (`_underfoot`, a child sprite in `_layers`, so it slides with its layer), and the nameplate stands `PLATE_UNDER` under the feet.
+none across a monitor), what runs on under each layer is drawn down to the window's foot (`_underfoot`, a child sprite in `_layers`, so it slides with its layer): a ground's own earth drawn deeper (`Assets/Area/under/`, `sideview.ground_under`) and the cave's nearest rocks stacked into a floor (`Assets/Area/cave/under/1.png`, `tools/cave_dungeon.py`'s `floor`), each opaque, so the layers behind need nothing, any other layer's bottom `UNDERFOOT_ROWS` repeated, each repeat slid sideways (`_under_art`; repeated straight down they drew the same colours down every column, a striped pattern the user caught on a phone, 2026-12-10), and the nameplate stands `PLATE_UNDER` under the feet.
 Anything placed on the ground asks `_ground()`, never `GROUND`.
 
 #### Lay the arena out again on a resize

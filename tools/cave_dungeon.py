@@ -7,16 +7,20 @@ uses, so only the painted cells are kept. Every creature frame is then given the
 (`INK`, one pixel round the outside, `outlined`): Admurin draws without one, and a bat with no edge
 vanished into the dark cave beside the outlined hero. The cave's layers are whole pictures, copied as they are:
 1 to 7, numbered from the front. The pack's 0 is all seven put together, a preview, and is left behind.
+Under the nearest goes `under/1.png`, the floor a fight held upright shows below the picture
+(`CombatScene._underfoot`): the pack's own front rocks stacked in rows (`floor`), the user's pick
+2026-12-10 over boulders and rubble drawn from nothing, neither of which read as this pack.
 
 No arguments writes the preview `tools/qa/cave_dungeon.png` only -- a common, an elite and the boss
 standing in the cave at the fight's own proportions -- and prints each creature's frame and crop
 for `EnemyRoster`. `--export` writes `Assets/Enemies/<name>/<animation>.png` and
-`Assets/Area/cave/<n>.png`. Run the Godot import after it.
+`Assets/Area/cave/<n>.png` with `under/1.png`. Run the Godot import after it.
 """
 import argparse
 import shutil
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -160,6 +164,42 @@ def preview(found: dict) -> None:
     print("wrote", PREVIEW.relative_to(ROOT))
 
 
+## The floor's rows (`floor`): how deep `under/1.png` is -- an upright fight shows about 48 under the
+## picture, as under a backdrop (`sideview.UNDER`) -- and the band of the nearest layer stacked into it.
+FLOOR_ROWS = 64
+FLOOR_BAND = (165, 216)
+## Each row's foot in the floor and how many steps of `FLOOR_RAMP` darker it is: the nearer, the darker.
+FLOOR_STACK = ((20, 0), (36, 1), (52, 1), (70, 2))
+FLOOR_SEED = 2
+## The pack's cave colours from black up, which a row is stepped down.
+FLOOR_RAMP = ((0, 0, 0), (16, 14, 19), (23, 20, 28), (31, 27, 41), (40, 38, 56), (56, 60, 77))
+
+
+def floor() -> Image.Image:
+    """The floor under the nearest layer: its own rocks (`FLOOR_BAND`) stacked in `FLOOR_STACK`'s rows,
+    each slid round and every other flipped by a seeded draw, the nearer a tone darker, black under
+    each row's foot. Opaque, and as wide as the layer, so it repeats round as the layer does."""
+    import random
+    rng = random.Random(FLOOR_SEED)
+    layer = np.asarray(Image.open(CAVE / f"{NEAREST}.png").convert("RGBA"))
+    band = layer[FLOOR_BAND[0]:FLOOR_BAND[1]]
+    width = layer.shape[1]
+    ramp = np.array(FLOOR_RAMP)
+    out = np.zeros((FLOOR_ROWS, width, 3), np.uint8)
+    for foot, steps in FLOOR_STACK:
+        piece = np.roll(band, rng.randrange(width), axis=1)
+        if rng.random() < 0.5:
+            piece = piece[:, ::-1]
+        near = ((piece[..., None, :3].astype(int) - ramp) ** 2).sum(-1).argmin(-1)
+        rgb = ramp[np.maximum(0, near - steps)].astype(np.uint8)
+        top = foot - piece.shape[0]
+        lo, hi = max(0, top), min(FLOOR_ROWS, foot)
+        shown = piece[lo - top:hi - top, :, 3] > 0
+        out[lo:hi][shown] = rgb[lo - top:hi - top][shown]
+        out[foot:] = 0
+    return Image.fromarray(out, "RGB")
+
+
 def export(found: dict) -> None:
     for name, strips in found.items():
         out = ENEMIES_OUT / name
@@ -169,6 +209,8 @@ def export(found: dict) -> None:
     CAVE_OUT.mkdir(parents=True, exist_ok=True)
     for n in range(NEAREST, FARTHEST + 1):
         shutil.copyfile(CAVE / f"{n}.png", CAVE_OUT / f"{n}.png")
+    (CAVE_OUT / "under").mkdir(exist_ok=True)
+    floor().save(CAVE_OUT / "under" / f"{NEAREST}.png")
     print("exported", len(found), "creatures and", FARTHEST - NEAREST + 1, "layers")
 
 

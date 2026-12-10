@@ -9,7 +9,9 @@ each one repeats as it scrolls.
 Three kinds of file, all on the 384x216 grid the fighters stand on (CombatScene scales them up):
 - `sky/<sky>.png`, one a sky, opaque;
 - `land/<env>_<layout>_<band>.png`, a place's land in bands from the farthest (1), clear above;
-- `<env>_<variant>_<layout>.png`, the ground the fight stands on and all that stands on it.
+- `<env>_<variant>_<layout>.png`, the ground the fight stands on and all that stands on it;
+- `under/<env>_<variant>_<layout>.png`, that ground's earth running on `sideview.UNDER` rows under it,
+  opaque, for a window held upright (`CombatScene._underfoot`): 384 wide, not 216 tall.
 
 Run `python sideview.py skies <tag>` (and `scroll`) first and look at the previews; this overwrites
 files.
@@ -25,11 +27,11 @@ from PIL import Image
 import sideview as scenes
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "Area")
-SKY, LAND = os.path.join(OUT, "sky"), os.path.join(OUT, "land")
+SKY, LAND, UNDER = os.path.join(OUT, "sky"), os.path.join(OUT, "land"), os.path.join(OUT, "under")
 
 ## The ground layers' names in OUT, the only ones there this script will ever delete. `Summer2.png`
 ## -- the bought background the earlier sets were measured off -- the `Village/` prop pack and the
-## cave's `cave/` share this folder. `sky/` and `land/` are wholly this script's.
+## cave's `cave/` share this folder. `sky/`, `land/` and `under/` are wholly this script's.
 MINE = re.compile(r"^(%s)_(%s)(_\d+)?\.png(\.import)?$"
                   % ("|".join(scenes.ENVS), "|".join(scenes.VARIANTS)))
 
@@ -37,7 +39,7 @@ MINE = re.compile(r"^(%s)_(%s)(_\d+)?\.png(\.import)?$"
 def _owned():
     """Every PNG this script may overwrite or delete, as (folder, name)."""
     out = [(OUT, n) for n in sorted(os.listdir(OUT)) if MINE.match(n) and n.endswith(".png")]
-    for folder in (SKY, LAND):
+    for folder in (SKY, LAND, UNDER):
         if os.path.isdir(folder):
             out += [(folder, n) for n in sorted(os.listdir(folder)) if n.endswith(".png")]
     return out
@@ -76,7 +78,7 @@ def _prune(keep):
 
 def main():
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
-    for folder in (OUT, SKY, LAND):
+    for folder in (OUT, SKY, LAND, UNDER):
         os.makedirs(folder, exist_ok=True)
     held = _locked()
     if held:
@@ -111,6 +113,8 @@ def main():
                     for band, layer in enumerate(stack[:-1], 1):
                         write(os.path.join(LAND, "%s_%d_%d.png" % (env, layout, band)), layer)
                 write(os.path.join(OUT, "%s_%s_%d.png" % (env, variant, layout)), stack[-1])
+                write(os.path.join(UNDER, "%s_%s_%d.png" % (env, variant, layout)),
+                      scenes.ground_under(env, variant, layout), opaque=True)
 
     gone = _prune(written)
     print("files written:", len(written), "at %dx%d" % (scenes.W, scenes.H))

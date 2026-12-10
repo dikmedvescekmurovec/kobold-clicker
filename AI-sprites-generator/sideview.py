@@ -371,11 +371,9 @@ def ground(a, seed, grass=LEAF, earth=EARTH, top=FEET, lip=6, streaks=True, road
     and snow are not: `streaks`) and hangs over the earth in short drips, inked under them; the
     earth's face is chunks of lit clay over dark, darker the deeper it goes. A `road` (four tones)
     lays packed earth over the lip instead, two ruts along it, or setts where it is `paved`."""
-    rng = random.Random(seed)
     hi = (fbm(seed, W, ((120, 1.0),)) > 0.6) & (road is None)
     g = top - hi.astype(int)
-    drip = np.clip((fbm(seed + 1, W, ((70, 1.0), (140, 0.8))) - 0.3) * 7, 0, 3).astype(int)
-    last = top + lip + drip
+    last = _lip_foot(seed, top, lip)
     streak = noise2(seed + 2, W, H, 2)
     lt, mid, shd, dk, deep = grass
     for x in range(W):
@@ -401,28 +399,72 @@ def ground(a, seed, grass=LEAF, earth=EARTH, top=FEET, lip=6, streaks=True, road
                 c = dk
             a[y, x] = c
         a[last[x] + 1, x] = INK
-    # the earth's face
+    deep = earth_face(seed, earth, top, lip, last)
     face = YY > (last + 1)[None, :]
+    a[face] = deep[:H][face]
+    return g
+
+
+## How many rows of earth run on under a ground layer (`ground_under`): a window held upright stands
+## its fight higher and shows about 48 more under the art (`CombatScene._underfoot`).
+UNDER = 64
+
+
+def earth_face(seed, earth, top, lip, last):
+    """The earth's face under the lip `last`, H + UNDER rows deep, as one field: the art's rows and
+    the `UNDER` that run on under it (`ground_under`) join with no seam. The noise draws its lattice
+    row by row, so the first H rows are what a field H deep would be. Chunks of lit clay over dark,
+    darker the deeper it goes, down to the art's foot and no darker under it."""
+    rows = H + UNDER
+    yy = np.mgrid[0:rows, 0:W][0]
+    a = np.zeros((rows, W, 3), np.uint8)
+    face = yy > (last + 1)[None, :]
     elt, lit, body, shade, dark = earth
-    a[face] = shade
-    n = noise2(seed + 3, W, H * 2, 4)[::2]
+    a[:] = shade
+    n = noise2(seed + 3, W, rows * 2, 4)[::2]
     chunk = face & (n > 0.48)
     a[chunk] = body
     rim = chunk & ~np.roll(chunk, 1, axis=0)
     a[rim] = lit
     a[chunk & np.roll(rim, 1, axis=0) & (n > 0.6)] = lit
     a[chunk & ~np.roll(chunk, -1, axis=0)] = shade
-    t = (YY - top) / (H - top)
-    n2 = noise2(seed + 4, W, H, 4)
+    t = np.minimum((yy - top) / (H - top), 1.0)
+    n2 = noise2(seed + 4, W, rows, 4)
     a[face & ~chunk & (n2 < t * 1.1 - 0.15)] = dark
     a[face & chunk & (n2 < t * 0.9 - 0.45)] = shade
-    for _ in range(18):
-        x, y = rng.randrange(W), rng.randrange(top + lip + 5, H - 2)
-        if face[y, x]:
-            a[y, x] = elt
-            a[y, x + 1 if x + 1 < W else x] = lit
-            a[y + 1, x] = dark
-    return g
+    rng = random.Random(seed)
+    for y0, y1, count in ((top + lip + 5, H - 2, 18), (H, rows - 2, 18 * UNDER // (H - top - lip - 7))):
+        for _ in range(count):
+            x, y = rng.randrange(W), rng.randrange(y0, y1)
+            if face[y, x]:
+                a[y, x] = elt
+                a[y, (x + 1) % W] = lit
+                a[y + 1, x] = dark
+    return a
+
+
+def ground_under(env, variant="plain", layout=1, seed=0):
+    """The `UNDER` rows of earth that run on under a place's ground layer (`layers`), opaque."""
+    P = PLACES[env]
+    s = seed + layout * 101 + VARIANTS.index(variant) * 17 + 4
+    g = dict(P["ground"])
+    top, lip = g.get("top", FEET), g.get("lip", 6)
+    global WRAP
+    WRAP = True
+    try:
+        last = _lip_foot(s, top, lip)
+        a = earth_face(s, g.get("earth", EARTH), top, lip, last)[H:]
+    finally:
+        WRAP = False
+    stray = {tuple(c) for c in np.unique(a.reshape(-1, 3), axis=0)} - PALETTE
+    assert not stray, f"colours outside ENDESGA 64: {sorted(stray)[:5]}"
+    return a
+
+
+def _lip_foot(seed, top, lip):
+    """Each column's last row of the grass lip, its drips hanging under it (`ground`)."""
+    drip = np.clip((fbm(seed + 1, W, ((70, 1.0), (140, 0.8))) - 0.3) * 7, 0, 3).astype(int)
+    return top + lip + drip
 
 
 # ---------------------------------------------------------------- what stands on it

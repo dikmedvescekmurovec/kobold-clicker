@@ -13,7 +13,7 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `ui_kit.py` | Cuts the interface and the orbs out of the bought packs; finishes the user's pixellab gear, unique, capstone and spell icons. |
 | `item_frames.py` | Draws the rarity frames round an item's square: drawn, not cut (the user's design, 2026-10-04). |
 | `pixellab_prompts.py` | The pixellab prompts for the item bases and the uniques (text, not sprites); writes `tools/qa/pixellab_*_prompts.md`. |
-| `cave_dungeon.py` | Cuts the dungeon's art out of Admurin's packs: eight creatures, Gollux, the cave's seven layers. |
+| `cave_dungeon.py` | Cuts the dungeon's art out of Admurin's packs: eight creatures, Gollux, the cave's seven layers, and the floor under the nearest (`under/1.png`, its own rocks stacked). |
 | `boss_tracks.py` | Draws each lair boss's footprints for the map, a print a hex direction and foot. |
 | `frozen_golem.py` | Recolours the Stone Golem's sheets into ice for the Frost's Frozen Golem (snow caps, icicles). |
 | `pips.py` | Draws the pips of the fight's kill bar and the bounty boards, lit and spent (the user's design, 2026-10-03). |

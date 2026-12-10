@@ -114,7 +114,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **The camp's screen is already paid and has nobody on it,** under the night sky whatever the clock says. Its finds are a `DropsView` that is a record only, and it writes no sentence but the cap's, on one line. (DESIGN.md: "camp_scene.gd")
 
 ### The view: backdrop and fighters
-- **Cave layer 1 goes in front:** `_build_cave` lays 7 down to 2 behind the fighters and `_build` adds 1 after them; the pack's 0 is not exported. Every fight has the one scroll (`_scroll`), none of it at `Settings.Anim.NONE`. (DESIGN.md: "Cave layer 1 goes in front")
+- **Cave layer 1 goes in front:** (since 2026-12-10, the user's: behind) `_build_cave` lays 7 down to 1 behind the fighters, so no rock hides them; the pack's 0 is not exported. Every fight has the one scroll (`_scroll`), none of it at `Settings.Anim.NONE`. (DESIGN.md: "Cave layer 1 goes in front")
 - **A settlement is held, not walked through** (`_walks_on`): nothing scrolls. What a body throws lies on `_ground_drops`, which `_scroll` slides with the ground. (DESIGN.md: "combat_scene.tscn / combat_scene.gd")
 - **`layer_sprite` and `fit_layer` are the camp's and `tests/cover_art.gd`'s too.** (DESIGN.md: "combat_scene.tscn / combat_scene.gd")
 - **Size a fighter with `_actor_height`** and snap it to `_snap(view)`, half the backdrop's pixel on a window held upright (`UITheme.narrow`), where the fight stands mid-window (`GROUND_UPRIGHT`). Anything placed on the ground asks `_ground()`, never `GROUND`. (DESIGN.md: "Size a fighter with `_actor_height`")
