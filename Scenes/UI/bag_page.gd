@@ -1526,9 +1526,10 @@ func free_slot() -> Control:
 	return null
 
 
-## The tree's root where it stands, or null: what a first point lights.
+## The tree's root shelf where it stands, or null: what a first point lights, its lines and all (the user's,
+## 2026-12-11).
 func root_square() -> Control:
-	return _tree.squares.get("") if _tree != null else null
+	return _tree.shelves.get("") if _tree != null else null
 
 
 ## The doll into `holder`, its squares dressed for what is selected, held or on the cursor, and Hide in its

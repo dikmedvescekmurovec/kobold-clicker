@@ -279,6 +279,10 @@ func _chip(stat: String, value: float) -> VBoxContainer:
 	var gift := inventory.attribute_gift(stat, value)
 	column.tooltip_text = "Each point of %s adds %.1f%% more %s\nYours add +%.1f%%" % [LootTable.STAT_LABELS[stat],
 			inventory.attribute_gift(stat, 1.0)[1], LootTable.STAT_LABELS[gift[0]], gift[1]]
+	# Up at a tap, at the window's top (the user's, 2026-12-11). On both: the chip is what is hovered.
+	for part: Control in [column, chip]:
+		part.set_meta(TipCard.NOW, true)
+		part.set_meta(TipCard.TOP, true)
 	return column
 
 

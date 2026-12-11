@@ -40,6 +40,10 @@ const BORDER_RATE := 1.0
 ## no cell empty, so the line never breaks. The power is mine, unplayed.
 const FUNNEL_POWER := 2.0
 const FUNNEL_FULL := 2
+## The first nodes are one straight line (the user's, 2026-12-11): columns 1 to INTRO_NODES hold a node each on the
+## start's row, unjittered, nothing branches or runs beside them, and the last is the start village. A chart saved
+## before then keeps the funnel it had and its village FUNNEL_TOWN_STEPS out (`old_funnel`).
+const INTRO_NODES := 5
 ## What a tree edge that cannot route clear pays to cross a laid corridor (each crossing becomes a junction),
 ## and more for a tile beside one: so it crosses square-on rather than running alongside.
 const CROSS_COST := 25.0
@@ -50,9 +54,11 @@ const MIN_GAP := 3
 ## A stop's chance of each tier, the fortress rolled first: the hex map's per-spot chances times the hexes of
 ## land a node stands for (a 96 px cell is about 3.4 hexes). Mine, unplayed.
 const TIER_CHANCES := {TownWorld.Tier.FORTRESS: 0.0035, TownWorld.Tier.MEDIUM: 0.017, TownWorld.Tier.SMALL: 0.034}
-## The start village stands this many node steps along the paths from the start (the user's, 2026-12-10), and no
-## other town is within as many columns. A chart saved before then keeps its village on column 2 (`old_start`).
-const START_TOWN_STEPS := 3
+## The start village stands this many node steps along the paths from the start, the intro line's last (the user's,
+## 2026-12-11), and no other town is within as many columns. An `old_funnel` chart's stands FUNNEL_TOWN_STEPS out
+## (2026-12-10), and an `old_start` chart's on column OLD_START_DEPTH.
+const START_TOWN_STEPS := INTRO_NODES
+const FUNNEL_TOWN_STEPS := 3
 const OLD_START_DEPTH := 2
 ## The strip's first and last rows of tiles.
 const STRIP_TOP := -(MAP_H_CELLS / 2) * CELL_TILES - CELL_TILES / 2
@@ -90,6 +96,8 @@ var blocks: Dictionary[Vector2i, bool] = {}
 var start_town := NO_POINT
 ## Whether the start village and the towns kept out round it stand as before 2026-12-10: a save without the key.
 var old_start := false
+## Whether the first band is the funnel of 2026-12-04 with no intro line: a save without the key, or an `old_start` one.
+var old_funnel := false
 
 
 static func create(seed_value: int, wall_step := BAND) -> Chart:
@@ -169,7 +177,8 @@ func to_dict() -> Dictionary:
 	for block in blocks:
 		made.append(block.x)
 	made.sort()
-	return {"seed": seed_value, "wall_step": wall_step, "chunks": made, "old_start": old_start}
+	return {"seed": seed_value, "wall_step": wall_step, "chunks": made, "old_start": old_start,
+			"old_funnel": old_funnel}
 
 
 ## A chart from `to_dict`'s shape, or null with the reason in `problem` when anything in it is not that.
@@ -188,6 +197,7 @@ static func from_dict(data: Variant, problem: Array = []) -> Chart:
 	if chart.wall_step <= 0:
 		return _refuse(problem, "the chart's walls stand no distance apart")
 	chart.old_start = typeof(d.get("old_start")) != TYPE_BOOL or d.old_start
+	chart.old_funnel = chart.old_start or typeof(d.get("old_funnel")) != TYPE_BOOL or d.old_funnel
 	for k: Variant in d.chunks:
 		if int(k) < 0:
 			return _refuse(problem, "the chart has a chunk behind the start")
@@ -212,6 +222,8 @@ func make_block(block: Vector2i) -> void:
 	rng.seed = hash([seed_value, "chunk", k])
 	_make_land(block)
 	var made := _Made.new()
+	if k == 0:
+		made.shut_before = _intro() * CELL_TILES
 	# Step 1: the border columns either side, shared with the neighbours, and the cells between.
 	for node in _border_nodes(k) + _border_nodes(k + 1):
 		made.add_node(node)
@@ -283,7 +295,9 @@ func _max_offset() -> int:
 @warning_ignore("integer_division")
 func _rows(cx: int) -> Vector2i:
 	var count := MAP_H_CELLS
-	if cx < wall_step:
+	if cx <= _intro():
+		count = 1
+	elif cx < wall_step:
 		count = clampi(roundi(MAP_H_CELLS * pow(cx / float(wall_step), FUNNEL_POWER)), 1, MAP_H_CELLS)
 	return Vector2i(-count / 2, -count / 2 + count - 1)
 
@@ -306,6 +320,8 @@ func _place_nodes(k: int, made: _Made, rng: RandomNumberGenerator) -> void:
 				empty = 0.0
 			var skip := rng.randf() < empty
 			var offset := Vector2i(rng.randi_range(-reach, reach), rng.randi_range(-reach, reach))
+			if cx <= _intro():
+				offset = Vector2i.ZERO
 			if not skip:
 				made.add_node(Vector2i(cx, cy) * CELL_TILES + offset)
 				filled[Vector2i(cx, cy)] = true
@@ -622,6 +638,7 @@ func _astar(a: Vector2i, b: Vector2i, made: _Made, low: int, high: int, cross: b
 					passable[next_tile] = 1
 				# Never a crossing in a wall's column, where its junction would stand as a piece of the wall.
 				elif cross and not (made.nodes.has(next) and next != b) and next.x > low and next.x < high \
+						and not (next.x < made.shut_before and next.y != 0) \
 						and not (made.taken.has(next) and is_wall(depth_of(next))) \
 						and next.y >= STRIP_TOP and next.y <= STRIP_BOTTOM:
 					passable[next_tile] = 2 if made.taken.has(next) else 4
@@ -744,7 +761,7 @@ func _link(a: Vector2i, b: Vector2i) -> void:
 ## The new stops' towns, and a fortress (the smith) in every chunk: the user's, 2026-11-06.
 func _settle_towns(fresh: Array[Vector2i], rng: RandomNumberGenerator) -> void:
 	var open: Array[Vector2i] = []
-	var keep_out := OLD_START_DEPTH if old_start else START_TOWN_STEPS
+	var keep_out := OLD_START_DEPTH if old_start else _town_steps()
 	for stop in fresh:
 		if depth_of(stop) > keep_out:
 			open.append(stop)
@@ -759,15 +776,26 @@ func _settle_towns(fresh: Array[Vector2i], rng: RandomNumberGenerator) -> void:
 		towns[open[rng.randi_range(0, open.size() - 1)]] = TownWorld.Tier.FORTRESS
 
 
-## A small town on the stop START_TOWN_STEPS node steps from the start, in that column if one is, nearest the
+## The columns of the intro line: none on an `old_funnel` chart.
+func _intro() -> int:
+	return 0 if old_funnel else INTRO_NODES
+
+
+## How many node steps out the start village stands.
+func _town_steps() -> int:
+	return FUNNEL_TOWN_STEPS if old_funnel else START_TOWN_STEPS
+
+
+## A small town on the stop `_town_steps()` node steps from the start, in that column if one is, nearest the
 ## start's line; an `old_start` chart's on column OLD_START_DEPTH nearest the line.
 func _plant_start_town() -> void:
-	var steps := along(START, START_TOWN_STEPS)
+	var town_steps := _town_steps()
+	var steps := along(START, town_steps)
 	var best := NO_POINT
 	var rank := func(stop: Vector2i) -> Vector3i:
-		return Vector3i(0 if old_start or depth_of(stop) == START_TOWN_STEPS else 1, absi(stop.y), stop.y)
+		return Vector3i(0 if old_start or depth_of(stop) == town_steps else 1, absi(stop.y), stop.y)
 	for stop in stops:
-		var fits: bool = depth_of(stop) == OLD_START_DEPTH if old_start else steps.get(stop, -1) == START_TOWN_STEPS
+		var fits: bool = depth_of(stop) == OLD_START_DEPTH if old_start else steps.get(stop, -1) == town_steps
 		if fits and (best == NO_POINT or rank.call(stop) < rank.call(best)):
 			best = stop
 	if best == NO_POINT:
@@ -783,6 +811,8 @@ class _Made:
 	var adjacency: Dictionary[Vector2i, Array] = {}
 	## Tile -> the corridor it belongs to (0 for a node).
 	var taken: Dictionary[Vector2i, int] = {}
+	## Tiles left of this column are shut but on the start's row (`Chart.INTRO_NODES`): nothing runs beside the line.
+	var shut_before := 0
 	var _corridors := 0
 
 	func add_node(at: Vector2i) -> void:
@@ -805,6 +835,8 @@ class _Made:
 	func open(at: Vector2i, a: Vector2i, b: Vector2i, low: int, high: int) -> bool:
 		# The strip before the ends: a stub's end is one of them, and could stand past its edge.
 		if at.y < Chart.STRIP_TOP or at.y > Chart.STRIP_BOTTOM:
+			return false
+		if at.x < shut_before and at.y != 0:
 			return false
 		if at == a or at == b:
 			return true

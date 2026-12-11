@@ -47,7 +47,10 @@ def main() -> None:
     bundle = OUT / f"kobold-clicker-{name}.aab"
     bundle.unlink(missing_ok=True)
     env = dict(os.environ, GODOT_ANDROID_KEYSTORE_RELEASE_PATH=str(KEYS / "upload.keystore"),
-               GODOT_ANDROID_KEYSTORE_RELEASE_USER="upload", GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=password)
+               GODOT_ANDROID_KEYSTORE_RELEASE_USER="upload", GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=password,
+               # A Gradle daemon inherits Godot's output pipe and outlives the build: Godot and this capture
+               # then wait on it forever after the bundle is written (2026-12-11).
+               GRADLE_OPTS=(os.environ.get("GRADLE_OPTS", "") + " -Dorg.gradle.daemon=false").strip())
     # The template goes into android/ (git-ignored) the first time; after that the flag leaves it be.
     run = subprocess.run([GODOT, "--headless", "--path", str(ROOT), "--install-android-build-template",
                           "--export-release", "Android", str(bundle)],

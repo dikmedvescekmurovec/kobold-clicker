@@ -184,9 +184,18 @@ The user, with a sketch of one line of stops that splits in two, then three, the
 - **A first-band column's nodes stand only in its funnel rows** (`Chart._rows`): `MAP_H_CELLS * (column / wall_step) ^ FUNNEL_POWER` rows (2.0, mine, unplayed) round the start's row, at least one, so columns 0-11 hold 1, 1, 1, 1, 2, 3, 5, 7, 9, 11, 14, 17 rows and the first wall the whole strip (a node in every row, as every wall). Under the Ring of Walls the funnel fills its 6 columns.
 - **A column of `FUNNEL_FULL` (2) rows or fewer leaves no cell empty,** so the single line never breaks; the 2x2 filler counts only squares wholly inside the funnel.
 - Corridors and stubs are not held to it: they may bend a little past its edge, as the sketch's do.
-- The start village is the stop three node steps out (column 2 in a chart saved before 2026-12-10), so the line runs through it.
+- The start village is the stop three node steps out (column 2 in a chart saved before 2026-12-10), so the line runs through it. Since 2026-12-11 that holds only for an `old_funnel` chart: see "The intro line (2026-12-11)".
 - `test_chart_map`'s lairs open the second band: the first holds a third of the stops it did (about 70), too few to be sure of a lair.
 - The `GOLDEN` digests moved on purpose, and `MapSave` version 10 drops a version 9 chart once.
+
+## The intro line (2026-12-11)
+The user, on the game's first five nodes: "The player can go only up. Each node is exactly one level ... Fifth node is town." Up is deeper on an upright window, so the start runs as one straight line with nothing off it; what each node drops is `Scenes/DESIGN.md`'s ("The first five nodes").
+
+- **Columns 1 to `Chart.INTRO_NODES` (5) hold one row each, the start's** (`_rows`), every node unjittered on tile row 0 (`_place_nodes`), so node n is column n and level n. Column 6 picks the funnel up where its formula stands (5 rows).
+- **Nothing else stands or runs beside the line:** chunk 0's `_Made.shut_before` (5 cells of tiles) shuts every tile left of the village's column but row 0, in `open` and in `_astar`'s crossing, so no corridor, stub or crossing reaches the line from deeper in. The candidate edges already run only right and down, so the tree is the line itself.
+- **The village is the fifth node** (`START_TOWN_STEPS` is `INTRO_NODES`), and no other town stands within five columns.
+- **Old saves keep their chart:** `old_funnel` (absent in a save, or set by `old_start`) makes the funnel of 2026-12-04 with its village `FUNNEL_TOWN_STEPS` (3) out. `test_chart` holds both digests (`GOLDEN`, `FUNNEL_GOLDEN`) and the line itself (`_test_intro_line`).
+- **Chests start past the line** (`MapBuilder.CHEST_MIN_DISTANCE`, `INTRO_NODES + 1`; it was 3), since a chest's loot would break the scripted drops. That moves no saved state: chests are derived.
 
 ## Nodes kept apart, presses that reach (2026-11-11)
 The user, over a screenshot of two stops a tile or two apart: "The nodes bottom right are too close to each other. And add a wider touch/click area for nodes". Jittered cells keep their nodes 3 tiles apart at least; the crowding was the junctions made where a forced corridor crosses another, and stub ends, about 1,100 pairs closer than 3 over five seeds.
@@ -409,7 +418,7 @@ Existing saves hold that land and derive the rest from the same seeds, so a dige
 `TOWN_ANCHOR` is the generator's `towns.ANCHOR`.
 
 #### Derive chests
-**Chests are derived, not saved:** `has_chest` is a per-cell roll (open land, `CHEST_MIN_DISTANCE` out) that holds until the tile is charted. A chest is drawn once seen, or anywhere under the dev's `Settings.show_all_chests()` (`redraw_chests` re-asks every cell). `nearest_chest()` scans every cell, so call it on arrival only, never per frame.
+**Chests are derived, not saved:** `has_chest` is a per-cell roll (open land, `CHEST_MIN_DISTANCE` out) that holds until the tile is charted. Since 2026-12-11 (the user's) the roll is 3% and no chest stands within `CHEST_SPACING` (3) node steps along the paths of another chest or of any town: `_find_chests` keeps the rolled stops shallowest first (then the lower roll), charted or not, so charting one never lets a neighbour appear, and runs before `_find_lairs`, whose `boss_at` asks `has_chest`. A shovel's `dug_chest` is a fight turned chest and keeps no spacing. A chest is drawn once seen, or anywhere under the dev's `Settings.show_all_chests()` (`redraw_chests` re-asks every cell). `nearest_chest()` scans every cell, so call it on arrival only, never per frame.
 
 #### Never scan per frame
 **`envs_within` scans like `nearest_chest`:** ask it when a town is walked into, never per frame.

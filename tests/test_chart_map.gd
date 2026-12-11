@@ -167,8 +167,12 @@ func _test_chests_and_lairs() -> bool:
 	for stop: Vector2i in view.lattice.stops:
 		if view.has_chest(stop):
 			chests += 1
-			_check(stop.x >= MapBuilder.CHEST_MIN_DISTANCE and view.town_tier(stop) == -1 and view.is_land(stop),
+			_check(MapBuilder.steps_of(stop) >= MapBuilder.CHEST_MIN_DISTANCE and view.town_tier(stop) == -1
+					and view.is_land(stop),
 					"a chest on an open stop (%s)" % stop)
+			for near: Vector2i in view.lattice.along(stop, MapBuilder.CHEST_SPACING):
+				_check(near == stop or not view.has_chest(near) and view.town_tier(near) == -1,
+						"no chest or town within CHEST_SPACING of a chest (%s)" % stop)
 		if not view.boss_at(stop).is_empty():
 			lairs.append(stop)
 	_check(chests > 0, "chests stand on the chart")

@@ -71,6 +71,9 @@ const FIRST_ORB := "Orb of Transmutation"
 const SECOND_ORB := "Orb of Augmentation"
 ## The line an Augmentation always puts on the Broken Sword (`apply`), and in no pool (`ModifierTable.DORMANT`).
 const SWORD_SWINGS := "added_attack_speed"
+## The first Transmutation's line on the Broken Sword (the user's, 2026-12-11: a bad roll, so the second is wanted),
+## at the bottom of its band; the second's is "+1 Damage" (`_reroll_at`).
+const SWORD_MISS := {"id": "added_spawn_speed", "value": 5}
 
 ## How often a body carries an orb, by its tier (`chance_for`).
 const TIER_CHANCE := {
@@ -241,17 +244,21 @@ static func _raise_rarity(item: Item, rng: RandomNumberGenerator) -> void:
 ## says how many, an Orb of Expansion's one on top. Held-fast lines are of that handful and never
 ## extras: they are put back first and the draw fills around them.
 static func _reroll_at(item: Item, rarity: ItemRarity.Rarity, rng: RandomNumberGenerator) -> void:
-	# The first craft is a sure thing (the user's, 2026-10-10): a common Broken Sword transmuted carries
-	# "+1 Damage" and nothing else. No orb makes a common, so a common one is on its first Transmutation.
-	if item.type == LootTable.FIRST_DROP and item.rarity == ItemRarity.Rarity.COMMON \
-			and rarity == ItemRarity.Rarity.UNCOMMON:
-		item.rarity = rarity
-		var sure := {"id": "added_damage", "value": 1}
-		# Tier 1, whose band the 1 is in, on a sword the smith has levelled.
-		if item.mod_level() > 1:
-			sure["under"] = item.mod_level() - 1
-		item.mods = [sure]
-		return
+	# The first two crafts are sure things (the user's, 2026-10-10 and 2026-12-11): a common Broken Sword
+	# transmuted carries SWORD_MISS, and one carrying only that, transmuted again, "+1 Damage" and nothing else. No
+	# orb makes a common, so a common one is on its first Transmutation.
+	if item.type == LootTable.FIRST_DROP and rarity == ItemRarity.Rarity.UNCOMMON:
+		if item.rarity == ItemRarity.Rarity.COMMON:
+			item.rarity = rarity
+			item.mods = [SWORD_MISS.duplicate()]
+			return
+		if item.mods.size() == 1 and item.mods[0].get("id") == SWORD_MISS["id"]:
+			var sure := {"id": "added_damage", "value": 1}
+			# Tier 1, whose band the 1 is in, on a sword the smith has levelled.
+			if item.mod_level() > 1:
+				sure["under"] = item.mod_level() - 1
+			item.mods = [sure]
+			return
 	item.rarity = rarity
 	var count := ItemRarity.mod_count(rarity, rng, item.type) + int(item.extra_slot)
 	# The smith's lock and an Orb of Binding's: two at most, and both are of the handful.

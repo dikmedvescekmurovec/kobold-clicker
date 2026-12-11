@@ -29,9 +29,12 @@ const CENTER := Chart.START
 ## The hex era's town clearing round the start (`TownWorld.KEEP_OUT`'s partner): the old village's depth.
 const START_TOWN_DISTANCE := Chart.OLD_START_DEPTH
 ## The share of open stops that hold a chest, and how shallow the shallowest may be: the hex map's share of
-## tiles times the hexes of land a node stands for (a 96 px cell, about 3.4). Mine, unplayed.
-const CHEST_CHANCE := 0.1
-const CHEST_MIN_DISTANCE := 3
+## tiles times the hexes of land a node stands for (a 96 px cell, about 3.4). 3% the user's, 2026-12-11.
+const CHEST_CHANCE := 0.03
+## No chest within this many node steps (`Chart.along`) of another or of a town (the user's, 2026-12-11).
+const CHEST_SPACING := 3
+## Past the intro line, whose nodes drop only what the script deals (the user's, 2026-12-11).
+const CHEST_MIN_DISTANCE := Chart.INTRO_NODES + 1
 ## The most a shovel's `chest_chance` digs at, whatever the gear totals (the user's, 2026-12-10).
 const DUG_MOST := 10.0
 ## The cave goes down at most this many node steps past the wall point whose breaking put it there.
@@ -123,6 +126,8 @@ var _states: Dictionary[Vector2i, State] = {}
 var _tracks: Dictionary[Vector2i, Array] = {}
 ## Every lair standing or won on the made land (`_find_lairs`); `boss_at` says whether it still stands.
 var _lairs: Dictionary[Vector2i, bool] = {}
+## Every stop a chest was rolled on and kept, charted or not (`_find_chests`); `has_chest` says whether it stands.
+var _chests: Dictionary[Vector2i, bool] = {}
 ## Every lair whose boss has fallen at least once: the stop it was rolled on -> [the stop he stands on now, the
 ## lives taken, the points he ran along to it]. Saved (`MapSave.lairs`); everything else of a lair is derived.
 var fled: Dictionary[Vector2i, Array] = {}
@@ -368,9 +373,25 @@ func _is_open(cell: Vector2i) -> bool:
 
 ## A per-stop roll on open land that holds until the stop is charted. Derived from the seed, never saved.
 func has_chest(cell: Vector2i) -> bool:
-	if not _is_open(cell) or charted(cell) or steps_of(cell) < CHEST_MIN_DISTANCE:
-		return false
-	return _seeded([env_seed, "chest", cell]).randf() < CHEST_CHANCE
+	return _chests.has(cell) and _is_open(cell) and not charted(cell)
+
+
+## Every chest on made land, into `_chests`, before the lairs (`boss_at` asks `has_chest`). Of two rolled within
+## CHEST_SPACING only the shallower (then the lower roll) stands, charted or not, so a charting moves none.
+## ponytail: scans every stop, like `_find_lairs`; only start-up and new land ask.
+func _find_chests() -> void:
+	var rolled: Array[Array] = []
+	for stop in lattice.stops:
+		var roll := _seeded([env_seed, "chest", stop]).randf()
+		if roll < CHEST_CHANCE and stop != CENTER and not lattice.towns.has(stop) \
+				and steps_of(stop) >= CHEST_MIN_DISTANCE:
+			rolled.append([steps_of(stop), roll, stop])
+	rolled.sort()
+	_chests.clear()
+	for entry in rolled:
+		var near := lattice.along(entry[2], CHEST_SPACING)
+		if near.keys().all(func(p: Vector2i) -> bool: return not _chests.has(p) and not lattice.towns.has(p)):
+			_chests[entry[2]] = true
 
 
 ## Whether a shovel of `chance` percent (`chest_chance`) turns `cell`'s Chart fight into a chest (the user's,
@@ -968,6 +989,7 @@ func _land_grew() -> void:
 		low = low.min(r.position)
 		high = high.max(r.end)
 	rect = Rect2i(low, high - low)
+	_find_chests()
 	_find_lairs()
 	_redraw()
 

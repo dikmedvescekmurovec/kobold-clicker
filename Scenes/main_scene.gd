@@ -1106,7 +1106,8 @@ func _build_pages(layer: CanvasLayer) -> void:
 		page.held_changed.connect(func(orb: String) -> void: _item_card.held = orb)
 	# The bag saved the orb's work before saying so, so striking off the step is a write of its own.
 	bag_page.crafted.connect(func(orb: String) -> void:
-		var taken := ["step_orb"] + ([AUGMENT_STEP] if orb == OrbTable.SECOND_ORB else [])
+		var taken := (["step_orb"] if _step_taken("step_orb") else []) \
+				+ ([AUGMENT_STEP] if orb == OrbTable.SECOND_ORB else [])
 		if taken.any(func(step: String) -> bool: return step in inventory.tips):
 			for step: String in taken:
 				inventory.tips.erase(step)
@@ -1537,6 +1538,10 @@ func _open_fight(fight: Encounter, cell: Vector2i, farming: bool) -> void:
 	# two orbs to craft it with, the first unique and the first skill node, each inside its own kills.
 	fight.promised = inventory.promised()
 	fight.kills_before = inventory.kills
+	# A new player's fourth node ends on level 2 (the user's, 2026-12-11), whatever its bodies were worth.
+	if not farming and view.level_of(cell) == Encounter.LEVEL_UP_NODE and inventory.level == 1 \
+			and int(inventory.tally.get("transcended", 0)) == 0:
+		fight.lift_to = PlayerLevel.xp_to_next(1) - inventory.xp
 	_hand_drops(fight)
 	fight.even_loot = Settings.even_loot_on()
 	ledger = FightLedger.new(inventory, inventory_path, farming)
@@ -2648,9 +2653,12 @@ func _tutored() -> bool:
 	return true
 
 
-## Whether an owed step has been taken. The orb's is struck off by the bag's `crafted` (`_build_pages`).
+## Whether an owed step has been taken. The orbs' are struck off by the bag's `crafted` too (`_build_pages`).
 func _step_taken(step: String) -> bool:
 	match step:
+		"step_orb":
+			# Both of the second node's Transmutations spent (the user's, 2026-12-11), or sold.
+			return inventory.orb_count(OrbTable.FIRST_ORB) == 0
 		"step_equip":
 			return not inventory.equipment.worn.is_empty()
 		"step_point":
@@ -2684,8 +2692,8 @@ func _step_target(step: String) -> Control:
 			var equip: Button = bag_page.action("Equip")
 			return equip if equip != null else bag_page.square_of(piece)
 		"step_orb", AUGMENT_STEP:
-			# "My gear would look good glowing": the bag, the orb, a piece it can go on, worn first. The
-			# Augmentation's is that orb, on the Broken Sword first.
+			# "My gear would look good glowing": the bag, the orb, a piece it can go on, the Broken Sword first. The
+			# Augmentation's is that orb.
 			if not bag_page.visible:
 				return _bag_button
 			var orb: String = bag_page.orb_in_hand()
@@ -2697,9 +2705,8 @@ func _step_target(step: String) -> Control:
 						return bag_page.tray_square(kind)
 				return null
 			var pieces: Array = inventory.equipment.worn.values() + inventory.items
-			if step == AUGMENT_STEP:
-				pieces.sort_custom(func(a: Item, b: Item) -> bool:
-					return a.type == LootTable.FIRST_DROP and b.type != LootTable.FIRST_DROP)
+			pieces.sort_custom(func(a: Item, b: Item) -> bool:
+				return a.type == LootTable.FIRST_DROP and b.type != LootTable.FIRST_DROP)
 			for item: Item in pieces:
 				if OrbTable.can_apply(orb, item):
 					return bag_page.square_of(item)

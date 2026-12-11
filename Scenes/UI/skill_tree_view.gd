@@ -223,7 +223,8 @@ func _shelf(path: String) -> PanelContainer:
 	_lights[path] = _light()
 	holder.add_child(_lights[path])
 	var mark: Texture2D = SkillTree.icon("root") if stone == null else stone.icon()
-	var square := ItemSlot.bare(stone, mark, Callable() if stone != null else _write_root)
+	# The root has no card (the user's, 2026-12-11): its shelf already writes what its points add up to.
+	var square := ItemSlot.bare(stone, mark)
 	holder.add_child(square)
 	squares[path] = square
 	holder.add_child(_badge(path))
@@ -600,14 +601,3 @@ func _grip_at(at: Vector2) -> Variant:
 func _rect_of(control: Control) -> Rect2:
 	return get_global_transform().affine_inverse() * control.get_global_transform() * Rect2(Vector2.ZERO, control.size)
 
-
-## The root's card, written where a stone's would be (`ItemSlot.hint`): the points in it and what they
-## add up to.
-func _write_root(rows: VBoxContainer, width: float) -> void:
-	var rank := _skills.rank_of("")
-	# The nodes' root-points lines count too, the damage written over every point the root counts.
-	var counted := _skills.root_points()
-	for text: String in ["%d point%s" % [rank, "" if rank == 1 else "s"],
-			"+%d Damage" % roundi(SkillTree.ROOT_DAMAGE * counted),
-			"+%d%% increased Damage" % roundi(SkillTree.ROOT_PERCENT * counted)]:
-		rows.add_child(ItemDetails.line(text, Palette.TEXT, width, true))

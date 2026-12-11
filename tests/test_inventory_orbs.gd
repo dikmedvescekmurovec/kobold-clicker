@@ -269,16 +269,22 @@ func _test_orb_verbs() -> bool:
 	_check(OrbTable.can_apply("Orb of Transmutation", magic), "an uncommon can be transmuted again")
 	_check(OrbTable.apply("Orb of Transmutation", magic, rng), "and the reroll lands")
 	_check(magic.rarity == ItemRarity.Rarity.UNCOMMON, "a transmuted uncommon stays uncommon")
-	# The first craft is a sure thing: a common Broken Sword transmuted carries "+1 Damage" alone, on
-	# any seed. Its own generator, so the draws below are what they were.
+	# The first two crafts are sure things: a common Broken Sword transmuted carries the bad line alone, and
+	# transmuted again "+1 Damage" alone, on any seed. Its own generator, so the draws below are what they were.
 	var sure_rng := RandomNumberGenerator.new()
 	for seed_value in 20:
 		sure_rng.seed = seed_value
 		var first := Item.rolled(LootTable.FIRST_DROP, ItemRarity.Rarity.COMMON, sure_rng)
 		OrbTable.apply("Orb of Transmutation", first, sure_rng)
+		_check(first.rarity == ItemRarity.Rarity.UNCOMMON and first.mods == [OrbTable.SWORD_MISS],
+				"a Broken Sword's first transmutation is the bad line alone, got %s" % [first.mods])
+		_check(ModifierTable.MODS[OrbTable.SWORD_MISS["id"]]["stat"] != "damage"
+				and LootTable.can_roll(LootTable.FIRST_DROP, ModifierTable.MODS[OrbTable.SWORD_MISS["id"]]["stat"]),
+				"a line the sword may carry, and no damage")
+		OrbTable.apply("Orb of Transmutation", first, sure_rng)
 		_check(first.rarity == ItemRarity.Rarity.UNCOMMON and first.mods.size() == 1
 				and first.mods[0] == {"id": "added_damage", "value": 1},
-				"a Broken Sword's first transmutation is +1 Damage alone, got %s" % [first.mods])
+				"its second transmutation is +1 Damage alone, got %s" % [first.mods])
 		# And its Augmentation the swing it never had, a whole one a second (the user's, 2026-10-29).
 		_check(OrbTable.apply("Orb of Augmentation", first, sure_rng)
 				and first.mods.back() == {"id": OrbTable.SWORD_SWINGS, "value": 1}

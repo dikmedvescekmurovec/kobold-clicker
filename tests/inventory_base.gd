@@ -113,9 +113,9 @@ func _drops_per_body(drop_rate: float, certain: bool, seed_value := WORLD_SEED) 
 	return counts
 
 
-## A farm run owed `owed`, by a player `kills_before` kills in, that kills at a blow.
-func _owed_run(owed: Array, kills_before: int, seeded: int) -> Encounter:
-	var run := Encounter.farm(MapBuilder.CENTER + Vector2i(1, 0), "grass")
+## A farm run on `cell` owed `owed`, by a player `kills_before` kills in, that kills at a blow.
+func _owed_run(owed: Array, kills_before: int, seeded: int, cell := MapBuilder.CENTER + Vector2i(1, 0)) -> Encounter:
+	var run := Encounter.farm(cell, "grass")
 	run.promised = owed
 	run.kills_before = kills_before
 	run.damage = 1.0e9

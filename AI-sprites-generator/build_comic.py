@@ -1,9 +1,8 @@
 """Writes the intro comic (`comic.py`'s reborn story) into Assets/Comic/, then reads every file back and checks it.
 
-Each panel of a page goes in as its own picture at one comic pixel a pixel, framed in its ink line, and a page
-that is one picture (the black captions, the wall) goes in whole; comic.json says, page by page, where on the
-384x216 page each picture stands, which page is paper and which black, and which column of the wall a window
-held upright shows. `Scenes/UI/comic.gd` lays the comic out from that file alone.
+Each panel of a page goes in as its own picture at one comic pixel a pixel, framed in its ink line; comic.json
+says, page by page, where on the 384x216 page each picture stands. `Scenes/UI/comic.gd` lays the comic out from
+that file alone.
 
 Like build_slimes.py this does not go through Aseprite: the pictures ship as ordinary sprites under Assets/.
 Run `python comic.py <tag> --story reborn` (and `--phone`) first and look at the images; this overwrites the files.
@@ -33,19 +32,15 @@ def main():
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     os.makedirs(OUT, exist_ok=True)
     pages, written = [], []
-    for p, (panels, scenes) in enumerate(zip(comic.PAGES_B, comic.SCENES_B), 1):
-        whole = panels == comic.FULL
-        page = {"paper": not whole, "panels": []}
+    for p, (panels, scenes) in enumerate(zip(comic.PAGES_C, comic.SCENES_C), 1):
+        page = {"panels": []}
         for i, ((x, y, w, h), scene) in enumerate(zip(panels, scenes), 1):
             a, (sx, sy) = scene()
-            cut = a[sy: sy + h, sx: sx + w]
-            name = f"page{p}.png" if whole else f"page{p}_{i}.png"
-            picture = cut if whole else framed(cut)
+            name = f"page{p}_{i}.png"
+            picture = framed(a[sy: sy + h, sx: sx + w])
             Image.fromarray(picture).save(os.path.join(OUT, name))
             written.append((name, picture))
-            page["panels"].append({"file": name, "at": [x, y] if whole else [x - 1, y - 1]})
-            if scene is comic.the_wall:
-                page["tall"] = comic.TALL_CENTRE
+            page["panels"].append({"file": name, "at": [x - 1, y - 1]})
         pages.append(page)
     with open(os.path.join(OUT, "comic.json"), "w", encoding="utf-8") as f:
         json.dump({"size": [comic.W, comic.H], "pages": pages}, f, indent="\t")

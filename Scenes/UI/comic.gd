@@ -1,12 +1,12 @@
 class_name Comic
 extends Control
-## The comic a first run opens on (the user's story and art, 2026-10-29): a knight dies to Gollux, the
-## System makes him a kobold, and the kobold grows strong enough to stand before the ice wall. Its
+## The comic a first run opens on (the user's story and art, 2026-10-29, rewritten 2026-12-11): a knight
+## dies to Gollux, comes back a kobold, and vows to get stronger. Its
 ## pictures and where each stands are `Assets/Comic/` and its `comic.json`, written by
 ## `AI-sprites-generator/build_comic.py`. A press anywhere brings on the next panel, then the next page;
 ## past the last, `finished`. Across a window a page stands whole, as drawn; held upright
 ## (taller than wide) a page's panels go down a column as a webtoon's do, at one zoom, scrolled to the
-## newest, and the wall stands at its full height. Skip and Escape (the main scene's) let it go whole.
+## newest. Skip and Escape (the main scene's) let it go whole.
 
 signal finished
 
@@ -22,6 +22,8 @@ const SIDE := 6
 const GAP := 6
 const TOP := 24
 const SCROLL_TIME := 0.3
+## How long the comic takes to fade into the game (the user's, 2026-12-11).
+const FADE_TIME := 1.0
 
 var _size := Vector2.ZERO
 var _pages: Array = []
@@ -47,12 +49,16 @@ func _init(ui_scale: float) -> void:
 	theme = UITheme.theme()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	# The wall drawn at its full height runs far past the sides of a window held upright.
-	clip_contents = true
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
 	_size = Vector2(manifest["size"][0], manifest["size"][1])
 	_pages = manifest["pages"]
+	# The transcension's nebula behind every page (the user's, 2026-12-11).
 	_ground = ColorRect.new()
+	var nebula := ShaderMaterial.new()
+	nebula.shader = TranscendPage.NEBULA
+	nebula.set_shader_parameter("pixel", ui_scale)
+	nebula.set_shader_parameter("speed", 0.0 if Settings.animations == Settings.Anim.NONE else 1.0)
+	_ground.material = nebula
 	_ground.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_ground)
@@ -92,14 +98,15 @@ func presses() -> int:
 	return panels
 
 
-## Fades away, then goes.
+## The whole comic fades into the game; then goes.
 func leave() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if Settings.animations == Settings.Anim.NONE:
 		queue_free()
 		return
+	_skip.hide()
 	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, Juice.LEAVE_TIME)
+	tween.tween_property(self, "modulate:a", 0.0, FADE_TIME).set_trans(Tween.TRANS_SINE)
 	tween.tween_callback(queue_free)
 
 
@@ -108,13 +115,12 @@ func leave() -> void:
 func _lay_out(pop: bool) -> void:
 	var view := get_viewport_rect().size
 	# Skip in the bottom-right corner: a page fills the default window to its edges, and its top-right
-	# holds the find's window; down there it only ever covers sky, light or snow.
+	# holds a System window; down there it only ever covers ground or light.
 	var safe := UITheme.safe_rect(get_viewport())
 	_skip.position = (safe.end - (_skip.get_combined_minimum_size() + Vector2.ONE * UITheme.EDGE) * _ui_scale) \
 			.round()
 	var page: Dictionary = _pages[_page]
 	var panels: Array = page["panels"]
-	_ground.color = Palette.BONE if page["paper"] else Palette.INK
 	UITheme.clear(_art)
 	# Taller than wide, not `UITheme.narrow`: a desktop window stood on end (745x974 at ui_scale 1) is not
 	# narrow, and its page fit only at 1x, 23 px short of 2x; the column there stands at 3x.
@@ -123,7 +129,7 @@ func _lay_out(pop: bool) -> void:
 	var zoom := maxf(1.0, floorf(minf(view.x / _size.x, view.y / _size.y)))
 	var origin := ((view - _size * zoom) / 2.0).round()
 	var scroll := 0.0
-	if upright and page["paper"]:
+	if upright:
 		zoom = column
 		origin = Vector2.ZERO
 		var across := view.x / zoom
@@ -134,16 +140,7 @@ func _lay_out(pop: bool) -> void:
 			_picture(panels[i]["file"], (at * zoom).round(), zoom, pop and i == _shown - 1)
 			y += own.y + GAP
 		scroll = maxf(0.0, y * zoom - _skip.position.y)
-	elif upright and page.has("tall"):
-		# The wall at its full height, its column about the kobold and its near edge in the middle.
-		zoom = maxf(1.0, floorf(view.y / _size.y))
-		origin = Vector2(view.x / 2.0 - float(page["tall"]) * zoom, (view.y - _size.y * zoom) / 2.0).round()
-		_picture(panels[0]["file"], Vector2.ZERO, zoom, pop)
 	else:
-		# A caption held upright is at the column's zoom, centred, its black running past the sides.
-		if upright:
-			zoom = column
-			origin = ((view - _size * zoom) / 2.0).round()
 		for i in _shown:
 			_picture(panels[i]["file"], Vector2(panels[i]["at"][0], panels[i]["at"][1]) * zoom, zoom,
 					pop and i == _shown - 1)

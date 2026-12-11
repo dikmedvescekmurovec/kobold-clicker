@@ -208,6 +208,8 @@ SYSTEM = {"fill": rgb("03193f"), "line": rgb("0cf1ff"), "inner": rgb("0069aa"), 
           "title": rgb("94fdff"), "text": WHITE, "button": rgb("00396d")}
 ALARM = {"fill": rgb("1c121c"), "line": rgb("f5555d"), "inner": rgb("891e2b"), "glow": rgb("ea323c"),
          "title": rgb("f68187"), "text": WHITE, "button": rgb("571c27")}
+GOLD = {"fill": rgb("2e222f"), "line": rgb("ffc825"), "inner": rgb("8e251d"), "glow": rgb("ed7614"),
+        "title": rgb("ffeb57"), "text": WHITE, "button": rgb("571c27")}
 # The hero's blue ramp, and the other kobolds of his pack in theirs.
 BLUE = ("0c2e44", "00396d", "0069aa", "0098dc", "00cdf9")
 PACKS = {"green": ("134c4c", "1e6f50", "33984b", "5ac54f", "99e65f"),
@@ -522,7 +524,7 @@ def smash():
     return a, (sx, sy)
 
 
-def gollux():
+def gollux(krak=True):
     """Something in the red dark that does not care what level he is."""
     sx, sy = 236, 110
     a = red_cave(0.35)
@@ -538,7 +540,92 @@ def gollux():
         a[y0 + ey: y0 + ey + 2, x0 + ex: x0 + ex + 3] = rgb("ffeb57")
     burst(a, sx + 36, 166, 6, 15, fill=WHITE, core=rgb("f9e6cf"))
     solid(a, tilted(adventurer(KNIGHT, "idle", 0, 85), 25), sx + 32, 186, rgb("ea323c"))
-    sfx(a, "KRAK!", sx + 8, sy + 6, bands=(WHITE, rgb("f68187"), rgb("ea323c")))
+    if krak:
+        sfx(a, "KRAK!", sx + 8, sy + 6, bands=(WHITE, rgb("f68187"), rgb("ea323c")))
+    return a, (sx, sy)
+
+
+def epic_loot():
+    """The pack's last body drops something that shines gold."""
+    sx, sy = 20, 110
+    a = red_cave()
+    stand(a, adventurer(KNIGHT, "idle", 0, 85), sx + 30, "noon", foot=CAVE_FEET)
+    cv.beam(a, sx + 70, CAVE_FEET, sy - 4, cv.BEAMS["rare"], w=1)
+    cv.beam(a, sx + 94, CAVE_FEET, sy - 4, cv.BEAMS["unique"], w=4)
+    cv.paste(a, cv.big(gear("Unique/labrys")), sx + 94, CAVE_FEET - 4)
+    for i, (x, y) in enumerate(((62, 84), (74, 76), (110, 82))):
+        cv.coin(a, sx + x, sy + y, (0, 8, 4)[i])
+    for x, y in ((80, 40), (108, 30), (116, 56), (86, 62)):
+        cv.glint(a, sx + x, sy + y, rgb("ffeb57"), arm=1)
+    window(a, sx + 4, sy + 4, "UNIQUE", ["Labrys"], tone=GOLD)
+    return a, (sx, sy)
+
+
+def cocky():
+    """Too strong for this cave, and he says so."""
+    sx, sy = 20, 110
+    a = red_cave()
+    stand(a, adventurer(KNIGHT, "idle", 0, 85), sx + 54, "noon", foot=CAVE_FEET)
+    bubble(a, ["Is that all", "you've got?"], sx + 6, sy + 4, tail=(sx + 60, sy + 46))
+    return a, (sx, sy)
+
+
+def you_died():
+    a = black()
+    window(a, 64, 42, "YOU HAVE DIED", tone=ALARM, anchor=0.5)
+    return a, (0, 0)
+
+
+def spawned():
+    """The light gives him a body back, and its shape is wrong."""
+    a = black()
+    cv.beam(a, 64, 98, 0, cv.BEAMS["uncommon"], w=13)
+    backlit(a, cv.hero("idle", 0), 64, 98)
+    for x, y in ((40, 30), (90, 22), (36, 70), (94, 52)):
+        cv.glint(a, x, y, rgb("94fdff"), arm=1)
+    window(a, 182, 6, "REBORN", ["Kobold, Lv. 1"], anchor=1)
+    sfx(a, "VMM", 108, 70, bands=cv.BLUE_BANDS)
+    return a, (0, 0)
+
+
+def confused():
+    """He sees what he is now: the manga shock eye, wide and blank (the user's, 2026-12-11: the eye only)."""
+    a = black()
+    a[:] = rgb("03193f")
+    cx, foot = 84, 103
+    ang = np.arctan2(cv.YY - 62, cv.XX - cx)
+    far = np.hypot(cv.XX - cx, cv.YY - 62) > 34
+    a[far & (np.sin(ang * 22) > 0.8)] = rgb("0069aa")
+    a[far & (np.sin(ang * 22) > 0.96)] = rgb("0098dc")
+    head = cv.big(cv.head())
+    m, x0, y0 = mask_at(head, cx, foot)
+    cv.paste(a, head, cx, foot)
+    # The eye, wide and blank.
+    ex, ey = x0 + 67, y0 + 33
+    d = np.hypot(cv.XX - ex, cv.YY - ey)
+    a[d < 8.5] = INK
+    a[d < 7.2] = WHITE
+    a[(d < 4.6) & (d > 3.6)] = rgb("c7cfdd")
+    bubble(a, ["What's", "going on?"], 120, 4, tail=(104, 50))
+    return a, (0, 0)
+
+
+def weak():
+    """His blows: a slime shrugs them off, one after another."""
+    a, (sx, sy) = taps(line=["I'm so", "weak..."])
+    return a, (sx, sy)
+
+
+def stronger():
+    """The vow: the world goes dark round him and the light bursts out of him."""
+    a, (sx, sy) = level_up(title=False, sy=86)
+    w = 188
+    top = cv.text_mask("I NEED TO GET", cv.PIXELLARI).shape[1]
+    sfx(a, "I NEED TO GET", sx + (w - top) // 2, sy + 2, k=1, bands=(WHITE, rgb("94fdff"), rgb("0cf1ff")),
+        extrude=rgb("0069aa"))
+    big = cv.text_mask("STRONGER", cv.PIXELLARI).shape[1] * 2
+    sfx(a, "STRONGER", sx + (w - big) // 2, sy + 15, bands=(WHITE, rgb("ffeb57"), rgb("ffc825")),
+        extrude=rgb("8e251d"))
     return a, (sx, sy)
 
 
@@ -569,7 +656,7 @@ def reborn():
     return a, (0, 0)
 
 
-def shock():
+def shock(marks=True):
     """He sees what he is now."""
     a = black()
     a[:] = rgb("03193f")
@@ -578,10 +665,11 @@ def shock():
     a[far & (np.sin(ang * 22) > 0.8)] = rgb("0069aa")
     a[far & (np.sin(ang * 22) > 0.96)] = rgb("0098dc")
     cv.paste(a, cv.big(cv.head()), 54, 104)
-    for x, y in ((100, 34), (112, 50)):
+    for x, y in ((100, 34), (112, 50))[:2 if marks else 0]:
         cv.pattern(a, ("..k..", ".kwk.", "kwwbk", "kwbbk", ".kkk."), x, y, {"k": INK, "w": WHITE, "b": rgb("94fdff")},
                    k=2)
-    sfx(a, "!?", 92, 6)
+    if marks:
+        sfx(a, "!?", 92, 6)
     return a, (0, 0)
 
 
@@ -592,7 +680,7 @@ def health(a, x, y, w, left):
     a[y + 1, x + 1: x + 1 + left] = rgb("f5555d")
 
 
-def taps():
+def taps(line=("I need to get", "stronger.")):
     """The kobold's blows: a slime shrugs them off, one after another."""
     sx, sy = 96, 96
     a = backdrop("grass", "plain", 2, "morning")
@@ -601,7 +689,7 @@ def taps():
     health(a, sx + 118, FEET - 24, 28, 25)
     for x, y in ((104, 48), (138, 34), (158, 56), (118, 20), (152, 8)):
         sfx(a, "TAP", sx + x, sy + y, k=1, bands=cv.CREAM_BANDS)
-    bubble(a, ["I need to get", "stronger."], sx + 4, sy + 4, tail=(sx + 58, sy + 34))
+    bubble(a, list(line), sx + 4, sy + 4, tail=(sx + 58, sy + 34))
     return a, (sx, sy)
 
 
@@ -632,9 +720,9 @@ def haul():
     return a, (sx, sy)
 
 
-def level_up():
+def level_up(title=True, sy=96):
     """It pays: the world goes dark round him, the System's light bursts out of him, and he levels up."""
-    sx, sy, w = 96, 96, 188
+    sx, w = 96, 188
     cx, cy = sx + w // 2, FEET - 30
     a = backdrop("grass", "plain", 2, "golden")
     a[:] = snap(a * 0.35)
@@ -660,6 +748,8 @@ def level_up():
         x, y = cx + rng.randint(-70, 70), rng.randint(sy + 4, FEET - 4)
         if abs(x - cx) > 20:
             cv.glint(a, x, y, rng.choice((WHITE, rgb("94fdff"), rgb("0cf1ff"))), arm=rng.choice((0, 1, 1, 2)))
+    if not title:
+        return a, (sx, sy)
     tw = cv.text_mask("LEVEL UP!", cv.PIXELLARI).shape[1] * 2
     sfx(a, "LEVEL UP!", sx + (w - tw) // 2, sy + 5, bands=(WHITE, rgb("94fdff"), rgb("0cf1ff")),
         extrude=rgb("0069aa"))
@@ -749,7 +839,13 @@ SCENES_B = ((descend, smash, gollux, died, reborn, shock), (taps, broken, haul, 
 PAGES_A =(((4, 4, 252, 102), (260, 4, 120, 102), (4, 110, 200, 102), (208, 110, 172, 102)),
            ((4, 4, 176, 102), (184, 4, 196, 102), (4, 110, 226, 102), (234, 110, 146, 102)))
 SCENES_A = ((slash_kobolds, rude, notice, accept), (registered, quest, loot, horizon))
-STORIES = {"hoard": ((PANELS,), (SCENES,)), "selected": (PAGES_A, SCENES_A), "reborn": (PAGES_B, SCENES_B)}
+# The user's rewrite (2026-12-11): a show of strength and a gloat before Gollux; the reborn kobold's vow.
+# Two pages only: the captions and the wall were cut the same day (the user's).
+PAGES_C = (PAGES_B[0], PAGES_B[1])
+SCENES_C = ((descend, smash, epic_loot, cocky, lambda: gollux(krak=False), you_died),
+            (spawned, confused, weak, stronger))
+STORIES = {"hoard": ((PANELS,), (SCENES,)), "selected": (PAGES_A, SCENES_A), "reborn_old": (PAGES_B, SCENES_B),
+           "reborn": (PAGES_C, SCENES_C)}
 
 
 def page(panels=PANELS, scenes=SCENES, upto=None):
@@ -838,8 +934,8 @@ def on_side(panels, scenes):
 
 def phones(tag):
     """The reborn story on a phone, in qa/: each screen at the phone's own pixels, and all of them in a row."""
-    (p1, p2, *_), (s1, s2, *_) = PAGES_B, SCENES_B
-    screens = [strip(p1, s1, 4), strip(p1, s1, 6), strip(p2, s2, 4), black_page("It's HUGE!", 2), tall_splash()]
+    (p1, p2), (s1, s2) = PAGES_C, SCENES_C
+    screens = [strip(p1, s1, 4), strip(p1, s1, 6), strip(p2, s2, 4)]
     bezel = 40
     row = np.zeros((PHONE[1] + 2 * bezel, len(screens) * (PHONE[0] + 2 * bezel + 60), 3), np.uint8)
     row[:] = rgb("3d3d3d")

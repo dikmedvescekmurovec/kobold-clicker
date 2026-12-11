@@ -366,7 +366,7 @@ func _pages(hero: Inventory) -> Dictionary:
 			for i in 5:
 				page.advance()
 			return page,
-		"comic_wall": func(scale: float) -> Control:
+		"comic_end": func(scale: float) -> Control:
 			var page := Comic.new(scale)
 			root.add_child(page)
 			for i in page.presses() - 1:

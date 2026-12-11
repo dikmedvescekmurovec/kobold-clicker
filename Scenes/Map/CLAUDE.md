@@ -31,6 +31,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 ### Generation and saves: nothing a seed or a save already holds may change
 - **Make a chunk from the seed alone:** it may read only its own seed and its two border columns' seeds, so any chunk comes out the same in any order and a save keeps only the seed and the chunks; `test_chart`'s `GOLDEN` pins two seeds -- put the generator back, never the digest. (DESIGN.md: "The chart's maze (2026-11-06)")
 - **Hold the first band to a funnel** (`Chart._rows`; the user's sketch, 2026-12-04): the start alone in column 0, one line, then rows widening to the whole strip at the first wall. (DESIGN.md: "The first band a funnel (2026-12-04)")
+- **Keep the intro line straight and alone** (`Chart.INTRO_NODES`; the user's, 2026-12-11): columns 1-5 a node each on the start's row, unjittered, no corridor on any other row left of column 5 (`_Made.shut_before`), the village the fifth; an `old_funnel` chart has none. (DESIGN.md: "The intro line (2026-12-11)")
 - **Keep a crossing's junction and a stub's end `Chart.MIN_GAP` off every node,** crowding one only in `_join_up`'s last resort. (DESIGN.md: "Nodes kept apart, presses that reach (2026-11-11)")
 - **Keep corridors off a wall's border column but at its border nodes** (`_Made.open`, and the forced route): the column is the wall's line. (DESIGN.md: "The chart's maze (2026-11-06)")
 - **Stop on a refused save** and never write over it: `MapSave.load_from` has two nulls -- empty `problem` is a first run, a reason in it a refusal -- and a hex save is neither (`old_hex`). (DESIGN.md: "Stop on a refused save")
@@ -70,7 +71,7 @@ The game's map is the **Delve chart** (since 2026-11-06): stops on a square latt
 - **Run `_on_player_arrived` from `jump_to(cell)`,** so an arrival's every consequence follows. (DESIGN.md: "map_builder.gd")
 
 ### Derived, never saved
-- **Derive chests and lairs** (`has_chest`, `boss_at`, `trail_of`): per-stop rolls on open land that hold until the stop is charted; lairs never within `LAIR_SPACING` of a shallower one, trails along the paths.
+- **Derive chests and lairs** (`has_chest`, `boss_at`, `trail_of`): per-stop rolls on open land that hold until the stop is charted; chests never within `CHEST_SPACING` node steps of another or a town, lairs never within `LAIR_SPACING` of a shallower one, trails along the paths.
   A boss who falls runs two nodes on (`lair_won`), saved in `fled`, the one lair state a map keeps; he is seen running there (`_run`, a `RUNNER` `_redraw` spares).
 - **Run every node beside a wall to it, on both sides** (`Chart._wall_links`, in the tree first; a node in every row of the line). Keep no two nodes of one border column a candidate edge, and join what the tree leaves apart (`_join_up`). (DESIGN.md: "The chart's denser cells (2026-11-09)") (DESIGN.md: "Derive chests", "Boss lairs on the map (2026-10-29)", "A lair's boss runs (2026-11-08)")
 - **Derive `mods_of`** off `env_seed` and `ring_of`, and `[]` for anything but open land, any wall's column included. (DESIGN.md: "Derive `mods_of`")

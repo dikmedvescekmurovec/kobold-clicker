@@ -81,7 +81,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Ask every time before an heirloom's Discard** (`_ask(..., can_skip false)`), and hold a banner behind any question (`BagPage.asking()`). (DESIGN.md: "bag_page.gd")
 - **Build the fortuneteller's answer as `BagPage._ask` is built** (`TownPage._tell`, `_place_told`): a ticked Dismiss writes `SKIP_TOLD + reading` into `inventory.tips`, Escape reads no tick, and the appraisal alone offers none. (DESIGN.md: "town_page.gd")
 - **Let no key past `CloudQuestion`** (no X, no Escape; every key taken in `_input`) **or `TextPrompt`** (it eats every key its field leaves), so no hotkey opens a page under them. (DESIGN.md: "cloud_question.gd", "text_prompt.gd")
-- **Lay `Comic` out from `Assets/Comic/comic.json` alone** (`build_comic.py`): a page whole across a window, a webtoon column at one whole zoom held upright, the wall at its full height. Every click is its own; Skip and Escape let it go whole, by its own `leave()`. (DESIGN.md: "comic.gd")
+- **Lay `Comic` out from `Assets/Comic/comic.json` alone** (`build_comic.py`): a page whole across a window, a webtoon column at one whole zoom held upright. Every click is its own; Skip and Escape let it go whole, by its own `leave()`. (DESIGN.md: "comic.gd")
 - **Give `DialogueBox` no button:** every click anywhere is its own (every child `MOUSE_FILTER_IGNORE`), it leaves by its own `leave()`, not `Juice.pop_out`, and only a `TIPS` entry with a fourth element raises it. (DESIGN.md: "dialogue_box.gd")
   - **Put the hero's portrait on the left, everyone else's on the right** (`PLAYER`; the user's rule), every frame `PORTRAIT_HEIGHT` tall, stacked top to bottom.
   - **Have the speaker babble as a page comes in** (`VOICE`): a syllable every `LETTERS_PER_SYLLABLE` letters, each cutting off the last (the user's ask).
@@ -92,7 +92,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **A press on a greyed button puts its tooltip up at once** (`TipCard._told`; `REFUSED` on a greyed square that is no button; the user's, 2026-11-06), so a dead button's tooltip is always its reason. (DESIGN.md: "tip_card.gd")
   - **Keep a tooltip beside its control while it is up** (`TipCard._place` every frame), so one over a popup still settling follows it. (DESIGN.md)
 - **Serve every square with the one `ItemCard`** (the main scene's, on layer 3, over the pages and a fight), which finds squares through `ItemSlot.GROUP` (`slot_at`). (DESIGN.md: "item_card.gd")
-  - **Steer a square's card through its metas:** `ItemCard.BESIDE`, `KEYS`, `NO_COMPARE`, `ALT_CARD`, `STAYS`, `PINNED`, `UNDER`; `TipCard` reads `NOW` and `KEY`.
+  - **Steer a square's card through its metas:** `ItemCard.BESIDE`, `KEYS`, `NO_COMPARE`, `ALT_CARD`, `STAYS`, `PINNED`, `UNDER`; `TipCard` reads `NOW`, `KEY` and `TOP` (centred at the window's top: the sheet's attributes).
   - **Write the second (Alt) card only in `ItemCard.write_second(slot)`:** what the swap takes off (`worn_for`); when nothing would come off there is no second card and no Alt hint (the user's, 2026-10-29). A ring with both fingers on picks its finger by the card's 1 2 (Alt+1 / Alt+2 or a tap; `choices`, `_choice`).
   - **Put the card away at a press, but never at a craft:** with an orb held it stays (`hovered`, `Cursors.holding`, `_orb_press`) and is lit (`BagPage.crafted` -> `shine`). It is the pressed place that goes quiet, not the piece: a redraw makes new squares, a shelf new `Item`s.
 

@@ -18,6 +18,9 @@ const KEY_PICTURE := "res://Assets/UI/ui_key_%s.png"
 ## A meta on a greyed Control that is no `BaseButton` (her refused spell squares): a press on it, as on a
 ## disabled button, puts its tooltip, the reason, up at once (`tells`).
 const REFUSED := "tip_refused"
+## A meta on a Control whose card stands centred at the window's top, clear of the finger on it (the
+## character sheet's attributes; the user's, 2026-12-11).
+const TOP := "tip_top"
 
 var _ui_scale: float
 var _line: Label
@@ -138,6 +141,10 @@ func _place() -> void:
 	if not visible or not is_instance_valid(_over):
 		return
 	reset_size()
+	if _over.has_meta(TOP):
+		var width := get_combined_minimum_size().x * _ui_scale
+		position = Vector2(roundf((get_viewport_rect().size.x - width) / 2.0), ItemCard.GAP * _ui_scale)
+		return
 	# A Control answering for parts of itself (`SkillTreeView`'s slots) stands the card beside the part.
 	var rect := _over.get_global_rect()
 	if _over.has_method("tip_rect"):

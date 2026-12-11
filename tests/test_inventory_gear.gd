@@ -1103,7 +1103,7 @@ func _test_rolls() -> bool:
 		got.sort()
 		_check(got == want, "a level-%d tile deals materials %s, not %s" % [tile_level, want, got])
 
-	# The run's first find: a fight told to drop a sword drops one, once, and then goes back to the table.
+	# The run's first find: a fight told to drop a sword drops it and nothing else, and then goes back to the table.
 	for attempt in 20:
 		var first := Encounter.for_tile(Vector2i(2, 2), "grass")
 		first.loot_rng.seed = attempt
@@ -1112,8 +1112,8 @@ func _test_rolls() -> bool:
 		var found: Array[Item] = []
 		first.loot_dropped.connect(func(_index: int, item: Item) -> void: found.append(item))
 		_play(first)
-		_check(found.size() > 1 and found[0].type == LootTable.FIRST_DROP,
-				"the first drop is a Broken Sword, not %s" % (found[0].type if found else "nothing"))
+		_check(found.size() == 1 and found[0].type == LootTable.FIRST_DROP,
+				"the only drop is a Broken Sword, not %s" % [found.map(func(item: Item) -> String: return item.type)])
 		if found:
 			_check(found[0].stats == {"damage": 1.0} and found[0].level == 1
 					and found[0].rarity == ItemRarity.Rarity.COMMON,
@@ -1128,10 +1128,8 @@ func _test_rolls() -> bool:
 		var fight := Encounter.for_tile(Vector2i(2, 2), "grass")
 		fight.loot_rng.seed = attempt
 		fight.always_drop = true
-		fight.promised = [Encounter.SWORD]
-		fight.loot_dropped.connect(func(index: int, item: Item) -> void:
-			if index > 0:
-				kinds[LootTable.ITEMS[item.type]["kind"]] = true)
+		fight.loot_dropped.connect(func(_index: int, item: Item) -> void:
+			kinds[LootTable.ITEMS[item.type]["kind"]] = true)
 		_play(fight)
 	_check(kinds.size() > 1, "and the drops after it go back to the table")
 
@@ -1241,50 +1239,54 @@ func _test_the_promised_elite() -> bool:
 	return true
 
 
-## What a new player's first kills are scripted to leave (`Encounter.PROMISED`): each once, on one of
-## its own kills -- any of them, the last for certain -- and only while it is owed (`Inventory.promised`).
-## The kills are read off the table, so retuning them moves nothing here.
+## What a new player is scripted to be dealt: the first three nodes' finds (`Encounter.ON_NODE`) each on its node,
+## on one of the fight's bodies -- any of them, the last for certain -- with nothing else but gold while one is owed;
+## the rest (`Encounter.PROMISED`) each once on one of its own kills; all only while owed (`Inventory.promised`).
+## The kills and nodes are read off the tables, so retuning them moves nothing here.
 func _test_promised_finds() -> bool:
-	var sword: Array = Encounter.PROMISED[Encounter.SWORD]
 	var first: Array = Encounter.PROMISED[Encounter.TRANSMUTE]
-	var second: Array = Encounter.PROMISED[Encounter.AUGMENT]
 	var unique: Array = Encounter.PROMISED[Encounter.UNIQUE]
 	var node: Array = Encounter.PROMISED[Encounter.NODE]
+	var bodies := Encounter.ENEMIES
+	var on_node := func(promise: String) -> Vector2i:
+		return Vector2i(int(Encounter.ON_NODE[promise]) * TILES, 0)
 	var sword_kills := {}
 	var early := 30
 	for attempt in 30:
-		# The sword is the first piece of gear, by the last of its kills, and one sword only.
-		var armed := _owed_run([Encounter.SWORD], int(sword[0]), attempt)
+		# The sword on its node, by the fight's last body, and nothing else, gold aside, whatever the drop rate.
+		var armed := _owed_run([Encounter.SWORD], 0, attempt, on_node.call(Encounter.SWORD))
+		armed.drop_rate = 1.0e6
+		armed.orbs_after = 0
 		var gear: Array = []
 		armed.loot_dropped.connect(func(index: int, item: Item) -> void: gear.append([index + 1, item.type]))
-		_kill_more(armed, int(sword[1]) - int(sword[0]))
-		_check(not gear.is_empty() and gear[0][1] == LootTable.FIRST_DROP,
-				"the Broken Sword is the first piece, inside its kills: %s" % [gear])
-		_check(gear.filter(func(found: Array) -> bool: return found[1] == LootTable.FIRST_DROP).size() == 1
-				and Encounter.SWORD not in armed.promised, "once, and the promise is spent")
+		armed.orb_dropped.connect(func(index: int, orb: String) -> void: gear.append([index + 1, orb]))
+		_kill_more(armed, bodies)
+		_check(gear.size() == 1 and gear[0][1] == LootTable.FIRST_DROP and Encounter.SWORD not in armed.promised,
+				"the Broken Sword alone, inside its node's bodies, and the promise is spent: %s" % [gear])
 		if not gear.is_empty():
 			sword_kills[gear[0][0]] = true
 
-		# The two orbs in their order, each inside its own kills, through the gate that holds every other.
-		var crafted := _owed_run([Encounter.TRANSMUTE, Encounter.AUGMENT], 0, attempt)
-		crafted.orbs_after = 1000000
-		var orbs: Array = []
-		crafted.orb_dropped.connect(func(index: int, orb: String) -> void: orbs.append([index + 1, orb]))
-		_kill_more(crafted, int(second[1]) + early)
-		_check(orbs.size() == 2 and orbs[0][1] == OrbTable.FIRST_ORB and orbs[1][1] == OrbTable.SECOND_ORB,
-				"a Transmutation and then an Augmentation, and nothing else: %s" % [orbs])
-		if orbs.size() == 2:
-			_check(orbs[0][0] > first[0] and orbs[0][0] <= first[1] and orbs[1][0] > second[0]
-					and orbs[1][0] <= second[1], "each inside its own kills: %s" % [orbs])
-		_check(crafted.promised.is_empty(), "and both promises are spent")
-
-		# The last of a promise's kills is certain.
-		var last := _owed_run([Encounter.TRANSMUTE], int(first[1]) - 1, attempt)
-		last.orbs_after = 1000000
-		var last_orbs: Array = []
-		last.orb_dropped.connect(func(_index: int, orb: String) -> void: last_orbs.append(orb))
-		_kill_more(last, 1)
-		_check(last_orbs == [OrbTable.FIRST_ORB], "the last of its kills leaves it for certain: %s" % [last_orbs])
+		# The orbs: none off a shallower node, and nothing else either while they are owed.
+		var early_orbs := _owed_run([Encounter.TRANSMUTE, Encounter.AUGMENT], 0, attempt, on_node.call(Encounter.SWORD))
+		early_orbs.orbs_after = 0
+		var none: Array = []
+		early_orbs.orb_dropped.connect(func(_index: int, orb: String) -> void: none.append(orb))
+		_kill_more(early_orbs, bodies)
+		_check(none.is_empty() and early_orbs.promised.size() == 2, "no orb before its node: %s" % [none])
+		# Two Transmutations together on theirs, and nothing else; then the Augmentation on its own.
+		for promise: String in [Encounter.TRANSMUTE, Encounter.AUGMENT]:
+			var owed: Array = [Encounter.TRANSMUTE, Encounter.AUGMENT] if promise == Encounter.TRANSMUTE \
+					else [Encounter.AUGMENT]
+			var crafted := _owed_run(owed, 0, attempt, on_node.call(promise))
+			crafted.orbs_after = 0
+			var orbs: Array = []
+			crafted.orb_dropped.connect(func(index: int, orb: String) -> void: orbs.append([index, orb]))
+			_kill_more(crafted, bodies)
+			var want := [OrbTable.FIRST_ORB, OrbTable.FIRST_ORB] if promise == Encounter.TRANSMUTE \
+					else [OrbTable.SECOND_ORB]
+			_check(orbs.map(func(found: Array) -> String: return found[1]) == want
+					and orbs.all(func(found: Array) -> bool: return found[0] == orbs[0][0])
+					and promise not in crafted.promised, "%s's node deals %s off one body: %s" % [promise, want, orbs])
 
 		# The first unique is the one row, with no luck in it.
 		var lucky := _owed_run([Encounter.UNIQUE], int(unique[0]), attempt)
@@ -1321,9 +1323,12 @@ func _test_promised_finds() -> bool:
 	var hero := Inventory.new()
 	_check(hero.promised() == Encounter.PROMISED.keys(), "a new player is owed every one")
 	hero.kills = int(first[1])
-	_check(Encounter.TRANSMUTE not in hero.promised() and Encounter.AUGMENT in hero.promised(),
+	_check(Encounter.TRANSMUTE not in hero.promised() and Encounter.UNIQUE in hero.promised(),
 			"a promise whose kills have run out is owed no longer")
+	hero.kills = 0
 	var ledger := FightLedger.new(hero, TEST_PATH, true)
+	ledger.add_orb(OrbTable.FIRST_ORB)
+	_check(Encounter.TRANSMUTE not in hero.promised(), "a Transmutation spends its promise")
 	ledger.add_orb(OrbTable.SECOND_ORB)
 	_check(Encounter.AUGMENT not in hero.promised(), "an Augmentation spends its promise")
 	var rng := RandomNumberGenerator.new()
@@ -1333,6 +1338,13 @@ func _test_promised_finds() -> bool:
 	ledger.add_loot(Item.rolled_unique("snowball", rng, 1))
 	_check(hero.promised().is_empty(), "and any unique in the collection log the first unique's")
 	_check(Inventory.new().transcended().promised().is_empty(), "a second world is owed none")
+
+	# The level-up node's fight tops its experience up to what level 2 lacks, on its last body (`lift_to`).
+	var lifted := Encounter.for_tile(Vector2i(Encounter.LEVEL_UP_NODE * TILES, 0), "grass")
+	lifted.lift_to = PlayerLevel.xp_to_next(1)
+	lifted.arm({"damage": 1.0e9})
+	_play(lifted)
+	_check(lifted.xp == lifted.lift_to, "the fourth node's fight ends on level 2: %d of %d" % [lifted.xp, lifted.lift_to])
 	return true
 
 

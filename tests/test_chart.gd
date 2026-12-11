@@ -4,12 +4,18 @@ extends "res://tests/harness.gd"
 ## cap -- and to the game's own: walls crossed only at their nodes, the strip, towns, the land, sight, the
 ## save, and the view's turn.
 
-## sha256 of a chart's nodes, corridors and towns, spelt out, for two seeds, as the generator stood on 2026-12-10
+## sha256 of a chart's nodes, corridors and towns, spelt out, for two seeds, as the generator stood on 2026-12-11
 ## (cells of 5 tiles, 20 across, every node beside a wall running to it, junctions and stub ends MIN_GAP off every
-## node, the first band a funnel, the start village three node steps out: the user's, moved on purpose). A chart is
-## made again from its seed on every load, so a digest that moves is a world that moved under its player: put the
-## generator back, never the digest.
+## node, the first band a funnel behind an intro line of five nodes, the start village its last: the user's, moved on
+## purpose). A chart is made again from its seed on every load, so a digest that moves is a world that moved under
+## its player: put the generator back, never the digest.
 const GOLDEN := {
+	7: "c16bd871ce29b0706538b3663b30785e1dbd833937fcfff2b7f921a6fb16cab5",
+	12345: "8a342abf7e32cf3088f9f9a66662397c417471656b5065c7dd1e15dfae6faa68",
+}
+## The same, before the intro line (2026-12-10, the village three node steps out): what an `old_funnel` chart must
+## still make.
+const FUNNEL_GOLDEN := {
 	7: "465101b13c339d39e8389707b8551122dc03aa8b0842ce49996ecdd45e5c5107",
 	12345: "3e4cae29ef2cff9fdb15b86f9ec67c343f6e367876b636840511f907dc594774",
 }
@@ -30,6 +36,7 @@ func _run() -> void:
 	_check(_test_seams_match() == true, "seams ran")
 	_check(_test_walls_and_strip() == true, "walls ran")
 	_check(_test_funnel() == true, "funnel ran")
+	_check(_test_intro_line() == true, "intro line ran")
 	_check(_test_towns() == true, "towns ran")
 	_check(_test_land() == true, "land ran")
 	_check(_test_sight_counts_nodes() == true, "sight ran")
@@ -78,11 +85,39 @@ func _test_funnel() -> bool:
 	return true
 
 
+## The first nodes are one straight line (the user's, 2026-12-11): a node a column on the start's row, each running
+## only to the one before and the one after, nothing else on the ground beside them, and the village the last.
+func _test_intro_line() -> bool:
+	for seed_value in SEEDS:
+		var chart := _grown(seed_value)
+		var line: Array[Vector2i] = [Chart.START]
+		for column in range(1, Chart.INTRO_NODES + 1):
+			line.append(Vector2i(column * TILES, 0))
+		for at in chart.paths:
+			if at.x < Chart.INTRO_NODES * TILES:
+				_check(at.y == 0, "seed %d: nothing beside the line (%s)" % [seed_value, at])
+		for i in range(1, line.size()):
+			_check(chart.stops.has(line[i]), "seed %d: column %d's node stands on the line" % [seed_value, i])
+			var near := chart.along(line[i - 1], 1)
+			var nexts := near.keys().filter(func(at: Vector2i) -> bool: return near[at] == 1 and chart.is_node(at))
+			var want: Array = [line[i]] if i == 1 else [line[i - 2], line[i]]
+			nexts.sort()
+			_check(nexts == want, "seed %d: node %d runs only along the line (%s)" % [seed_value, i - 1, nexts])
+		_check(chart.start_town == line.back(), "seed %d: the village is the line's last" % seed_value)
+	return true
+
+
 func _test_golden_seeds() -> bool:
 	for seed_value: int in GOLDEN:
 		var digest := _spell(Chart.create(seed_value)).sha256_text()
 		_check(digest == GOLDEN[seed_value], "seed %d makes the chart it always did (%s)" % [seed_value, digest])
 		_check(_spell(Chart.create(seed_value)) == _spell(Chart.create(seed_value)), "and makes it the same twice")
+	# A chart saved before the intro line (no `old_funnel` key) is the chart it was.
+	for seed_value: int in FUNNEL_GOLDEN:
+		var saved := Chart.create(seed_value).to_dict()
+		saved.erase("old_funnel")
+		var digest := _spell(Chart.from_dict(saved)).sha256_text()
+		_check(digest == FUNNEL_GOLDEN[seed_value], "a funnel save of seed %d keeps its chart (%s)" % [seed_value, digest])
 	# A chart saved before the village moved (no `old_start` key) is the chart it was.
 	for seed_value: int in OLD_GOLDEN:
 		var saved := Chart.create(seed_value).to_dict()

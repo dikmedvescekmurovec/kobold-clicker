@@ -408,6 +408,7 @@ and a level on its experience and on what drops, `_level()`), and `ascended` let
 **The promised finds (`PROMISED`, `promised`, `kills_before`, `_due(promise, rng)`; the rule is `Scenes/CLAUDE.md`'s).** The body going down is lifetime kill `kills_before + index + 1`.
 `_due` draws one chance in the kills the promise has left, on the find's own generator (`loot_rng` the sword, `orb_rng` the orbs, `unique_rng`, `stone_rng`), and **only for a promise owed**, so a fight nobody tells rolls exactly as it always did.
 Past its last kill inside one fight it is certain. A promise is erased as its find falls, luck's too: any gear while the sword is owed is the sword, an Augmentation off the table and a unique off the pool spend theirs.
+The first three finds go by node instead (`ON_NODE`, `_dealt`, 2026-12-11): a fight on the node's level or deeper draws one chance in the fight's bodies left (`enemies`), so its last is certain, and `_dealt` erases the promise and sets `_dealt_one`. While one is owed, or once one was dealt here, the fight is `_scripted`: `_drop_gear` deals only the sword, `_drop_orb` only the scripted orbs (`TRANSMUTES` Transmutations at once), and no unique or stone falls; the purse is untouched. `lift_to` (the main scene's, on `LEVEL_UP_NODE`) raises the last body's experience to what the fight's total lacks of it.
 `guarantee_elite` (an elite's certain piece) is set by nothing in the game, like `always_drop`.
 
 #### Roll a unique beside the gear

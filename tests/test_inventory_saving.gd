@@ -733,8 +733,10 @@ func _test_a_farm_run_holds_its_loot() -> bool:
 			"and the corner buttons it has earned left standing")
 	fight.loot_rng.seed = WORLD_SEED
 	# Every body carries something, so three finds is three kills. What is under test is where a
-	# run's finds go, not how often one falls -- at the real 3% this would be a hundred-odd kills.
+	# run's finds go, not how often one falls -- at the real 3% this would be a hundred-odd kills. A player
+	# past the first nodes' script, whose fights drop nothing but what it deals.
 	fight.always_drop = true
+	fight.promised.clear()
 
 	var guard := 0
 	while main.ledger.drops.size() < 3 and guard < 2000:
@@ -870,8 +872,10 @@ func _test_a_rule_keeps_finds_off_the_screen() -> bool:
 	# what lands is the run's own business, and the check below subtracts it.
 	var orbs: Array = []
 	fight.orb_dropped.connect(func(_index: int, _orb: String) -> void: orbs.append(true))
-	# As above: every body carries something, so the rule has something to throw away at once.
+	# As above: every body carries something, so the rule has something to throw away at once, from a player past
+	# the first nodes' script.
 	fight.always_drop = true
+	fight.promised.clear()
 	_check(combat.hud.bag_room == 0, "a full bag leaves the fight no room")
 	# Which is said by the counter's own face and nowhere else.
 	combat.hud.refresh()

@@ -301,19 +301,33 @@ var _pure_pieces := 0     ## pieces worn with no attribute line
 var effects: Array = []
 ## Unique id -> the player's rank of it, 1..`UniqueTable.PEAK`; one not named is at rank I.
 var ranks := {}
-## The finds a new player's first kills are scripted to leave (the user's, 2026-10-10) -> the lifetime
-## kills each falls between: after the first and by the second, the last one certain (`_due`).
+## The finds a new player is scripted to be dealt (the user's, 2026-10-10) -> the lifetime kills each falls between:
+## after the first and by the second, the last one certain (`_due`). The first three are dealt by node instead
+## (`ON_NODE`), and their second number is only the kills by which a save is owed them no longer.
 const SWORD := "sword"
 const TRANSMUTE := "transmute"
 const AUGMENT := "augment"
 const UNIQUE := "unique"
 const NODE := "node"
-const PROMISED := {SWORD: [0, 10], TRANSMUTE: [10, 20], AUGMENT: [20, 30], UNIQUE: [100, 120], NODE: [150, 170]}
+const PROMISED := {SWORD: [0, 100], TRANSMUTE: [0, 100], AUGMENT: [0, 100], UNIQUE: [100, 120], NODE: [150, 170]}
+## The first three nodes' finds (the user's, 2026-12-11): each dealt by a fight on that node's level or deeper, on
+## one of its bodies, the last for certain (`_dealt`); while any of them is owed a fight drops nothing else but gold
+## (`_scripted`). The second node deals TRANSMUTES at once: the first rolls the sword badly, the second its damage
+## (`OrbTable._reroll_at`).
+const ON_NODE := {SWORD: 1, TRANSMUTE: 2, AUGMENT: 3}
+const TRANSMUTES := 2
+## The node whose won fight ends on level 2 for a new player (the user's, 2026-12-11): `lift_to`.
+const LEVEL_UP_NODE := 4
 ## The orb that spends each orb promise.
 const ORB_PROMISES := {OrbTable.FIRST_ORB: TRANSMUTE, OrbTable.SECOND_ORB: AUGMENT}
 ## The promises still owed (`Inventory.promised`), and the player's lifetime kills as the fight opened.
 var promised: Array = []
 var kills_before := 0
+## The experience this fight's last body brings the fight's total up to, at least: what a new player lacks of level
+## 2 on `LEVEL_UP_NODE` (the main scene's `_open_fight`), else 0.
+var lift_to := 0
+## Whether this fight has dealt a first node's find: it stays `_scripted` to its end.
+var _dealt_one := false
 var orbs_after := 0       ## kills this fight makes before an orb can drop
 ## The orbs a fortuneteller dissolved (`FortuneTeller.dissolved`): out of the chance's draw, the rest taking their share.
 var orbs_kept_back: Array = []
@@ -1404,6 +1418,8 @@ func _pay() -> void:
 	# counts the way the tile's own does: experience is so much a level.
 	var worth := maxi(1, int(_dither(xp_of(lineup[index], cell) * float(_level()) / MapBuilder.item_level_of(cell)
 			* (1.0 + xp_more / 100.0) * _xp_times() * _rage(index))))
+	if not endless and index + 1 >= lineup.size():
+		worth = maxi(worth, lift_to - xp)
 	xp += worth
 	xp_dropped.emit(index, worth)
 	# A lair's unique is his last life's alone.
@@ -1442,17 +1458,18 @@ func _drop_gear(mimic: bool, big: bool, none: bool, more := 0) -> void:
 	if none:
 		rolls = 0
 	rolls = (rolls + more) * int(_rage(index))
+	if _scripted():
+		if _dealt(SWORD, loot_rng):
+			loot_dropped.emit(index, Item.rolled(LootTable.FIRST_DROP, ItemRarity.Rarity.COMMON, loot_rng))
+		return
 	if even_loot and not mimic:
 		rolls = 0
 		if loot_rng.randf() < EVEN_LOOT_CHANCE:
 			loot_dropped.emit(index, _even_find())
-	# The Broken Sword's kill, asked whatever `rolls` came to: a certain piece, which the swap below
-	# makes the sword.
-	var sword := _due(SWORD, loot_rng)
 	for roll in rolls:
-		# Certain: the sword, Trophy Hunter's big bodies, a forest elite under the Hunter's Lantern at IV.
+		# Certain: Trophy Hunter's big bodies, a forest elite under the Hunter's Lantern at IV.
 		var certain: bool = always_drop or mimic or (roll == 0
-				and (sword or (guarantee_elite and on_elite()) or (big and "trophy" in effects)
+				and ((guarantee_elite and on_elite()) or (big and "trophy" in effects)
 				or (on_elite() and env == "forest" and _home_peak())))
 		var dropped := _roll_gear(certain)
 		# Lucky Wound: a body felled by a crit rolls its rank's number of times and leaves the best.
@@ -1461,16 +1478,11 @@ func _drop_gear(mimic: bool, big: bool, none: bool, more := 0) -> void:
 				dropped = _better(dropped, _roll_gear(certain))
 		var found := 0
 		while dropped != null:
-			if SWORD in promised:
-				# While the sword is owed any gear that falls is it, common and level 1.
-				promised.erase(SWORD)
-				dropped = Item.rolled(LootTable.FIRST_DROP, ItemRarity.Rarity.COMMON, loot_rng)
-			else:
-				dropped = _lean(_raw(dropped))
+			dropped = _lean(_raw(dropped))
 			loot_dropped.emit(index, dropped)
 			found += 1
 			# A find that beat the chance rolls again, never certain, up to MOST_DROPS. A certain roll
-			# does not, because it beat nothing: the promise is one piece.
+			# does not, because it beat nothing.
 			dropped = null if certain or found >= MOST_DROPS else _roll_gear(false)
 
 
@@ -1511,7 +1523,7 @@ func _drop_purse(no_gear: bool) -> void:
 func _drop_unique(mimic: bool, big: bool, chest_unique: Item) -> void:
 	if chest_unique != null:
 		loot_dropped.emit(index, _lean(chest_unique))
-	elif mimic or even_loot:
+	elif mimic or even_loot or _scripted():
 		return
 	elif _due(UNIQUE, unique_rng):
 		promised.erase(UNIQUE)
@@ -1533,15 +1545,19 @@ func _drop_unique(mimic: bool, big: bool, chest_unique: Item) -> void:
 			loot_dropped.emit(index, _lean(found))
 
 
-## An orb, beside the gear rather than instead of it: the two promised ones first, then, past
+## An orb, beside the gear rather than instead of it: the scripted ones while owed, and nothing else; then, past
 ## `orbs_after`, the chance. Drop rate is added to orb find, and `OrbTable.chance_for` handed the sum.
 func _drop_orb() -> void:
+	if _scripted():
+		var dealt := OrbTable.FIRST_ORB if _dealt(TRANSMUTE, orb_rng) \
+				else OrbTable.SECOND_ORB if _dealt(AUGMENT, orb_rng) else ""
+		if not dealt.is_empty():
+			for i in TRANSMUTES if dealt == OrbTable.FIRST_ORB else 1:
+				orbs[dealt] = int(orbs.get(dealt, 0)) + 1
+				orb_dropped.emit(index, dealt)
+		return
 	var orb := ""
-	if _due(TRANSMUTE, orb_rng):
-		orb = OrbTable.FIRST_ORB
-	elif _due(AUGMENT, orb_rng):
-		orb = OrbTable.SECOND_ORB
-	elif always_orb or index >= orbs_after:
+	if always_orb or index >= orbs_after:
 		# Raw Finds, and the Gravedigger's Charm at IV on dirt: factors on the finished chance.
 		var lucky := (RAW_ORBS if _cursed_with(Curses.RAW_FINDS) else 1.0) \
 				* (HOME_ORBS if env == "dirt" and _home_peak() else 1.0)
@@ -1560,6 +1576,8 @@ func _drop_orb() -> void:
 ## A skill node. Not gear, so nothing that keeps gear from falling keeps it. None falls before the
 ## promised first, which is no roll at all.
 func _drop_stone() -> void:
+	if _scripted():
+		return
 	if _due(NODE, stone_rng):
 		promised.erase(NODE)
 		loot_dropped.emit(index, SkillTree.first(lineup[index], stone_rng, _level()))
@@ -1579,6 +1597,24 @@ func _due(promise: String, rng: RandomNumberGenerator) -> bool:
 	var kill := kills_before + index + 1
 	return kill > int(PROMISED[promise][0]) \
 			and rng.randi_range(kill, maxi(kill, int(PROMISED[promise][1]))) == kill
+
+
+## Whether a first node's find is owed, or was dealt here (`ON_NODE`): the fight drops that and gold, nothing more.
+func _scripted() -> bool:
+	return _dealt_one or promised.any(func(promise: String) -> bool: return ON_NODE.has(promise))
+
+
+## Whether the body going down deals `promise` (`ON_NODE`), spending it: owed, a fight on its node's level or deeper,
+## and the draw -- one chance in however many of the fight's bodies are left, so the last is certain.
+func _dealt(promise: String, rng: RandomNumberGenerator) -> bool:
+	if promise not in promised or MapBuilder.level_of(cell) < int(ON_NODE[promise]):
+		return false
+	var kill := index + 1
+	if rng.randi_range(kill, maxi(kill, enemies)) != kill:
+		return false
+	promised.erase(promise)
+	_dealt_one = true
+	return true
 
 
 ## The better of two finds, either of which may be null: the higher rarity, then the higher level.

@@ -89,6 +89,8 @@ var _hero: Control
 var _play: Control
 var _chevron: TextureButton
 var _chevron_rest := Vector2.ZERO
+## The newest `CHANGELOG.md` version, small in the first screen's bottom-right corner.
+var _version: Label
 ## Both Play buttons, greyed together once one is pressed.
 var _plays: Array[Button] = []
 ## A feature's row, its picture (in its frame), the picture's own size, its words and its headings.
@@ -151,6 +153,8 @@ func _fit() -> void:
 	_play.position = Vector2(floorf((room.x - _play.size.x) / 2.0), room.y - _play.size.y - FOOT)
 	_chevron_rest = Vector2(floorf((room.x - CHEVRON_SIZE.x) / 2.0), room.y - CHEVRON_SIZE.y - CHEVRON_FOOT)
 	_chevron.position = _chevron_rest
+	_version.size = _version.get_combined_minimum_size()
+	_version.position = (room - _version.size - Vector2(4, 2)).floor()
 	# After the scroll has laid its children out, which it does on a deferred sort.
 	_cull.call_deferred()
 
@@ -221,6 +225,14 @@ func _build_page() -> void:
 	_play = _play_button()
 	_hero.add_child(_play)
 	_build_chevron()
+	_version = _quiet(Label.new()) as Label
+	_version.theme_type_variation = "SmallLabel"
+	_version.add_theme_color_override("font_color", Color.WHITE)
+	_version.add_theme_constant_override("outline_size", 4)
+	_version.add_theme_color_override("font_outline_color", Palette.INK)
+	var newest := Changelog.versions()
+	_version.text = newest[0]["version"] if not newest.is_empty() else ""
+	_hero.add_child(_version)
 
 	var ground := _quiet(PanelContainer.new()) as PanelContainer
 	var ink := StyleBoxFlat.new()

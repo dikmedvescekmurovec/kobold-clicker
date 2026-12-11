@@ -5,7 +5,6 @@
 	],
 	"pages": [
 		{
-			"paper": true,
 			"panels": [
 				{
 					"file": "page1_1.png",
@@ -52,7 +51,6 @@
 			]
 		},
 		{
-			"paper": true,
 			"panels": [
 				{
 					"file": "page2_1.png",
@@ -83,43 +81,6 @@
 					]
 				}
 			]
-		},
-		{
-			"paper": false,
-			"panels": [
-				{
-					"file": "page3.png",
-					"at": [
-						0,
-						0
-					]
-				}
-			]
-		},
-		{
-			"paper": false,
-			"panels": [
-				{
-					"file": "page4.png",
-					"at": [
-						0,
-						0
-					]
-				}
-			]
-		},
-		{
-			"paper": false,
-			"panels": [
-				{
-					"file": "page5.png",
-					"at": [
-						0,
-						0
-					]
-				}
-			],
-			"tall": 144
 		}
 	]
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.15.1 (2026-12-11)
+
+### A new start
+- The first five nodes are one straight path, with the start village at its end.
+- Improved player experience on the first five nodes 
+
+### The map
+- Chests are rarer, never stand within three steps of each other or of a town, and never on the first path.
+
+### Interface
+- The character sheet's shows attribute tooltips on tap
+- The landing page shows the game's version in its corner.
+
 ## v0.15.0 (2026-12-11)
 
 ### Fights

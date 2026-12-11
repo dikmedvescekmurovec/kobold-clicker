@@ -687,18 +687,14 @@ func _test_page() -> bool:
 	view._gui_input(drag)
 	view._gui_input(_left(on, false))
 	_check(pressed == ["0"], "a drag presses nothing (%s)" % [pressed])
-	# The root takes a press, and says what its points add up to under the cursor.
+	# The root takes a press, and has no card: its shelf writes what its points add up to (the user's, 2026-12-11).
 	var centre: Vector2 = view._rect_of(view.shelves[""]).get_center()
 	view._gui_input(_left(centre, true))
 	view._gui_input(_left(centre, false))
 	_check(pressed == ["0", ""], "a press on the root is the root's (%s)" % [pressed])
-	_check(flashes.back() == SkillTreeView.ROOT_GLOW, "and lights its card in its grey (%s)" % [flashes])
+	_check(flashes.back() == SkillTreeView.ROOT_GLOW, "and lights in its grey (%s)" % [flashes])
 	var middle: ItemSlot = view.squares[""]
-	var card := VBoxContainer.new()
-	middle.hint.call(card, ItemCard.WIDTH)
-	var written := card.get_children().map(func(row: Label) -> String: return row.text)
-	_check("+%d Damage" % inventory.skills.rank_of("") in written, str(written))
-	card.free()
+	_check(not middle.hint.is_valid() and middle.tooltip_text.is_empty(), "the root's stone has no card")
 	_check(middle.has_meta(ItemCard.STAYS) and view.squares["0"].has_meta(ItemCard.STAYS),
 			"and a card stays up through the press that spends a point")
 	# The grip, on a node's right and never the root's: a press there let go where it went down picks the node
