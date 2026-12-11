@@ -65,7 +65,7 @@ const KINDS := {
 	},
 	"mace": {
 		"slot": "weapon", "weight": 18, "needs": "strength",
-		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 60, "attack_speed": 0.75, "bleed": 20},
+		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 60, "attack_speed": 0.75, "bleed": 40},
 		"affixes": ["strength",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
 		"power": {"damage": 1.3},
@@ -416,7 +416,7 @@ const LEVEL_GROWTH := 1.12
 ## multiplier alone, as a PERCENT modifier does. Damage's 0.4 is the user's ruling (2026-09-27).
 const LEVEL_FLAT := {
 	"damage": 0.4,
-	"crit_chance": 1.0, "crit_damage": 5.0, "attack_speed": 0.05, "bleed": 1.0,
+	"crit_chance": 1.0, "crit_damage": 5.0, "attack_speed": 0.05, "bleed": 2.0,
 	"move_speed": 1.0, "drop_rate": 1.0,
 	"strength": 1.0, "dexterity": 1.0, "intelligence": 1.0, "all_attributes": 1.0,
 	"click_damage": 0.0, "swing_damage": 0.0, "elite_damage": 0.0, "first_blow": 0.0, "after_click": 0.0,

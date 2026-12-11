@@ -1116,6 +1116,8 @@ func _test_counters() -> bool:
 		# Under the runner, which fails on any error: every counter there is draws without one.
 		town._on_tab_pressed(service)
 		_check(town.open_tab() == service and town._rows.get_child_count() > 1, "the %s counter is drawn" % service)
+	town._on_tab_pressed(TownServices.ORBS)
+	_check(_button(town._rows, "Restock") == null, "the orb shelf has no Restock")
 	town._on_tab_pressed(TownServices.GEAR)
 	_check(_button(town._rows, "Restock") != null and town._scroll.visible, "a shelf has its squares and its Restock")
 	# The error is the point, and is not printed: the runner would take it for a failure.

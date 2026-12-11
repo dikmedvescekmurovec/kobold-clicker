@@ -13,8 +13,6 @@ extends RefCounted
 const STARTERS := ["squires_blade", "wayfarers_torch", "novices_cap", "snowball", "couriers_boots",
 		"magpies_band", "beginners_luck", "worry_stone"]
 
-## One fight's longest streaks (`Encounter.tally`), kept at their best and counted in a tile fight only.
-const STREAKS := ["dry_streak"]
 ## A fight's counts that add up over every tile fight and farm run.
 const COUNTS := ["clicks", "crits", "crit_kills", "bleed_kills", "swings", "chests"]
 ## How the page heads each tier.
@@ -41,8 +39,8 @@ const ACHIEVEMENTS := {
 			"tier": 1, "key": "clicks", "need": [1000, 10000, 100000, 1000000]},
 	"duelists_buckler": {"name": "Sharp Eye", "text": "Land {need} crits.",
 			"tier": 1, "key": "crits", "need": [1000, 10000, 100000, 1000000]},
-	"serpents_eye": {"name": "Cold Streak", "text": "Land {need} blows in a row without a crit.",
-			"tier": 1, "key": "dry_streak", "need": [30, 60, 100, 150]},
+	"serpents_eye": {"name": "Venom", "text": "Reach {need}% crit damage.",
+			"tier": 1, "key": "crit_damage", "need": [100, 300, 1000, 3000]},
 	"ogres_knuckle": {"name": "Heavy Lifter", "text": "Reach {need} strength.",
 			"tier": 1, "key": "strength", "need": [20, 75, 200, 500]},
 	"packmule": {"name": "Overloaded", "text": "Carry {need} items in your bag.",
@@ -189,6 +187,7 @@ static func state(inventory: Inventory) -> Dictionary:
 		"attribute_lines": float(stats.get("attribute_lines", 0)),
 		"spawn_speed": float(stats.get("spawn_speed", 0.0)),
 		"crit_chance": float(stats.get("crit_chance", 0.0)),
+		"crit_damage": float(stats.get("crit_damage", 0.0)),
 		"gold": inventory.gold,
 		"mastery": float(inventory.skills.stones.size()),
 		"depth": float(inventory.dungeon_depth),
@@ -227,7 +226,7 @@ static func earn(inventory: Inventory) -> Array[String]:
 
 
 ## What a finished fight counts: `COUNTS` and `kills:<env>` for a tile fight or a farm run, and for a
-## tile fight alone its `STREAKS`, Clean Sweep's land and, where it broke an ice wall, the wall's
+## tile fight alone Clean Sweep's land and, where it broke an ice wall, the wall's
 ## feats. Never the dungeon; the camp is never handed here.
 static func record(inventory: Inventory, fight: Encounter) -> void:
 	if fight.dungeon:
@@ -237,8 +236,6 @@ static func record(inventory: Inventory, fight: Encounter) -> void:
 	inventory.tick("kills:" + fight.env, fight.kills())
 	if fight.endless:
 		return
-	for key: String in STREAKS:
-		inventory.keep_best(key, int(fight.tally.get(key, 0)))
 	# Clean Sweep: kept as the walls behind the land the streak was made on.
 	if int(fight.tally.get("domino_streak", 0)) >= DOMINO_STREAK:
 		inventory.keep_best("domino_wall", Encounter.walls_inside(fight.cell))

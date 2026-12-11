@@ -285,7 +285,7 @@ func _shoot_inventory() -> void:
 	pages.resize(pages.get_width() * 2, pages.get_height() * 2, Image.INTERPOLATE_NEAREST)
 	pages.save_png("user://ui_compare.png")
 	print("Saved ", ProjectSettings.globalize_path("user://ui_compare.png"))
-	# An orb pressed with the sword open: the sword is shut and the orb is in hand, every square it can
+	# An orb pressed with the sword open: the sword stays open and the orb is in hand, every square it can
 	# do nothing to grey -- the whole of the crafting interface, and the one thing no still of the grid
 	# at rest can show.
 	main.bag_page._on_orb_pressed("Orb of Chaos")

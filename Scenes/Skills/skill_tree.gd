@@ -52,6 +52,8 @@ const TREE_STATS := [RANKS_STAT, LINKED_STAT, DEEPER_STAT, ROOT_STAT]
 const FULL := "Fully learned"
 ## And of an inert one, which is also what a press on it says (`SkillTreeView.tell`; the user's, 2026-11-05).
 const INERT := "Currently inert. Activates when you transcend."
+## And of one with a node above it not yet full (the user's, 2026-12-10), which the tree dims (`SkillTreeView._dress`).
+const ABOVE := "Fill every node above it first"
 ## The capstones (the user's, 2026-10-08): stones that drop as themselves, a leaf each, carrying the
 ## effect a fight reads (`Encounter.effects`) and the lines their row names, rolled by tier. Keyed by
 ## the skill each once was, whose badge they wear (`icon`). `base` is the stone kind's item.
@@ -129,7 +131,7 @@ const LINES := {
 ## `ModifierTable.MODS`. A dial.
 const RANKS_WEIGHTS := [12, 10, 8, 7, 6, 5, 4, 3, 2]
 ## What a body's chance of gear is worth as a chance of a stone, on a roll of its own. A dial.
-const STONE_SHARE := 0.25
+const STONE_SHARE := 0.5
 ## Of the stones that fall, the share that are capstones. A dial.
 const CAPSTONE_SHARE := 0.05
 ## How often a stone falls with 0, 1, 2 and 3 child slots (the user's, 2026-10-09: 10/50/30/10%).
@@ -209,6 +211,19 @@ static func is_open(path: String, ranks: Dictionary) -> bool:
 	return parent.is_empty() or int(ranks.get(parent, 0)) > 0
 
 
+## Whether every stone between `path` and the root is at its most (the user's, 2026-12-10: a point goes in only
+## once the whole tree above it is full; until then a point in the parent did). The root has no most and never
+## counts. Only spending asks it: points already in stay, as a book taken off may leave a node above short
+## (`is_open` is what a save and `Skills.settle` hold to).
+static func filled_above(path: String, stones: Dictionary, ranks: Dictionary, more := {}) -> bool:
+	var at := parent_of(path)
+	while not at.is_empty():
+		if not stones.has(at) or int(ranks.get(at, 0)) < most_ranks(stones[at], more):
+			return false
+		at = parent_of(at)
+	return true
+
+
 ## How many points a stone takes: its `base_ranks`, its "Takes +N skill points" line, and `more`, attribute ->
 ## points more on every node of that base (a book's line, `Inventory._tree`).
 static func most_ranks(stone: Item, more := {}) -> int:
@@ -235,8 +250,8 @@ static func why_not(path: String, stones: Dictionary, ranks: Dictionary, free_po
 		return INERT
 	if not path.is_empty() and int(ranks.get(path, 0)) >= most_ranks(stones[path], more):
 		return FULL
-	if not is_open(path, ranks):
-		return "Needs a point in the node before it"
+	if not filled_above(path, stones, ranks, more):
+		return ABOVE
 	if free_points <= 0:
 		return "No skill points left"
 	return ""

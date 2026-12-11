@@ -39,7 +39,7 @@ const FIRST_DEATH := "first_death"
 const SQUIRE_DAMAGE := 3.0
 const COURIER_SPAWN := 30.0
 const NOVICE_XP := 100.0
-const NOVICE_UNTIL := 20
+const NOVICE_UNTIL := 50
 
 ## What a point of each attribute is worth, in percent of the stat it names. Intelligence adds to
 ## `xp_more`, a percentage already; the other two multiply.
@@ -241,8 +241,10 @@ func count(type: String) -> int:
 	return items.filter(func(item: Item) -> bool: return item.type == type).size()
 
 
+## What takes room in the bag: every piece but a skill node, which keeps to the nodes' tab and takes none (the
+## user's, 2026-12-10). `items.size()` is still what an index runs over.
 func total() -> int:
-	return items.size()
+	return items.reduce(func(held: int, item: Item) -> int: return held + int(not item.is_stone()), 0)
 
 
 ## `CAPACITY`, the bags worn on both dolls
@@ -299,16 +301,16 @@ func use_character(id: String) -> bool:
 
 
 func room_left() -> int:
-	return maxi(0, capacity() - items.size())
+	return maxi(0, capacity() - total())
 
 
 func is_full() -> bool:
-	return items.size() >= capacity()
+	return total() >= capacity()
 
 
 ## Over the cap: slow on the map, and no fight can be started until the bag is back down to it.
 func encumbered() -> bool:
-	return items.size() > capacity()
+	return total() > capacity()
 
 
 ## The move speed the map walks at: an overfull bag slows the whole pace, whatever the boots add, unless a
@@ -352,18 +354,14 @@ func autodiscards(level: int) -> bool:
 ## Whether a find is left behind as it drops (`CombatScene._on_loot_dropped`): its level's rule, or
 ## once the sixth wall has opened it (`WallUnlocks.FILTER`) the loot filter's (`Settings.filter_*`), its
 ## least level counted down from `land`, the item level the find's land drops at (`Encounter.item_level`).
-## Never a unique nor a capstone, which the rarity says alike. A skill stone answers to the rarity
-## alone: it has no material, and its level is not what it is worth. Uniques only keeps every stone, which
-## never rolls one (the user's, 2026-12-09).
+## Never a unique, a capstone, nor any skill node: neither rule reaches the nodes (the user's, 2026-12-10).
 func leaves_behind(item: Item, land: int) -> bool:
-	if item.rarity == ItemRarity.Rarity.UNIQUE:
+	if item.rarity == ItemRarity.Rarity.UNIQUE or item.is_stone():
 		return false
 	if autodiscards(item.level):
 		return true
 	if not WallUnlocks.has(walls_ever(), WallUnlocks.FILTER):
 		return false
-	if item.is_stone():
-		return item.rarity < Settings.filter_rarity and Settings.filter_rarity != ItemRarity.Rarity.UNIQUE
 	if item.rarity < Settings.filter_rarity:
 		return true
 	if Settings.filter_below < Settings.FILTER_BELOW_ANY and item.level < land - Settings.filter_below:
@@ -384,7 +382,7 @@ func set_autodiscard(level: int, on: bool) -> void:
 ## Throws away everything held at one level but what the player has locked or a loadout remembers (the user's,
 ## 2026-11-06), and hands back what went, oldest first. With `uniques` false a unique stays: the bag page asks
 ## about those on their own. Given a `slot` (`LootTable.slot_of`) only that slot's pieces go: a bin takes only
-## what the bag's filter shows.
+## what the bag's filter shows, and no slot no skill node, which shows only under its own.
 func discard_level(level: int, uniques := true, slot := "") -> Array[Item]:
 	var gone: Array[Item] = []
 	for i in range(items.size() - 1, -1, -1):
@@ -392,7 +390,7 @@ func discard_level(level: int, uniques := true, slot := "") -> Array[Item]:
 		# A capstone is spared with the uniques: the rarity says it, where `unique` would not.
 		if item.level == level and not item.locked and item.loadouts.is_empty() \
 				and (uniques or item.rarity != ItemRarity.Rarity.UNIQUE) \
-				and (slot.is_empty() or LootTable.slot_of(item.type) == slot):
+				and (not item.is_stone() if slot.is_empty() else LootTable.slot_of(item.type) == slot):
 			gone.append(item)
 			items.remove_at(i)
 	gone.reverse()
@@ -443,7 +441,7 @@ func why_not_equip(item: Item, socket: Equipment.Socket) -> String:
 	var off := displaced.size()
 	# One leaves the bag for each coming back, but a two-hander takes the offhand's piece off as well.
 	# A bag already over the cap may still swap one for one.
-	if items.size() - 1 + off > maxi(capacity(), items.size()):
+	if total() - 1 + off > maxi(capacity(), total()):
 		return "The bag is full"
 	if most_worn >= 0 and equipment.worn.size() - off + 1 > most_worn:
 		return "Lone Heir: only one heirloom may be worn"
@@ -922,22 +920,15 @@ func _tree(worn := effects(), dolls := _counted_dolls(worn)) -> Array:
 
 
 ## Whether a stone from the bag may go in `path`: anywhere it may stand, over a working node too (the user's,
-## 2026-12-10). On the black screen what comes out is lost with the bag; during a run (`in_run`) only where the
-## bag has room for it, as `why_not_equip` asks, and a bag already over the cap may still swap one for one.
-func can_place_stone(stone: Item, path: String, in_run := false) -> bool:
-	if not items.has(stone) or not SkillTree.can_place(stone, path, skills.stones):
-		return false
-	if not in_run:
-		return true
-	var trial := Skills.new()
-	trial.stones = skills.stones.duplicate()
-	return items.size() - 1 + trial.place(stone, path).size() <= maxi(capacity(), items.size())
+## 2026-12-10). What comes out is nodes, which take no room (`total`); on the black screen it is lost with the bag.
+func can_place_stone(stone: Item, path: String) -> bool:
+	return items.has(stone) and SkillTree.can_place(stone, path, skills.stones)
 
 
 ## Puts a stone from the bag into the tree at `path`: inert until the next world if `in_run`. What that takes
 ## out of the tree goes into the bag, awake. Refused, and nothing moves, unless `can_place_stone`.
 func place_stone(stone: Item, path: String, in_run := false) -> bool:
-	if not can_place_stone(stone, path, in_run):
+	if not can_place_stone(stone, path):
 		return false
 	items.erase(stone)
 	var out := skills.place(stone, path)

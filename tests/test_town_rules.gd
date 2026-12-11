@@ -65,6 +65,10 @@ func _test_services() -> bool:
 		if service in fortress:
 			order.append(service)
 	_check(order == fortress, "services come back in ORDER (%s)" % [fortress])
+	for y in SPOTS:
+		var start := TownServices.services_for(TownWorld.Tier.SMALL, Vector2i(0, y), WORLD_SEED, true)
+		_check(start == PackedStringArray([TownServices.BOUNTIES, TownServices.GEAR, TownServices.FORTUNE]),
+				"the start village is a board, a gear merchant and the fortuneteller (%s)" % [start])
 	for service: String in TownServices.ORDER:
 		_check(not TownServices.label(service).is_empty(), "%s is named" % service)
 	_check(TownServices.label("retired_counter").is_empty(), "a counter this build has no name for is unnamed")

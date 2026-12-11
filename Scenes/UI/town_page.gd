@@ -172,6 +172,9 @@ var _bag_piece: Item
 ## The orb the bag has in hand ("" for none, `orb_held`): a press on a shelf piece spends it there
 ## through `craft_held` instead of opening the piece. The orb, the purse and the save stay the bag's.
 var _held := ""
+## The gear shelf's pieces as last drawn: `VendorStock.items` makes them anew at each call, so a square's
+## piece is found among these (`card_tap`).
+var _shelf: Array = []
 var _orb_card: OrbCard
 ## That the hammer broke the piece now up, said on the page: the one thing here nobody asked for.
 var _smith_note := ""
@@ -283,6 +286,11 @@ func open_tab() -> String:
 
 func has_counter(service: String) -> bool:
 	return service in _tabs
+
+
+## The counter's tab, null when this town has none.
+func tab(service: String) -> Control:
+	return _side.find_child(service, true, false) if service in _tabs else null
 
 
 ## The bag beside the counter changed what it has open. Selling and discarding both close what was
@@ -545,16 +553,17 @@ static func _left_press(event: InputEvent) -> bool:
 
 # ---- the vendors' shelves
 
-## A vendor's counter: the shelf in the scroll -- the orb vendor's trades under it -- and Buy over Restock
-## pinned at the foot.
+## A vendor's counter: the shelf in the scroll -- the orb vendor's trades under it -- and Buy pinned at the
+## foot, over Restock on the gear shelf only (the orb shelf has none: the user's, 2026-12-11).
 func _fill_vendor() -> void:
 	var body := _scrolled(ROW_GAP)
 	if _open_tab == TownServices.ORBS:
 		body.add_child(_orb_shelf())
 		body.add_child(UITheme.section("Trade up"))
 		body.add_child(_upscales())
-	else:
-		body.add_child(_item_shelf())
+		_rows.add_child(_buy_button())
+		return
+	body.add_child(_item_shelf())
 	_rows.add_child(_buy_button())
 	var price := _reroll_price()
 	_rows.add_child(_priced("Restock", price, "LightButton", _why_not(price, false),
@@ -565,6 +574,7 @@ func _fill_vendor() -> void:
 func _item_shelf() -> GridContainer:
 	var grid := _grid()
 	var shelf := VendorStock.items(_drawer)
+	_shelf = shelf
 	for at in shelf.size():
 		var item: Item = shelf[at]
 		if item == null:
@@ -594,7 +604,7 @@ func _orb_shelf() -> GridContainer:
 	for at in orbs.size():
 		var orb := orbs[at]
 		if orb.is_empty():
-			grid.add_child(_sold_square())
+			grid.add_child(_sold_square("Bought"))
 			continue
 		var price := TownPrices.orb_value(orb, _cell)
 		var short := _why_not(price, false)
@@ -683,14 +693,14 @@ func _cost_cell(square: Control, figure: String, mark: Texture2D, ok: bool,
 
 ## A bought square: the bare socket with no price under it, in a cell of its own so the shelf keeps
 ## its three columns.
-static func _sold_square() -> VBoxContainer:
+static func _sold_square(tooltip := "Bought. Restock fills the shelf again") -> VBoxContainer:
 	var cell := UITheme.vbox(2, STOCK_CELL)
 	var square := Panel.new()
 	square.custom_minimum_size = Vector2(ItemSlot.SIDE, ItemSlot.SIDE)
 	square.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	square.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	square.add_theme_stylebox_override("panel", ItemRarity.slot_style(ItemRarity.Rarity.COMMON))
-	square.tooltip_text = "Bought. Restock fills the shelf again"
+	square.tooltip_text = tooltip
 	cell.add_child(square)
 	return cell
 
@@ -762,15 +772,32 @@ func _on_shelf_input(event: InputEvent, at: int) -> void:
 	if at < 0 or at >= shelf.size() or shelf[at] == null:
 		return
 	if _held != "":
-		# Under a finger the first tap only puts the piece's card up -- asked by its place on the shelf,
-		# which makes its pieces anew every time it is drawn. The shelf is drawn again when the orb
-		# lands, which a question about lowering the piece may put off.
-		if Cursors.applies("shelf:%d" % at):
-			craft_held.call(shelf[at], func() -> void:
-				VendorStock.put(_drawer, at, shelf[at])
-				redraw())
+		# Under a finger a tap only puts the piece's card up; a tap on the card spends the orb (`card_tap`).
+		if not Cursors.touched:
+			_craft_shelf(at)
 		return
 	_pick_on("shelf:%d" % at)
+
+
+## A finger's tap on the card of `slot` (`ItemCard.tap`): with an orb in hand and `slot` a piece on this
+## shelf, the orb is spent on it (the user's, 2026-12-10). Whether it does anything; only `act` does it.
+func card_tap(slot: ItemSlot, act: bool) -> bool:
+	if _held == "" or not is_visible_in_tree() or slot == null or slot.item == null:
+		return false
+	var at := _shelf.find(slot.item)
+	if at < 0:
+		return false
+	if act:
+		_craft_shelf(at)
+	return true
+
+
+## The held orb on shelf piece `at`, the shelf written down and drawn again as it lands.
+func _craft_shelf(at: int) -> void:
+	var shelf := VendorStock.items(_drawer)
+	craft_held.call(shelf[at], func() -> void:
+		VendorStock.put(_drawer, at, shelf[at])
+		redraw())
 
 
 ## Back to the shelf. `tell` is false while `open` rebuilds the page: whoever opened it is about to
@@ -828,7 +855,7 @@ func _on_upscale(orb: String) -> void:
 	_deed_done()
 
 
-## The open vendor's shelf only: the other shelf and the board are not touched.
+## The gear shelf only: the orb shelf and the board are not touched.
 func _on_reroll_pressed() -> void:
 	var price := _reroll_price()
 	if inventory.gold < price:
@@ -1445,7 +1472,7 @@ func _ask_way_out() -> void:
 ## scroll's own, and the page stands at `ui_scale`.
 func way_out_target() -> Control:
 	if _open_tab != TownServices.FORTUNE:
-		return _side.find_child(TownServices.FORTUNE, true, false)
+		return tab(TownServices.FORTUNE)
 	var mark := _scroll_lines.find_child(FortuneTeller.TRANSCEND, true, false)
 	if mark == null:
 		return null

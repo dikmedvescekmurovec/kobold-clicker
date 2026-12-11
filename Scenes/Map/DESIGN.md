@@ -115,7 +115,7 @@ The user is replacing the hex map with a chart like Path of Exile's Delve, its p
 - **Land: one environment a lattice point**, grown by `EnvironmentGenerator` with square neighbours (its `square` switch, which also counts the diagonals, so desert and ice never meet even at a corner).
   - The generator's region sizes were tuned on hexes. A lattice point is about a hex of land (48 px against 56x48), so the numbers hold.
   - The mock-ups grew land per 16 px terrain cell. Growing it per 16 px cell would have meant re-tuning the sizes ninefold, and the terrain shader frays the borders anyway.
-- **Towns.** `TIER_CHANCES` is four times the hex map's per-spot chances, because a stop stands for about four lattice points. Every block with room gets a fortress: the user's 12x12. None stands within `KEEP_OUT` (3) of the start but the start village, `START_TOWN_DEPTH` (2) deep, the stop nearest the start's line. These numbers are mine, unplayed.
+- **Towns.** `TIER_CHANCES` is four times the hex map's per-spot chances, because a stop stands for about four lattice points. Every block with room gets a fortress: the user's 12x12. None stands within `START_TOWN_STEPS` (3) columns of the start but the start village: the stop that many node steps along the paths from the start (`along`), in that column if one is, nearest the start's line -- the third node out, the user's ask of 2026-12-10, which counts nodes as the player walks them; by depth alone a junction or a stub end in the funnel sometimes stood between. A chart saved before then has no `old_start` key and keeps its village on column 2 (`OLD_START_DEPTH`), the stop nearest the line, with the old keep-out of 2, so no player's village moves under them; `test_chart` holds both digests. These numbers are mine, unplayed.
 - **The save** (`to_dict`): land a block at a time as one letter a point against a sorted legend, and paths, stops and towns as flat number lists. Every list is sorted, so a chart writes the same file whatever order it was made or read in.
   - `from_dict` checks every shape before it reads, and refuses with a reason, as `MapSave` does.
   - `test_chart`'s `GOLDEN` pins what two seeds make.
@@ -184,7 +184,7 @@ The user, with a sketch of one line of stops that splits in two, then three, the
 - **A first-band column's nodes stand only in its funnel rows** (`Chart._rows`): `MAP_H_CELLS * (column / wall_step) ^ FUNNEL_POWER` rows (2.0, mine, unplayed) round the start's row, at least one, so columns 0-11 hold 1, 1, 1, 1, 2, 3, 5, 7, 9, 11, 14, 17 rows and the first wall the whole strip (a node in every row, as every wall). Under the Ring of Walls the funnel fills its 6 columns.
 - **A column of `FUNNEL_FULL` (2) rows or fewer leaves no cell empty,** so the single line never breaks; the 2x2 filler counts only squares wholly inside the funnel.
 - Corridors and stubs are not held to it: they may bend a little past its edge, as the sketch's do.
-- The start village is the one stop of column 2, so the line runs through it.
+- The start village is the stop three node steps out (column 2 in a chart saved before 2026-12-10), so the line runs through it.
 - `test_chart_map`'s lairs open the second band: the first holds a third of the stops it did (about 70), too few to be sure of a lair.
 - The `GOLDEN` digests moved on purpose, and `MapSave` version 10 drops a version 9 chart once.
 

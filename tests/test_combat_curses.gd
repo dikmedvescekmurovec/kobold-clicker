@@ -189,25 +189,10 @@ func _test_fight_tally() -> bool:
 	sweep.hit()
 	_check(sweep.tally.get("clicks") == counted + 1, "and a pause loses none of them")
 
-	var dry := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
-	dry.health[0] = 1.0e9
-	dry.hp = 1.0e9
-	dry.arm({"damage": 1.0})
-	dry.start()
-	dry.advance(Encounter.WALK_IN)
-	for i in 12:
-		dry.hit()
-	_check(not dry.tally.has("dry_streak"), "a blow that could not crit is no blow without one (%s)" % [dry.tally])
-	dry.crit_chance = 1.0e-9
-	for i in 12:
-		dry.hit()
-	_check(dry.tally.get("dry_streak") == 12 and not dry.tally.has("crits"),
-			"twelve blows with no crit (%s)" % [dry.tally])
-
 	var bled := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 	bled.health[0] = 50.0
 	bled.hp = 50.0
-	bled.arm({"damage": 1.0, "bleed": 1000.0})
+	bled.arm({"damage": 1.0, "bleed": 2500.0})
 	bled.start()
 	bled.advance(Encounter.WALK_IN)
 	bled.hit()

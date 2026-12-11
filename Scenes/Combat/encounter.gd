@@ -84,8 +84,8 @@ const PROFILES := {
 const BASE_HP := 7
 ## What one column of depth multiplies it by from wall 1 up to wall 2; past that `column_growth`.
 const HP_GROWTH := 1.18
-## The same inside wall 1: column 11, the last before the wall, about 500 (the user's, 2026-12-10).
-const HOME_GROWTH := 1.475
+## The same inside wall 1: column 11, the last before the wall, about 120 (the user's, 2026-12-11; 500 too hard).
+const HOME_GROWTH := 1.295
 
 ## A purse is `(BASE_GOLD + GOLD_PER_STEP * steps) * GOLD_GROWTH ^ steps` (`gold_at_steps`). GOLD_GROWTH
 ## is set near `LootTable.LEVEL_GROWTH`, not HP_GROWTH: a purse keeps pace with the gear that kills for
@@ -109,6 +109,8 @@ const WALK_IN := 0.6
 const WARD_MOST := 75.0
 ## Seconds a burn takes to burn out, written in its line's text (`ModifierTable.MODS`): change both together.
 const BURN_SECONDS := 3.0
+## Seconds a wound bleeds after the last blow that opened or kept it (the user's, 2026-12-10).
+const BLEED_SECONDS := 1.0
 ## Seconds a death plays out, before the next enemy comes on.
 const DEATH := 0.5
 
@@ -230,7 +232,7 @@ var crit_damage := 0.0    ## what a crit adds, not what it multiplies to: 50 is 
 ## The most swings a second, after everything that multiplies them (the user's dial, 2026-10-03).
 const SWING_CAP := 10.0
 var attack_speed := 0.0   ## swings a second the weapon takes on its own
-var bleed := 0.0          ## a mace's: of a blow, lost again every second the body stands (`_bleed`)
+var bleed := 0.0          ## a mace's: of a blow, lost again every second for BLEED_SECONDS (`_bleed`)
 ## The broad finder; **added** to `gold_find` and `orb_find` where it meets them.
 var drop_rate := 0.0
 var item_rarity := 0.0
@@ -262,7 +264,7 @@ var tile_ward := 0.0      ## less of a tile modifier's bite
 var less_health := 0.0    ## less health on every body
 var camp_more := 0.0      ## what a camp pays more (`Camp.make`)
 var extra_enemies := 0    ## a count: bodies more or fewer in a tile fight
-var burn := 0.0           ## of a blow, burning on over BURN_SECONDS
+var burn := 0.0           ## of each blow, burning on over BURN_SECONDS, every blow its own (`_burns`)
 var xp_more := 0.0        ## the gear's, the tile's and the world's, added
 var spawn_speed := 0.0    ## the share of the walk-in the gear takes off, 0-100
 var walk_in := WALK_IN    ## seconds an enemy of this fight spends running in
@@ -329,7 +331,6 @@ var guarantee_elite := false
 
 ## What this fight did, for the achievements: counts (`_count`) and the best of each streak (`_best`).
 var tally := {}
-var _dry := 0             ## blows since a crit, of those that could have crit
 var _one_blow := 0        ## kills in a row by a first blow or by Dominoes' carry
 
 ## The Knucklebone Ring's streak: clicks made within KNUCKLE_WINDOW of the one before. A click counts
@@ -365,8 +366,11 @@ var _blows := 0           ## how many blows it has taken
 var _crit_kill := false   ## whether the last blow was a crit: once it is down, whether a crit felled it
 var _bled_out := false    ## it died of its wound (Butcher's Cleaver at IV)
 var _bleed := 0.0         ## damage a second from the deepest wound it has taken, never a sum of them
-var _burn := 0.0          ## damage a second from the deepest burn, lit again by every blow
-var _burn_left := 0.0     ## and the seconds that has left
+var _bleed_left := 0.0    ## seconds it bleeds on, BLEED_SECONDS again at every blow it survives
+## A burn a blow, each its own damage a second for BURN_SECONDS (the user's, 2026-12-10); all last as long,
+## so the oldest is always first out.
+var _burns := PackedFloat64Array()
+var _burns_left := PackedFloat64Array()
 ## What its death hands the next body (`_kill`).
 var _domino := false      ## it fell to its first blow
 var _carried := 0.0       ## Dominoes' share of what that blow had left over
@@ -1098,12 +1102,6 @@ func _strike(automatic: bool) -> bool:
 		crit = true
 	if crit:
 		_count("crits")
-		_dry = 0
-	# Cold Streak's: only a blow that could have crit is one without a crit. At no chance at all every
-	# blow would be, and the first fight would earn every rank (the user's ruling, 2026-10-02).
-	elif chance > 0.0:
-		_dry += 1
-		_best("dry_streak", _dry)
 	# The Serpent's Eye: one on each doll builds twice as fast, and at IV a crit keeps some of it.
 	if "serpent" in effects:
 		if crit:
@@ -1170,15 +1168,16 @@ func _strike(automatic: bool) -> bool:
 		_best("domino_streak", _one_blow)
 		_kill(automatic)
 	else:
-		# Only where the body survived, and the deeper wound wins and nothing adds: or a weapon
-		# swinging twice as fast would bleed twice as hard for free. The burn likewise. The Labrys is
-		# that very trade: under it every wound bleeds, added up.
+		# Only where the body survived. The deeper wound wins and nothing adds, but every blow keeps it
+		# open; the Labrys adds them up instead. Burns stack, one a blow (the user's, 2026-12-10).
 		for bite in bites:
-			var wound := dealt * bleed / 100.0
-			_bleed = _bleed + wound if "labrys" in effects else maxf(_bleed, wound)
+			if bleed > 0.0:
+				var wound := dealt * bleed / 100.0
+				_bleed = _bleed + wound if "labrys" in effects else maxf(_bleed, wound)
+				_bleed_left = BLEED_SECONDS
 			if burn > 0.0:
-				_burn = maxf(_burn, dealt * burn / 100.0 / BURN_SECONDS)
-				_burn_left = BURN_SECONDS
+				_burns.append(dealt * burn / 100.0 / BURN_SECONDS)
+				_burns_left.append(BURN_SECONDS)
 	return true
 
 
@@ -1202,10 +1201,12 @@ func average_blow(automatic: bool) -> float:
 
 
 ## A second of the weapon on its own, hands off: its average swing as often as it swings, and the
-## bleed and the burn that leaves. Nothing where it does not swing at all.
+## bleed and the burn that leaves. Nothing where it does not swing at all. A wound bleeds only the second
+## after a swing, so under a swing a second it is open that share of the time; a blow's whole burn is
+## `burn` of it, whatever the swings.
 func per_second() -> float:
-	return average_blow(true) * (attack_speed + bleed / 100.0 + burn / 100.0 / BURN_SECONDS) \
-			if swings() else 0.0
+	return average_blow(true) * (attack_speed * (1.0 + burn / 100.0)
+			+ bleed / 100.0 * minf(attack_speed * BLEED_SECONDS, 1.0)) if swings() else 0.0
 
 
 ## What the weapon's lines add to a blow, as a share. `big`: at an elite or a boss. `first`: the first
@@ -1568,11 +1569,19 @@ func advance(delta: float) -> void:
 		delta -= phase_left
 		_advance_phase()
 	_swing_weapon(delta)
-	_wear_down(_bleed, delta, true)
-	if _burn_left > 0.0:
-		var burning := minf(delta, _burn_left)
-		_burn_left -= burning
-		_wear_down(_burn, burning)
+	# Only while a body stands: a wound the Cleaver hands on keeps its second through the walk-in.
+	if phase == Phase.WAITING and not finished:
+		var bleeding := minf(delta, _bleed_left)
+		_bleed_left -= bleeding
+		_wear_down(_bleed * bleeding, true)
+		var burnt := 0.0
+		for i in _burns.size():
+			burnt += _burns[i] * minf(delta, _burns_left[i])
+			_burns_left[i] -= delta
+		while not _burns_left.is_empty() and _burns_left[0] <= 0.0:
+			_burns.remove_at(0)
+			_burns_left.remove_at(0)
+		_wear_down(burnt)
 	if endless or finished or time_left > 0.0:
 		return
 	time_left = 0.0
@@ -1587,13 +1596,13 @@ func advance(delta: float) -> void:
 		_end(dungeon)
 
 
-## The one path for damage nobody dealt, at `a_second` a second: a wound (`bleeding`) or a burn. Only while
+## The one path for damage nobody dealt, `amount` of it: a wound (`bleeding`) or a burn. Only while
 ## the body is standing, and a death this way was nobody's blow, so no crit, no unique's more and no Dominoes
 ## come of it.
-func _wear_down(a_second: float, delta: float, bleeding := false) -> void:
-	if a_second <= 0.0 or finished or phase != Phase.WAITING or delta <= 0.0:
+func _wear_down(amount: float, bleeding := false) -> void:
+	if amount <= 0.0 or finished or phase != Phase.WAITING:
 		return
-	hp -= a_second * delta
+	hp -= amount
 	enemy_hit.emit(maxf(hp, 0.0))
 	if hp <= 0.0:
 		_domino = false
@@ -1654,11 +1663,14 @@ func _advance_phase() -> void:
 	_blows = 0
 	_crit_kill = false
 	# The Butcher's Cleaver at IV: a body that died of its wound hands it to the next.
-	if not (_bled_out and "butcher" in effects and _peak("butchers_cleaver")):
+	if _bled_out and "butcher" in effects and _peak("butchers_cleaver"):
+		_bleed_left = BLEED_SECONDS
+	else:
 		_bleed = 0.0
+		_bleed_left = 0.0
 	_bled_out = false
-	_burn = 0.0
-	_burn_left = 0.0
+	_burns.clear()
+	_burns_left.clear()
 	index += 1
 	if index >= lineup.size():
 		if not endless and not dungeon:

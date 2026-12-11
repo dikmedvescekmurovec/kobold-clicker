@@ -4,11 +4,18 @@ extends "res://tests/harness.gd"
 ## cap -- and to the game's own: walls crossed only at their nodes, the strip, towns, the land, sight, the
 ## save, and the view's turn.
 
-## sha256 of a chart's nodes, corridors and towns, spelt out, for two seeds, as the generator stood on 2026-12-04
+## sha256 of a chart's nodes, corridors and towns, spelt out, for two seeds, as the generator stood on 2026-12-10
 ## (cells of 5 tiles, 20 across, every node beside a wall running to it, junctions and stub ends MIN_GAP off every
-## node, the first band a funnel: the user's, moved on purpose). A chart is made again from its seed on every load, so a digest that moves
-## is a world that moved under its player: put the generator back, never the digest.
+## node, the first band a funnel, the start village three node steps out: the user's, moved on purpose). A chart is
+## made again from its seed on every load, so a digest that moves is a world that moved under its player: put the
+## generator back, never the digest.
 const GOLDEN := {
+	7: "465101b13c339d39e8389707b8551122dc03aa8b0842ce49996ecdd45e5c5107",
+	12345: "3e4cae29ef2cff9fdb15b86f9ec67c343f6e367876b636840511f907dc594774",
+}
+## The same, before the start village moved from column 2 to three node steps out (the user's, 2026-12-10): what an
+## `old_start` chart must still make.
+const OLD_GOLDEN := {
 	7: "d225249d851c3050e3d1f264115b8bd709fad9c282c8692ffa2af1f87c616707",
 	12345: "8b5a5d4ab119c6b5c1fcede4691141e261d0c0615ed31a65e612f7e42f9b3d8a",
 }
@@ -76,6 +83,12 @@ func _test_golden_seeds() -> bool:
 		var digest := _spell(Chart.create(seed_value)).sha256_text()
 		_check(digest == GOLDEN[seed_value], "seed %d makes the chart it always did (%s)" % [seed_value, digest])
 		_check(_spell(Chart.create(seed_value)) == _spell(Chart.create(seed_value)), "and makes it the same twice")
+	# A chart saved before the village moved (no `old_start` key) is the chart it was.
+	for seed_value: int in OLD_GOLDEN:
+		var saved := Chart.create(seed_value).to_dict()
+		saved.erase("old_start")
+		var digest := _spell(Chart.from_dict(saved)).sha256_text()
+		_check(digest == OLD_GOLDEN[seed_value], "an old save of seed %d keeps its village (%s)" % [seed_value, digest])
 	return true
 
 
@@ -231,12 +244,12 @@ static func _reaches_wall(chart: Chart, node: Vector2i, wall_depth: int) -> bool
 func _test_towns() -> bool:
 	for seed_value in SEEDS:
 		var chart := _grown(seed_value)
-		_check(Chart.depth_of(chart.start_town) == Chart.START_TOWN_DEPTH
+		_check(chart.along(Chart.START, Chart.START_TOWN_STEPS).get(chart.start_town) == Chart.START_TOWN_STEPS
 				and chart.towns.get(chart.start_town) == TownWorld.Tier.SMALL, "seed %d: the start village" % seed_value)
 		var fortresses: Dictionary[Vector2i, bool] = {}
 		for town in chart.towns:
 			_check(chart.stops.has(town), "a town stands on a stop (%s)" % town)
-			_check(town == chart.start_town or Chart.depth_of(town) > Chart.KEEP_OUT, "no town by the start (%s)" % town)
+			_check(town == chart.start_town or Chart.depth_of(town) > Chart.START_TOWN_STEPS, "no town by the start (%s)" % town)
 			if chart.towns[town] == TownWorld.Tier.FORTRESS:
 				fortresses[chart.block_of(town)] = true
 		for block in chart.blocks:

@@ -556,9 +556,10 @@ func _test_loot_filter() -> bool:
 	ascended.plus = 1
 	_check(player.leaves_behind(plain, LAND) and not player.leaves_behind(ascended, LAND), "ascended only keeps a +1")
 	var stone := _node("Dexterity Node", "global_increased_attack_speed")
-	_check(not player.leaves_behind(stone, LAND), "a skill stone answers to the rarity alone")
 	Settings.filter_rarity = ItemRarity.Rarity.RARE
-	_check(player.leaves_behind(stone, LAND), "and an uncommon one is under rare")
+	player.set_autodiscard(stone.level, true)
+	_check(not player.leaves_behind(stone, LAND), "a skill node is never left behind, by the filter or a level's rule")
+	player.set_autodiscard(stone.level, false)
 	Settings.filter_ascended = false
 	Settings.filter_rarity = ItemRarity.Rarity.UNIQUE
 	_check(player.leaves_behind(_piece(ItemRarity.Rarity.ELITE, 3), LAND) and not player.leaves_behind(unique, LAND)
@@ -688,7 +689,7 @@ func _test_stones() -> bool:
 			"an Alchemy makes it rare, with two (%d)" % crafted.mods.size())
 	_check(OrbTable.apply("Orb of Divinity", crafted, rng), "and a Divine rerolls it")
 
-	# A capstone: a leaf of its base at unique rarity, its row's lines, its old badge, and no orb at all.
+	# A capstone: a leaf of its base at unique rarity, its row's lines, its old badge, and a unique's orbs alone.
 	var cap := Item.rolled_capstone("titan", 2, rng, 5)
 	_check(cap.rarity == ItemRarity.Rarity.UNIQUE and cap.connectors == 0 and cap.type == "Strength Node"
 			and cap.stone_tier == 2, "a capstone is a unique-rarity leaf of its base")
@@ -697,8 +698,15 @@ func _test_stones() -> bool:
 	_check(cap.display_name() == "Titan" and not cap.effect_text().is_empty() and cap.icon() == SkillTree.icon("titan"),
 			"under its own name, rule and badge")
 	for orb: String in OrbTable.ORBS:
-		_check(not OrbTable.can_apply(orb, cap) and not OrbTable.why_not(orb, cap).is_empty(),
-				"%s leaves a capstone alone" % orb)
+		if orb not in OrbTable.ON_UNIQUES:
+			_check(not OrbTable.can_apply(orb, cap) and not OrbTable.why_not(orb, cap).is_empty(),
+					"%s leaves a capstone alone" % orb)
+	var cap_ids := cap.mods.map(func(mod: Dictionary) -> String: return mod["id"])
+	for orb: String in OrbTable.ON_UNIQUES:
+		if OrbTable.can_apply(orb, cap):
+			_check(OrbTable.apply(orb, cap, rng) and cap.capstone == "titan"
+					and cap.mods.map(func(mod: Dictionary) -> String: return mod["id"]) == cap_ids,
+					"%s changes a capstone's numbers, keeping its lines" % orb)
 	var cap_back := Item.from_dict(cap.to_dict())
 	_check(cap_back != null and cap_back.capstone == "titan" and cap_back.stone_tier == 2
 			and cap_back.rarity == ItemRarity.Rarity.UNIQUE, "a capstone reads back whole")

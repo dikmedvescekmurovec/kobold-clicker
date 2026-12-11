@@ -50,9 +50,10 @@ const MIN_GAP := 3
 ## A stop's chance of each tier, the fortress rolled first: the hex map's per-spot chances times the hexes of
 ## land a node stands for (a 96 px cell is about 3.4 hexes). Mine, unplayed.
 const TIER_CHANCES := {TownWorld.Tier.FORTRESS: 0.0035, TownWorld.Tier.MEDIUM: 0.017, TownWorld.Tier.SMALL: 0.034}
-## No town but the start village within this many cells of the start, and the village's depth.
-const KEEP_OUT := 2
-const START_TOWN_DEPTH := 2
+## The start village stands this many node steps along the paths from the start (the user's, 2026-12-10), and no
+## other town is within as many columns. A chart saved before then keeps its village on column 2 (`old_start`).
+const START_TOWN_STEPS := 3
+const OLD_START_DEPTH := 2
 ## The strip's first and last rows of tiles.
 const STRIP_TOP := -(MAP_H_CELLS / 2) * CELL_TILES - CELL_TILES / 2
 const STRIP_BOTTOM := (MAP_H_CELLS / 2) * CELL_TILES - CELL_TILES / 2 - 1
@@ -87,6 +88,8 @@ var towns: Dictionary[Vector2i, int] = {}
 ## The chunks made, as Vector2i(k, 0).
 var blocks: Dictionary[Vector2i, bool] = {}
 var start_town := NO_POINT
+## Whether the start village and the towns kept out round it stand as before 2026-12-10: a save without the key.
+var old_start := false
 
 
 static func create(seed_value: int, wall_step := BAND) -> Chart:
@@ -166,7 +169,7 @@ func to_dict() -> Dictionary:
 	for block in blocks:
 		made.append(block.x)
 	made.sort()
-	return {"seed": seed_value, "wall_step": wall_step, "chunks": made}
+	return {"seed": seed_value, "wall_step": wall_step, "chunks": made, "old_start": old_start}
 
 
 ## A chart from `to_dict`'s shape, or null with the reason in `problem` when anything in it is not that.
@@ -184,6 +187,7 @@ static func from_dict(data: Variant, problem: Array = []) -> Chart:
 	chart.wall_step = int(d.wall_step)
 	if chart.wall_step <= 0:
 		return _refuse(problem, "the chart's walls stand no distance apart")
+	chart.old_start = typeof(d.get("old_start")) != TYPE_BOOL or d.old_start
 	for k: Variant in d.chunks:
 		if int(k) < 0:
 			return _refuse(problem, "the chart has a chunk behind the start")
@@ -740,8 +744,9 @@ func _link(a: Vector2i, b: Vector2i) -> void:
 ## The new stops' towns, and a fortress (the smith) in every chunk: the user's, 2026-11-06.
 func _settle_towns(fresh: Array[Vector2i], rng: RandomNumberGenerator) -> void:
 	var open: Array[Vector2i] = []
+	var keep_out := OLD_START_DEPTH if old_start else START_TOWN_STEPS
 	for stop in fresh:
-		if depth_of(stop) > KEEP_OUT:
+		if depth_of(stop) > keep_out:
 			open.append(stop)
 	var fortress := false
 	for stop in open:
@@ -754,12 +759,16 @@ func _settle_towns(fresh: Array[Vector2i], rng: RandomNumberGenerator) -> void:
 		towns[open[rng.randi_range(0, open.size() - 1)]] = TownWorld.Tier.FORTRESS
 
 
-## A small town on the stop START_TOWN_DEPTH columns deep nearest the start's line.
+## A small town on the stop START_TOWN_STEPS node steps from the start, in that column if one is, nearest the
+## start's line; an `old_start` chart's on column OLD_START_DEPTH nearest the line.
 func _plant_start_town() -> void:
+	var steps := along(START, START_TOWN_STEPS)
 	var best := NO_POINT
+	var rank := func(stop: Vector2i) -> Vector3i:
+		return Vector3i(0 if old_start or depth_of(stop) == START_TOWN_STEPS else 1, absi(stop.y), stop.y)
 	for stop in stops:
-		if depth_of(stop) == START_TOWN_DEPTH and (best == NO_POINT or absi(stop.y) < absi(best.y)
-				or (absi(stop.y) == absi(best.y) and stop.y < best.y)):
+		var fits: bool = depth_of(stop) == OLD_START_DEPTH if old_start else steps.get(stop, -1) == START_TOWN_STEPS
+		if fits and (best == NO_POINT or rank.call(stop) < rank.call(best)):
 			best = stop
 	if best == NO_POINT:
 		return

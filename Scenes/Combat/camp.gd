@@ -33,6 +33,9 @@ const FINDS_STEP := 1.0 / CLICK_RATE
 ## hours for half an hour (2026-09-29: an hour for eight took a level-30 hero to 70 in a night), kept
 ## as it was when the hours a camp holds became the walls' (`WallUnlocks.camp_hours`, 2026-10-11).
 const IDLE_SHARE := 1.0 / 16.0
+## The bodies `finds` plays for each body the camp counted (the user's, 2026-12-11: double the camp's
+## loot). Its gold, experience and the kills it shows stay the counted bodies'.
+const FINDS_TIMES := 2
 
 ## The Restless curse: a camp full in `RESTLESS_SHARE` of its hours that pays its gold and experience
 ## `RESTLESS_PAY` times over (not its bodies: the user's, 2026-10-11). Both are written into the camp

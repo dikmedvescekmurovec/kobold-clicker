@@ -431,7 +431,7 @@ func _walk(weights: Array, rng: RandomNumberGenerator) -> int:
 func _orb_took(orb: String, item: Item) -> bool:
 	if item == null or not OrbTable.ORBS.has(orb):
 		return false
-	if item.broken or not item.capstone.is_empty():
+	if item.broken or (not item.capstone.is_empty() and orb not in ["Orb of Divinity", "Orb of Exaltation"]):
 		return false
 	if item.rarity == ItemRarity.Rarity.UNIQUE and orb not in ["Orb of Divinity", "Orb of Exaltation"]:
 		return false

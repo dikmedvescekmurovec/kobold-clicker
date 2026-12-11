@@ -34,12 +34,13 @@ const TRADES := [GEAR, ORBS, SMITH]
 
 ## Every service a settlement of `tier` (a `TownWorld.Tier`) at `spot` offers; -1 (no town) has none.
 ## Which trade a village has, or a town lacks, is drawn from the world seed and the spot, so it is the
-## same every time the player walks back and needs nothing written down.
-static func services_for(tier: int, spot: Vector2i, world_seed: int) -> PackedStringArray:
+## same every time the player walks back and needs nothing written down. The start village (`start`) always
+## trades gear (the user's, 2026-12-10).
+static func services_for(tier: int, spot: Vector2i, world_seed: int, start := false) -> PackedStringArray:
 	if show_all and tier != -1:
 		return PackedStringArray(ORDER)
 	var offered := {BOUNTIES: true, FORTUNE: true}
-	var drawn: String = TRADES[absi(hash([world_seed, spot, "vendor"])) % TRADES.size()]
+	var drawn: String = GEAR if start else TRADES[absi(hash([world_seed, spot, "vendor"])) % TRADES.size()]
 	match tier:
 		TownWorld.Tier.SMALL:
 			offered[drawn] = true

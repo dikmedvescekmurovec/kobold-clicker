@@ -174,9 +174,8 @@ fight's own bars.
 `REROLL_BODIES` (thirty, two plain pieces thrown away) at the town's level, doubling with every reroll
 this town has ever sold -- the count is saved with the town and never reset, closing the game included. Doubling is the whole design: the first is an
 errand's change, the sixth is thirty-two of them, so a purse cannot be stood at a counter and turned
-into the one piece it wants. Paying never touches the board. The two vendors are two counters:
-Restock clears the open tab's shelf only and each keeps its own count, so hunting an orb does not make
-the gear merchant dearer.
+into the one piece it wants. Paying never touches the board. Only the gear merchant has a Restock (the
+orb vendor's went on 2026-12-11, the user's ask): a bought orb square stays empty.
 
 It is handed in at the town that posted it and nowhere else. That is what keeps a bounty a reason to
 come back rather than a number that ticks over in a corner, and it is why the **journal** in the corner
@@ -625,7 +624,7 @@ While a bounty is out a board shows that posting first (one taken elsewhere, wit
 #### Never reset a reroll count
 
 **A shelf can be rerolled for gold, and each costs `REROLL_GROWTH` times the last, for the whole playthrough:** the count lives in the town's drawer and nothing resets it, closing the game included.
-**The gear and orb shelves keep separate counts and are rerolled separately** -- Restock is the open tab's shelf at that vendor's own price.
+**Only the gear shelf has a Restock** (the orb vendor's went on 2026-12-11, the user's ask): a bought orb square stays empty for good. `VendorStock` still counts the two shelves apart, so an old save's orb rerolls are kept and never raise the gear merchant's price.
 Paying never touches the board.
 
 #### Hand a bounty in where it was posted

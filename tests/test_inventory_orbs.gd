@@ -636,11 +636,12 @@ func _test_crafting_from_the_bag() -> bool:
 	_check(main.bag_page._orb_tray.get_child_count() == OrbTable.ORBS.size(),
 			"the tray draws every orb, held or not")
 
-	# Pressed with the sword open: the sword is shut and the orb picked up instead, nothing spent.
+	# Pressed with the sword open: the sword stays open, its card pinned, and the orb is picked up, nothing spent.
 	main.bag_page._on_orb_pressed("Orb of Transmutation")
-	_check(main.bag_page._selected == -1 and not main.bag_page._actions.visible,
-			"an orb pressed with a piece open shuts the piece")
-	_check(main.bag_page._armed == "Orb of Transmutation", "and is picked up in its place")
+	_check(main.bag_page._selected == 0, "an orb pressed with a piece open leaves the piece open")
+	_check(_bag_squares(main).any(func(s: ItemSlot) -> bool: return s.item == sword and s.has_meta(ItemCard.PINNED)),
+			"and pins its card up while the orb is held")
+	_check(main.bag_page._armed == "Orb of Transmutation", "and is picked up")
 	_check(sword.rarity == ItemRarity.Rarity.COMMON and main.inventory.orb_count("Orb of Transmutation") == 2,
 			"without being spent on the piece that was open")
 
@@ -829,9 +830,14 @@ func _test_a_finger_selects_first() -> bool:
 	_check(sword.rarity == ItemRarity.Rarity.COMMON and main.inventory.orb_count("Orb of Transmutation") == 2
 			and bag._armed == "Orb of Transmutation", "a finger's first tap on a piece spends no orb")
 	tap.call()
+	_check(sword.rarity == ItemRarity.Rarity.COMMON and main.inventory.orb_count("Orb of Transmutation") == 2,
+			"nor does the next: only its card spends it (the user's, 2026-12-10)")
+	var sword_square: ItemSlot = _bag_squares(main).filter(func(s: ItemSlot) -> bool: return s.item == sword)[0]
+	Cursors.taps += 1
+	main._item_card.tap.call(sword_square, true)
 	_check(sword.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 1,
-			"the next tap on it spends it")
-	# Or a tap on its card, which the first tap put up (the user's, 2026-11-08). The craft redrew the bag.
+			"a tap on its card spends it")
+	# The craft redrew the bag.
 	await process_frame
 	var second_square: ItemSlot = _bag_squares(main).filter(func(sq: ItemSlot) -> bool: return sq.item == second)[0]
 	Cursors.taps += 1
@@ -843,9 +849,9 @@ func _test_a_finger_selects_first() -> bool:
 	_check(main._item_card.tap.call(second_square, false), "a tap on its card is the bag's to answer")
 	main._item_card.tap.call(second_square, true)
 	_check(second.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 0,
-			"and spends the orb on it as a second tap on the piece would")
+			"and spends the orb on it")
 
-	# A node in the tree the same way: the first tap selects it, the next on it or on its card spends the orb.
+	# A node in the tree the same way: a tap on it selects it, only a tap on its card spends the orb.
 	var node := Item.new()
 	node.type = "Strength Node"
 	node.rarity = ItemRarity.Rarity.COMMON
@@ -866,19 +872,23 @@ func _test_a_finger_selects_first() -> bool:
 	_check(node.rarity == ItemRarity.Rarity.COMMON and bag._armed == "Orb of Transmutation",
 			"a finger's first tap on a node in the tree spends no orb")
 	tree_tap.call()
-	_check(node.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 1,
-			"the next tap on it spends it")
-	await process_frame
-	node.rarity = ItemRarity.Rarity.COMMON
-	node.mods = []
-	_check(bag._armed == "Orb of Transmutation", "an orb left over stays in hand")
-	tree_tap.call()
+	_check(node.rarity == ItemRarity.Rarity.COMMON and main.inventory.orb_count("Orb of Transmutation") == 2,
+			"nor does the next")
 	var node_square: ItemSlot = bag._tree.squares["0"]
 	Cursors.taps += 1
 	_check(main._item_card.tap.call(node_square, false), "a tap on a node's card is the bag's to answer")
 	main._item_card.tap.call(node_square, true)
+	_check(node.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 1,
+			"and spends the orb on it")
+	await process_frame
+	node.rarity = ItemRarity.Rarity.COMMON
+	node.mods = []
+	_check(bag._armed == "Orb of Transmutation", "an orb left over stays in hand")
+	node_square = bag._tree.squares["0"]
+	Cursors.taps += 1
+	main._item_card.tap.call(node_square, true)
 	_check(node.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 0,
-			"and spends the orb on it as a second tap on the node would")
+			"and the next tap on the card spends another")
 	main.inventory.skills.stones.erase("0")
 	main._on_bag_pressed()
 	await process_frame
@@ -1156,7 +1166,10 @@ func _test_first_steps() -> bool:
 	Cursors.taps += 1
 	main.bag_page._orb_on(sword)
 	_check(taps.call() == [false, false, true] and main.inventory.orb_count(OrbTable.FIRST_ORB) == 1,
-			"one tap on it only selects it, and the next is written as the one that applies")
+			"one tap on it only selects it, and its card's tap is written as the one that applies")
+	Cursors.taps += 1
+	main.bag_page._orb_on(sword)
+	_check(main.inventory.orb_count(OrbTable.FIRST_ORB) == 1, "a second tap on the piece applies nothing")
 	Cursors.touched = false
 	main.bag_page._craft(OrbTable.FIRST_ORB, sword)
 	_check(lit.call() == null and Inventory.load_from(TEST_PATH).tips.all(
@@ -1182,6 +1195,28 @@ func _test_first_steps() -> bool:
 	main._on_tip_closed()
 	main._on_orb_gained(OrbTable.SECOND_ORB)
 	_check(main.AUGMENT_STEP not in main.inventory.tips, "a second Augmentation owes no step")
+
+	# The first node: the star, the node beside the tree, a free slot, the two lines written over the shade under
+	# a mouse too (the user's ask, 2026-12-10).
+	var stone := Item.new()
+	stone.type = "Strength Node"
+	stone.stone_tier = 1
+	stone.connectors = 3
+	stone.stats = Item.scaled_stats(stone.type, 1)
+	main.inventory.add(stone)
+	main._check_tips()
+	while main._tip_panel != null:
+		main._on_tip_closed()
+	_check(lit.call() == main._skills_button, "the first node: the star")
+	main._on_skills_pressed()
+	_check(lit.call() == main.bag_page.square_of(stone) and taps.call() == [true, false],
+			"then the node, its line in ink")
+	main.bag_page.select_piece(stone)
+	var slot: Control = main.bag_page.free_slot()
+	_check(slot != null and lit.call() == slot and taps.call() == [false, true], "then a free slot, and its line")
+	main.bag_page._on_tree_pressed(main.bag_page._tree.squares.find_key(slot))
+	_check(lit.call() == null and "step_stone" not in main.inventory.tips
+			and main.inventory.skills.stones.values().has(stone), "and placed, the step is taken")
 	_check(main._tutored(), "every step taken, the doll may be folded again")
 	main.queue_free()
 	_clear_save()

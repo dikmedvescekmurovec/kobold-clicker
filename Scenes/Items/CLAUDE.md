@@ -170,7 +170,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Treat skill nodes as items you cannot wear** (the user's, 2026-10-08): `LootTable.KINDS` rows of slot `stone` and weight 0, which the gear's draw, shelves and bounties pass by; their pools are `SkillTree.LINES`. (DESIGN.md)
   - **Read a node's bands at its item level, as gear's** (the user's, 2026-10-09); `stone_tier` is how deep it sits, never which lines it may roll (those are its item level's, 2026-12-08).
   - **Ask `ItemRarity.band(rarity, type)` how many lines a piece holds;** a stone has one a rarity step (`STONE_MOD_COUNT`).
-  - **Refuse every orb on a capstone** (beside `broken` in `why_not`); orbs work on a stone as on gear.
+  - **Let only a unique's orbs on a capstone** (`ON_UNIQUES`, beside `broken` in `why_not`; the user's, 2026-12-11); orbs work on a stone as on gear.
   - **Never an heirloom** (`can_make_heirloom`).
   - **Spare a capstone wherever a unique is spared:** the bin, Sell all's question and autodiscard ask the rarity, not `unique`.
   - **Never add the tree's attributes at `skill_worth`,** and copy the tree but not its ranks in `transcended()`.
@@ -184,6 +184,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 ### The bag
 - **Count a worn bag's `bag_slots` over both dolls in `capacity()`,** never for the heirlooms' stash, and state them a material: no level moves them. (DESIGN.md: "Bags and the new off-hands (2026-11-05)")
 - **Never destroy gear to fit the bag:** anything over `capacity()` stays whole and makes the player `encumbered()`. (DESIGN.md)
+- **Skill nodes take no room** (the user's, 2026-12-10): `total()` counts the rest, which every room check reads; `items.size()` is only for indices. The bag shows nodes under their own tab alone. (DESIGN.md: "inventory.gd")
   - **Read the bag level-major** (`order()`, pinned by `_test_bag_order`).
 - **Hold a piece's place in the bag after an orb's lift** until the bag is shut or a town tab changes (`order(held)`). (DESIGN.md: "inventory.gd")
 - **Switch a loadout only through `Inventory.switch_loadout`:** a loadout not worn is tags on the pieces held (`Item.loadouts`), never the worn one's; Sell all and the bin spare a tagged piece, an heirloom made drops its tags. (DESIGN.md)

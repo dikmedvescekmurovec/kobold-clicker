@@ -3,9 +3,9 @@ extends VBoxContainer
 ## The skill tree as a list (the user's, 2026-12-10; the mock is `tools/qa/skill_list_m3.png`): a wood shelf a
 ## node, in the order a walk down the tree meets them, each stepped in a little past the one it hangs off. On a
 ## shelf, the node's stone with its points on a badge at its foot (the player's level badge), its lines beside it,
-## and on its right the grip that lifts it. A slot nothing stands in shows only while a node is held, as a socket
-## among the shelves (`fill`'s `fits`). Nothing in it takes the mouse, for the bag's reason: this Control hears
-## every press and works out the shelf (`slot_pressed`, `grip_tapped`, `lift_asked`).
+## and on its right the grip that lifts it. A slot nothing stands in shows while a node is held, and always on the
+## black screen, as a socket among the shelves (`fill`'s `fits`). Nothing in it takes the mouse, for the bag's
+## reason: this Control hears every press and works out the shelf (`slot_pressed`, `grip_tapped`, `lift_asked`).
 
 ## A press on a shelf or a socket, by path (`SkillTree`), off its grip.
 signal slot_pressed(path: String)
@@ -34,9 +34,11 @@ const BADGE_TALL := 14
 const SOCKET_TALL := 40
 const SOCKET_FILL := Palette.TEXT_SOFT
 const SOCKET_DASH := Palette.BONE
-## The dashed line over a shelf's own edge, where what is held would replace it or it is the node carried (the
-## mock); outside it, on the cream, gold was not seen.
+## The frame over a shelf's own edge, where what is held would replace it or it is the node carried: `RING_WIDE`
+## of gold over an ink line inside it, solid, the mock's one-pixel dashes having been too faint (the user's,
+## 2026-12-10); outside it, on the cream, gold was not seen.
 const RING := Palette.GOLD
+const RING_WIDE := 2
 ## An inert node's badge (the user's, 2026-11-05).
 const INERT_MARK := "-"
 ## A press held still on a shelf presses again and again (the user's ask, 2026-10-09): the first after
@@ -120,17 +122,26 @@ func fill(skills: Skills, ranked := true, fits := Callable(), points := 0, more 
 	_fits = fits
 	_points = points
 	_more = more
+	# On the black screen every free slot stands, held node or not (the user's, 2026-12-10), those a node held
+	# cannot go into dimmed; elsewhere only those it can go into.
 	var free: Array[String] = []
+	var fitting: Array[String] = []
 	if fits.is_valid():
-		free.assign(_empty(skills.stones).filter(func(path: String) -> bool: return fits.call(path)))
+		fitting.assign(_empty(skills.stones).filter(func(path: String) -> bool: return fits.call(path)))
+	if black:
+		free.assign(_empty(skills.stones))
+	else:
+		free = fitting
 	# Built only when the rows change; a point spent only re-dresses them, or a held press crawls.
 	var shape := [SkillTree.root_slots, skills.stones.duplicate(), free, carried]
 	if shape != _shape:
 		_shape = shape
 		_build(free)
-	_rings = free.duplicate()
+	_rings = fitting.duplicate()
 	for path: String in shelves:
-		if not path in free:
+		if path in free:
+			shelves[path].modulate = OrbSlot.DIM if fits.is_valid() and path not in fitting else Color.WHITE
+		else:
 			_dress(path)
 
 
@@ -339,6 +350,10 @@ func _dress(path: String) -> void:
 	var asleep := stone != null and stone.inert and not black
 	_greyed(shelf, asleep)
 	var lit := _ranked and not asleep and SkillTree.can_rank(path, _skills.stones, _skills.ranks, _points, _more)
+	# Dimmed while a node above it is short of full, so no point can go in yet (the user's, 2026-12-10).
+	var waiting := _ranked and not asleep \
+			and SkillTree.why_not(path, _skills.stones, _skills.ranks, 1, _more) == SkillTree.ABOVE
+	shelf.modulate = OrbSlot.DIM if waiting else Color.WHITE
 	var ringed := _fits.is_valid() and not path.is_empty() and bool(_fits.call(path))
 	if lit or ringed:
 		_rings.append(path)
@@ -379,7 +394,9 @@ static func _greyed(shelf: Control, on: bool) -> void:
 
 func _ring(shelf: Control) -> void:
 	if shelf.get_meta("ringed", false):
-		_dashes(shelf, Rect2(Vector2.ZERO, shelf.size), RING)
+		var box := Rect2(Vector2.ZERO, shelf.size)
+		shelf.draw_rect(box.grow(-RING_WIDE / 2.0), RING, false, RING_WIDE)
+		shelf.draw_rect(box.grow(-RING_WIDE - 0.5), Palette.INK, false, 1.0)
 
 
 ## A dashed line round `box`, a pixel thick: three on and two off, as the mock drew it.

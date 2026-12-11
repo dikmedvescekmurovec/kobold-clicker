@@ -194,8 +194,8 @@ func _test_attribute_uniques() -> bool:
 			"the Knuckle adds a tenth of the strength as flat damage (%s)" % (ogre.stats()["damage"] - weak))
 	var butcher: Inventory = armed.call([{"added_strength": 100}])
 	wear.call(butcher, unique.call("butchers_cleaver"))
-	_check(butcher.stats()["bleed"] == 5.0,
-			"a hundred strength is 5%% bleed on the Cleaver (%s)" % butcher.stats().get("bleed"))
+	_check(butcher.stats()["bleed"] == 10.0,
+			"a hundred strength is 10%% bleed on the Cleaver (%s)" % butcher.stats().get("bleed"))
 	var quick: Inventory = armed.call([{"added_dexterity": 50}])
 	wear.call(quick, unique.call("quickdraw_boots"))
 	_check(quick.stats()["spawn_speed"] == 50.0, "and fifty dexterity is 50%% spawn speed on the boots")
@@ -551,25 +551,24 @@ func _test_achievements() -> bool:
 	player.stash().unequip(Equipment.Socket.BOOTS)
 	player.achievements["nightwalkers"] = 1
 
-	# A fight: its counts on a run and a tile fight both, its streaks and feats on a tile fight only.
+	# A fight: its counts on a run and a tile fight both, its feats on a tile fight only.
 	var run := Encounter.farm(Vector2i(3 * TILES, 0), "grass")
-	run.tally = {"crit_kills": 5, "dry_streak": 40, "clicks": 0}
+	run.tally = {"crit_kills": 5, "clicks": 0}
 	run.index = 7
 	run.victory = true
 	Achievements.record(player, run)
-	_check(player.tally.get("crit_kills") == 5 and player.tally.get("kills:grass") == 7
-			and not player.tally.has("dry_streak"), "a run counts its kills and crits, not its streaks (%s)" % [player.tally])
+	_check(player.tally.get("crit_kills") == 5 and player.tally.get("kills:grass") == 7,
+			"a run counts its kills and crits (%s)" % [player.tally])
 	# Dreaded: the kills on every ground together.
 	player.tick("kills:forest", int(Achievements.need_at("dreadmask", 1)) - 8)
 	_check(not "dreadmask" in Achievements.earn(player), "one kill short earns nothing")
 	player.tick("kills:dirt")
 	_check("dreadmask" in Achievements.earn(player), "and the last, on another ground, earns the Dreadmask")
 	var wall := Encounter.for_wall(Vector2i(11 * TILES, 0))
-	wall.tally = {"dry_streak": 40}
 	wall.victory = true
 	wall.time_left = wall.seconds
 	Achievements.record(player, wall)
-	_check(player.tally.get("dry_streak") == 40 and player.tally.get("wall_no_clicks") == 1
+	_check(player.tally.get("wall_no_clicks") == 1
 			and player.tally.get("wall_half_clock") == 1 and not player.tally.has("wall_last_second"),
 			"a wall broken without a click, and with the clock untouched, is two feats (%s)" % [player.tally])
 	var lost := Encounter.for_wall(Vector2i(11 * TILES, 0))

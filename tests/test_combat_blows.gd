@@ -430,6 +430,16 @@ func _test_defence_lines() -> bool:
 	_check(is_equal_approx(burnt.hp, top - 11.0), "a point burns in the first second (%s)" % (top - burnt.hp))
 	burnt.advance(5.0)
 	_check(is_equal_approx(burnt.hp, top - 13.0), "and three in all (%s)" % (top - burnt.hp))
+	var stacked := _standing([], {"damage": 9.0, "burn": 30.0})
+	stacked.hit()
+	stacked.advance(2.0)
+	stacked.hit()
+	stacked.advance(1.0)
+	_check(is_equal_approx(stacked.hp, top - 20.0 - 4.0), "a second blow's burn stacks on the first's (%s)"
+			% (top - stacked.hp))
+	stacked.advance(5.0)
+	_check(is_equal_approx(stacked.hp, top - 26.0) and stacked._burns.is_empty(),
+			"and each burns its own three out (%s)" % (top - stacked.hp))
 
 	return true
 
@@ -443,9 +453,19 @@ func _test_bleed() -> bool:
 			"a blow of 20 at a quarter leaves 5 a second (%s)" % mace._bleed)
 	var left: Array = []
 	mace.enemy_hit.connect(func(hp_left: float) -> void: left.append(hp_left))
+	mace.advance(0.5)
+	_check(is_equal_approx(mace.hp, 977.5), "half a second of it costs two and a half (%s)" % (980.0 - mace.hp))
+	_check(left == [977.5], "and the bar is told once (%s)" % [left])
 	mace.advance(2.0)
-	_check(is_equal_approx(mace.hp, 970.0), "two seconds of it cost ten (%s)" % (980.0 - mace.hp))
-	_check(left == [970.0], "and the bar is told once (%s)" % [left])
+	_check(is_equal_approx(mace.hp, 975.0), "and it closes a second after the blow (%s)" % (980.0 - mace.hp))
+	mace.hit()
+	mace.advance(0.5)
+	mace.hit()
+	mace.advance(0.75)
+	_check(is_equal_approx(mace.hp, 975.0 - 40.0 - 6.25),
+			"every blow keeps it open a second more (%s)" % (975.0 - mace.hp))
+	mace.advance(1.0)
+	_check(mace._bleed_left == 0.0, "and then it closes")
 
 	# A wound is deepened, never stacked: only a bigger blow than the one that opened it counts.
 	mace.hit()
@@ -460,7 +480,7 @@ func _test_bleed() -> bool:
 	_check(mace._bleed == 10.0, "a crit's bigger blow does deepen it (%s)" % mace._bleed)
 
 	# It kills with nobody swinging, and that death pays exactly what any other death pays.
-	var last := _standing([], {"damage": 9.0, "bleed": 100.0}, 30.0)
+	var last := _standing([], {"damage": 9.0, "bleed": 200.0}, 30.0)
 	last.always_drop = true
 	last.loot_rng.seed = WORLD_SEED
 	var finds: Array = []
@@ -472,7 +492,7 @@ func _test_bleed() -> bool:
 	last.xp_dropped.connect(func(_i: int, amount: int) -> void: earned.append(amount))
 	last.enemy_died.connect(func(i: int) -> void: deaths.append(i))
 	last.hit()
-	_check(last.hp == 20.0 and last._bleed == 10.0, "ten a second on a body with twenty left")
+	_check(last.hp == 20.0 and last._bleed == 20.0, "twenty a second on a body with twenty left")
 	last.advance(2.0)
 	_check(last.hp <= 0.0 and last.phase == Encounter.Phase.DYING,
 			"the wound finishes it with nobody swinging (%s left)" % last.hp)

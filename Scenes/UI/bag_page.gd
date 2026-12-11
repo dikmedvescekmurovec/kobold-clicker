@@ -642,7 +642,7 @@ func refresh() -> void:
 	_dress_side_tabs()
 	_refresh_worn()
 	UITheme.clear(_action_box)
-	if _selected >= 0 and _selected < inventory.total():
+	if _selected >= 0 and _selected < inventory.items.size():
 		_show_item(_selected)
 	elif _worn_selected >= 0 and inventory.equipment.item_at(_worn_selected) != null:
 		_show_worn(_worn_selected)
@@ -684,6 +684,7 @@ func _fill_grid() -> void:
 				slot.set_meta(ItemCard.KEYS, keys)
 			if i == _selected:
 				slot.set_meta(ItemCard.BESIDE, _actions)
+				_pin_for_orb(slot)
 			_dim_for_orb(slot, item)
 			# No arrow on the way out of a world: there the bag is only being chosen from.
 			if not _transcending and is_upgrade(item, inventory):
@@ -697,7 +698,7 @@ func _fill_grid() -> void:
 func _shows(item: Item) -> bool:
 	if _stones or tree_first():
 		return item.is_stone()
-	return _filter.is_empty() or LootTable.slot_of(item.type) == _filter
+	return not item.is_stone() if _filter.is_empty() else LootTable.slot_of(item.type) == _filter
 
 
 ## None on the stones page, which is one kind already, beside the star's tree, or over the doll.
@@ -1220,9 +1221,9 @@ func _select_item(index: int) -> void:
 	_select(index, -1)
 
 
-## A finger's tap on the card of `slot` (`ItemCard.tap`): with an orb in hand it is a tap on that piece,
-## carried, worn or a node of the tree; with nothing in hand, on a node's card, a point spent. Whether it
-## does anything there; only `act` does it.
+## A finger's tap on the card of `slot` (`ItemCard.tap`): with an orb in hand it spends the orb on that piece,
+## carried, worn or a node of the tree, the only way a finger does; with nothing in hand, on a node's card, a
+## point spent. Whether it does anything there; only `act` does it.
 func card_tap(slot: ItemSlot, act: bool) -> bool:
 	if not is_visible_in_tree() or _confirm != null or slot == null:
 		return false
@@ -1235,11 +1236,9 @@ func card_tap(slot: ItemSlot, act: bool) -> bool:
 		if slot.item == null or path == null and not (slot.item in inventory.items
 				or slot.item in inventory.equipment.worn.values()):
 			return false
-		if act:
-			if path != null:
-				_on_tree_pressed(path)
-			else:
-				_orb_on(slot.item)
+		if act and (path == null or _takes_orb(slot.item)):
+			Cursors.applies(slot.item)  # Kept selected, so the orb's spotlight stays on its last line.
+			_craft(_armed, slot.item)
 		return true
 	var piece := _open_piece()
 	if path == null or _stones or (piece != null and piece.is_stone()):
@@ -1520,6 +1519,16 @@ func tree_first() -> bool:
 	return tree_open and not (_stones or _heirlooms or _transcending or tabbed or not _services.is_empty())
 
 
+## The first free slot the tree shows for the node held, or null: what the first node's step lights.
+func free_slot() -> Control:
+	if _tree == null:
+		return null
+	for path: String in _tree.squares:
+		if path != "" and not _purse.skills.stones.has(path):
+			return _tree.squares[path]
+	return null
+
+
 ## The tree's root where it stands, or null: what a first point lights.
 func root_square() -> Control:
 	return _tree.squares.get("") if _tree != null else null
@@ -1539,6 +1548,7 @@ func _show_doll(holder: VBoxContainer) -> void:
 			slot.set_meta(ItemCard.KEYS, {"shift": "unequip"})
 		if socket == _worn_selected:
 			slot.set_meta(ItemCard.BESIDE, _actions)
+			_pin_for_orb(slot)
 		_dim_for_orb(slot, item)
 		# A bag piece on the cursor dims every socket its Equip would refuse.
 		if _lifted != null and inventory.items.has(_lifted) and not inventory.can_equip(_lifted, socket):
@@ -1597,10 +1607,10 @@ func _on_loadout_pressed(n: int) -> void:
 	_select_item(-1)
 
 
-## The tree drawn for what a press on it does now: placing the node held (`_held_stone`), its free slots showing
+## The tree drawn for what a press on it does now: placing the node held (`held_stone`), its free slots showing
 ## and what it would replace ringed, or an orb's work; with neither, during a run, spending a point.
 func _dress_tree() -> void:
-	var stone := _held_stone()
+	var stone := held_stone()
 	var from: Variant = _purse.skills.stones.find_key(stone)
 	_tree.carried = "" if from == null else from
 	if _stones or stone != null or _armed != "":
@@ -1626,7 +1636,7 @@ func _dress_tree() -> void:
 
 ## The node a press on the tree would put somewhere: the one on the cursor, the placed one carried by its grip,
 ## or the one open in the bag; null for none.
-func _held_stone() -> Item:
+func held_stone() -> Item:
 	var held: Item = _lifted
 	if held == null and not _carried.is_empty():
 		held = _purse.skills.stones.get(_carried)
@@ -1641,7 +1651,7 @@ func _fits(path: String, stone: Item) -> bool:
 	var from: Variant = _purse.skills.stones.find_key(stone)
 	if from != null:
 		return SkillTree.can_move(from, path, _purse.skills.stones)
-	return _purse.can_place_stone(stone, path, not _stones)
+	return _purse.can_place_stone(stone, path)
 
 
 func _on_tree_fill_pressed() -> void:
@@ -1770,7 +1780,7 @@ func _on_tree_pressed(path: String) -> void:
 
 
 ## Whether an orb may be pressed on this placed stone: any on the black screen, during a run an inert one
-## alone, so a working node gains nothing mid-world (the user's, 2026-11-05).
+## alone, so a working node gains nothing mid-world (the user's, 2026-11-05; held again 2026-12-11).
 func _takes_orb(placed: Item) -> bool:
 	return _stones or placed.inert
 
@@ -1895,7 +1905,7 @@ static func dress_tab(tab: Button, icon: Texture2D, lit: bool, left_edge := fals
 
 ## The piece the bag has open, bag item or worn, or null.
 func _open_piece() -> Item:
-	if _selected >= 0 and _selected < inventory.total():
+	if _selected >= 0 and _selected < inventory.items.size():
 		return inventory.items[_selected]
 	if _worn_selected >= 0:
 		return inventory.equipment.item_at(_worn_selected)
@@ -1964,14 +1974,12 @@ func _tray_slot(orb: String, count: int) -> OrbSlot:
 	return slot
 
 
-## A press in the tray picks the orb up, or puts the held one down. With a piece open it shuts the
-## piece first (the user's rule, 2026-10-01): an orb is never spent on the open piece.
+## A press in the tray picks the orb up, or puts the held one down. An open piece stays open, its card
+## pinned up (`PINNED`, set in `refresh`), so the next press on it or its card spends the orb there (the
+## user's, 2026-12-11, over the 2026-10-01 rule that shut it).
 func _on_orb_pressed(orb: String) -> void:
 	if _count_of(orb) <= 0:
 		return
-	if _open_piece() != null:
-		# Which puts down whatever was held, so the press always picks this one up.
-		_select_item(-1)
 	_armed = "" if orb == _armed else orb
 	refresh()
 
@@ -1990,11 +1998,13 @@ func craft_held(item: Item, written: Callable) -> void:
 
 
 ## The held orb pressed on one of the player's own pieces: in the bag, worn, or a stone in the tree.
-## Under a finger the first tap only puts the piece's card up, and the next spends the orb
-## (`Cursors.applies`).
+## Under a finger a tap on the piece only puts its card up and selects it (the orb's spotlight reads
+## `Cursors.selected`); only a tap on that card spends the orb (`card_tap`; the user's, 2026-12-10).
 func _orb_on(item: Item) -> void:
-	if Cursors.applies(item):
-		_craft(_armed, item)
+	if Cursors.touched:
+		Cursors.applies(item)
+		return
+	_craft(_armed, item)
 
 
 ## No orb lowers a rarity since 2026-12-04, so none asks first (the question that guarded an epic
@@ -2073,6 +2083,12 @@ static func _kept_mark() -> TextureRect:
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mark.position = Vector2(1, 1)
 	return mark
+
+
+## The open piece's square keeps its card up while an orb is held, the cursor off to the tray or nowhere.
+func _pin_for_orb(slot: ItemSlot) -> void:
+	if _armed != "":
+		slot.set_meta(ItemCard.PINNED, true)
 
 
 ## A square the held orb can do nothing to goes as grey as an orb with nothing to do.

@@ -46,7 +46,7 @@ const MODS := {
 	"added_crit_damage": {"kind": Kind.FLAT, "stat": "crit_damage", "range": [5, 15], "weight": 10},
 	# The mace's alone: bleed is its kind's.
 	"increased_bleed": {"kind": Kind.PERCENT, "stat": "bleed", "range": [10, 25], "weight": 10},
-	"added_bleed": {"kind": Kind.FLAT, "stat": "bleed", "range": [3, 8], "weight": 10},
+	"added_bleed": {"kind": Kind.FLAT, "stat": "bleed", "range": [6, 16], "weight": 10},
 	# The weapons' lines: more of one kind of blow, summed in `Encounter.gear_more` and applied once. "to": that
 	# sum is a pool of its own, against the nodes' "increased" form, which joins the tree's (the user's, 2026-12-08).
 	"added_click_damage": {"kind": Kind.FLAT, "stat": "click_damage", "range": [10, 25], "weight": 8},

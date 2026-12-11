@@ -134,9 +134,9 @@ static func why_not(orb: String, item: Item) -> String:
 		return ""
 	if item.broken:
 		return "A broken item cannot be changed"
-	# The user's, 2026-10-08.
-	if not item.capstone.is_empty():
-		return "A capstone cannot be changed"
+	# The user's, 2026-10-08; Divinity and Exaltation let in 2026-12-11 (the user's), as on a unique.
+	if not item.capstone.is_empty() and orb not in ON_UNIQUES:
+		return "Only an Orb of Divinity or Exaltation can change a capstone"
 	# A unique's modifiers are its row's: only their tiers and numbers may move.
 	if item.rarity == ItemRarity.Rarity.UNIQUE and orb not in ON_UNIQUES:
 		return "Only an Orb of Divinity or Exaltation can change a unique"

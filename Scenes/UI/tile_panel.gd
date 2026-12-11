@@ -251,7 +251,8 @@ func _services(cell: Vector2i) -> Array[Control]:
 	if _is_cave(cell) or tier == -1:
 		return rows
 	rows.append(UITheme.section("Services"))
-	for service: String in TownServices.services_for(tier, _view.origin + cell, _view.towns.seed_value):
+	var spot := _view.origin + cell
+	for service: String in TownServices.services_for(tier, spot, _view.towns.seed_value, spot == _view.start_town):
 		var icon := TextureRect.new()
 		icon.texture = TownPage.tab_mark(service, false)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED

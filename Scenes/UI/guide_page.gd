@@ -152,8 +152,8 @@ const SECTIONS: Array[Dictionary] = [
 			"### Tiers",
 			"Most modifiers roll a **tier**, from 1 up to the item's level. Higher tiers roll higher values.",
 			"### Orbs",
-			"Click an orb in your bag to pick it up, then click an item to use it. On a phone, tap the item, then "
-					+ "tap it or its card again. Each tap after that uses another orb. Right-click or press Escape to "
+			"Click an orb in your bag to pick it up, then click an item to use it. On a phone, tap the item to see "
+					+ "its card, then tap the card to use it. Each tap on the card uses another orb. Right-click or press Escape to "
 					+ "put it down.",
 			["Orb", "Effect"],
 			["res://Assets/Orbs/Orb of Transmutation.png", "Transmutation", "To magic"],
@@ -181,7 +181,7 @@ const SECTIONS: Array[Dictionary] = [
 			"### Sorting",
 			"Items are grouped by item level. The tabs at the top show one kind of item at a time. "
 					+ "Each level's heading has two buttons:",
-			"- The crossed-out chest stops you collecting that level's loot. New drops of that level are left behind.",
+			"- The crossed-out chest stops you collecting that level's loot. New drops of that level are left behind, but never skill nodes.",
 			"- The bin discards every item of that level. In a town with a gear merchant, it sells them instead.",
 			"Mark an item **Never sell** to keep it out of the bin. **Settings** decides whether the bin asks about "
 					+ "uniques, sells them or keeps them.",
@@ -192,28 +192,28 @@ const SECTIONS: Array[Dictionary] = [
 			["Hold Alt", "Compare"],
 			"### Item filter",
 			"From the sixth ice wall, the **Item filter** `F` leaves behind drops below the rarity or material you "
-					+ "choose, or too many levels under the land they drop on. Uniques and capstones are never left "
-					+ "behind. Set the rarity to Unique to keep only uniques and skill nodes."]},
+					+ "choose, or too many levels under the land they drop on. Uniques and skill nodes are never left "
+					+ "behind."]},
 	{"id": "tree", "title": "Skill Tree", "group": "Gear", "open": true,
 		"text": [
 			"Every level after the first gives one **skill point**. Spend points in the **Skill tree** `K`.",
 			"The tree is a list: each node sits under the one it hangs off, a step further in. Its badge shows the "
 					+ "points in it out of the most it takes.",
-			"Click a node to put a point in it. On a phone, tap it, then tap it or its card again. Hold to keep "
-					+ "spending.",
+			"Click or tap anywhere on a node's row, not just its icon, to put a point in it. Hold to keep spending.",
 			"**Spend all** puts every free point into the nodes, nearest the root first, each as full as it goes. "
 					+ "From the seventh ice wall, **Auto-fill** does this every time you level up.",
 			"### The root",
 			"The **root** takes as many points as you like. Each point adds +1 damage and 1% increased damage.",
 			"The root starts with one **skill branch**, a slot for a node below it. Ice walls add more.",
 			"### Skill nodes",
-			"**Skill nodes** drop from enemies. Place one in an open slot to grow the tree.",
+			"**Skill nodes** drop from enemies. They wait under the bag's **Skill nodes** tab and take no room in "
+					+ "the bag. Place one in an open slot to grow the tree.",
 			"- Each node is a Strength, Dexterity or Intelligence node, and gives that attribute.",
 			"- Its **tier** (I to IX) is how far from the root it can stand. A tier III node fits up to three steps out.",
 			"- Its **connectors** are the slots it opens below it, from none to three.",
 			"- A node takes tier + 2 skill points, more if a modifier on it says so.",
 			"- Each point in a node adds its stats and modifiers once more.",
-			"- A node only takes points once the node above it has one.",
+			"- A node only takes points once every node above it is full.",
 			"Nodes are crafted with orbs, like gear. Rarer nodes have more modifiers, and the best modifiers only roll "
 					+ "on high tiers. High tiers drop on high-level tiles.",
 			"### Capstones",
@@ -240,9 +240,9 @@ const SECTIONS: Array[Dictionary] = [
 			"- **Crit Chance**: the chance a hit is critical.",
 			"- **Crit Damage**: the extra damage a critical hit deals. At +50%, a crit deals one and a half times "
 					+ "the damage.",
-			"- **Bleed**: a hit that doesn't kill leaves a wound that deals this share of the hit every second. "
-					+ "Only the deepest wound counts.",
-			"- **Burn**: hits burn for this share of their damage over 3 seconds.",
+			"- **Bleed**: a hit that doesn't kill leaves a wound that deals this share of the hit every second, "
+					+ "for one second after the last hit. Only the deepest wound counts.",
+			"- **Burn**: every hit burns for this share of its damage over 3 seconds, and the burns stack.",
 			"- **Click Damage** and **Swing Damage**: more damage from your clicks, or from your weapon's own swings.",
 			"- **Elite Damage**: more damage against elites and bosses.",
 			"- **First Blow Damage**: more damage on your first hit against each enemy.",

@@ -1050,7 +1050,7 @@ func _test_tree_in_run() -> bool:
 			"the bin takes only the nodes shown")
 	page.tree_open = false
 	page.refresh()
-	_check(page._panel.get_child(0).visible and page._squares().size() == 2, "and back, every item under its bar")
+	_check(page._panel.get_child(0).visible and page._squares().size() == 1, "and back, every item under its bar but the node, kept to its tab")
 	page.tree_open = true
 	page.shop(PackedStringArray([TownServices.GEAR]))
 	_check(page._tree == null and page._doll != null, "but a counter keeps its doll")
@@ -1082,6 +1082,11 @@ func _test_tree_in_run() -> bool:
 	_check(run.orbs[orb] == 2, "in a run an orb does not go on a node already working")
 	page._on_tree_pressed("0.0")
 	_check(run.orbs[orb] == 1, "and goes on an inert one")
+	awake.mods = ModifierTable.roll(awake.type, 1, RandomNumberGenerator.new(), 1, 1)
+	run.add_orb("Orb of Divinity", 1)
+	page._armed = "Orb of Divinity"
+	page._on_tree_pressed("0")
+	_check(run.orb_count("Orb of Divinity") == 1, "nor a Divinity (the user's, 2026-12-11)")
 	page._armed = ""
 	page._on_tree_pressed("0.0")
 	_check(page._tree._told == "0.0" and page._tree.has_meta(TipCard.NOW),

@@ -66,7 +66,7 @@ const UNIQUES := {
 		"name": "Novice's Primer", "base": "Tattered Book of Magic",
 		"mods": ["added_intelligence", "added_experience"],
 		"effect": "novice",
-		"effect_text": "Double experience while you are under level 20.",
+		"effect_text": "Double experience while you are under level 50.",
 	},
 	"couriers_boots": {
 		"name": "Courier's Boots", "base": "Leather Boots",
@@ -422,7 +422,7 @@ const UNIQUES := {
 		"mods": ["added_strength", "increased_damage"],
 		"effect": "butcher",
 		"effect_text": "Every {strength} strength is 1% Bleed.",
-		"ranks": {"strength": [20, 15, 12, 10]},
+		"ranks": {"strength": [10, 7.5, 6, 5]},
 		"peak": "An enemy that dies bleeding passes its wound to the next.",
 	},
 	"quickdraw_boots": {

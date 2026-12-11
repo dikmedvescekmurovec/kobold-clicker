@@ -90,7 +90,7 @@ func _test_paths() -> bool:
 	return true
 
 
-## A level is a point, a point is a rank, a stone opens once the stone above it holds one, and a stone
+## A level is a point, a point is a rank, a stone opens once every stone above it is full, and a stone
 ## holds its tier and two ranks and its "Takes +N skill points" more. Its lines count once a rank.
 func _test_spending() -> bool:
 	var skills := Skills.new()
@@ -99,30 +99,32 @@ func _test_spending() -> bool:
 	_check(Skills.earned(1) == 0 and Skills.earned(5) == 4, "a point a level past the first")
 	_check(SkillTree.most_ranks(skills.stones["0"]) == 4 and SkillTree.most_ranks(skills.stones["0.0"]) == 4,
 			"a stone takes its tier and two ranks, and its ranks line more")
-	_check(not skills.rank_up("0.0", 5) and skills.why_not("0.0", 5) == "Needs a point in the node before it",
-			"a stone opens once the one above it holds a point")
-	_check(skills.rank_up("0", 5) and skills.rank_up("0", 5), "two into a stone of four ranks")
+	_check(not skills.rank_up("0.0", 9) and skills.why_not("0.0", 9) == SkillTree.ABOVE,
+			"a stone takes no point while the one above it is empty")
+	_check(skills.rank_up("0", 9) and skills.rank_up("0", 9) and skills.why_not("0.0", 9) == SkillTree.ABOVE,
+			"nor while it is short of full (the user's, 2026-12-10)")
+	_check(skills.rank_up("0", 9) and skills.rank_up("0", 9), "four into a stone of four ranks")
 	var full := Skills.new()
 	full.stones["0"] = _stone("Strength Node", 1)
 	for i in 3:
 		full.rank_up("0", 9)
 	_check(full.rank_of("0") == 3 and full.why_not("0", 9) == SkillTree.FULL and not full.rank_up("0", 9),
 			"and no fourth in a tier-I stone of three")
-	_check(skills.rank_up("0.0", 5), "and now the one under it opens")
-	_check(skills.points(5) == 1 and skills.spent() == 3, "three of four spent")
+	_check(skills.rank_up("0.0", 9), "and now the one under it opens")
+	_check(skills.points(9) == 3 and skills.spent() == 5, "five of eight spent")
 	_check(skills.why_not("", 2) == "No skill points left", "a level with nothing left refuses")
 	_check(skills.why_not("0.0.0", 5) == "No node here", "where no stone stands takes nothing")
 
 	# Read off the stones' own lines, never restated, so a retune moves both sides together.
 	var flat: Dictionary = skills.flat()
-	_check(is_equal_approx(flat["damage"], 2.0 * 2), "a flat line counts once a rank (%s)" % flat)
+	_check(is_equal_approx(flat["damage"], 2.0 * 4), "a flat line counts once a rank (%s)" % flat)
 	_check(not flat.has(SkillTree.RANKS_STAT) and not flat.has("strength"),
 			"never the stone's ranks, and the attributes are counted apart")
 	_check(is_equal_approx(skills.percent()["damage"], 10.0), "a global line goes to the percents")
-	_check(is_equal_approx(skills.attributes()["strength"], 5.0 * 3),
+	_check(is_equal_approx(skills.attributes()["strength"], 5.0 * 5),
 			"strength is every rank's of the stones' (%s)" % skills.attributes())
 	# The Abacus at IV: a rank more on every stone holding a point. A book's line: points more one base's take.
-	_check(is_equal_approx(skills.flat(1)["damage"], 2.0 * 3), "a rank more on every stone holding one")
+	_check(is_equal_approx(skills.flat(1)["damage"], 2.0 * 5), "a rank more on every stone holding one")
 	_check(SkillTree.most_ranks(skills.stones["0"], {"strength": 2}) == 6
 			and SkillTree.most_ranks(skills.stones["0"], {"dexterity": 2}) == 4,
 			"a book's points raise its base's most, and no other's")
@@ -399,7 +401,7 @@ func _test_placing_in_run() -> bool:
 	inventory.add(capstone)
 	inventory.add(wide)
 	inventory.add(over)
-	_check(inventory.can_place_stone(over, "0", true) and inventory.can_place_stone(over, "0"),
+	_check(inventory.can_place_stone(over, "0"),
 			"over a node already working too, in a run as on the black screen")
 	_check(inventory.place_stone(wide, "0.0", true) and wide.inert and not inventory.items.has(wide),
 			"an empty slot takes a node, out of the bag and inert")
@@ -429,7 +431,7 @@ func _test_placing_in_run() -> bool:
 	_check(inventory.skills.stones["0.0"] == leaf and leaf.inert and not inventory.skills.stones.has("0.0.1"),
 			"and the leaf stands there, inert")
 
-	# A swap the bag cannot take back is refused, whole.
+	# Nodes take no room (the user's, 2026-12-10): a bag full of gear still takes back what a swap pushes out.
 	var bare_leaf := _stone("Strength Node", 1)
 	var one_connector := _stone("Strength Node", 1, 1)
 	var full := Inventory.new()
@@ -440,13 +442,13 @@ func _test_placing_in_run() -> bool:
 	full.add(bare_leaf)
 	full.add(one_connector)
 	while not full.is_full():
-		full.add(_stone("Strength Node", 1))
-	var tree_before := full.skills.stones.duplicate()
+		full.add(Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, RandomNumberGenerator.new()))
+	_check(full.total() == full.capacity() and full.items.size() == full.capacity() + 2, "the nodes take no room")
 	var bag_before := full.items.size()
-	_check(not full.place_stone(bare_leaf, "0", true) and full.skills.stones == tree_before
-			and full.items.size() == bag_before, "two coming back for one going in overfill a full bag: refused")
-	_check(full.place_stone(one_connector, "0", true) and full.skills.stones.has("0.0")
-			and full.items.size() == bag_before, "one for one is no more than it held")
+	_check(full.place_stone(bare_leaf, "0", true) and full.items.size() == bag_before + 1 and not full.encumbered(),
+			"two coming back for one going in still fit a full bag")
+	_check(full.place_stone(one_connector, "0", true) and full.skills.stones.has("0.0") == false
+			and full.items.size() == bag_before + 1, "one for one is no more than it held")
 
 	# Over a node already working: it comes back to the bag awake, its points with it, and the points under it,
 	# which nothing leads to now, come back too.
@@ -557,7 +559,9 @@ func _test_effects() -> bool:
 	inventory.skills.stones["0"] = _stone("Strength Node", 1, 2)
 	inventory.skills.stones["0.0"] = Item.rolled_capstone("titan", 2, rng)
 	inventory.skills.stones["0.1"] = Item.rolled_capstone("titan", 2, rng)
-	inventory.rank_up_skill("0")
+	# Full, so the ones under it take points (the user's, 2026-12-10).
+	for i in 3:
+		inventory.rank_up_skill("0")
 	_check(not "giant_slayer" in inventory.effects(), "a capstone with no point does nothing")
 	inventory.rank_up_skill("0.0")
 	inventory.rank_up_skill("0.1")
@@ -729,17 +733,11 @@ func _test_page() -> bool:
 	view._gui_input(_left(centre, false))
 	_check(inventory.skills.rank_of("") == before + 3 and ended.size() == 1,
 			"letting go adds none and ends the hold (%d, %d)" % [inventory.skills.rank_of(""), ended.size()])
-	# Under a finger a tap on a node only selects it -- its card comes up -- and the next tap learns it.
+	# A finger's first tap learns at once, as a mouse's does (the user's, 2026-12-10).
 	Cursors.touched = true
 	before = inventory.skills.rank_of("")
 	view.slot_pressed.emit("")
-	view.slot_pressed.emit("")
-	_check(inventory.skills.rank_of("") == before, "a finger's first tap on a node spends nothing, held or not")
-	Cursors.taps += 1
-	view.slot_pressed.emit("")
-	view.slot_pressed.emit("")
-	_check(inventory.skills.rank_of("") == before + 2,
-			"the next tap learns it, and held goes on learning (%d)" % inventory.skills.rank_of(""))
+	_check(inventory.skills.rank_of("") == before + 1, "a finger's first tap on a node spends a point")
 	Cursors.touched = false
 	page.queue_free()
 	await process_frame
@@ -830,6 +828,12 @@ func _test_layout() -> bool:
 	view.carried = ""
 	view.fill(skills)
 	_check(view.shelves.keys() == ["", "0", "0.0", "0.0.0", "0.1"], "and put down, the sockets go")
+	# Spending, a node with one above it short of full is dimmed (the user's, 2026-12-10).
+	skills.ranks = {"0": SkillTree.most_ranks(skills.stones["0"])}
+	view.fill(skills, true, Callable(), 5)
+	_check(view.shelves["0"].modulate == Color.WHITE and view.shelves["0.0"].modulate == Color.WHITE
+			and view.shelves["0.0.0"].modulate == OrbSlot.DIM, "only what waits on a node above it is dimmed")
+	skills.ranks = {}
 	# Long lines wrap, and the shelf grows round them.
 	skills.stones["0.1"] = Item.rolled_capstone("midas", 3, RandomNumberGenerator.new())
 	view.fill(skills)

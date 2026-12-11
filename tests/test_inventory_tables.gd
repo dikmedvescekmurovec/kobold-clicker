@@ -239,7 +239,7 @@ func _test_lost_on_load() -> bool:
 	want.sort()
 	_check(problem.is_empty() and lost == want,
 			"what the save names and the build has not is said, each once (%s)" % [lost])
-	_check(loaded.total() == 3 and loaded.items[1].mods.size() == sword["mods"].size()
+	_check(loaded.items.size() == 3 and loaded.items[1].mods.size() == sword["mods"].size()
 			and not loaded.items[1].stats.has("retired_stat") and loaded.items[2].type == "Strength Node",
 			"and the bag holds what it always would have, and the node with no slot")
 	_check(loaded.equipment.worn.is_empty() and loaded.stash().items.is_empty() and loaded.skills.stones.is_empty()
@@ -356,8 +356,7 @@ func _test_renames() -> bool:
 
 
 ## Every achievement's `key` is a number something keeps: a figure `state` reads off the player, a
-## count or a streak a fight tallies (`COUNTS`, `STREAKS`, which the fight has to count under that very
-## name), the kills on a ground there is, a feat of a broken wall, or a `tick`, a `keep_best` or a
+## count a fight tallies (`COUNTS`, which the fight has to count under that very name), the kills on a ground there is, a feat of a broken wall, or a `tick`, a `keep_best` or a
 ## fight's `_best` somewhere in the game. A key nothing writes is an achievement nobody can earn, and
 ## nothing else would say so.
 func _test_achievement_keys() -> bool:
@@ -367,7 +366,7 @@ func _test_achievement_keys() -> bool:
 	for path: String in scripts:
 		for found: RegExMatch in writes.search_all(scripts[path]):
 			kept[found.get_string(1)] = true
-	for key: String in Achievements.COUNTS + Achievements.STREAKS:
+	for key: String in Achievements.COUNTS:
 		_check(kept.has(key), "a fight counts %s under that name" % key)
 	for found: RegExMatch in RegEx.create_from_string("\"(wall_\\w+)\":").search_all(
 			scripts["res://Scenes/Items/achievements.gd"]):

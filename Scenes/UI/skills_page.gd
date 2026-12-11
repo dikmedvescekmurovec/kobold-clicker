@@ -93,9 +93,6 @@ static func fill_view(player: Inventory, view: SkillTreeView) -> void:
 ## A press on `path`, of a tree drawn for spending. Whether a point went in; `save` runs unless the press is
 ## being held, when `SkillTreeView.hold_ended` says so once. On an inert node `view` says why not.
 static func learn(player: Inventory, path: String, view: SkillTreeView, save: Callable) -> bool:
-	# A finger's first tap on a stone puts its card up, and the next learns it.
-	if not Cursors.applies("node:" + path):
-		return false
 	if player.why_not_skill(path) == SkillTree.INERT:
 		view.tell(path)
 		return false

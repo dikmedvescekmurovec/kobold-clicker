@@ -29,7 +29,7 @@ Each file's functions and dials and each rule's full text: the end of `DESIGN.md
 - **Read an old posting, skip an unreadable one.** `bounties` reads an older save's one `orb` name as a list; `item_of` and `choice` drop what this build cannot read. (DESIGN.md: "bounty_board.gd")
 
 ### Counters (`TownServices`)
-- **Give every settlement the fortuneteller.** `services_for`, in `ORDER`: a village has one of `TRADES` (gear, orbs, smith; drawn by `hash([seed, spot, "vendor"])`), a town two, a fortress all three. (DESIGN.md: "town_services.gd")
+- **Give every settlement the fortuneteller.** `services_for`, in `ORDER`: a village has one of `TRADES` (gear, orbs, smith; drawn by `hash([seed, spot, "vendor"])`, gear in the start village), a town two, a fortress all three. (DESIGN.md: "town_services.gd")
 - **Name a counter only through `label(service)`.** No town (-1) offers nothing; any other tier without counters is a logged error. (DESIGN.md: "town_services.gd")
 
 ### Prices (`TownPrices`)
@@ -42,7 +42,7 @@ Each file's functions and dials and each rule's full text: the end of `DESIGN.md
 
 ### Vendors (`VendorStock`)
 - **Stock a vendor only on the way in.** `TownPage.open` and nowhere else; a bought square stays empty until that shelf's Restock is paid for -- no free restock, no kills clock. (DESIGN.md: "Stock a vendor only on the way in")
-- **Never reset a reroll count.** Each costs `REROLL_GROWTH` times the last, for the whole playthrough (`rerolls`). The gear and orb shelves count and reroll separately, and paying never touches the board. (DESIGN.md: "Never reset a reroll count")
+- **Never reset a reroll count.** Each costs `REROLL_GROWTH` times the last, for the whole playthrough (`rerolls`). Only the gear shelf has a Restock (the user's, 2026-12-11), and paying never touches the board. (DESIGN.md: "Never reset a reroll count")
 - **Never add to a full bag.** No `Inventory.add` past the cap: the Buy is refused, greyed, with the reason in its tooltip. (DESIGN.md: "Never add to a full bag")
 - **Roll a shelf piece the favourable way.** `roll_item`: under `ceiling(cell, tier)`, never `COMMON_REACH`, at the rarity tier above the town's rabble. The level is rolled first and handed to `LootTable`'s draw, so no vendor deals a material that level has not unlocked. (DESIGN.md: "vendor_stock.gd")
 

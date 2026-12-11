@@ -26,8 +26,8 @@ const WALL_NAME := "The Ice Wall"
 const WASTE_NAME := "Frozen Wasteland"
 const WALL_FALL_SOUND := preload("res://Sounds/Sfx/ice_wall_fall.ogg")
 const CENTER := Chart.START
-## The start village's depth (`Chart.START_TOWN_DEPTH`).
-const START_TOWN_DISTANCE := Chart.START_TOWN_DEPTH
+## The hex era's town clearing round the start (`TownWorld.KEEP_OUT`'s partner): the old village's depth.
+const START_TOWN_DISTANCE := Chart.OLD_START_DEPTH
 ## The share of open stops that hold a chest, and how shallow the shallowest may be: the hex map's share of
 ## tiles times the hexes of land a node stands for (a 96 px cell, about 3.4). Mine, unplayed.
 const CHEST_CHANCE := 0.1

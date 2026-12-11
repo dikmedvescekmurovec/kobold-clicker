@@ -30,7 +30,6 @@ func _run() -> void:
 		await _click(0.03, 0.09)
 		if click == 4:
 			_say("%d hits. zero crits" % DRY, "")
-	print("Dry streak: %d" % fight._dry)
 	_away()
 	_say("the game felt\nsorry for me", "")
 	inventory.achievements[ACHIEVEMENT] = 1

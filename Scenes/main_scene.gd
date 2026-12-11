@@ -186,7 +186,20 @@ const SPOTLIGHTS := {
 	"first_item": "step_equip",
 	"first_orb": "step_orb",
 	"level_up": "step_point",
+	"first_stone": "step_stone",
+	"first_town": "step_town",
 }
+## The first node's step written out over the shade (the user's ask, 2026-12-10: how to use it, and made to place
+## it), under a mouse too, the line the player is on in ink; `%s` is Tap or Click.
+const STONE_TAPS := [
+	"1. %s the node",
+	"2. %s a free slot to place it",
+]
+## Every counter's tab lit in turn until it has been opened once, here and in each town after (the user's ask,
+## 2026-12-10): `TAB_SEEN` + the service goes in `inventory.tips` as it opens. Owed only to a save that met
+## `first_town` from then on (`TABS_OWED`, put in with it), so no old player is walked through counters they know.
+const TABS_OWED := "step_tabs"
+const TAB_SEEN := "tab:"
 ## The one step with no tip in front of it (the user's, 2026-10-29): owed as the first Augmentation drops
 ## (`_on_orb_gained`), walked as the orb's is, and answered by the `augmented` tip once it is spent.
 const AUGMENT_STEP := "step_augment"
@@ -195,7 +208,7 @@ const AUGMENT_STEP := "step_augment"
 const ORB_TAPS := [
 	"1. Tap an orb to select it",
 	"2. Tap the item to craft",
-	"3. Tap it again to apply, once or more",
+	"3. Tap its card to apply, once or more",
 ]
 ## In `inventory.tips` once her warning has been opened: the first Transcend's forced press (the user's ask,
 ## 2026-11-05), worked out from state (`_way_out_owed`) rather than owed as `SPOTLIGHTS` are, and outside
@@ -1092,7 +1105,7 @@ func _build_pages(layer: CanvasLayer) -> void:
 		var bags: Array[BagPage] = [bag_page, heirloom_page]
 		if _transcend_page != null:
 			bags.append_array(_transcend_page.pages())
-		return bags.any(func(bag: BagPage) -> bool: return bag.card_tap(slot, act))
+		return bags.any(func(bag: BagPage) -> bool: return bag.card_tap(slot, act)) or town_page.card_tap(slot, act)
 	top.add_child(_item_card)
 	for page: BagPage in [bag_page, heirloom_page]:
 		page.crafted.connect(_item_card.shine)
@@ -1384,7 +1397,8 @@ func _camp_while_away(left_at: float) -> void:
 		return
 	inventory.gold += float(earned[Camp.GOLD])
 	_camp_levels = inventory.add_xp(int(earned[Camp.XP]))
-	var found := _bank_camp_finds(Camp.finds(fight, int(earned[Camp.KILLS]) if drops else 0), fight.item_level())
+	var bodies := int(earned[Camp.KILLS]) * Camp.FINDS_TIMES if drops else 0
+	var found := _bank_camp_finds(Camp.finds(fight, bodies), fight.item_level())
 	_save_inventory()
 	print("Camped %s on %s, %s: %s gold, %d experience, %d driven off, %d find(s) kept and %d left"
 			% [Camp.spell_time(float(earned["seconds"])), view.name_of(cell), cell,
@@ -2458,6 +2472,8 @@ func _check_tips() -> void:
 			inventory.tips.append(tip[0])
 			if SPOTLIGHTS.has(tip[0]):
 				inventory.tips.append(SPOTLIGHTS[tip[0]])
+			if tip[0] == "first_town":
+				inventory.tips.append(TABS_OWED)
 			_tip_queue.append(tip)
 			added = true
 	# Not mid-fight: a run writes nothing until it ends, and `bank_kills` saves the seen tip then.
@@ -2575,6 +2591,11 @@ func _spotlight() -> void:
 		if town_page.visible and _way_out_owed():
 			lit = town_page.way_out_target()
 			lit_step = WAY_OUT_ASKED
+		elif town_page.visible and TABS_OWED in inventory.tips:
+			for service: String in TownServices.ORDER:
+				if town_page.has_counter(service) and TAB_SEEN + service not in inventory.tips:
+					lit = town_page.tab(service)
+					break
 		for step: String in [] if town_page.visible else SPOTLIGHTS.values() + [AUGMENT_STEP]:
 			if step not in inventory.tips:
 				continue
@@ -2605,9 +2626,13 @@ func _spotlight() -> void:
 		# `str`: the last tap may have read anything, and unlike types cannot be compared.
 		var read := str(Cursors.selected()) == "spell:" + FortuneTeller.TRANSCEND
 		_spot.say(WAY_OUT_TAPS if on_mark else [], 1 if read else 0, bag_page.held_card_bottom())
+	elif _spot != null and lit_step == "step_stone" and bag_page.tree_first():
+		var verb := "Tap" if Cursors.touched else "Click"
+		_spot.say(STONE_TAPS.map(func(line: String) -> String: return line % verb),
+				0 if bag_page.held_stone() == null else 1, bag_page.held_card_bottom())
 	elif _spot != null:
 		var orb_taps := lit_step in ["step_orb", AUGMENT_STEP] and Cursors.touched and bag_page.visible
-		# The orb, then the piece, then the piece again: the last tap on the piece only selected it.
+		# The orb, then the piece, then its card: the last tap on the piece only selected it.
 		var at := 0 if bag_page.orb_in_hand().is_empty() else 2 if Cursors.selected() is Item else 1
 		_spot.say(ORB_TAPS if orb_taps else [], at, bag_page.held_card_bottom())
 
@@ -2619,13 +2644,14 @@ func _way_out_owed() -> bool:
 
 
 ## Whether every first step has been owed and taken: each tip in `SPOTLIGHTS` seen, the first Augmentation
-## had, and none still owed. An old save that saw the tips before there were steps counts as taught.
+## had, and none still owed. An old save that saw the tips before there were steps counts as taught. The town's
+## step is the map's, not the bag's, and the first node's comes long after the doll's: both leave its Hide alone.
 func _tutored() -> bool:
 	for id: String in SPOTLIGHTS.keys() + [Inventory.FIRST_AUGMENT]:
-		if id not in inventory.tips:
+		if id not in inventory.tips and id not in ["first_town", "first_stone"]:
 			return false
 	for step: String in SPOTLIGHTS.values() + [AUGMENT_STEP]:
-		if step in inventory.tips:
+		if step in inventory.tips and step not in ["step_town", "step_stone"]:
 			return false
 	return true
 
@@ -2637,6 +2663,10 @@ func _step_taken(step: String) -> bool:
 			return not inventory.equipment.worn.is_empty()
 		"step_point":
 			return inventory.skills.spent() > 0
+		"step_stone":
+			# Placed, or sold or thrown away: nothing left to walk the player through.
+			return not inventory.skills.stones.is_empty() or not inventory.items.any(
+					func(item: Item) -> bool: return item.is_stone())
 		AUGMENT_STEP:
 			# Sold or traded up rather than spent: nothing left to walk the player through.
 			return inventory.orb_count(OrbTable.SECOND_ORB) == 0
@@ -2688,6 +2718,19 @@ func _step_target(step: String) -> Control:
 				return null
 			var root: Control = bag_page.root_square() if bag_page.visible else null
 			return root if root != null else _skills_button
+		"step_stone":
+			# "Maybe I can learn from it": the star's tree, the node beside it, a free slot.
+			if not bag_page.tree_first():
+				return _skills_button
+			if bag_page.held_stone() == null:
+				for item: Item in inventory.items:
+					if item.is_stone():
+						return bag_page.square_of(item)
+				return null
+			return bag_page.free_slot()
+		"step_town":
+			# "A proper place": Enter town, struck off as a town opens (`_on_town_pressed`).
+			return tile_panel.town_button
 	return null
 
 
@@ -2967,12 +3010,14 @@ func _on_town_pressed() -> void:
 		return
 	var spot := view.origin + cell
 	var tier := view.town_tier(cell)
-	var services := TownServices.services_for(tier, spot, towns.seed_value)
+	var services := TownServices.services_for(tier, spot, towns.seed_value, spot == view.start_town)
 	print("Entered %s, %s (%s): %s" % [view.name_of(cell), cell, spot, services])
 	_town_cell = cell
 	# The page is what marks the town visited and fills its shelves, and it saves when it does: one
 	# place walks into a town, so there is one place the save has to be right.
 	town_page.open(view.name_of(cell), services, cell, spot, tier)
+	inventory.tips.erase("step_town")
+	_saw_tab()
 	tile_panel.panel.hide()
 	town_page.show()
 	# The bag first and the counter second: which page is up is what `_stand_at_counter` asks.
@@ -3040,6 +3085,7 @@ func _end_aim() -> void:
 ## (skills, bounties, settings) standing in the bag's place leaves the counter's other half missing
 ## -- the smith with nothing held up to him, no Sell beside a vendor -- so the bag comes back first.
 func _on_town_tab_changed(_service: String) -> void:
+	_saw_tab()
 	if not bag_page.visible and not heirloom_page.visible:
 		_open_left_page(bag_page)
 		_layout_ui()
@@ -3049,6 +3095,13 @@ func _on_town_tab_changed(_service: String) -> void:
 		_layout_ui()
 	# Her tab or his opened for the first time is where the fortuneteller or the smith speaks.
 	_check_tips()
+
+
+## The town page's open tab marked opened once, for the lit tabs (`TABS_OWED`).
+func _saw_tab() -> void:
+	if town_page.open_tab() != "" and TAB_SEEN + town_page.open_tab() not in inventory.tips:
+		inventory.tips.append(TAB_SEEN + town_page.open_tab())
+		_save_inventory()
 
 
 ## Points the bag at the town page's open tab. The town's own cell rather than whatever is selected:

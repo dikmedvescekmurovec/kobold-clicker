@@ -134,11 +134,11 @@ func _test_selling() -> bool:
 	_check(page._armed == "Orb of Chaos", "the press picked the orb up")
 	page._on_orb_pressed("Orb of Chaos")
 
-	# With a piece open the press shuts it and picks the orb up, vendor or not: never a sale, never a craft.
+	# With a piece open the press leaves it open and picks the orb up, vendor or not: never a sale, never a craft.
 	page._select_item(0)
 	page._on_orb_pressed("Orb of Chaos")
-	_check(page._selected == -1 and page._armed == "Orb of Chaos",
-			"a piece open is shut and the orb picked up instead")
+	_check(page._selected == 0 and page._armed == "Orb of Chaos",
+			"a piece open stays open and the orb is picked up")
 	_check(inventory.orb_count("Orb of Chaos") == held and inventory.gold == price,
 			"and nothing was spent or paid for it")
 	page._on_orb_pressed("Orb of Chaos")
@@ -204,6 +204,19 @@ func _test_orb_on_a_shelf() -> bool:
 	page._on_shelf_input(_press(), 0)
 	_check(inventory.orb_count("Orb of Transmutation") == 1 and page._offer == null,
 			"a refused shelf piece spends nothing")
+	# Under a finger a tap on the piece only puts its card up; a tap on the card spends the orb (2026-12-10).
+	VendorStock.put(drawer, 0, Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng, 3))
+	inventory.add_orb("Orb of Transmutation")
+	Cursors.touched = true
+	page._on_shelf_input(_press(), 0)
+	_check(inventory.orb_count("Orb of Transmutation") == 2, "a finger's tap on a shelf piece spends no orb")
+	page.redraw()
+	var square := ItemSlot.make(page._shelf[0], false)
+	_check(page.card_tap(square, true), "a tap on its card is the counter's to answer")
+	Cursors.touched = false
+	square.free()
+	_check(inventory.orb_count("Orb of Transmutation") == 1
+			and VendorStock.items(drawer)[0].rarity == ItemRarity.Rarity.UNCOMMON, "and spends the orb on it")
 	# Put down, a press opens the piece again; and the bag going away puts it down.
 	bag._on_orb_pressed("Orb of Transmutation")
 	page._on_shelf_input(_press(), 0)
@@ -786,7 +799,7 @@ func _test_entering() -> bool:
 	_check(main.bag_page.visible, "with the bag beside it")
 	_check(main.inventory.towns.visited(main.view.origin + town), "and the town is in the save")
 	var services := TownServices.services_for(TownWorld.Tier.SMALL, main.view.origin + town,
-			main.towns.seed_value)
+			main.towns.seed_value, main.view.origin + town == main.view.start_town)
 	var vendor := TownServices.GEAR if TownServices.GEAR in services else TownServices.ORBS
 	_check(main.town_page.open_tab() == TownServices.BOUNTIES,
 			"a town opens on its board, the counter every settlement has (%s)" % [services])
@@ -795,7 +808,15 @@ func _test_entering() -> bool:
 			"over which the bag sells gear whatever counters the town has (%s)" % [services])
 	_check(BountyBoard.bounties(main.inventory.towns.visit(main.view.origin + town)).size()
 			== BountyBoard.COMMONS + BountyBoard.ELITES, "and the board has its three postings")
+	# The first town walks the player through its counters, each tab lit until it has been opened once.
+	_check(not "step_town" in main.inventory.tips and main.TABS_OWED in main.inventory.tips
+			and main.TAB_SEEN + TownServices.BOUNTIES in main.inventory.tips, "Enter town is done and the board seen")
+	main._spotlight()
+	_check(main._spot != null and main._spot.target == main.town_page.tab(vendor), "the vendor's tab is lit next")
 	main.town_page._on_tab_pressed(vendor)
+	main._spotlight()
+	_check(main._spot != null and main._spot.target == main.town_page.tab(TownServices.FORTUNE),
+			"then the fortuneteller's")
 	_check(main.bag_page._buys(vendor), "at the village's one vendor the bag is standing at the counter")
 	_check(main.bag_page._worn_panel.visible, "and the doll stands beside it")
 	# The map is still clickable behind the page, and the tile panel shares that edge with it.
@@ -1833,11 +1854,12 @@ func _test_tree_builder() -> bool:
 	view.call().slot_pressed.emit("0")
 	_check(inventory.skills.stones["0"] == found and inventory.items.has(old) and not inventory.items.has(found),
 			"pressed, it stands there and the stone it took the place of is back in the bag")
-	_check(not view.call().shelves.has("0.0") and not view.call().shelves.has("0.1"),
-			"with nothing in the hand no free slot shows")
+	# On the black screen every free slot stands, held node or not (the user's, 2026-12-10).
+	_check(view.call().shelves.has("0.0") and view.call()._rings.is_empty(),
+			"with nothing in the hand the free slots show, none ringed")
 	page._select_item(inventory.items.find(old))
-	_check(view.call()._rings == ["0"] and not view.call().shelves.has("0.0"),
-			"a tier-1 stone in the hand rings the node it would replace, the slots too deep for it showing no socket")
+	_check(view.call()._rings == ["0"] and view.call().shelves["0.0"].modulate == OrbSlot.DIM,
+			"a tier-1 stone in the hand rings the node it would replace, the slots too deep for it dimmed")
 	page._on_orb_pressed("Orb of Alchemy")
 	view.call().slot_pressed.emit("0")
 	_check(found.rarity == ItemRarity.Rarity.RARE and inventory.orb_count("Orb of Alchemy") == 0,
