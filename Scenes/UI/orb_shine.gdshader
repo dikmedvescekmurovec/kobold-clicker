@@ -15,6 +15,9 @@ uniform vec2 card = vec2(150.0);
 uniform float reach = 64.0;
 // Dark over the card itself: a skill node's shelf (`SkillTreeView.shine`) is lit from over the list, not behind.
 uniform bool hollow = false;
+// How much of the light breathes away and back, 0 for a still one: the root's shelf, showing a new player where
+// their first point goes (`SkillTreeView._dress`).
+uniform float pulse = 0.0;
 
 varying vec2 local;
 
@@ -36,5 +39,6 @@ void fragment() {
 	float beam = rays > 0.0 ? spoke * fall * mix(0.35, 0.6, power) : 0.0;
 	float light = clamp((halo + beam + fall * 0.2) * life * mix(0.6, 0.75, power), 0.0, 1.0);
 	light *= hollow && d <= 0.0 ? 0.0 : 1.0;
+	light *= 1.0 - pulse * (0.5 + 0.5 * sin(TIME * 4.0));
 	COLOR = vec4(mix(colour.rgb, vec3(1.0), clamp(halo * 0.5, 0.0, 1.0)), light);
 }

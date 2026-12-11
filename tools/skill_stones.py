@@ -1,12 +1,13 @@
 """The skill-node stones: the user's three pixellab stones (strength red, dexterity green, intelligence blue,
-`Assets/Potential/Stones/<attr>.png`) with a Roman numeral I to IX carved into each face and a small peak hanging
-under it for each of its connectors (none to three), and the tree's small nodes: each stone at 16 px with no numeral
-or peak, and the user's fourth, grey stone (`base.png`) as the tree's root.
+`Assets/Potential/Stones/<attr>.png`) with a Roman numeral I to IX carved into each face and a small peak jutting
+from each side of it for each of its connectors (none to three), and the tree's small nodes: each stone at 16 px
+with no numeral or peak, and the user's fourth, grey stone (`base.png`) as the tree's root.
 
 Plain Python and Pillow, no Godot. With no arguments it writes the previews `tools/qa/skill_stones.png` (every
-carved stone at 6x on cream, then each with one to three peaks) and `tools/qa/skill_nodes.png` (the small ones and
-the root at 6x) only; `--export` also writes `Assets/Skills/Stones/<attr>_<tier>_<connectors>.png`, `Assets/Skills/Stones/<attr>_small.png` and `base_small.png`
-(an empty slot), and `Assets/Skills/root.png`. Run the Godot import after it.
+carved stone at 6x on cream, then each with one to three peaks a side) and `tools/qa/skill_nodes.png` (the small
+ones and the root at 6x) only; `--export` also writes `Assets/Skills/Stones/<attr>_<tier>_<connectors>.png`,
+`Assets/Skills/Stones/<attr>_small.png` and `base_small.png` (an empty slot), and `Assets/Skills/root.png`. Run the
+Godot import after it.
 
 A numeral is a groove in the stone's own dark colours, deepest on the wall that faces away from the light, with a
 broken lit lip on its lower and right side, where light from the top left would catch the far wall of a cut.
@@ -26,14 +27,17 @@ LEVELS = 9
 BASE = "base"
 # The tree's node, a side: half the carved stone's 32.
 SMALL = 16
-# A bag stone's canvas, the stone at its top and its peaks under it; `ItemSlot` centres it in its square.
-TALL = 36
+# A bag stone's canvas: the stone in its middle, `SIDE_ROOM` either side for its peaks; `ItemSlot` centres it in its
+# square. The peaks went from under the stone to its sides on 2026-12-11 (the user's ask).
+SIDE_ROOM = 3
+WIDE = 32 + 2 * SIDE_ROOM
 MOST_CONNECTORS = 3
 # One peak (the user's pick of mock 2, "lit, splayed", 2026-12-09): `o` the stone's outline, `l` its light, `m` its
-# middle and `d` its dark, so a peak is lit from the left as the stone is.
+# middle and `d` its dark: rows outward from the stone, its first lit at the top as the stone is.
 PEAK = ["olmdo", ".omo.", "..o.."]
-# Where the peaks hang, by count, as columns of their middles: from the bottom, then the lower curve either side.
-PEAK_SPOTS = {1: [15], 2: [10, 21], 3: [9, 15, 22]}
+# Where the peaks jut, by count, as rows of their middles, the same on both sides (the user's, 2026-12-11): the
+# side's middle, then above and below it.
+PEAK_ROWS = {1: [15], 2: [10, 21], 3: [9, 15, 22]}
 
 # Letters as a stonecutter cuts them, 9 rows tall: thick and thin strokes (a V's and an X's left-hand stroke heavy,
 # the other a hairline), flared serifs, and no two I's alike -- serifs flared to either side, one cut narrow
@@ -142,26 +146,27 @@ def carve(stone, letters):
 
 
 def peaks(stone, count):
-    """`stone` on a `TALL` canvas with `count` peaks hanging under it. Each is bridged down from the stone's own
-    bottom at its columns, and a side one leans outward a pixel a two rows, splayed like roots."""
+    """`stone` on a `WIDE` canvas with `count` peaks jutting from its sides. Each is bridged out from the stone's own
+    edge at its rows, and one off the side's middle leans away from it a pixel a two columns, splayed like roots."""
     body = sorted((c for c in stone.get_flattened_data() if c[3] == 255), key=lightness)
     inks = {"o": body[0], "d": body[len(body) * DARK // 100], "m": body[len(body) // 2],
             "l": body[len(body) * 90 // 100]}
-    im = Image.new("RGBA", (stone.width, TALL))
-    im.alpha_composite(stone)
+    im = Image.new("RGBA", (WIDE, stone.height))
+    im.alpha_composite(stone, (SIDE_ROOM, 0))
     w = len(PEAK[0])
-    for cx in PEAK_SPOTS.get(count, []):
-        x0 = cx - w // 2
-        lean = 0 if abs(cx - (stone.width - 1) / 2) < 2 else (1 if cx > stone.width / 2 else -1)
-        bottom = {x: max(y for y in range(stone.height) if stone.getpixel((x, y))[3]) for x in range(x0, x0 + w)}
-        y0 = max(bottom.values()) + 1
-        for i, x in enumerate(range(x0, x0 + w)):
-            for y in range(bottom[x] + 1, y0):
-                im.putpixel((x, y), inks["o" if i in (0, w - 1) else PEAK[0][i]])
+    for side, cy in [(side, cy) for side in (-1, 1) for cy in PEAK_ROWS.get(count, [])]:
+        y0 = cy - w // 2
+        lean = 0 if abs(cy - (stone.height - 1) / 2) < 2 else (1 if cy > stone.height / 2 else -1)
+        edge = {y: (max if side > 0 else min)(x for x in range(stone.width) if stone.getpixel((x, y))[3])
+                for y in range(y0, y0 + w)}
+        x0 = (max if side > 0 else min)(edge.values()) + side
+        for i, y in enumerate(range(y0, y0 + w)):
+            for x in range(edge[y] + side, x0, side):
+                im.putpixel((SIDE_ROOM + x, y), inks["o" if i in (0, w - 1) else PEAK[0][i]])
         for r, line in enumerate(PEAK):
             for i, ch in enumerate(line):
                 if ch != ".":
-                    im.putpixel((x0 + i + lean * ((r + 1) // 2), y0 + r), inks[ch])
+                    im.putpixel((SIDE_ROOM + x0 + side * r, y0 + i + lean * ((r + 1) // 2)), inks[ch])
     return im
 
 
@@ -204,7 +209,7 @@ def main():
     stones = {a: Image.open(os.path.join(SRC, a + ".png")).convert("RGBA") for a in ATTRS}
     base = Image.open(os.path.join(SRC, BASE + ".png")).convert("RGBA")
     scale, pad = 6, 8
-    cell, tall = 32 * scale + pad, TALL * scale + pad
+    cell, tall = WIDE * scale + pad, 32 * scale + pad
     rows = [(a, None) for a in ATTRS] + [(ATTRS[c % 3], c) for c in range(1, MOST_CONNECTORS + 1)]
     sheet = Image.new("RGBA", (pad + LEVELS * cell, pad + len(rows) * tall), (246, 202, 159, 255))
     for r, (a, count) in enumerate(rows):

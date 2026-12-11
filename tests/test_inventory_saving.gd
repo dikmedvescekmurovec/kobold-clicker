@@ -1063,7 +1063,9 @@ func _test_tree_in_run() -> bool:
 	await process_frame
 
 	var main := {"bag_page": page}
-	# A free slot stands only while a node is held: found where it stands with the node open, as the drag will.
+	# With the empty slots' toggle off (`Settings.tree_slots`, on by default), a free slot stands only while a
+	# node is held: found where it stands with the node open, as the drag will.
+	page._tree_slots.button_pressed = false
 	page._select_item(run.items.find(found))
 	await process_frame
 	await process_frame
@@ -1104,6 +1106,8 @@ func _test_tree_in_run() -> bool:
 	page._on_tree_pressed("0")
 	_check(page._carried.is_empty() and run.skills.stones["0.0"] == found and not page._tree.shelves.has("0.1"),
 			"a tap on a node puts it down")
+	page._tree_slots.button_pressed = true
+	_check(Settings.tree_slots and page._tree.shelves.has("0.1"), "the toggle on, every empty slot stands")
 	page._tree.grip_tapped.emit("0.0")
 	page._on_tree_pressed("0.1")
 	_check(run.skills.stones.get("0.1") == found and not run.skills.stones.has("0.0") and found.inert

@@ -106,8 +106,8 @@ func setup(held: Item, open := false, translucent := false) -> void:
 		add_child(lock)
 
 
-## Where an icon stands in the square: centred, so a skill node's 36 px picture, its peaks under the stone
-## (`tools/skill_stones.py`), stands 2 px higher than a 32 px one and its peaks clear the frame's ring.
+## Where an icon stands in the square: centred, so a skill node's 38 px wide picture, its peaks either side of the
+## stone (`tools/skill_stones.py`), keeps the stone where a 32 px icon stands.
 static func icon_at(texture: Texture2D) -> Vector2:
 	return ((Vector2(SIDE, SIDE) - texture.get_size()) / 2.0).floor()
 

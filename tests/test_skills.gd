@@ -24,6 +24,7 @@ func _run() -> void:
 	_check(_test_effects() == true, "effect tests ran to the end")
 	_check(await _test_page() == true, "page tests ran to the end")
 	_check(await _test_inert_on_page() == true, "inert node page tests ran to the end")
+	_check(await _test_all_slots() == true, "every empty slot tests ran to the end")
 	_check(await _test_layout() == true, "layout tests ran to the end")
 	_check(_test_rarity() == true, "rarity tests ran to the end")
 	_check(_test_gold_and_orbs() == true, "gold and orb find tests ran to the end")
@@ -85,6 +86,9 @@ func _test_paths() -> bool:
 	stones["0.0"] = _stone("Strength Node", 2, 1)
 	_check(not SkillTree.can_place(deep, "0.0.0", stones), "and never at 3")
 	_check(SkillTree.can_place(_stone("Dexterity Node", 3), "0.0.0", stones), "where a tier-3 one may")
+	_check(SkillTree.too_deep(deep, "0.0.0", stones) == SkillTree.TOO_DEEP % 3
+			and SkillTree.too_deep(deep, "0.0", stones).is_empty() and SkillTree.too_deep(deep, "0.0.0.0", stones).is_empty(),
+			"the tier is the reason said only where it is the reason")
 	_check(not SkillTree.can_place(Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, RandomNumberGenerator.new()),
 			"0", stones), "a sword is no stone")
 	return true
@@ -595,6 +599,32 @@ func _left(at: Vector2, down: bool) -> InputEventMouseButton:
 
 ## The list draws the tree, a press on a shelf puts a point in its node, a grip lifts one, and the Reset takes
 ## the points back.
+## The toggle's tree (`all_slots`): every empty slot a socket with nothing held, and drawn again for its elbows.
+func _test_all_slots() -> bool:
+	var skills := Skills.new()
+	var view := SkillTreeView.new()
+	root.add_child(view)
+	view.fill(skills)
+	_check(view.shelves.keys() == [""], "with nothing held no empty slot shows")
+	view.all_slots = true
+	view.fill(skills)
+	_check(view.shelves.keys() == ["", "0"] and view.squares["0"] == view.shelves["0"],
+			"with the toggle on the root's empty slot stands as a socket (%s)" % [view.shelves.keys()])
+	skills.place(_stone("Strength Node", 2, 2), "0")
+	view.fill(skills)
+	_check(view.shelves.keys() == ["", "0", "0.0", "0.1"], "and one under the node for each of its two connectors")
+	await process_frame
+	await process_frame
+	var indented: float = (view.shelves["0.0"] as Control).get_parent().get_child(0).size.x
+	view.flat = true
+	view.fill(skills)
+	await process_frame
+	_check(indented > 0.0 and is_zero_approx((view.shelves["0.0"] as Control).get_parent().get_child(0).size.x),
+			"flattened, a node two down stands flush with the root")
+	view.free()
+	return true
+
+
 func _test_page() -> bool:
 	var inventory := Inventory.new()
 	inventory.level = 3

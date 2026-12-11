@@ -35,6 +35,11 @@ static var large_text := false
 ## Whether a modifier's line carries the band it rolled in: "+14(8-20)% increased Damage". On by default (the
 ## user's, 2026-12-08).
 static var item_details := true
+## Whether the skill tree shows every empty slot during a run, not only while a node is held: the toggle at the
+## tree's top right (the user's, 2026-12-11). The black screen shows them always.
+static var tree_slots := true
+## Whether the skill tree's rows stand flush, no indents: the toggle beside `tree_slots`' (the user's, 2026-12-11).
+static var tree_flat := false
 ## What Sell all and the bin do with a unique among the handful: ask (the second question, whose tick
 ## writes the answer given here), sell it with the rest, or leave it in the bag.
 enum Uniques { ASK, SELL, KEEP }
@@ -96,6 +101,8 @@ static func load_settings() -> void:
 	animations = clampi(int(file.get_value(SECTION, "animations", animations)), Anim.NONE, Anim.DEFAULT) as Anim
 	large_text = bool(file.get_value(SECTION, "large_text", large_text))
 	item_details = bool(file.get_value(SECTION, "item_details", item_details))
+	tree_slots = bool(file.get_value(SECTION, "tree_slots", tree_slots))
+	tree_flat = bool(file.get_value(SECTION, "tree_flat", tree_flat))
 	uniques = clampi(int(file.get_value(SECTION, "uniques", uniques)), Uniques.ASK, Uniques.KEEP) as Uniques
 	filter_rarity = maxi(0, int(file.get_value(SECTION, "filter_rarity", filter_rarity)))
 	filter_material = maxi(0, int(file.get_value(SECTION, "filter_material", filter_material)))
@@ -126,6 +133,8 @@ static func save() -> void:
 	file.set_value(SECTION, "animations", int(animations))
 	file.set_value(SECTION, "large_text", large_text)
 	file.set_value(SECTION, "item_details", item_details)
+	file.set_value(SECTION, "tree_slots", tree_slots)
+	file.set_value(SECTION, "tree_flat", tree_flat)
 	file.set_value(SECTION, "uniques", int(uniques))
 	file.set_value(SECTION, "filter_rarity", filter_rarity)
 	file.set_value(SECTION, "filter_material", filter_material)

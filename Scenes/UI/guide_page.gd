@@ -218,8 +218,10 @@ const SECTIONS: Array[Dictionary] = [
 			"### Capstones",
 			"**Capstones** are rare nodes with a special effect. They have no connectors, and orbs can't change them.",
 			"### Placing nodes",
-			"Drag a skill node from your bag onto the tree. The free slots it fits appear while you hold it. Drop it "
-					+ "on a free slot to place it, or on a node to replace that node.",
+			"Each free slot sits under the node it hangs from, one for each of that node's connectors. The button at "
+					+ "the tree's top right shows or hides them; hidden, they appear while you hold a node.",
+			"Drag a skill node from your bag onto the tree. Drop it on a free slot to place it, or on a node to "
+					+ "replace that node. Slots too far from the root for its tier are dimmed.",
 			"You can also open a node in your bag and press **Place**, then click or tap a free slot or a node.",
 			"To move a node, drag it by the grip on its right. Everything under it moves with it, points and all. "
 					+ "Or tap the grip, then tap a free slot.",

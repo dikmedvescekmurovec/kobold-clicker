@@ -68,6 +68,29 @@ const TICK_NAME := "Tick"
 ## A question's panel inside its holder, found by name (`_close_confirm`): a win's wash would push it
 ## off child 0.
 const CONFIRM_PANEL := "Panel"
+const SLOTS_MARK: Array[String] = [
+	"##...",
+	"##...",
+	".#...",
+	".#.##",
+	".####",
+	".#...",
+	".#.##",
+	".####",
+]
+const SLOTS_TIP := "Show empty slots"
+## Rows flush left, the tree flattened (`Settings.tree_flat`).
+const FLAT_MARK: Array[String] = [
+	"########",
+	"........",
+	"########",
+	"........",
+	"########",
+	"........",
+	"########",
+	"........",
+]
+const FLAT_TIP := "Flatten tree"
 const TICK: Array[String] = [
 	"......#",
 	".....##",
@@ -233,6 +256,11 @@ var _tree_points: Label
 var _tree_reset: Button
 ## Beside the Reset: every free point into the nodes at once (`Inventory.fill_tree`; the user's, 2026-12-09).
 var _tree_fill: Button
+## Beside the free points, at the tree's top right: every empty slot shown or not (`Settings.tree_slots`; the
+## user's, 2026-12-11), a root and two branches on a toggled `BrownIconButton`, `SLOTS_MARK`.
+var _tree_slots: Button
+## Beside it: every row flush left (`Settings.tree_flat`; the user's, 2026-12-11), `FLAT_MARK`.
+var _tree_flat: Button
 ## Items and Equipment (`SIDE_TABS`), shown only while `tabbed`.
 var _side_tabs: Array[Button] = []
 ## Held upright the filter's tabs, one a `FILTERS` key in its order, hang down the panel's left edge in the
@@ -1181,7 +1209,12 @@ func _drop_in_bag(_at: Vector2, data: Variant) -> void:
 
 func _can_drop_on_tree(at: Vector2, data: Variant) -> bool:
 	var path: Variant = _tree.slot_at(at)
-	return data is Item and path is String and _fits(path, data)
+	if not (data is Item and path is String):
+		return false
+	var fits := _fits(path, data)
+	if not fits:
+		_tell_too_deep(data, path)
+	return fits
 
 
 func _drop_on_tree(at: Vector2, data: Variant) -> void:
@@ -1611,6 +1644,8 @@ func _dress_tree() -> void:
 	var stone := held_stone()
 	var from: Variant = _purse.skills.stones.find_key(stone)
 	_tree.carried = "" if from == null else from
+	_tree.all_slots = not _stones and Settings.tree_slots
+	_tree.flat = Settings.tree_flat
 	if _stones or stone != null or _armed != "":
 		_tree.fill(_purse.skills, false, _fits.bind(stone) if stone != null else Callable())
 	else:
@@ -1659,6 +1694,18 @@ func _on_tree_fill_pressed() -> void:
 		points_moved.emit()
 
 
+func _on_tree_slots_toggled(on: bool) -> void:
+	Settings.tree_slots = on
+	Settings.save()
+	_dress_tree()
+
+
+func _on_tree_flat_toggled(on: bool) -> void:
+	Settings.tree_flat = on
+	Settings.save()
+	_dress_tree()
+
+
 func _on_tree_reset_pressed() -> void:
 	if _purse.respec():
 		_save()
@@ -1691,6 +1738,18 @@ func _show_tree() -> void:
 		_tree_reset.pressed.connect(_on_tree_reset_pressed)
 		_tree_fill = UITheme.button("Spend all", "SmallButton", FILL_TIP)
 		_tree_fill.pressed.connect(_on_tree_fill_pressed)
+		_tree_slots = UITheme.button("", "BrownIconButton", SLOTS_TIP)
+		_tree_slots.toggle_mode = true
+		_tree_slots.button_pressed = Settings.tree_slots
+		_tree_slots.icon = ImageTexture.create_from_image(UITheme.stamp(SLOTS_MARK, {"#": UITheme.FONT_COLOR}))
+		_tree_slots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_tree_slots.toggled.connect(_on_tree_slots_toggled)
+		_tree_flat = UITheme.button("", "BrownIconButton", FLAT_TIP)
+		_tree_flat.toggle_mode = true
+		_tree_flat.button_pressed = Settings.tree_flat
+		_tree_flat.icon = ImageTexture.create_from_image(UITheme.stamp(FLAT_MARK, {"#": UITheme.FONT_COLOR}))
+		_tree_flat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_tree_flat.toggled.connect(_on_tree_flat_toggled)
 	_dress_tree()
 	# On the black screen and as the star's main panel a titled panel of its own, the bag's twin.
 	var outer: Control = _worn_body
@@ -1709,7 +1768,12 @@ func _show_tree() -> void:
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.add_child(view)
 	if not _stones:
-		body.add_child(_tree_points)
+		var top := HBoxContainer.new()
+		_tree_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(_tree_points)
+		top.add_child(_tree_flat)
+		top.add_child(_tree_slots)
+		body.add_child(top)
 	body.add_child(scroll)
 	if not _stones:
 		var foot := HBoxContainer.new()
@@ -1774,7 +1838,18 @@ func _on_tree_pressed(path: String) -> void:
 			learned.emit(SkillTreeView.glow_of(_purse.skills.stones.get(path)))
 			points_moved.emit()
 		return
-	_place(piece, path)
+	if not _tell_too_deep(piece, path):
+		_place(piece, path)
+
+
+## Says on the tree why a node from the bag cannot go in `path` when the reason is its tier, and whether it did.
+func _tell_too_deep(stone: Item, path: String) -> bool:
+	if stone == null or _purse.skills.stones.values().has(stone):
+		return false
+	var why := SkillTree.too_deep(stone, path, _purse.skills.stones)
+	if not why.is_empty():
+		_tree.tell(path, why)
+	return not why.is_empty()
 
 
 ## Whether an orb may be pressed on this placed stone: any on the black screen, during a run an inert one

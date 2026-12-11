@@ -54,6 +54,8 @@ const FULL := "Fully learned"
 const INERT := "Currently inert. Activates when you transcend."
 ## And of one with a node above it not yet full (the user's, 2026-12-10), which the tree dims (`SkillTreeView._dress`).
 const ABOVE := "Fill every node above it first"
+## What a press or a drop of a node on a slot deeper than it reaches says (`too_deep`; the user's ask, 2026-12-11).
+const TOO_DEEP := "Needs a Tier %d node or higher"
 ## The capstones (the user's, 2026-10-08): stones that drop as themselves, a leaf each, carrying the
 ## effect a fight reads (`Encounter.effects`) and the lines their row names, rolled by tier. Keyed by
 ## the skill each once was, whose badge they wear (`icon`). `base` is the stone kind's item.
@@ -185,6 +187,13 @@ static func exists(path: String, stones: Dictionary) -> bool:
 ## Whether `stone` may go in `path`: a slot that is there, no deeper than it reaches.
 static func can_place(stone: Item, path: String, stones: Dictionary) -> bool:
 	return stone != null and stone.is_stone() and exists(path, stones) and depth_of(path) <= reach_of(stone)
+
+
+## Why `stone` may not go in `path` when the one reason is its tier (`TOO_DEEP`), else "".
+static func too_deep(stone: Item, path: String, stones: Dictionary) -> String:
+	if stone == null or not stone.is_stone() or not exists(path, stones) or depth_of(path) <= reach_of(stone):
+		return ""
+	return TOO_DEEP % depth_of(path)
 
 
 ## The deepest a stone may sit: its tier, and a tier more for its `DEEPER_STAT` line.

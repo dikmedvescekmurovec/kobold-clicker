@@ -224,7 +224,7 @@ const KINDS := {
 	# --- Skill stones (the user's, 2026-10-08): never worn, placed in the skill tree. Weight 0, so the
 	# gear's draw, the shelves and the bounties pass them by; `SkillTree.roll` drops them. Their lines are
 	# `SkillTree.LINES`, not `affixes`. `icons` are `tools/skill_stones.py`'s discs, one a tier and connector
-	# count, each a peak under it (32x36).
+	# count, each a peak either side of it (38x32).
 	"strength_stone": {
 		"slot": "stone", "weight": 0,
 		"stats": {"strength": 5},

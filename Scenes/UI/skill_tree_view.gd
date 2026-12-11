@@ -19,6 +19,9 @@ signal hold_ended
 ## How far in each step down the tree stands, the air between two shelves, and a shelf at its shortest.
 const INDENT := 10
 const GAP := 3
+## The elbow from a row's parent to it (`_draw`).
+const LINK := Palette.INK
+const LINK_WIDE := 2
 const SHELF_LEAST := 46
 ## Where the stone stands on its shelf (the wood's own margins round it), and where the lines start.
 const STONE_AT := Vector2i(5, 3)
@@ -50,14 +53,14 @@ const HOLD_FASTEST := 0.03
 ## the shelves' (the user's, 2026-10-10).
 const GLOWS := {"strength": Palette.BRICK_LT, "dexterity": Palette.LEAF_LT, "intelligence": Palette.ICE}
 const ROOT_GLOW := Color("858585")
-## The light round a stone a point can go into, on the wood: its base's brightest (the mock of 2026-12-10).
+## The light round a shelf a point can go into: its base's brightest (the mock of 2026-12-10).
 const LIGHTS := {"strength": Palette.BRICK_LT, "dexterity": Palette.LEAF_LT, "intelligence": Color("0cf1ff")}
 const ROOT_LIGHT := Color("c7cfdd")
-const NODE_GLOW := preload("res://Scenes/UI/node_glow.gdshader")
-const GLOW_ALPHA := 1.0
-const GLOW_REACH := 6.0
+## That light is a held orb's over the card it could go into (`ItemCard.lights`; the user's, 2026-12-11): the
+## orb's shine at rest, reaching as far.
+const GLOW_REACH := ItemCard.SHINE_REACH
 ## The root's light while `teaching`: further, and breathing but at `Anim.NONE`.
-const TEACH_REACH := 9.0
+const TEACH_REACH := GLOW_REACH * 1.5
 const TEACH_PULSE := 0.7
 ## How far past a shelf's edges its light reaches as a point goes in (`shine`), in its pixels, and how strong,
 ## of an orb's 0 to 1: past the card's `POINT_POWER`, so the shelf's own light reads (the user's, 2026-12-11).
@@ -78,6 +81,10 @@ var shelves := {}
 var teaching := false
 ## The black screen's: an inert node is about to wake there, and is drawn as any other. Set before `fill`.
 var black := false
+## Every free slot stands, held node or not, as on the black screen (`Settings.tree_slots`). Set before `fill`.
+var all_slots := false
+## Every row flush left, no indents and no elbows (`Settings.tree_flat`; the user's ask, 2026-12-11). Set before `fill`.
+var flat := false
 ## The placed node picked up by its grip, or "": ringed, as the mock drew it. Set before `fill`.
 var carried := ""
 ## Whether the press held down has pressed already, so letting go presses nothing more.
@@ -115,6 +122,26 @@ func _init() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", GAP)
 	mouse_exited.connect(_forget_told)
+	sort_children.connect(queue_redraw)
+
+
+## An elbow from each row's parent to it, node or free slot alike (the user's sketch, 2026-12-11): down the
+## parent's indent from its foot, then across into the row's middle. Under the rows, in the air the indents leave.
+func _draw() -> void:
+	if flat:
+		return
+	for path: String in shelves:
+		if path.is_empty():
+			continue
+		var parent: Control = shelves.get(SkillTree.parent_of(path))
+		if parent == null:
+			continue
+		var from := _rect_of(parent)
+		var to := _rect_of(shelves[path])
+		var x := from.position.x + (INDENT - LINK_WIDE) / 2.0
+		var mid := to.get_center().y
+		draw_rect(Rect2(x, from.end.y, LINK_WIDE, mid - from.end.y + LINK_WIDE / 2.0), LINK)
+		draw_rect(Rect2(x, mid - LINK_WIDE / 2.0, to.position.x - x, LINK_WIDE), LINK)
 
 
 ## Draws `skills`' tree: `ranked` for spending `points` (a light where one can go), else for placing. While a node
@@ -132,12 +159,12 @@ func fill(skills: Skills, ranked := true, fits := Callable(), points := 0, more 
 	var fitting: Array[String] = []
 	if fits.is_valid():
 		fitting.assign(_empty(skills.stones).filter(func(path: String) -> bool: return fits.call(path)))
-	if black:
+	if black or all_slots:
 		free.assign(_empty(skills.stones))
 	else:
 		free = fitting
 	# Built only when the rows change; a point spent only re-dresses them, or a held press crawls.
-	var shape := [SkillTree.root_slots, skills.stones.duplicate(), free, carried]
+	var shape := [SkillTree.root_slots, skills.stones.duplicate(), free, carried, flat]
 	if shape != _shape:
 		_shape = shape
 		_build(free)
@@ -184,7 +211,7 @@ func _build(free: Array[String]) -> void:
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 0)
-		row.add_child(_air(SkillTree.depth_of(path) * INDENT))
+		row.add_child(_air(0 if flat else SkillTree.depth_of(path) * INDENT))
 		var shelf := _socket() if path in free else _shelf(path)
 		shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(shelf)
@@ -194,6 +221,11 @@ func _build(free: Array[String]) -> void:
 		shelves[path] = shelf
 		if path in free:
 			squares[path] = shelf
+		else:
+			_lights[path] = _light(shelf)
+	# After every row, so each light draws over the shelves round it.
+	for light: Polygon2D in _lights.values():
+		add_child(light)
 
 
 static func _air(wide: float) -> Control:
@@ -220,8 +252,6 @@ func _shelf(path: String) -> PanelContainer:
 	holder.custom_minimum_size.y = SHELF_LEAST - 2 * STONE_AT.y
 	holder.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	line.add_child(holder)
-	_lights[path] = _light()
-	holder.add_child(_lights[path])
 	var mark: Texture2D = SkillTree.icon("root") if stone == null else stone.icon()
 	# The root has no card (the user's, 2026-12-11): its shelf already writes what its points add up to.
 	var square := ItemSlot.bare(stone, mark)
@@ -251,20 +281,31 @@ static func _wood() -> StyleBox:
 	return box
 
 
-## The light behind a stone, hidden until `_dress` says a point can go in: hugging its disc, the stone's top
-## 32 px whatever peaks hang under it.
-func _light() -> Polygon2D:
-	var disc := Vector2.ONE * ItemSlot.ICON
+## The light round `shelf`, hidden until `_dress` says a point can go in: the orb's shine a card wears while the
+## orb in hand could go into it (`ItemCard.lights`), round the whole shelf (the user's, 2026-12-11). A child of the
+## list added after the rows and hollow over the shelf, as `shine`'s, since behind it the next shelf would cover
+## its lower half; kept on the shelf as the rows lay out or the list scrolls.
+func _light(shelf: Control) -> Polygon2D:
 	var glow := ShaderMaterial.new()
-	glow.shader = NODE_GLOW
-	glow.set_shader_parameter("box", disc)
-	glow.set_shader_parameter("corner", disc.x / 2.0)
+	glow.shader = ItemCard.ORB_SHINE
+	glow.set_shader_parameter("hollow", true)
+	glow.set_shader_parameter("life", ItemCard.HOVER_LIFE)
+	glow.set_shader_parameter("reach", GLOW_REACH)
 	var light := Polygon2D.new()
-	var box := Rect2(Vector2.ZERO, disc).grow(TEACH_REACH)
-	light.polygon = PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end,
-			Vector2(box.position.x, box.end.y)])
 	light.material = glow
 	light.hide()
+	var fit := func() -> void:
+		if not is_instance_valid(shelf) or not shelf.is_inside_tree():
+			return
+		var reach := float(glow.get_shader_parameter("reach"))
+		var box := Rect2(Vector2.ZERO, shelf.size).grow(reach)
+		light.position = _rect_of(shelf).position
+		light.polygon = PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end,
+				Vector2(box.position.x, box.end.y)])
+		glow.set_shader_parameter("card", shelf.size)
+	light.set_meta("fit", fit)
+	shelf.item_rect_changed.connect(fit)
+	shelf.get_parent().item_rect_changed.connect(fit)
 	return light
 
 
@@ -369,10 +410,10 @@ func _dress(path: String) -> void:
 	if lit:
 		var teach := teaching and path.is_empty()
 		var glow := light.material as ShaderMaterial
-		glow.set_shader_parameter("colour", Color(ROOT_LIGHT if stone == null else LIGHTS[SkillTree.base_of(stone)],
-				GLOW_ALPHA))
+		glow.set_shader_parameter("colour", ROOT_LIGHT if stone == null else LIGHTS[SkillTree.base_of(stone)])
 		glow.set_shader_parameter("reach", TEACH_REACH if teach else GLOW_REACH)
 		glow.set_shader_parameter("pulse", TEACH_PULSE if teach and Settings.animations != Settings.Anim.NONE else 0.0)
+		(light.get_meta("fit") as Callable).call()
 	var rank := _skills.rank_of(path)
 	(_badges[path] as Label).text = INERT_MARK if asleep else str(rank) if stone == null \
 			else "%d/%d" % [rank, SkillTree.most_ranks(stone, _more)]
