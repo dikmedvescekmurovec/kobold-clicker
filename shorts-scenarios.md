@@ -499,6 +499,7 @@ Attribute requirements, Giant's Leafwrap (the Cyclops's unique) · End · ~18 s 
 - **Title:** Too weak to equip it. Not anymore. · **Comment:** "Worth a unique slot?"
 
 #### 56. Collecting is damage · 7
+**Retired 2026-12-11:** the collection log no longer adds damage, and `collection_short_video.gd` is gone.
 The collection log's damage bonus · Time-lapse · ~18 s · New
 - **Cards:** [0–1s] "every new find makes me stronger" → [build-up] "the log keeps score" → [payoff] "{n} uniques logged: +{x}% damage. hobbies pay" → [end] logo, play.koboldclicker.online, Google Play badge
 - **Other hooks:** "collecting is my whole personality" · "one more for the log"

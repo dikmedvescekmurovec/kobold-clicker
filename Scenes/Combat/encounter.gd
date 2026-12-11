@@ -30,8 +30,15 @@ const CLOCK_MOST := 8.0
 
 ## A fight's shape, by what the world put on the tile (`PROFILES`, keyed by `MapBuilder.area_variant`).
 const ORDINARY := {"enemies": ENEMIES, "seconds": SECONDS, "elite_every": ELITE_EVERY, "boss_last": false}
-## No boss since 2026-10-29: the bosses left the towns for their lairs (the user's).
-const SETTLEMENT := {"enemies": 15, "seconds": 60.0, "elite_every": 5, "boss_last": false}
+## No boss since 2026-10-29: the bosses left the towns for their lairs (the user's). Ten bodies, an elite at
+## the fifth and an Enraged one last (`enraged`; the user's, 2026-12-11).
+const SETTLEMENT := {"enemies": 10, "seconds": 60.0, "elite_every": 5, "boss_last": false, "enraged_last": true}
+## An Enraged elite's loot over an elite's: purse and experience times it, every gear, unique, orb and node roll
+## made that many times (the user's, 2026-12-11).
+const ENRAGED := 2.0
+## An Enraged elite's health over an elite's: this much more a wall inside its tile, so none inside the first wall,
+## +20% past it, +40% past the second... (the user's, 2026-12-11).
+const ENRAGED_HP := 0.2
 ## A chest's tile (`MapBuilder.has_chest`): the mimic alone.
 const CHEST := {"enemies": 1, "seconds": SECONDS, "elite_every": 1, "boss_last": true}
 const MIMIC := "Mimic"
@@ -180,6 +187,7 @@ var enemies := ENEMIES
 var seconds := SECONDS
 var elite_every := ELITE_EVERY
 var boss_last := false
+var enraged_last := false  ## the last body is an Enraged elite (`enraged`): a settlement's
 ## The enemies in the order they come out, and the health each starts with (always as long). Whole
 ## numbers in doubles, as `hp` and `gold` are: exponential in the walk, they passed int64 a few hundred
 ## hexes out.
@@ -220,6 +228,15 @@ var roster_rng := RandomNumberGenerator.new()
 var elite_rng := RandomNumberGenerator.new()
 var crit_rng := RandomNumberGenerator.new()
 var gamble_rng := RandomNumberGenerator.new()
+var round_rng := RandomNumberGenerator.new()
+
+
+## A fraction as that chance of one more (the user's, 2026-12-11): 2.2 damage is 3 one blow in five, 2
+## otherwise, so a 10% increase on 2 is worth its 10% -- every blow, purse and body's experience. Drawn only
+## where there is a fraction, so a whole number moves no stream.
+func _dither(value: float) -> float:
+	var whole := floorf(value)
+	return whole + 1.0 if value > whole and round_rng.randf() < value - whole else whole
 
 ## What the player is worth (`Inventory.stats()`, gear and skills together), read by `arm`. Percents
 ## unless said.
@@ -506,6 +523,7 @@ func _take_profile(profile: Dictionary) -> void:
 	seconds = float(profile["seconds"])
 	elite_every = int(profile["elite_every"])
 	boss_last = bool(profile["boss_last"])
+	enraged_last = bool(profile.get("enraged_last", false))
 	time_left = seconds
 
 
@@ -557,7 +575,7 @@ func _raw_health_of(enemy: String, position := -1) -> float:
 	var more := 1.0 + _hp_more - _softened("hp")
 	if enemy == MIMIC and _cursed_with(Curses.HUNGRY_MIMICS):
 		more += HUNGRY_HP
-	return maxf(1.0, roundf(hp_of(enemy, cell) * more
+	return maxf(1.0, roundf(hp_of(enemy, cell) * more * _rage_hp(health.size() if position < 0 else position)
 			* pow(column_growth(walls_inside(cell)), MapBuilder.LEVEL_TILES * deeper)))
 
 
@@ -617,6 +635,9 @@ func tier_for(position: int) -> EnemyRoster.Tier:
 	var last := (at % enemies == enemies - 1) if dungeon else (boss_last and position == enemies - 1)
 	if last:
 		return EnemyRoster.Tier.BOSS
+	# The Enraged elite is last whatever a tile's modifiers did to the elites' pace.
+	if enraged_last and position == enemies - 1:
+		return EnemyRoster.Tier.ELITE
 	return EnemyRoster.Tier.ELITE if at % elite_every == elite_every - 1 else EnemyRoster.Tier.COMMON
 
 
@@ -821,6 +842,8 @@ const ELITE_TITLES: Array[String] = [
 func enemy_title() -> String:
 	if index >= lineup.size():
 		return ""
+	if enraged(index):
+		return "Enraged"
 	var pick := hash(["title", cell, first_floor + index])
 	match _tier():
 		EnemyRoster.Tier.ELITE:
@@ -837,6 +860,25 @@ func enemy_max_hp() -> float:
 
 func on_elite() -> bool:
 	return index < lineup.size() and _tier() == EnemyRoster.Tier.ELITE
+
+
+## Whether the body at `at` is the Enraged elite: a settlement's last, ENRAGED_HP more health a wall inside
+## and ENRAGED times an elite's loot (`_rage`, `_rage_hp`), its look `CombatActor`'s. Asked as the body joins, so `lineup[at]` is already it.
+func enraged(at: int) -> bool:
+	return enraged_last and at == enemies - 1 and at < lineup.size() \
+			and EnemyRoster.tier_of(lineup[at]) == EnemyRoster.Tier.ELITE
+
+
+func on_enraged() -> bool:
+	return enraged(index)
+
+
+func _rage(at: int) -> float:
+	return ENRAGED if enraged(at) else 1.0
+
+
+func _rage_hp(at: int) -> float:
+	return 1.0 + ENRAGED_HP * walls_inside(cell) if enraged(at) else 1.0
 
 
 ## Enemies still to beat, the one out now included. Meaningless while `endless`.
@@ -895,7 +937,8 @@ func arm(stats: Dictionary) -> void:
 	for key: String in ARM_STATS:
 		assert(key in self, "ARM_STATS names no field: " + key)
 		set(key, clampf(float(stats.get(key, 0.0)), 0.0, float(ARM_STATS[key])))
-	damage = maxf(BARE_DAMAGE, roundf(float(stats.get("damage", 0.0))) + BARE_DAMAGE)
+	# Kept with its fraction: a blow rounds it by chance (`_dither`).
+	damage = maxf(BARE_DAMAGE, float(stats.get("damage", 0.0)) + BARE_DAMAGE)
 	# Clamped: a chance is not a quantity, and eight pieces can total more than certainty.
 	var raw_crit := BEGINNERS_LUCK if "beginners_luck" in effects else float(stats.get("crit_chance", 0.0))
 	crit_chance = clampf(raw_crit, 0.0, CRIT_CAP)
@@ -1109,7 +1152,7 @@ func _strike(automatic: bool) -> bool:
 		else:
 			_serpent += _dial("serpents_eye", "step") * effects.count("serpent")
 	_crit_kill = crit
-	var dealt := maxf(1.0, roundf(damage * (1.0 + crit_damage / 100.0))) if crit else damage
+	var dealt := damage * (1.0 + crit_damage / 100.0) if crit else damage
 	# The Duelist's Buckler at IV: its opening blows deal double, on every enemy (the user's, 2026-12-10).
 	if opening and _peak("duelists_buckler"):
 		dealt *= DUELIST_PEAK_TIMES
@@ -1118,7 +1161,7 @@ func _strike(automatic: bool) -> bool:
 	# The two sums, each applied once: the gear's just before the uniques', never inside it.
 	dealt *= 1.0 + gear_more(automatic, big, first, _since_click < AFTER_CLICK)
 	dealt *= tree_more(automatic, big, first, _since_click < AFTER_CLICK)
-	dealt = maxf(1.0, roundf(dealt * (1.0 + unique_more(automatic))))
+	dealt *= 1.0 + unique_more(automatic)
 	# The Mason's Chisel: one on each doll counts twice.
 	if lineup[index] == WALL_NAME and "chisel" in effects:
 		dealt *= 1.0 + (CHISEL_TIMES - 1.0) * effects.count("chisel")
@@ -1143,7 +1186,8 @@ func _strike(automatic: bool) -> bool:
 		var worth := gamble_rng.randf_range(GAMBLE_LEAST, top)
 		if first and _peak("gamblers_die"):
 			worth = maxf(worth, gamble_rng.randf_range(GAMBLE_LEAST, top))
-		dealt = maxf(1.0, roundf(dealt * worth))
+		dealt *= worth
+	dealt = maxf(1.0, _dither(dealt))
 	hp -= dealt
 	# Execute takes what is left once it is a sliver; the Ogre's Knuckle at IV makes strength Execute too.
 	var finish := EXECUTE_SHARE if "execute" in effects else 0.0
@@ -1358,13 +1402,14 @@ func _pay() -> void:
 	_drop_purse(no_gear)
 	# The curses' factors come once every "more" has been added (`_xp_times`). A Depth rune's level
 	# counts the way the tile's own does: experience is so much a level.
-	var worth := maxi(1, roundi(xp_of(lineup[index], cell) * float(_level()) / MapBuilder.item_level_of(cell)
-			* (1.0 + xp_more / 100.0) * _xp_times()))
+	var worth := maxi(1, int(_dither(xp_of(lineup[index], cell) * float(_level()) / MapBuilder.item_level_of(cell)
+			* (1.0 + xp_more / 100.0) * _xp_times() * _rage(index))))
 	xp += worth
 	xp_dropped.emit(index, worth)
 	# A lair's unique is his last life's alone.
 	if not lair:
-		_drop_unique(mimic, big, chest_unique)
+		for again in int(_rage(index)):
+			_drop_unique(mimic, big, chest_unique)
 	# The Hourglass: its rank's seconds back for anything but a boss -- and at IV a boss's own -- and
 	# never past what the fight began with, so the clock can be held but not banked. A run has none.
 	if "hourglass" in effects and not endless:
@@ -1372,15 +1417,16 @@ func _pay() -> void:
 			time_left = minf(seconds, time_left + _dial("hourglass_amulet", "seconds"))
 		elif _peak("hourglass_amulet"):
 			time_left = minf(seconds, time_left + HOURGLASS_BOSS)
-	_drop_orb()
-	_drop_stone()
+	for again in int(_rage(index)):
+		_drop_orb()
+		_drop_stone()
 
 
 ## A lair's boss at his last life: his own unique, every time, at a level rolled as any boss's drop is, his
 ## purse and his experience -- no gear, orb or stone (the user's, 2026-10-29, the purse 2026-11-08).
 func _pay_lair() -> void:
 	_drop_purse(false)
-	var worth := maxi(1, roundi(xp_of(lineup[index], cell) * (1.0 + xp_more / 100.0) * _xp_times()))
+	var worth := maxi(1, int(_dither(xp_of(lineup[index], cell) * (1.0 + xp_more / 100.0) * _xp_times())))
 	xp += worth
 	xp_dropped.emit(index, worth)
 	var level := LootTable.drop_level(EnemyRoster.Tier.BOSS, _level(), ItemRarity.Rarity.UNIQUE, unique_rng)
@@ -1395,7 +1441,7 @@ func _drop_gear(mimic: bool, big: bool, none: bool, more := 0) -> void:
 		rolls = HUNGRY_ROLLS if _cursed_with(Curses.HUNGRY_MIMICS) else MIMIC_ROLLS
 	if none:
 		rolls = 0
-	rolls += more
+	rolls = (rolls + more) * int(_rage(index))
 	if even_loot and not mimic:
 		rolls = 0
 		if loot_rng.randf() < EVEN_LOOT_CHANCE:
@@ -1431,8 +1477,8 @@ func _drop_gear(mimic: bool, big: bool, none: bool, more := 0) -> void:
 ## The purse every body carries. Drop rate is **added** to gold find, the way two global percents add:
 ## 20 and 30 are half again as much gold, not 56% more.
 func _drop_purse(no_gear: bool) -> void:
-	var purse := maxf(1.0, roundf(gold_of(lineup[index], cell)
-			* (1.0 + (gold_find + drop_rate) / 100.0) * pow(GOLD_GROWTH, MapBuilder.LEVEL_TILES * deeper)))
+	var purse := gold_of(lineup[index], cell) * _rage(index) \
+			* (1.0 + (gold_find + drop_rate) / 100.0) * pow(GOLD_GROWTH, MapBuilder.LEVEL_TILES * deeper)
 	# Two Tithes add (at rank I five times, not nine), the way two global modifiers do.
 	purse *= 1.0 + (_dial("the_tithe", "times") - 1.0) * effects.count("tithe")
 	# The Sunscorched Sandals at IV.
@@ -1451,8 +1497,8 @@ func _drop_purse(no_gear: bool) -> void:
 	var times := (PAUPER_PURSE if _cursed_with(Curses.PAUPER) else 1.0) \
 			* (IRON_GOLD if _cursed_with(Curses.IRON_FOES) else 1.0) \
 			* (CHANCES_TIMES if _cursed_with(Curses.NO_SECOND_CHANCES) else 1.0)
-	if purse > 0.0 and times != 1.0:
-		purse = maxf(1.0, roundf(purse * times))
+	if purse > 0.0:
+		purse = maxf(1.0, _dither(purse * times))
 	if "barren" in mods:
 		purse = 0.0
 	if purse > 0.0:

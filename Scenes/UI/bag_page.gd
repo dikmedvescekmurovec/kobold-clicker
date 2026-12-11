@@ -502,8 +502,7 @@ func _beside() -> Control:
 	return _worn_panel if _worn_panel.visible else _show_button if _show_button.visible else null
 
 
-## Across a window: the bag against the room's left edge, the sheet beside it and centred down the
-## room. On a transcension's screen the two stand in the room's middle, the bag `TRANSCEND_HEIGHT` of it.
+## Across a window: the bag against the room's left edge, the sheet beside it, level with it and as tall. On a transcension's screen the two stand in the room's middle, the bag `TRANSCEND_HEIGHT` of it.
 func _side_by_side(room: Rect2) -> void:
 	UITheme.dock(_panel, room, _ui_scale)
 	var beside := _beside()
@@ -512,12 +511,10 @@ func _side_by_side(room: Rect2) -> void:
 		_panel.size.y = _transcend_height(room)
 		_panel.position = (room.position
 				+ (room.size - Vector2(both, _panel.size.y) * _ui_scale) / 2.0).floor()
-	_worn_panel.position = Vector2(_panel.position.x + (_panel.size.x + WORN_GAP) * _ui_scale,
-			room.position.y + (room.size.y - _worn_panel.size.y * _ui_scale) / 2.0)
-	if _stones or tree_first():
-		# The tree's panel is the bag's twin: level with it and as tall.
-		_worn_panel.position.y = _panel.position.y
-		_worn_panel.size.y = maxf(_worn_panel.size.y, _panel.size.y)
+	# The sheet is the bag's twin: a tree's panel, and the doll's, which grown only down from a room-centred top
+	# to the column's foot hung the doll below the bag's middle (the user's, 2026-12-11).
+	_worn_panel.position = Vector2(_panel.position.x + (_panel.size.x + WORN_GAP) * _ui_scale, _panel.position.y)
+	_worn_panel.size.y = maxf(_worn_panel.size.y, _panel.size.y)
 	# The star's tree is the main panel, where the bag stands, and the bag beside it.
 	if tree_first():
 		_worn_panel.position.x = _panel.position.x

@@ -20,7 +20,6 @@ func _run() -> void:
 	_check(_test_deltas() == true, "delta tests ran to the end")
 	_check(_test_upgrade_mark() == true, "upgrade mark tests ran to the end")
 	_check(await _test_comparing() == true, "comparison tests ran to the end")
-	_check(_test_attribute_requirements() == true, "attribute requirement tests ran to the end")
 	_check(await _test_heirlooms() == true, "heirloom tests ran to the end")
 	_check(_test_mod_tiers() == true, "modifier tier tests ran to the end")
 	_check(await _test_loadouts() == true, "loadout tests ran to the end")
@@ -34,8 +33,7 @@ func _test_heirlooms() -> bool:
 	_clear_save()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED
-	# Straight onto the doll: these pieces are fixtures for the heirlooms' rules, and past
-	# `LootTable.NEEDS_FROM` the player's Equip would ask for attributes nobody here wears.
+	# Straight onto the doll: these pieces are fixtures for the heirlooms' rules.
 	var wear := func(side: Inventory, piece: Item) -> void:
 		side.items.append_array(side.equipment.equip(side.equipment.sockets_for(piece)[0], piece))
 		_check(piece in side.equipment.items(), "%s goes on" % piece.display_name())
@@ -97,8 +95,9 @@ func _test_heirlooms() -> bool:
 	bag.items.append(ruined)
 	_check(not bag.can_make_heirloom(ruined), "a broken piece is refused")
 	_check(not bag.can_make_heirloom(_piece(ItemRarity.Rarity.RARE, 1)), "and so is a piece the player does not hold")
-	_check(bag.make_heirloom(from_bag) and not bag.items.has(from_bag) and bag.stash().items.has(from_bag),
-			"a bag piece leaves the bag for the stash")
+	_check(bag.make_heirloom(from_bag) and not bag.items.has(from_bag)
+			and bag.stash().equipment.item_at(Equipment.Socket.WEAPON) == from_bag,
+			"a bag piece leaves the bag for the heirlooms' bare doll")
 	while not bag.is_full():
 		bag.items.append(_piece(ItemRarity.Rarity.COMMON, 1))
 	_check(bag.make_heirloom(worn) and bag.equipment.worn.is_empty() and bag.stash().items.has(worn)
@@ -115,8 +114,10 @@ func _test_heirlooms() -> bool:
 			"but it takes nothing off: the next waits in the stash")
 
 	# The save, and a file from before there were heirlooms.
-	_check(bag.stash().remove(worn) and bag.stash().equipment.equip(Equipment.Socket.WEAPON, worn).is_empty(),
-			"an heirloom goes on the heirlooms' doll")
+	_check(bag.stash().remove(worn), "an heirloom leaves the stash")
+	var swapped := bag.stash().equipment.equip(Equipment.Socket.WEAPON, worn)
+	bag.stash().items.append_array(swapped)
+	_check(swapped == [from_bag], "an heirloom goes on the heirlooms' doll")
 	_check(bag.save(TEST_PATH), "it saves")
 	var back := Inventory.load_from(TEST_PATH)
 	_check(back.stash().total() == 1 and back.stash().items[0].level == 7
@@ -219,6 +220,8 @@ func _test_heirlooms() -> bool:
 	# nothing: the whole transcension is one write, and the main scene's.
 	var owner := Inventory.new()
 	owner.tips.append(BagPage.SKIP_CONFIRM + "discard_heirloom")
+	# A sword already on the heirlooms' doll, so the one made waits in the stash rather than going on.
+	owner.stash().equipment.equip(Equipment.Socket.WEAPON, _plain("Wooden Sword"))
 	var treasure := Item.rolled("Wooden Sword", ItemRarity.Rarity.RARE, rng, 6)
 	owner.items.append(treasure)
 	var bag_page := BagPage.new(owner, TEST_PATH, 2.0)
@@ -353,59 +356,8 @@ func _test_mod_tiers() -> bool:
 	return true
 
 
-## What a piece asks before it goes on (`LootTable.requirement`, `Inventory.why_not_equip`): nothing
-## up to `NEEDS_FROM` or on jewellery, its kind's attribute past it, met by both dolls but never by
-## the piece itself or by what the swap takes off.
-func _test_attribute_requirements() -> bool:
-	var past := LootTable.NEEDS_FROM + 5
-	_check(LootTable.requirement("Wooden Sword", LootTable.NEEDS_FROM).is_empty(), "nothing asked up to the grace")
-	_check(LootTable.requirement("Gold Ring", past).is_empty(), "jewellery asks nothing")
-	_check(LootTable.requirement("Bone Knife", past)[0] == "dexterity"
-			and LootTable.requirement("Wooden Torch", past)[0] == "intelligence", "each kind asks its own")
-	var needs: int = LootTable.requirement("Wooden Sword", past)[1]
-	_check(needs > 0 and LootTable.requirement("Wooden Sword", past + 1)[1] > needs, "and more a level")
-	var strong := func(points: int) -> Item:
-		var ring := Item.new()
-		ring.type = "Iron Band"
-		ring.stats = Item.scaled_stats(ring.type, 1)
-		ring.mods = [{"id": "added_strength", "value": points}]
-		return ring
-
-	var bag := Inventory.new()
-	var sword := _piece(ItemRarity.Rarity.COMMON, past)
-	bag.items.append(sword)
-	_check(bag.why_not_equip(sword, Equipment.Socket.WEAPON) == "Needs %d Strength" % needs
-			and not bag.equip(sword, Equipment.Socket.WEAPON), "a bare player cannot wear it")
-	sword.mods = [{"id": "added_strength", "value": needs}]
-	_check(not bag.can_equip(sword, Equipment.Socket.WEAPON), "its own strength does not lift it")
-	bag.equipment.equip(Equipment.Socket.RING_LEFT, strong.call(needs))
-	_check(bag.equip(sword, Equipment.Socket.WEAPON), "a ring's strength does")
-	# A second sword asking the same, over a first that carries the strength: the swap takes it off.
-	var worn := Inventory.new()
-	var carrier := _piece(ItemRarity.Rarity.COMMON, 1)
-	carrier.mods = [{"id": "added_strength", "value": needs}]
-	worn.equipment.equip(Equipment.Socket.WEAPON, carrier)
-	var next := _piece(ItemRarity.Rarity.COMMON, past)
-	worn.items.append(next)
-	_check(not worn.can_equip(next, Equipment.Socket.WEAPON), "what the swap takes off does not count")
-	# Both dolls: a ring among the heirlooms meets the bag's piece, and the bag's ring an heirloom's.
-	var two := Inventory.new()
-	two.stash().equipment.equip(Equipment.Socket.RING_LEFT, strong.call(needs))
-	var mine := _piece(ItemRarity.Rarity.COMMON, past)
-	two.items.append(mine)
-	_check(two.can_equip(mine, Equipment.Socket.WEAPON), "the heirlooms' strength counts for the bag")
-	var heir := Inventory.new()
-	heir.equipment.equip(Equipment.Socket.RING_LEFT, strong.call(needs))
-	var kept := _piece(ItemRarity.Rarity.COMMON, past)
-	heir.stash().items.append(kept)
-	_check(heir.stash().can_equip(kept, Equipment.Socket.WEAPON), "and the bag's for the heirlooms")
-	_check(heir.equipment.worn.size() == 1 and two.stash().equipment.worn.size() == 1,
-			"asking takes nothing off either doll")
-	return true
-
 ## The bag's green arrow: something gained and nothing lost against what Equip would take off.
 func _test_upgrade_mark() -> bool:
-	# Level 5 and under: those ask for no attribute (`LootTable.requirement`), so only the stats decide.
 	var player := Inventory.new()
 	var worn := player.equipment
 	var low := _piece(ItemRarity.Rarity.COMMON, 1)
@@ -416,10 +368,6 @@ func _test_upgrade_mark() -> bool:
 	_check(BagPage.is_upgrade(_piece(ItemRarity.Rarity.COMMON, 5), player), "a stronger one is")
 	_check(not BagPage.is_upgrade(_piece(ItemRarity.Rarity.COMMON, 3), player), "an equal one gains nothing")
 	_check(not BagPage.is_upgrade(mid, player), "and the worn piece is never its own upgrade")
-	# Stronger, but it asks for Strength the player does not have: Equip would refuse it, so no arrow.
-	var heavy := _piece(ItemRarity.Rarity.COMMON, 20)
-	_check(not LootTable.requirement(heavy.type, heavy.level).is_empty()
-			and not BagPage.is_upgrade(heavy, player), "nor is one the player cannot put on")
 	return true
 
 
@@ -1006,14 +954,6 @@ func _test_kinds() -> bool:
 	_check(LootTable.two_handed("Wooden Greatsword") and not LootTable.two_handed("Wooden Sword"),
 			"and only the greatsword takes both hands")
 
-	# A kind found in more than one material asks for an attribute past the first circle (`requirement`):
-	# one with none would be the one piece of its level that goes on for nothing.
-	for kind: String in LootTable.KINDS:
-		if (LootTable.KINDS[kind]["tiers"] as Array).size() > 1:
-			# A bag alone is free (the user's, 2026-11-05).
-			_check(kind == "bag" or LootTable.KINDS[kind].get("needs", "") in SkillTree.ATTRIBUTES,
-					"%s asks for an attribute" % kind)
-
 	# A piece's material is the one its own unlock level names, whichever place it has in its kind's
 	# list: what its power and the loot filter read.
 	for type in LootTable.items():
@@ -1396,17 +1336,7 @@ func _test_more_curses() -> bool:
 	_check(dresser.switch_loadout(0) and dresser.equipment.worn.is_empty() and blade in dresser.items,
 			"and back under the Gucci Hobo the rare is left off")
 
-	# Forgotten: no damage off the log this world, and its new finds count twice from the next one on.
 	var ids := UniqueTable.ids()
-	var collector := Inventory.new()
-	collector.note_unique(ids[0])
-	var was := collector.collection_bonus()
-	collector.curses = [Curses.FORGOTTEN]
-	_check(was == UniqueTable.COLLECTION_DAMAGE and collector.collection_bonus() == 0, "the Forgotten's log adds nothing")
-	_check(collector.note_unique(ids[1]) and collector.uniques_doubled == [ids[1]], "a find made under it is marked")
-	var remembered := collector.transcended()
-	_check(remembered.collection_bonus() == (1 + Curses.FORGOTTEN_TIMES) * UniqueTable.COLLECTION_DAMAGE,
-			"and counts its times over in every world after (%d%%)" % remembered.collection_bonus())
 
 	# Lone Heir: the world begins with the heirlooms' doll bare, one may go on, and the heirloom made
 	# at its end is made +1.
@@ -1468,25 +1398,25 @@ func _test_more_curses() -> bool:
 			and not Curses.fits(Curses.BERSERKERS_WORLD, [Curses.PACIFIST_HANDS], 99),
 			"a curse fits the skulls left, and still not beside one it cannot stand with")
 
-	# The Homeland's lands reach the fight, and both new lists come back off the save.
+	# The Homeland's lands reach the fight, and come back off the save.
 	var settler := Inventory.new()
 	settler.curses = [Curses.HOMELAND]
 	settler.homeland = ["grass", "forest"]
 	settler.uniques_found = [ids[0]]
-	settler.uniques_doubled = [ids[0]]
 	_check(Curses.HOME_PREFIX + "forest" in settler.effects() and Curses.effect(Curses.HOMELAND) in settler.effects(),
 			"the fight is told which lands are home")
 	settler.save(TEST_PATH)
 	var back := Inventory.load_from(TEST_PATH)
-	_check(back.homeland == settler.homeland and back.uniques_doubled == settler.uniques_doubled, "both lists are saved")
+	_check(back.homeland == settler.homeland, "the lands are saved")
 	var old_save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_PATH))
+	# The retired Forgotten curse's list (2026-12-11), which a save still holding it reads past.
 	old_save["uniques_doubled"] = [ids[0], ids[0], "no such unique", 4]
 	old_save.erase("homeland")
 	old_save["version"] = 19
 	SafeFile.write(TEST_PATH, JSON.stringify(old_save))
 	var older := Inventory.load_from(TEST_PATH)
-	_check(older.homeland.is_empty() and older.uniques_doubled == [ids[0]],
-			"a version 19 save has no homeland, and junk is dropped")
+	_check(older.homeland.is_empty() and older.uniques_found == [ids[0]] and older.lost.is_empty(),
+			"a version 19 save has no homeland, and the Forgotten's old list is read past")
 	_check(settler.transcended().homeland.is_empty(), "the next world chooses its own")
 	_clear_save()
 	return true
@@ -1536,15 +1466,8 @@ func _test_loadouts() -> bool:
 			"x": "boots", "2": "nowhere", "0": "boots"}})
 	_check(odd.loadouts == {0: Equipment.Socket.BOOTS}, "a hand-edited place that cannot be is forgotten")
 
-	# A piece gone is left off; so is one short of its attribute over the new set.
+	# A piece gone is left off.
 	bag.items.erase(boots)
-	var heavy := _plain("Iron Sword", LootTable.NEEDS_FROM + 20)
-	bag.add(heavy)
-	bag.items.erase(heavy)
-	bag.items.append_array(bag.equipment.equip(Equipment.Socket.WEAPON, heavy))
-	_check(bag.switch_loadout(2) and bag.switch_loadout(0), "through loadout 3 and back")
-	_check(bag.equipment.item_at(Equipment.Socket.WEAPON) == null and heavy in bag.items and heavy.loadouts.is_empty(),
-			"a piece short of its attribute stays off, and is forgotten")
 	_check(bag.switch_loadout(1) and bag.equipment.item_at(Equipment.Socket.WEAPON) == sword
 			and bag.equipment.item_at(Equipment.Socket.BOOTS) == null, "a piece no longer held leaves its socket empty")
 

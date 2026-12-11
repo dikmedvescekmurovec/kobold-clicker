@@ -820,6 +820,14 @@ func _test_bag_room() -> bool:
 			"a shovel's flat line says what it adds (%s)" % ModifierTable.line({"id": "added_chest_chance", "value": 2}))
 	_check(ModifierTable.band_for("added_chest_chance", 50) == ModifierTable.band_for("added_chest_chance", 1),
 			"and no level moves its band")
+	# A node's is tenths of a point (the user's, 2026-12-11), and an old node's whole line reads as one.
+	var old_node := Item.from_dict({"type": "Intelligence Node", "rarity": "uncommon", "level": 5,
+			"stats": {}, "mods": [{"id": "added_chest_chance", "value": 2}]})
+	_check(old_node.mods[0]["id"] == "added_node_chest_chance"
+			and ModifierTable.line(old_node.mods[0]) == "+0.2% to Chest Chance"
+			and is_equal_approx(float(old_node.effective_stats()["chest_chance"]), 0.2),
+			"a node's chest line is 0.2%% (%s)" % [old_node.mods])
+	_check(not "added_node_chest_chance" in ModifierTable.pool_for("Iron Shovel"), "and no shovel rolls it")
 	pouch.mods = []
 	var sack := Item.new()
 	sack.type = "Masterwork Rucksack"

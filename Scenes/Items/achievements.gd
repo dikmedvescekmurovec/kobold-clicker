@@ -20,7 +20,8 @@ const TIER_NAMES := ["", "First Steps", "The Walls", "Far Lands", "Legends"]
 const RANK_NAMES := ["", "I", "II", "III", "IV"]
 ## An ice wall named in an ask, from the middle out (`{nth}`).
 const ORDINALS := ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
-		"eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth"]
+		"eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth",
+		"sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"]
 ## Clean Sweep: the one-blow kills in a row, in one tile fight, that count the land it was fought on.
 ## Its `text` writes the number out.
 const DOMINO_STREAK := 10
@@ -101,7 +102,7 @@ const ACHIEVEMENTS := {
 			"Transcend {need} times.", "Transcend {need} times."],
 			"tier": 3, "key": "transcended", "need": [1, 5, 20, 50]},
 	"nightwalkers": {"name": "Into the Dark", "text": "Break the {nth} ice wall.",
-			"tier": 3, "key": "furthest_wall", "need": [1, 5, 10, 15]},
+			"tier": 3, "key": "furthest_wall", "need": [3, 5, 10, 20]},
 	# --- IV: legends.
 	"metronome": {"name": "Hands Off", "text": "Break the {nth} ice wall without clicking.",
 			"tier": 4, "key": "wall_no_clicks", "need": [1, 3, 5, 10]},

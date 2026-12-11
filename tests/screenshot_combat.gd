@@ -22,8 +22,8 @@ const CELL := Vector2i(6, 0)
 ## The one settlement shot in every layout, so the four can be put side by side.
 const LAYOUT_ENV := "grass"
 const LAYOUT_VARIANT := "village"
-## The variant the settlement shots are taken on: the set piece -- fifteen enemies, a minute, and a
-## boss at the end -- which is the only place a boss can be looked at.
+## The variant the settlement shots are taken on: the set piece -- ten enemies, a minute, and an Enraged
+## elite at the end.
 const SETTLEMENT_VARIANT := "village"
 const ENVIRONMENT := "grass"
 

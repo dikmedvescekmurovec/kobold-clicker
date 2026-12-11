@@ -976,21 +976,9 @@ func _shoot_town() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://ui_collection_detailed.png")
 	print("Saved ", ProjectSettings.globalize_path("user://ui_collection_detailed.png"))
-	# What the log is worth, on the tip card beside the mark at the count's end.
-	var help: Control = main.collection_page.find_children("*", "TextureRect", true, false).filter(
-			func(mark: Control) -> bool: return not mark.tooltip_text.is_empty())[0]
-	var over := InputEventMouseMotion.new()
-	over.position = help.get_global_rect().get_center()
-	over.global_position = over.position
-	root.warp_mouse(over.position)
-	root.push_input(over)
-	await create_timer(TipCard.DELAY + 0.3).timeout
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("user://ui_collection_help.png")
-	print("Saved ", ProjectSettings.globalize_path("user://ui_collection_help.png"))
 	root.warp_mouse(Vector2.ZERO)
 
-	# An achievement earned on the map: its banner, then its page with a square's card up.
+	# An achievement earned on the map: its banner, then the log with a trophy's achievement up under Alt.
 	main._on_left_page_closed()
 	main.inventory.tick("crits", 100)
 	main.inventory.save(main.inventory_path)
@@ -1001,17 +989,23 @@ func _shoot_town() -> void:
 	print("Saved ", ProjectSettings.globalize_path("user://ui_achievement_banner.png"))
 	main.banner.close()
 	main.inventory.tick("clicks", 320)
-	main._on_achievements_pressed()
+	main._on_collection_pressed()
 	for i in 2:
 		await process_frame
-	var tile: ItemSlot = main.achievements_page.find_children("*", "ItemSlot", true, false).filter(
+	var tile: ItemSlot = main.collection_page.find_children("*", "ItemSlot", true, false).filter(
 			func(slot: ItemSlot) -> bool: return slot.item.unique == "knucklebone_ring")[0]
+	var alt := InputEventKey.new()
+	alt.keycode = KEY_ALT
+	alt.pressed = true
+	Input.parse_input_event(alt)
 	root.warp_mouse(tile.get_global_rect().get_center())
 	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://ui_achievements.png")
 	print("Saved ", ProjectSettings.globalize_path("user://ui_achievements.png"))
+	alt.pressed = false
+	Input.parse_input_event(alt)
 	root.warp_mouse(Vector2.ZERO)
 
 	# The heroes: one not yet bought shown beside the grid, the kobold in use.

@@ -29,7 +29,6 @@ const RAW_FINDS := "raw_finds"
 const HOMELAND := "homeland"
 const GUCCI_HOBO := "gucci_hobo"
 const RESTLESS := "restless"
-const FORGOTTEN := "forgotten"
 const RING_OF_WALLS := "ring_of_walls"
 const LONE_HEIR := "lone_heir"
 const NO_SECOND_CHANCES := "no_second_chances"
@@ -50,8 +49,6 @@ const WINTER_WALL_TIMES := 1.25
 const RING_WALL_TIMES := 1.25
 ## The Lone Heir's pay: how many pluses the heirloom made at the end of its world is made.
 const LONE_HEIR_PLUS := 2
-## What Forgotten's finds count for in the collection log, for good.
-const FORGOTTEN_TIMES := 3
 ## A skull the player has and this world's curses did not spend is this much more damage, in percent; the
 ## skulls add, and the sum is one multiplier on the finished damage (the user's, 2026-12-09).
 const SKULL_DAMAGE := 10.0
@@ -114,9 +111,6 @@ const CURSES := {
 	RESTLESS: {"name": "Restless", "skulls": 1,
 		"text": "A camp is full %.0f times sooner." % (1.0 / Camp.RESTLESS_SHARE),
 		"reward": "A camp pays %.0f times the gold and experience for every hour." % Camp.RESTLESS_PAY},
-	FORGOTTEN: {"name": "Forgotten", "skulls": 2,
-		"text": "The collection log adds no damage in this world.",
-		"reward": "Every unique first found in this world counts %d times in the log, for good." % FORGOTTEN_TIMES},
 	LONG_WINTER: {"name": "Long Winter", "skulls": 3,
 		"text": "The ice wall has twice the health.",
 		"reward": "Every ice wall broken in this world multiplies your damage by %.2f for the rest of it."

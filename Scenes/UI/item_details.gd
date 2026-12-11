@@ -10,8 +10,7 @@ const PEAK_ICON := "res://Assets/UI/ui_icon_rosette.png"
 ## The bar over a piece's name that says how far it is to its next plus: its name, for tests, and its
 ## height in panel pixels, the 1 px rim of the trough included.
 ## The line under a piece's name (its rarity, its level and what else it is), by name, for whoever adds
-## to it (the card under Alt's "· worn"): the bar stands before the name on some pieces, so it is no
-## fixed child.
+## to it: the bar stands before the name on some pieces, so it is no fixed child.
 const RARITY_LINE := "Rarity"
 ## What the row for a modifier the piece has room for and has not rolled says.
 const OPEN_ROW := "—"
@@ -103,11 +102,6 @@ static func fill(rows: VBoxContainer, item: Item, width: float, against: Array[I
 		# In a loss's colour, as Broken is below: it is no line the piece rolled.
 		if item.inert:
 			rows.add_child(line("Inert", Palette.RUST, width, true))
-	# Not coloured by whether it is met: this block knows no player, and a greyed Equip says it.
-	var needs := LootTable.requirement(item.type, item.level)
-	if not needs.is_empty():
-		rows.add_child(line("Requires %d %s" % [needs[1], LootTable.STAT_LABELS[needs[0]]],
-				Palette.TEXT_SOFT, width, true))
 	# In a loss's colour, so it is not read as a line the piece rolled.
 	if item.broken:
 		rows.add_child(line("Broken", Palette.RUST, width, true))

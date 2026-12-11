@@ -98,6 +98,10 @@ static func learn(player: Inventory, path: String, view: SkillTreeView, save: Ca
 		return false
 	if not player.rank_up_skill(path):
 		return false
+	view.shine(path)
+	# The orb's sound (the user's, 2026-12-11).
+	for layer: AudioStream in BagPage.ORB_APPLIED_SOUNDS:
+		Juice.sound(layer)
 	if not view.repeating:
 		save.call()
 	if path.is_empty():

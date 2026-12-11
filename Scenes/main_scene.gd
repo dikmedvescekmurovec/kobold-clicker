@@ -47,7 +47,6 @@ const CHEST_ICON := "res://Assets/UI/ui_icon_chest.png"
 const TREE_ICON := "res://Assets/UI/ui_icon_tree.png"
 const SCROLL_ICON := "res://Assets/UI/ui_icon_scroll.png"
 const COG_ICON := "res://Assets/UI/ui_icon_cog.png"
-const ROSETTE_ICON := "res://Assets/UI/ui_icon_rosette.png"
 const BOOK_ICON := "res://Assets/UI/ui_icon_book.png"
 const PODIUM_ICON := "res://Assets/UI/ui_icon_podium.png"
 ## The items' chest with a gleam on its corner; the chest stands pixel for pixel where `CHEST_ICON`'s
@@ -73,7 +72,7 @@ const FILTER_OPENED := "opened_filter"
 ## card answers to (Shift, Ctrl, Alt).
 const HOTKEYS := {
 	KEY_I: "_bag_button", KEY_K: "_skills_button", KEY_C: "_character_button", KEY_J: "_bounty_button",
-	KEY_L: "_collection_button", KEY_Y: "_achievements_button", KEY_H: "_heirloom_button",
+	KEY_L: "_collection_button", KEY_H: "_heirloom_button",
 	KEY_P: "_leaderboard_button", KEY_O: "_settings_button", KEY_R: "_roster_button", KEY_G: "_guide_button",
 	KEY_F: "_filter_button",
 }
@@ -284,7 +283,6 @@ var settings_page: SettingsPage
 ## The item filter: the settings page's `filter_only`, on its own button once the sixth wall has fallen.
 var filter_page: SettingsPage
 var collection_page: CollectionPage
-var achievements_page: AchievementsPage
 var character_page: CharacterPage
 var leaderboard_page: LeaderboardPage
 var roster_page: RosterPage
@@ -304,7 +302,6 @@ var _bounty_button: Button
 var _settings_button: Button
 var _filter_button: Button
 var _collection_button: Button
-var _achievements_button: Button
 var _leaderboard_button: Button
 var _guide_button: Button
 var _roster_button: Button
@@ -952,7 +949,6 @@ func _build_pages(layer: CanvasLayer) -> void:
 			["_settings_button", COG_ICON, "Settings", _on_settings_pressed],
 			["_filter_button", FILTER_ICON, SettingsPage.FILTER_TITLE, _on_filter_pressed],
 			["_collection_button", BOOK_ICON, "Collection", _on_collection_pressed],
-			["_achievements_button", ROSETTE_ICON, "Achievements", _on_achievements_pressed],
 			["_leaderboard_button", PODIUM_ICON, "Leaderboard",
 					func() -> void: _toggle_left_page(leaderboard_page)],
 			["_heirloom_button", HEIRLOOM_ICON, "Heirlooms", _on_heirlooms_pressed],
@@ -993,8 +989,6 @@ func _build_pages(layer: CanvasLayer) -> void:
 	# Something new hovered on either log, or the page closed over it, is seen, and that is kept.
 	collection_page = CollectionPage.new(inventory, ui_scale)
 	collection_page.seen.connect(_save_inventory)
-	achievements_page = AchievementsPage.new(inventory, ui_scale)
-	achievements_page.seen.connect(_save_inventory)
 	guide_page = GuidePage.new(inventory, ui_scale, view.map.tileset)
 	guide_page.seen.connect(_save_inventory)
 	# Everything that changes the player ends in a save, so a save is where an achievement is noticed,
@@ -2318,7 +2312,7 @@ func _fit_cell(button: Button, width: float, here := false, dim := false) -> voi
 ## column (`CORNER_GROUP_GAP`), and held upright the first alone is the navigation bar, the rest that column.
 func _corner_groups() -> Array[Array]:
 	return [[_bag_button, _heirloom_button, _skills_button, _bounty_button],
-			[_roster_button, _collection_button, _achievements_button, _leaderboard_button, _gollux_button],
+			[_roster_button, _collection_button, _leaderboard_button, _gollux_button],
 			[_guide_button, _filter_button, _settings_button]]
 
 
@@ -2381,12 +2375,10 @@ func _show_corner(shown: bool) -> void:
 		_character.modulate = Color.WHITE
 	Cursors.wear(_character.xp_hover, Cursors.HAND if buttons else Cursors.ARROW)
 	# The log is a thing to be found, like what it lists: it is not there until the first unique is.
+	# The log is the achievements' page too (2026-12-11): there with the first find or the first achievement.
 	_collection_button.visible = buttons and (Settings.show_all_uniques()
-			or not inventory.uniques_found.is_empty())
+			or not inventory.uniques_found.is_empty() or not inventory.achievements.is_empty())
 	_flash(_collection_button, "opened_collection")
-	# The goals are not shown until the first is reached: the page appears with the unique it unlocked.
-	_achievements_button.visible = buttons and not inventory.achievements.is_empty()
-	_flash(_achievements_button, "opened_achievements")
 	# The boards are there once the player has a score worth one: a wall broken (the cave comes after one).
 	_leaderboard_button.visible = buttons and cloud.enabled() and (int(inventory.tally.get("walls", 0)) > 0
 			or inventory.dungeon_floors > 0)
@@ -2779,8 +2771,7 @@ func _mark_new() -> void:
 		_bag_button: _bag_first(),
 		_skills_button: _skill_point_free(),
 		_bounty_button: BountyBoard.ready(BountyBoard.active(inventory.towns)),
-		_collection_button: not inventory.uniques_new.is_empty(),
-		_achievements_button: not inventory.achievements_new.is_empty(),
+		_collection_button: not (inventory.uniques_new.is_empty() and inventory.achievements_new.is_empty()),
 		_guide_button: GuidePage.has_new(inventory),
 		_filter_button: FILTER_OPENED not in inventory.tips,
 	}
@@ -2811,7 +2802,7 @@ func _skill_point_free() -> bool:
 ## there is one place that knows which those are: what is wired, laid out and closed is this list.
 func _left_pages() -> Array[Control]:
 	return [bag_page, heirloom_page, skills_page, bounty_page, settings_page, filter_page, collection_page,
-			achievements_page, character_page, leaderboard_page, roster_page, guide_page]
+			character_page, leaderboard_page, roster_page, guide_page]
 
 
 ## The hero the player is (`inventory.character`) on everything that draws them outside a fight: the map's
@@ -2942,11 +2933,6 @@ func _on_bounty_pressed() -> void:
 func _on_collection_pressed() -> void:
 	_stop_flash("opened_collection")
 	_toggle_left_page(collection_page)
-
-
-func _on_achievements_pressed() -> void:
-	_stop_flash("opened_achievements")
-	_toggle_left_page(achievements_page)
 
 
 ## After every save: earns what the player has reached (`Achievements.earn`), keeps it, and raises the

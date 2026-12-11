@@ -85,12 +85,13 @@ func _test_drop_rate_finds_everything() -> bool:
 		var stats: Dictionary = worn[1]
 		stats["damage"] = 1.0e9
 		fight.arm(stats)
+		fight.round_rng.seed = 7
 		fight.start()
 		fight.advance(Encounter.WALK_IN)
 		fight.hit()
 		purses[worn[0]] = fight.gold
-	# Within the half gold the purse is rounded to, which is all a whole-number purse can promise.
-	_check(absf(purses["drop"] - purses["none"] * 1.5) <= 0.5,
+	# Within the coin the purse's fraction may round to either way (`Encounter._dither`).
+	_check(absf(purses["drop"] - purses["none"] * 1.5) <= 1.0,
 			"50%% drop rate is half again a purse (%s)" % [purses])
 	_check(purses["gold"] == purses["drop"], "and gold find of the same size is the same purse")
 	_check(purses["both"] == purses["drop"],
@@ -473,7 +474,8 @@ func _test_curses() -> bool:
 			[[Curses.NO_SECOND_CHANCES], Encounter.CHANCES_TIMES],
 			[[Curses.PAUPER, Curses.IRON_FOES], Encounter.PAUPER_PURSE * Encounter.IRON_GOLD]]:
 		var got: float = purse_of.call(case[0].map(Curses.effect))
-		_check(is_equal_approx(got, maxf(1.0, roundf(purse * float(case[1])))),
+		var want := maxf(1.0, purse * float(case[1]))
+		_check(got in [floorf(want), ceilf(want)],
 				"%s: the purse is %s times (%s against %s)" % [case[0], case[1], got, purse])
 	# The chance of gear: Lean Pickings' half, Short Days' and No Second Chances' pay, multiplying.
 	for case: Array in [[[Curses.LEAN_PICKINGS], Encounter.LEAN_LESS], [[Curses.SHORT_DAYS], Encounter.SHORT_DROPS],
@@ -550,7 +552,7 @@ func _test_curses() -> bool:
 			[[Curses.PAUPER], Encounter.PAUPER_XP], [[Curses.NO_SECOND_CHANCES], Encounter.CHANCES_TIMES],
 			[[Curses.NO_REST, Curses.PAUPER], Encounter.REST_XP * Encounter.PAUPER_XP]]:
 		var got: int = xp_of.call(case[0])
-		_check(got == roundi(taught * float(case[1])), "%s: %s times the experience (%d against %d)"
+		_check(absf(got - taught * float(case[1])) < 1.0, "%s: %s times the experience (%d against %d)"
 				% [case[0], case[1], got, taught])
 	return true
 

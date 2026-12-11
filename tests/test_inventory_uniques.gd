@@ -84,12 +84,10 @@ func _test_unique_items() -> bool:
 	_check(loaded.uniques_found == ["headsman"], "the log survives the save (%s)" % [loaded.uniques_found])
 	_check(loaded.equipment.effects().count("knucklebone") == 2, "and so does what is worn")
 
-	# Every unique in the log is worth a percent of damage, worn or not.
+	# The log adds no damage since 2026-12-11 (the user's): only what is worn counts.
 	var worn: float = bag.equipment.totals(bag.skills.flat(), bag.skills.percent())["damage"]
-	_check(bag.collection_bonus() == UniqueTable.COLLECTION_DAMAGE and worn > 0.0
-			and is_equal_approx(float(bag.stats()["damage"]), worn * 1.01), "one found is 1% more damage")
 	bag.note_unique("rimeplate")
-	_check(is_equal_approx(float(bag.stats()["damage"]), worn * 1.02), "and two are 2%")
+	_check(worn > 0.0 and is_equal_approx(float(bag.stats()["damage"]), worn), "a find in the log adds no damage")
 
 	# The ledger is what writes the log, as a unique lands, in any fight.
 	var tile_bag := Inventory.new()
@@ -265,29 +263,6 @@ func _test_rank_four_uniques() -> bool:
 	_check(at.call(mule, "packmule", iv).capacity() == Inventory.CAPACITY + 10 + Inventory.PACKMULE_ROOM
 			and not mule.is_full() and mule.room_left() == Inventory.PACKMULE_ROOM, "and room to spare at IV")
 	_check(mule.stash().capacity() == Inventory.STASH_CAPACITY, "the heirlooms' stash is not the bag")
-
-	# The Patchwork Coat: any piece may be worn, while the Coat stays on.
-	var motley := Inventory.new()
-	wear.call(motley, Item.rolled_unique("patchwork_coat", rng, 1))
-	var deep := Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng, 20)
-	motley.items.append(deep)
-	_check(not at.call(motley, "patchwork_coat", 3).why_not_equip(deep, Equipment.Socket.WEAPON).is_empty(),
-			"a deep sword asks for its strength at III")
-	_check(at.call(motley, "patchwork_coat", iv).why_not_equip(deep, Equipment.Socket.WEAPON).is_empty(),
-			"and not at IV")
-	var coat_off: Array[Item] = [motley.equipment.item_at(Equipment.Socket.BAG)]
-	_check(not motley._needs_waived(coat_off), "but a piece that takes the Coat off asks all the same")
-
-	# The Giant's Leafwrap: any piece may be worn while it stays on, at no rank, as the Coat at IV.
-	var giant := Inventory.new()
-	var wrap := Item.rolled_unique("giants_leafwrap", rng, 1)
-	var heavy := Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng, 20)
-	giant.items.append(heavy)
-	_check(not giant.why_not_equip(heavy, Equipment.Socket.WEAPON).is_empty(), "a deep sword asks for its strength")
-	wear.call(giant, wrap)
-	_check(giant.why_not_equip(heavy, Equipment.Socket.WEAPON).is_empty(), "and not under the Leafwrap")
-	var wrap_off: Array[Item] = [wrap]
-	_check(not giant._needs_waived(wrap_off), "but a piece that takes the Leafwrap off asks all the same")
 
 	# The Hoardheart: a tenth more damage for every digit of the gold held.
 	var hoarder := _hero()
@@ -537,8 +512,8 @@ func _test_achievements() -> bool:
 	player.reach(MapBuilder.START_LAND_RADIUS + dark * MapBuilder.WALL_STEP)
 	_check("nightwalkers" in Achievements.earn(player) and Achievements.rank(player, "nightwalkers") == 1,
 			"the wall rank I asks for earns the Nightwalkers")
-	_check(Achievements.text("nightwalkers", UniqueTable.PEAK) == "Break the fifteenth ice wall.",
-			"and rank IV asks for the fifteenth (%s)" % Achievements.text("nightwalkers", UniqueTable.PEAK))
+	_check(Achievements.text("nightwalkers", UniqueTable.PEAK) == "Break the twentieth ice wall.",
+			"and rank IV asks for the twentieth (%s)" % Achievements.text("nightwalkers", UniqueTable.PEAK))
 	# The boots reach the map through the inventory, from either doll, at the rank earned.
 	_check(player.dark_reach() == 1, "no boots, one step")
 	var boots := Item.rolled_unique("nightwalkers", rng, 1)
@@ -701,7 +676,7 @@ func _test_achievements() -> bool:
 	_clear_save()
 	root.add_child(main)
 	await process_frame
-	_check(not main._achievements_button.visible, "no achievements button before the first")
+	_check(not main._collection_button.visible, "no collection button before the first find or achievement")
 	var asked := int(Achievements.need_at("duelists_buckler", 1))
 	main.inventory.tick("crits", asked)
 	main.inventory.save(TEST_PATH)
@@ -713,7 +688,8 @@ func _test_achievements() -> bool:
 			"on a banner naming it and its unique")
 	_check(Inventory.load_from(TEST_PATH).achievements == {"duelists_buckler": 1}, "and it is saved")
 	_check(UniqueTable.ranks == {"duelists_buckler": 1}, "and the cards write its unique at that rank")
-	_check(main._achievements_button.visible and main._flashes.has("opened_achievements"), "its button comes on, pulsing")
+	_check(main._collection_button.visible and main._flashes.has("opened_collection"),
+			"the collection's button comes on with it, pulsing")
 	main.banner.close()
 	# The next rank is a banner of its own: the rank reached and the unique it strengthens, not what it now does.
 	main.inventory.tick("crits", int(Achievements.need_at("duelists_buckler", 2)) - asked)
@@ -751,61 +727,38 @@ func _test_achievements() -> bool:
 	main.banner.press(tap)
 	_check(main.banner._pinned == null, "and a second tap there puts it away")
 	main.banner.close()
-	main._on_achievements_pressed()
+	main._on_collection_pressed()
 	await process_frame
-	_check(main.achievements_page.visible and main.inventory.achievements_new == ["duelists_buckler"]
-			and not main._flashes.has("opened_achievements"), "the page opens and the pulse stops for good")
-	var tiles: Array = main.achievements_page.find_children("*", "ItemSlot", true, false)
+	_check(main.collection_page.visible and main.inventory.achievements_new == ["duelists_buckler"]
+			and not main._flashes.has("opened_collection"), "the log opens and the pulse stops for good")
+	var tiles: Array = main.collection_page.find_children("*", "ItemSlot", true, false)
 	var glinting := tiles.filter(func(s: ItemSlot) -> bool: return s.has_node(ItemSlot.GLINT_NAME))
-	_check(glinting.size() == 1 and glinting[0].item.unique == "duelists_buckler"
-			and tiles.all(func(s: ItemSlot) -> bool: return (s.get_child(0) as TextureRect).material == null),
-			"only the new one glints (%d)" % glinting.size())
-	_check(tiles.size() == Achievements.ACHIEVEMENTS.size(), "one square an achievement (%d)" % tiles.size())
-	_check(_by_name(tiles.map(func(slot: ItemSlot) -> String:
-			return str(Achievements.ACHIEVEMENTS[slot.item.unique]["name"]))), "the squares stand by the achievement's name")
+	_check(glinting.size() == 1 and glinting[0].item.unique == "duelists_buckler",
+			"only the trophy whose achievement is new glints (%d)" % glinting.size())
 	var buckler: ItemSlot = tiles.filter(func(s: ItemSlot) -> bool: return s.item.unique == "duelists_buckler")[0]
-	var unique_card := VBoxContainer.new()
-	(buckler.get_meta(ItemCard.ALT_CARD) as Callable).call(unique_card, 150.0)
-	_check(_said_by(unique_card).contains("Duelist's Buckler")
-			and buckler.get_meta(ItemCard.KEYS) == {"alt": "Duelist's Buckler"},
-			"under Alt a square shows the unique it unlocks, and its key names it (%s)" % _said_by(unique_card))
-	unique_card.free()
-	# A locked one's says what it is about and nothing it does: its name, its hint, "Locked".
-	var drumroll: ItemSlot = tiles.filter(func(s: ItemSlot) -> bool: return s.item.unique == "knucklebone_ring")[0]
-	var locked_card := VBoxContainer.new()
-	(drumroll.get_meta(ItemCard.ALT_CARD) as Callable).call(locked_card, 150.0)
-	var locked_said := _said_by(locked_card)
-	_check(locked_said.contains("Knucklebone Ring") and locked_said.contains(UniqueTable.hint("knucklebone_ring"))
-			and locked_said.contains("Locked") and not locked_said.contains(UniqueTable.effect_text("knucklebone_ring"))
-			and not locked_said.contains("Level"), "a locked unique's card hides what it does (%s)" % locked_said)
-	locked_card.free()
+	var achievement_card := VBoxContainer.new()
+	(buckler.get_meta(ItemCard.ALT_CARD) as Callable).call(achievement_card, 150.0)
+	_check(_said_by(achievement_card).contains("Sharp Eye") and buckler.get_meta(ItemCard.KEYS) == {"alt": "achievement"},
+			"under Alt a trophy shows its achievement (%s)" % _said_by(achievement_card))
+	achievement_card.free()
 	var numeral := RegEx.create_from_string("[0-9]")
 	_check(Achievements.ACHIEVEMENTS.keys().all(func(id: String) -> bool:
 			return not UniqueTable.hint(id).is_empty() and numeral.search(UniqueTable.hint(id)) == null),
 			"every unique an achievement unlocks has a hint, and no number in it")
-	var lit := tiles.filter(func(slot: ItemSlot) -> bool: return slot.modulate == Color.WHITE)
-	_check(lit.size() == 1 and lit[0].item.unique == "duelists_buckler", "the earned one lit, the rest dimmed")
-	_check(_said_by(lit[0]).contains("II"), "with its rank on its corner (%s)" % _said_by(lit[0]))
-	_check(tiles.all(func(slot: ItemSlot) -> bool: return slot.hint.is_valid()), "and each writes its own card")
-	# Each square's foot shows how far it is toward its next rank: the earned one partway to III, one
-	# never worked at empty.
-	var toward := func(unique: String) -> Array:
-		var slot: ItemSlot = tiles.filter(func(s: ItemSlot) -> bool: return s.item.unique == unique)[0]
-		var trough: ColorRect = slot.find_child(AchievementsPage.PROGRESS_NAME, false, false)
-		return [(trough.get_child(0) as ColorRect).size.x, trough.size.x]
-	var partway: Array = toward.call("duelists_buckler")
-	_check(partway[0] > 0.0 and partway[0] < partway[1], "the earned square's bar is partway (%s)" % [partway])
-	_check(toward.call("knucklebone_ring")[0] == 0.0, "and an untouched one's is empty")
-	var bar: Label = main.achievements_page.find_child(AchievementsPage.SHARE_NAME, true, false)
-	_check(bar.text == "%d%%" % roundi(200.0 / (Achievements.ACHIEVEMENTS.size() * UniqueTable.PEAK)),
-			"the bar says how much is earned, rank by rank (%s)" % bar.text)
+	# The foot: the achievements' ranks earned, and the log's finds.
+	var achieved: Label = main.collection_page.find_child(CollectionPage.ACHIEVED_NAME, true, false)
+	_check(achieved.text == "%d%%" % roundi(200.0 / (Achievements.ACHIEVEMENTS.size() * UniqueTable.PEAK)),
+			"the green bar says how much is earned, rank by rank (%s)" % achieved.text)
+	var found_said: Label = main.collection_page.find_child(CollectionPage.FOUND_NAME, true, false)
+	_check(found_said.text == "0 / %d" % CollectionPage.shown_ids(main.inventory).size(),
+			"and the gold one how much of the log is found (%s)" % found_said.text)
 	var rows := VBoxContainer.new()
-	AchievementsPage.write_card(rows, 150.0, main.inventory, "knucklebone_ring", Achievements.state(main.inventory))
+	CollectionPage.write_card(rows, 150.0, main.inventory, "knucklebone_ring", Achievements.state(main.inventory))
 	var said := _said_by(rows)
 	_check(said.contains("Drumroll") and said.contains(Achievements.text("knucklebone_ring", 1))
 			and said.contains("0 / %s" % BigNumber.format(Achievements.need_at("knucklebone_ring", 1)))
-			and not said.contains("/ IV"), "a square's card says what and how far (%s)" % said)
-	AchievementsPage.write_card(rows, 150.0, main.inventory, "duelists_buckler", Achievements.state(main.inventory))
+			and not said.contains("/ IV"), "an achievement's card says what and how far (%s)" % said)
+	CollectionPage.write_card(rows, 150.0, main.inventory, "duelists_buckler", Achievements.state(main.inventory))
 	said = _said_by(rows)
 	_check(said.contains("II / IV") and said.contains(Achievements.text("duelists_buckler", 3)),
 			"an earned one's says its rank and asks the next (%s)" % said)
@@ -828,14 +781,14 @@ func _test_achievements() -> bool:
 	key.keycode = KEY_O
 	main._unhandled_input(key)
 	await process_frame
-	_check(main.settings_page.visible and not main.achievements_page.visible, "O opens the settings in the other's place")
+	_check(main.settings_page.visible and not main.collection_page.visible, "O opens the settings in the other's place")
 	_check(str(main._settings_button.get_meta(TipCard.KEY, "")) == "o"
 			and ResourceLoader.exists(TipCard.KEY_PICTURE % "o"), "and its card shows the O key")
 	key.shift_pressed = true
-	key.keycode = KEY_Y
+	key.keycode = KEY_L
 	main._unhandled_input(key)
 	await process_frame
-	_check(not main.achievements_page.visible, "but not with a modifier held, which is the item card's")
+	_check(not main.collection_page.visible, "but not with a modifier held, which is the item card's")
 	# Dev: Skill points +10 is ten levels, and the ten points they earn, saved.
 	var free: int = main.inventory.skills.points(main.inventory.level)
 	main.settings_page.points_pressed.emit()
@@ -926,17 +879,15 @@ func _test_collection() -> bool:
 	achievement_card.free()
 	_check(squares.filter(func(s: ItemSlot) -> bool: return s.has_meta(ItemCard.ALT_CARD)).size()
 			== Achievements.ACHIEVEMENTS.size(), "every square but a starter's")
-	# The foot, under the scroll: what the log adds and how full it is, in the body font.
-	var bonus: Label = main.collection_page.find_child(CollectionPage.BONUS_NAME, true, false)
-	var tally: Label = main.collection_page.find_child(CollectionPage.COUNT_NAME, true, false)
-	_check(bonus.text == "+%d%% Damage" % main.inventory.collection_bonus(),
-			"the damage it adds is always written (%s)" % bonus.text)
-	_check(tally.text == "Found 1 of %d" % squares.size(), "beside how much of it is found (%s)" % tally.text)
+	# The foot, under the scroll: two bars, the achievements' share and how full the log is, in the body font.
+	var achieved: Label = main.collection_page.find_child(CollectionPage.ACHIEVED_NAME, true, false)
+	var tally: Label = main.collection_page.find_child(CollectionPage.FOUND_NAME, true, false)
+	_check(tally.text == "1 / %d" % squares.size(), "the gold bar says how much of the log is found (%s)" % tally.text)
 	var scrolls: Array = main.collection_page.find_children("*", "ScrollContainer", true, false)
-	_check(not scrolls[0].is_ancestor_of(bonus) and bonus.theme_type_variation == "SmallLabel"
+	_check(not scrolls[0].is_ancestor_of(achieved) and achieved.theme_type_variation == "SmallLabel"
 			and tally.theme_type_variation == "SmallLabel", "both small, and outside what scrolls")
 	_check(is_equal_approx(main.collection_page._panel.get_combined_minimum_size().x,
-			main.bag_page._panel.get_combined_minimum_size().x), "and the foot's words do not widen the page past the bag's")
+			main.bag_page._panel.get_combined_minimum_size().x), "and the bars do not widen the page past the bag's")
 	var shown := 0
 	for square: ItemSlot in squares:
 		var id: String = square.item.unique

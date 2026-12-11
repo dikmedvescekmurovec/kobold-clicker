@@ -36,6 +36,9 @@ const PINNED := "pinned"
 ## Stands the card (and its second) under the square, or over it near the window's foot: an achievement's.
 const UNDER := "under"
 
+## How far in from the worn card's right edge its "Equipped" chip hangs, in panel pixels.
+const TAG_INSET := 8.0
+
 ## How strong a skill point's light is, of an orb's 0 to 1 (`flash`): under the least that has rays.
 const POINT_POWER := 0.25
 const ORB_SHINE := preload("res://Scenes/UI/orb_shine.gdshader")
@@ -65,6 +68,15 @@ var _shown: ItemSlot
 ## go. A sibling and not a child, because a PanelContainer would lay a child out inside itself.
 var _worn := PanelContainer.new()
 var _worn_rows: VBoxContainer
+## The "Equipped" chip hung on the worn card's top edge (the user's pick, 2026-12-11), on a `Node2D` child
+## so the container leaves it be: it moves, scales and hides with `_worn`. Off for an `ALT_CARD`.
+var _tag := Node2D.new()
+## Which of the sockets with something to lose the worn card holds the piece against (`choices`), and the
+## buttons at that card's foot that pick it, Alt+1 / Alt+2 or a tap (the user's ask, 2026-12-11: a ring
+## held against either finger). Kept for the session, so every ring in the bag reads against the same finger.
+var _choice := 0
+var _choice_buttons: Array[Button] = []
+const CHOICE_KEYS := [KEY_1, KEY_2]
 var _alt := false
 ## The square last pressed and where, which `hovered` keeps quiet about until the cursor leaves it.
 ## The square's place and not its piece: a redraw makes new squares, and a vendor's shelf makes new
@@ -103,6 +115,15 @@ func _init(ui_scale: float) -> void:
 	_rows = _dress(self)
 	_worn_rows = _dress(_worn)
 	_worn.hide()
+	var chip := UITheme.chip("Equipped")
+	# Its own theme: a `Node2D` breaks the chain a Control finds its theme through.
+	chip.theme = UITheme.theme()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tag.add_child(chip)
+	_worn.add_child(_tag)
+	_worn.resized.connect(func() -> void:
+		_tag.position = Vector2(_worn.size.x - chip.get_combined_minimum_size().x - TAG_INSET,
+				-chip.get_combined_minimum_size().y / 2.0))
 	_hover = _light()
 	_hover_glow = _hover.material
 	_hover.hide()
@@ -156,8 +177,25 @@ func _exit_tree() -> void:
 
 ## Before every page's `_input` (the card is drawn last), so a held orb is not put down by the press.
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.alt_pressed \
+			and event.keycode in CHOICE_KEYS and _worn.visible \
+			and CHOICE_KEYS.find(event.keycode) < _choice_buttons.size():
+		_choose(CHOICE_KEYS.find(event.keycode))
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
 		return
+	# Under a finger the worn card is up with the first, and its buttons answer a tap.
+	for n in _choice_buttons.size():
+		var button := _choice_buttons[n]
+		if is_instance_valid(button) and _worn.visible and is_instance_valid(_shown) \
+				and (button.get_global_transform() * Rect2(Vector2.ZERO, button.size)).has_point(event.position):
+			get_viewport().set_input_as_handled()
+			Cursors.feel(event)
+			# By place, as a tap on the card is: the card stays on its square through the press.
+			_card_at = _shown.get_global_rect().get_center()
+			_choose(n)
+			return
 	var on_card := Cursors.touched and visible and is_instance_valid(_shown) \
 			and (get_global_transform() * Rect2(Vector2.ZERO, size)).has_point(event.position)
 	if not on_card or not tap.is_valid() or not bool(tap.call(_shown, false)):
@@ -354,14 +392,28 @@ static func square_at(tree: SceneTree, at: Vector2) -> ItemSlot:
 ## on. The first socket `Equipment.sockets_for` names that has anything to lose, so a ring is held
 ## against the left finger -- and a shield against the greatsword whose hand it wants, which is worn
 ## in another socket entirely.
+## With a ring and both fingers filled, the finger `_choice` picks.
 func worn_for(item: Item) -> Item:
-	if equipment == null or item in equipment.worn.values():
+	var sockets := choices(item)
+	if sockets.is_empty():
 		return null
+	return equipment.displaced_by(sockets[mini(_choice, sockets.size() - 1)], item)[0]
+
+
+## The sockets `item` would take something off in, in `Equipment.sockets_for`'s order; none while it is worn.
+func choices(item: Item) -> Array:
+	var out := []
+	if equipment == null or item in equipment.worn.values():
+		return out
 	for socket: Equipment.Socket in equipment.sockets_for(item):
-		var off := equipment.displaced_by(socket, item)
-		if not off.is_empty():
-			return off[0]
-	return null
+		if not equipment.displaced_by(socket, item).is_empty():
+			out.append(socket)
+	return out
+
+
+func _choose(n: int) -> void:
+	_choice = n
+	_stale = true
 
 
 ## The second card for `slot`, written into its rows: the square's own (`ALT_CARD`), or else -- for a
@@ -369,19 +421,34 @@ func worn_for(item: Item) -> Item:
 ## to say (nothing worn there: the user's, 2026-10-29), and the card stays down.
 func write_second(slot: ItemSlot) -> bool:
 	UITheme.clear(_worn_rows)
+	_choice_buttons.clear()
+	_tag.hide()
 	if slot.has_meta(ALT_CARD):
 		(slot.get_meta(ALT_CARD) as Callable).call(_worn_rows, WIDTH)
 		return true
 	if slot.hint.is_valid() or slot.has_meta(NO_COMPARE):
 		return false
 	var worn := worn_for(slot.item)
-	if worn != null:
-		ItemDetails.fill(_worn_rows, worn, WIDTH)
-		# Said on the rarity line, not over the name: a heading would push every row a line below its
-		# fellow on the first card. Found by name: a plussed piece's bar stands over its name.
-		(_worn_rows.get_node(ItemDetails.RARITY_LINE) as Label).text += " · worn"
-		return true
-	return false
+	if worn == null:
+		return false
+	ItemDetails.fill(_worn_rows, worn, WIDTH)
+	# On the frame, not over the name: a heading would push every row a line below its fellow.
+	_tag.show()
+	var sockets := choices(slot.item)
+	if sockets.size() > 1:
+		# At the foot, as the loadouts' 1 2 3, the one compared green: at the top it would meet the chip.
+		_worn_rows.add_child(UITheme.rule())
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for n in mini(sockets.size(), CHOICE_KEYS.size()):
+			var picked := n == mini(_choice, sockets.size() - 1)
+			var button := UITheme.button(str(n + 1), UITheme.GO_BUTTON if picked else "LightButton", "")
+			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(button)
+			_choice_buttons.append(button)
+		_worn_rows.add_child(row)
+	return true
 
 
 ## The keys a press or a hold on `slot` would answer, for the card's foot: Alt while it is not held
@@ -476,7 +543,7 @@ func _place(anchor: Rect2) -> void:
 		_place_under(anchor, card, worn, window, gap)
 		return
 	# One top for both, the taller card's: whichever the window's foot pushes up takes the other with it.
-	position.y = clampf(anchor.position.y, 0.0, maxf(window.y - maxf(card.y, worn.y), 0.0))
+	position.y = clampf(anchor.position.y, _overhang(), maxf(window.y - maxf(card.y, worn.y), _overhang()))
 	_worn.position = Vector2(clampf(worn_x, 0.0, maxf(window.x - worn.x, 0.0)), position.y)
 
 
@@ -499,4 +566,12 @@ func _place_under(anchor: Rect2, card: Vector2, worn: Vector2, window: Vector2, 
 	var both := (Vector2(card.x + gap + worn.x, maxf(card.y, worn.y)) if across
 			else Vector2(maxf(card.x, worn.x), card.y + gap + worn.y))
 	position = under(anchor, both, window, gap)
+	if across:
+		position.y = maxf(position.y, _overhang())
 	_worn.position = position + (Vector2(card.x + gap, 0.0) if across else Vector2(0.0, card.y + gap))
+
+
+## How far the worn card's "Equipped" chip stands over its top, in window pixels: the room the card keeps
+## from the window's top so the chip is never cut off.
+func _overhang() -> float:
+	return -_tag.position.y * _ui_scale if _worn.visible and _tag.visible else 0.0

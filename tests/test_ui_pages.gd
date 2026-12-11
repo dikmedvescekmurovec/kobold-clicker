@@ -428,10 +428,6 @@ func _pages(hero: Inventory) -> Dictionary:
 			var page := CollectionPage.new(hero, scale)
 			root.add_child(page)
 			return page,
-		"achievements": func(scale: float) -> Control:
-			var page := AchievementsPage.new(hero, scale)
-			root.add_child(page)
-			return page,
 		"character": func(scale: float) -> Control:
 			var page := CharacterPage.new(hero, scale)
 			root.add_child(page)
@@ -970,9 +966,8 @@ func _test_leaderboard() -> bool:
 	return true
 
 
-## The second card under Alt says "· worn" on the worn piece's rarity line -- on that line whatever
-## stands over it: a piece with a plus wears a bar over its name, which pushed the mark onto the name.
-## And a block written over another holds the new one alone.
+## The second card under Alt wears its "Equipped" chip, and opens on the worn piece's name even with a
+## plus's bar over it. And a block written over another holds the new one alone.
 func _test_worn_card() -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED
@@ -989,8 +984,12 @@ func _test_worn_card() -> bool:
 	var written: Array = card._worn_rows.get_children().filter(func(row: Node) -> bool: return row is Label)
 	_check(card._worn_rows.get_child(0) == written[0], "a plussed piece's card opens on its name")
 	_check((written[0] as Label).text == worn.display_name(), "its name says its name (%s)" % (written[0] as Label).text)
-	_check((written[1] as Label).text.ends_with(" · worn") and (written[1] as Label).text.begins_with("Rare"),
-			"and its rarity line says it is worn (%s)" % (written[1] as Label).text)
+	_check((written[1] as Label).text.begins_with("Rare"), "its rarity line under it (%s)" % (written[1] as Label).text)
+	_check(card._tag.visible, "and the worn card wears its Equipped chip")
+	var own := ItemSlot.make(Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng, 1))
+	own.set_meta(ItemCard.ALT_CARD, func(rows: VBoxContainer, _width: float) -> void: rows.add_child(Label.new()))
+	_check(card.write_second(own) and not card._tag.visible, "a square's own second card wears none")
+	card.write_second(slot)
 	var rows := card._worn_rows.get_child_count()
 	card.write_second(slot)
 	_check(card._worn_rows.get_child_count() == rows, "written again, the card holds the one block (%d, %d)"

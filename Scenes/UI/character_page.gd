@@ -245,7 +245,7 @@ func _name_row(room: float) -> HBoxContainer:
 
 
 ## One attribute: its total on a chip of its colour, its name under it. Small, because a point is worth
-## little (`Inventory.ATTRIBUTE_PERCENT`) and what the number is mostly for is the equip requirement.
+## little (`Inventory.ATTRIBUTE_PERCENT`).
 func _chip(stat: String, value: float) -> VBoxContainer:
 	var column := UITheme.vbox(1)
 	var chip := PanelContainer.new()
@@ -421,8 +421,6 @@ func _sources(stat: String, totals: Dictionary, fight: Encounter) -> String:
 	match stat:
 		"damage":
 			lines.append("Bare hands +%d" % Encounter.BARE_DAMAGE)
-			if inventory.collection_bonus() > 0:
-				lines.append("Collection +%d%%" % inventory.collection_bonus())
 			if inventory.free_skulls() > 0:
 				lines.append("Skulls +%d%%" % roundi(inventory.skull_damage()))
 			var walls := WallUnlocks.damage_times(inventory.walls_ever())

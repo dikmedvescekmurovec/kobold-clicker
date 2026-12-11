@@ -22,11 +22,26 @@ const SHADOW_WIDE := 0.9
 const SHADOW_MOST_WIDE := 1.2
 const SHADOW_COLOUR := Color(0.06, 0.04, 0.09, 0.32)
 
+## An Enraged elite (`Encounter.enraged`; the user's mock tools/qa/elite_tougher.gif, 2026-12-11): an ember
+## rim (`RAGE_SHADER`), embers rising and the ground cracked under a darker shadow.
+const RAGE_SHADER := preload("res://Scenes/Combat/enraged.gdshader")
+## Clear sheet pixels round each rim frame: the shader's two rings.
+const RAGE_PAD := 2
+const RAGE_SHADOW := Color(0.06, 0.03, 0.04, 0.55)
+const CRACK_INK := Color(0.157, 0.118, 0.078)
+const CRACK_GLOW := Color(0.85, 0.32, 0.14)
+## Each crack: where it starts and how far it runs, as shares of the shadow's width, and how far it drops.
+const CRACKS := [Vector3(-0.42, -0.12, 4), Vector3(-0.1, -0.15, 5), Vector3(0.13, 0.12, 4), Vector3(0.36, 0.09, 3)]
+
 ## The crop every animation shares, in sheet pixels.
 var bounds: Rect2i
 ## What the idle frames fill, which the fighter is scaled and placed by.
 var standing: Rect2i
 var _shadow: Sprite2D
+## The Enraged elite's three, none for anyone else (`_enrage`).
+var _rim: AnimatedSprite2D
+var _embers: CPUParticles2D
+var _cracks: Node2D
 ## Everything read off a texture's pixels, by what was asked of which texture: reading one back from the
 ## GPU is slow, and every spawn and death asked again for answers that never change.
 static var _read := {}
@@ -59,8 +74,9 @@ static func player_standing(id: String) -> Rect2i:
 
 
 ## An enemy of `EnemyRoster`, turned to face left: only one drawn facing right is mirrored. An `elite`
-## is drawn a pixel step coarser than its body alone would be, past `PIXEL_MOST` if need be.
-func setup_enemy(enemy_name: String, height: float, pixel := 0.0, elite := false) -> void:
+## is drawn a pixel step coarser than its body alone would be, past `PIXEL_MOST` if need be, and an
+## `enraged` one burns (`_enrage`).
+func setup_enemy(enemy_name: String, height: float, pixel := 0.0, elite := false, enraged := false) -> void:
 	bounds = EnemyRoster.bounds_of(enemy_name)
 	var frame := EnemyRoster.frame_size(enemy_name)
 	standing = _standing_enemy_rect(enemy_name, frame)
@@ -70,6 +86,118 @@ func setup_enemy(enemy_name: String, height: float, pixel := 0.0, elite := false
 		if not textures.is_empty():
 			_add(built, animation, textures)
 	_finish(built, height, EnemyRoster.facing_of(enemy_name) == EnemyRoster.Facing.RIGHT, pixel, elite)
+	_enrage(enemy_name if enraged else "")
+
+
+## Dresses the fighter as `enemy_name`'s Enraged elite, or ("") undresses it: the one actor stands in for
+## every body of a fight. Feet are the origin (`_finish`), so the ground is y 0 and the body stands above.
+func _enrage(enemy_name: String) -> void:
+	for node: Node in [_rim, _embers, _cracks]:
+		if node != null:
+			node.queue_free()
+	_rim = null
+	_embers = null
+	_cracks = null
+	if enemy_name.is_empty():
+		return
+	var still := Settings.animations == Settings.Anim.NONE
+	_shadow.texture = shadow_texture(_shadow.texture.get_width(), RAGE_SHADOW)
+	_cracks = Node2D.new()
+	_cracks.show_behind_parent = true
+	_cracks.position.x = _shadow.position.x
+	_cracks.draw.connect(_draw_cracks.bind(_cracks, _shadow.texture.get_width()))
+	add_child(_cracks)
+	_rim = AnimatedSprite2D.new()
+	_rim.show_behind_parent = true
+	_rim.sprite_frames = _rim_frames(enemy_name)
+	var shader := ShaderMaterial.new()
+	shader.shader = RAGE_SHADER
+	shader.set_shader_parameter("alive", 0.0 if still else 1.0)
+	_rim.material = shader
+	add_child(_rim)
+	if not frame_changed.is_connected(_follow):
+		frame_changed.connect(_follow)
+		animation_changed.connect(_follow)
+	_follow()
+	if still:
+		return
+	_embers = CPUParticles2D.new()
+	_embers.local_coords = true
+	_embers.amount = 16 if Settings.animations == Settings.Anim.DEFAULT else 8
+	_embers.lifetime = 1.8
+	_embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_embers.position = Vector2(0.0, -standing.size.y * 0.45)
+	_embers.emission_rect_extents = Vector2(standing.size.x * 0.55, standing.size.y * 0.4)
+	_embers.direction = Vector2.UP
+	_embers.spread = 25.0
+	_embers.gravity = Vector2(0.0, -12.0)
+	_embers.initial_velocity_min = 6.0
+	_embers.initial_velocity_max = 16.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.86, 0.43))
+	ramp.set_color(1, Color(0.55, 0.12, 0.12, 0.0))
+	ramp.add_point(0.5, Color(1.0, 0.47, 0.16))
+	_embers.color_ramp = ramp
+	add_child(_embers)
+
+
+## The rim copy keeps the fighter's frame, side and offset: it never plays on its own.
+func _follow() -> void:
+	if _rim == null:
+		return
+	_rim.animation = animation
+	_rim.frame = frame
+	_rim.flip_h = flip_h
+	_rim.offset = offset
+
+
+## The cracks under an Enraged elite's feet, a pixel at a time so they stay on the fighter's grid.
+func _draw_cracks(canvas: Node2D, wide: int) -> void:
+	for crack: Vector3 in CRACKS:
+		var from := Vector2(roundf(crack.x * wide), 1.0)
+		var to := from + Vector2(roundf(crack.y * wide), crack.z)
+		var steps := maxi(absi(int(to.x - from.x)), int(to.y - from.y))
+		for i in steps + 1:
+			var at := from.lerp(to, float(i) / steps).round()
+			canvas.draw_rect(Rect2(at, Vector2.ONE), CRACK_GLOW if i == steps / 2 else CRACK_INK)
+
+
+## Every animation's frames cut as `setup_enemy` cuts them, with RAGE_PAD clear pixels round each for the
+## rim's shader: centred alike, so the fighter's own `offset` places them. Read once an enemy (`_read`).
+func _rim_frames(enemy_name: String) -> SpriteFrames:
+	var key := "rim|" + enemy_name
+	if _read.has(key):
+		return _read[key]
+	var frame := EnemyRoster.frame_size(enemy_name)
+	var built := SpriteFrames.new()
+	for animation_name: String in EnemyRoster.ANIMATIONS:
+		var textures: Array[Texture2D] = []
+		var path := EnemyRoster.sheet_path(enemy_name, animation_name)
+		if not path.is_empty():
+			var sheet := EnemyRoster.sheet_image(path)
+			for i in EnemyRoster.frame_count(enemy_name, animation_name):
+				textures.append(_padded(sheet, Rect2i(Vector2i(i * frame.x, 0) + bounds.position, bounds.size)))
+		else:
+			for file in EnemyRoster.frame_paths(enemy_name, animation_name):
+				textures.append(_padded(EnemyRoster.sheet_image(file), bounds))
+		if textures.is_empty():
+			continue
+		if built.has_animation("default"):
+			built.rename_animation("default", animation_name)
+		else:
+			built.add_animation(animation_name)
+		for texture in textures:
+			built.add_frame(animation_name, texture)
+	_read[key] = built
+	return built
+
+
+static func _padded(sheet: Image, region: Rect2i) -> ImageTexture:
+	if sheet.get_format() != Image.FORMAT_RGBA8:
+		sheet.convert(Image.FORMAT_RGBA8)
+	var padded := Image.create(region.size.x + 2 * RAGE_PAD, region.size.y + 2 * RAGE_PAD, false, Image.FORMAT_RGBA8)
+	padded.blit_rect(sheet, region, Vector2i(RAGE_PAD, RAGE_PAD))
+	return ImageTexture.create_from_image(padded)
 
 
 ## Empty when the pack has no such animation.

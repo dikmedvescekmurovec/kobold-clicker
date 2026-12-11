@@ -19,6 +19,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 | `dark_run.gd` (`DarkRun`) | The Nightwalkers' Auto-chart on screen: the nebula over everything, what the run has won so far, Terminate or Collect |
 | `combat_actor.gd` (`CombatActor`) | An `AnimatedSprite2D` built from a sheet at runtime, for both sides |
 | `combat_scene.tscn` / `combat_scene.gd` (`CombatScene`) | The view, a `CanvasLayer` the main scene adds over the hidden map: the parallax backdrop, both fighters, the numbers, what a body throws; it makes the HUD (`hud`) and tells it what happened |
+| `enraged.gdshader` | An Enraged elite's ember rim and haze, drawn by a copy of the fighter behind it (`CombatActor._enrage`) |
 | `find_turn.gdshader` | A find lying in the arena drawn as a slab of its own picture and swivelled about its upright; `CombatScene._spin` sets it |
 | `fight_hud.gd` (`FightHud`) | Everything over the arena, one Control named "HUD": the place, pips and clock, the nameplate, the loot counter and Terminate, the loot popup, the verdict |
 | `fight_sounds.gd` (`FightSounds`) | A fight's sounds, a player each under one node the view makes: which blow and crit a weapon lands with, which sound a find lands with |
@@ -39,6 +40,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **`_wear_down` is the one path for damage nobody dealt:** `WAITING` only, and a death that way sets `_domino = false`. (DESIGN.md: "`_wear_down` is the one path for damage nobody dealt")
 - **`enemy_died` goes out before the body's loot is rolled and `kill_paid(index)` once all of it has gone out,** so whatever changes what the next body pays waits for `kill_paid`. (DESIGN.md: "encounter.gd")
 - **`tier_in(slot)` is the tier both `KillPips` and `HealthBar` read.**
+- **A settlement's last body is the Enraged elite** (`enraged`: `ENRAGED_HP` (+20%) more health than an elite a wall inside, `ENRAGED` times its loot, every roll twice; the user's, 2026-12-11), a tile's fight only, never a run or a camp. (DESIGN.md: "Enraged elites (2026-12-11)")
 - **The lineup is seeded from the cell; loot is not.** `loot_rng` / `orb_rng` are unseeded, so re-fighting a tile drops something else. Tests seed them. `always_drop` exists for tests and screenshots only.
 - **`guarantee_elite` (an elite's certain piece) is set by nothing in the game, like `always_drop`.**
 
@@ -55,6 +57,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **The nodes' "increased" and "multiplied by" blow lines are `tree_more`,** applied right after `gear_more`: an increase joins `tree_increase` (the tree's increased damage) for its blow alone, each multiplier multiplies on its own. (DESIGN.md: "Weapon lines are one sum, `gear_more`")
 - **Unique damage is one sum, `unique_more`,** applied once, never a multiplier of its own: a new damage unique adds a line to that sum, its ranked numbers its own row's (`UniqueTable`). (DESIGN.md: "Unique damage is one sum, `unique_more`")
 - **The Serpent's Eye stays out of `unique_more`:** it is crit chance (`_serpent`), and one on each doll counts twice (the user's ruling). (DESIGN.md: "The Serpent's Eye stays out of `unique_more`")
+- **Round a blow, a purse and a body's experience once, at the end, with `_dither`** (the user's, 2026-12-11): 2.2 is 3 one time in five, on `round_rng`. Never `roundf` a gain on the way, nor `damage` in `arm`. (DESIGN.md: "Round a fraction by chance, once, with `_dither`")
 - **Change `average_blow` with `_strike`:** it is `_strike` averaged, for the character page's and panel's damage per second and per click. (DESIGN.md: "Change `average_blow` with `_strike`")
 - **Deepen a wound, never stack it, and stack burns:** `_bleed` is the greatest, set only where the body survived the blow, and bleeds `BLEED_SECONDS` past the last; every such blow adds a burn of its own (`_burns`). (DESIGN.md: "Deepen a wound, never stack it")
 - **`arm` clamps crit chance to `CRIT_CAP`;** crit damage is what a crit *adds* (50 = half again). An auto-swing only lands while an enemy is standing, so nothing banks through a walk-in.

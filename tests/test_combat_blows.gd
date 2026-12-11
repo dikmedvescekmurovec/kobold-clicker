@@ -84,6 +84,21 @@ func _test_what_a_hit_is_worth() -> bool:
 	_check(landed.size() == 1 and landed[0] == [5.0, false, false],
 			"the blow is reported as a click for five")
 
+	# A fraction is that chance of one more (the user's, 2026-12-11): 2.2 is 3 one blow in five, else 2.
+	var odd := Encounter.for_tile(Vector2i(3 * TILES, 0), "grass")
+	odd.arm({"damage": 1.2, "crit_chance": 0.0, "attack_speed": 0.0})
+	odd.round_rng.seed = 11
+	odd.start()
+	odd.advance(Encounter.WALK_IN)
+	var blows: Array = []
+	odd.hit_landed.connect(func(amount: float, _crit: bool, _auto: bool) -> void: blows.append(amount))
+	for i in 2000:
+		odd.hp = 1.0e12
+		odd.hit()
+	var threes := blows.count(3.0)
+	_check(blows.count(2.0) + threes == blows.size() and blows.size() == 2000, "2.2 deals only 2 or 3")
+	_check(absi(threes - 400) < 60, "and 3 about one blow in five (%d of 2000)" % threes)
+
 	# A certain crit adds its crit damage, and no more: 50 is half again, not fifty times.
 	var critting := Encounter.for_tile(Vector2i(3 * TILES, 0), "grass")
 	critting.arm({"damage": 3.0, "crit_chance": 100.0, "crit_damage": 50.0, "attack_speed": 0.0})
@@ -549,6 +564,7 @@ func _test_bleed() -> bool:
 		fight.crit_rng.seed = WORLD_SEED
 		fight.loot_rng.seed = WORLD_SEED
 		fight.orb_rng.seed = WORLD_SEED
+		fight.round_rng.seed = WORLD_SEED
 		fight.start()
 		var clicks := _play(fight, 4000)
 		scores.append([clicks, fight.time_left, fight.gold, fight.xp, fight.victory])
@@ -784,7 +800,7 @@ func _test_the_dreadmask() -> bool:
 	var commons: int = tiers.call(siege).count(EnemyRoster.Tier.COMMON)
 	siege.wear(["dread"], {"dreadmask": 4})
 	_check(siege.enemies == Encounter.SETTLEMENT["enemies"] - mini(commons, 10)
-			and tiers.call(siege).count(EnemyRoster.Tier.ELITE) == 3, "a settlement keeps its elites")
+			and tiers.call(siege).count(EnemyRoster.Tier.ELITE) == 2, "a settlement keeps its elites")
 	var run := Encounter.farm(inside, "grass")
 	run.wear(["dread"], {"dreadmask": 4})
 	var wall := Encounter.for_wall(MapBuilder.CENTER + Vector2i((MapBuilder.START_LAND_RADIUS + 1) * TILES, 0))
@@ -1129,11 +1145,11 @@ func _test_the_nameplate_wears_the_tier() -> bool:
 	den.queue_free()
 	await process_frame
 
-	# A settlement is a longer fight, so its bar is a longer bar: a pip an enemy, an elite at the end,
-	# and the clock still cut to exactly the width of the pips above it.
+	# A Horde's settlement is a longer fight, so its bar is a longer bar: a pip an enemy, an elite at the
+	# end, and the clock still cut to exactly the width of the pips above it.
 	var town: CombatScene = load("res://Scenes/Combat/combat_scene.tscn").instantiate()
 	root.add_child(town)
-	var siege := Encounter.for_tile(cell, "grass", "village")
+	var siege := Encounter.for_tile(cell, "grass", "village", false, ["horde"])
 	town.begin(siege, cell, 2.0, "village")
 	await process_frame
 	# Fifteen do not all show: nine from the one being fought and a caret for the rest, moving on a pip

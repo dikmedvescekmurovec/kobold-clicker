@@ -139,6 +139,10 @@ const MODS := {
 	"added_bag_slots": {"kind": Kind.FLAT, "stat": "bag_slots", "range": [2, 5], "weight": 8, "per_tier": [0, 1]},
 	# One band at every level: a chance a level must not walk past certainty.
 	"added_chest_chance": {"kind": Kind.FLAT, "stat": "chest_chance", "range": [1, 2], "weight": 6},
+	# The nodes' (the user's, 2026-12-11: 0.1-0.2%). `tenths`: its number is tenths of a point, read so in
+	# `Item.effective_stats` and `amount`, since a value is whole. `nodes_only`: never in gear's pool.
+	"added_node_chest_chance": {"kind": Kind.FLAT, "stat": "chest_chance", "range": [1, 2], "per_tier": [0, 0],
+		"weight": 6, "tenths": true, "nodes_only": true},
 	# Half a point a level, and so tiers (the user's ask, 2026-12-09; the step is mine): at a whole point one deep
 	# bag would pay past a trader's price.
 	"added_salvage_share": {"kind": Kind.FLAT, "stat": "salvage_share", "range": [10, 20], "weight": 4,
@@ -217,7 +221,7 @@ static func pool_for(item_type: String, level := ANY_LEVEL) -> PackedStringArray
 		return SkillTree.lines_for(item_type, level)
 	var pool := PackedStringArray()
 	for id: String in MODS:
-		if id in DORMANT:
+		if id in DORMANT or MODS[id].get("nodes_only", false):
 			continue
 		var mod: Dictionary = MODS[id]
 		var fits := false
@@ -433,6 +437,8 @@ static func amount(id: String, value: int) -> String:
 	# Tenths of a second, written as seconds with the unit on: the "s" is the number's, not the line's.
 	if entry["kind"] == Kind.FLAT and entry["stat"] in LootTable.SECONDS_STATS:
 		return LootTable.seconds_text(value)
+	if entry.get("tenths", false):
+		return String.num(value / 10.0, 1)
 	if entry.get("signed", false):
 		return BigNumber.format(value, true)
 	return BigNumber.format(value)

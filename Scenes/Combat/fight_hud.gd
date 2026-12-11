@@ -166,8 +166,8 @@ func build(encounter: Encounter, level: int, place: String, ui_scale: float) -> 
 	_build_loot_panel()
 
 
-## Top centre: the place's name and level over the pips, and the clock under them. A run keeps only
-## the pips: it has no clock to spend.
+## Top centre: the place's name and level over the pips, and the clock under them. A run has no clock
+## to spend: its bar stands full over "Farming" in white in place of the time (the user's, 2026-12-11).
 func _build_tally(place: String, level: int) -> void:
 	_tally = VBoxContainer.new()
 	_tally.add_theme_constant_override("separation", 6)
@@ -191,7 +191,6 @@ func _build_tally(place: String, level: int) -> void:
 	_tally.add_child(_pips)
 	_clock = VBoxContainer.new()
 	_clock.add_theme_constant_override("separation", 2)
-	_clock.visible = not fight.endless
 	_clock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_tally.add_child(_clock)
 	# The border is drawn outside the track, so the track is cut to leave the whole thing exactly as
@@ -202,6 +201,10 @@ func _build_tally(place: String, level: int) -> void:
 	_clock_label = hud_label("", BAR_TIME)
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock.add_child(_clock_label)
+	# A run's bar stays as built, full: `refresh` never moves it.
+	if fight.endless:
+		_clock_label.text = "Farming"
+		_clock_label.add_theme_color_override("font_color", Color.WHITE)
 
 
 ## The loot counter, bottom right, and Terminate, top right. Each is a Control standing in the arena, so

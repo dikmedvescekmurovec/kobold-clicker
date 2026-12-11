@@ -93,7 +93,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Keep a tooltip beside its control while it is up** (`TipCard._place` every frame), so one over a popup still settling follows it. (DESIGN.md)
 - **Serve every square with the one `ItemCard`** (the main scene's, on layer 3, over the pages and a fight), which finds squares through `ItemSlot.GROUP` (`slot_at`). (DESIGN.md: "item_card.gd")
   - **Steer a square's card through its metas:** `ItemCard.BESIDE`, `KEYS`, `NO_COMPARE`, `ALT_CARD`, `STAYS`, `PINNED`, `UNDER`; `TipCard` reads `NOW` and `KEY`.
-  - **Write the second (Alt) card only in `ItemCard.write_second(slot)`:** what the swap takes off (`worn_for`); when nothing would come off there is no second card and no Alt hint (the user's, 2026-10-29).
+  - **Write the second (Alt) card only in `ItemCard.write_second(slot)`:** what the swap takes off (`worn_for`); when nothing would come off there is no second card and no Alt hint (the user's, 2026-10-29). A ring with both fingers on picks its finger by the card's 1 2 (Alt+1 / Alt+2 or a tap; `choices`, `_choice`).
   - **Put the card away at a press, but never at a craft:** with an orb held it stays (`hovered`, `Cursors.holding`, `_orb_press`) and is lit (`BagPage.crafted` -> `shine`). It is the pressed place that goes quiet, not the piece: a redraw makes new squares, a shelf new `Item`s.
 
 ### Squares, presses and cursors
@@ -180,7 +180,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Dim a shelf to `OrbSlot.DIM` while a node above it is short of full** (`SkillTree.ABOVE`, while spending; the user's, 2026-12-10): no point can go in yet.
 - **Mark what something can go into (`_rings`) with a light behind the stone where points are spent** (`_light`, `node_glow.gdshader`, `LIGHTS`; the user's, 2026-10-10) **and a socket or a gold ring where a held node goes** (`RING`); the light shows at every animation level.
   - **Breathe the root's light until the player's first point ever is spent** (`teaching`, `Inventory.FIRST_POINT`), still at `Anim.NONE`.
-  - **Flash a node's card as a point goes in** (`SkillsPage.learned` -> `ItemCard.flash`: the node's colour at `POINT_POWER`, no rays; the user's, 2026-10-10), a second light swelling on from where the last had got to.
+  - **Flash a node's card as a point goes in** (`SkillsPage.learned` -> `ItemCard.flash`: the node's colour at `POINT_POWER`, no rays; the user's, 2026-10-10), a second light swelling on from where the last had got to; its shelf lit round the same way (`SkillTreeView.shine`, from `SkillsPage.learn`, hollow over the shelf, at `SHINE_POWER` to the orb's sound; the user's, 2026-12-11).
 - **Count a press as it lets go** (`slot_pressed`): past `BagPage.DRAG_THRESHOLD` it drags the scroll, and held still it repeats where it is spending points (`repeating`), saved once as it lets go (`hold_ended`).
 - **Move a placed node only by its grip** (`grip_tapped` -> `BagPage._carry`, a tap then a socket's tap; `lift_asked` -> `_lift`, a drag), into an empty slot, its branch and points with it (`Skills.move`), during a run too. A drag held near the scroll's edge scrolls it (`_scroll_at_edge`). (DESIGN.md: "The skill tree as a list (2026-12-10)")
 - **Replace a node only by a node from the bag** dropped or tapped onto its shelf (`BagPage._put`), during a run too, over a working node as well; what it pushes out goes to the bag awake. (DESIGN.md: "The skill tree as a list (2026-12-10)")
@@ -190,20 +190,21 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Write a curse out there, never in a tooltip,** under a heading that never folds (the user's, 2026-12-09).
   - **Name a stat's row for its stat,** say where it comes from in its tooltip (`_sources`), and show one in `ALWAYS` at zero, so a fresh hero's page is never an empty frame.
   - **Mark a number that moved since the page was last put away** (`_change`, `_seen`), never the time played.
-- **Change and save nothing from `CharacterPage`, `CollectionPage` or `AchievementsPage`;** the pencil only emits `rename_pressed`. (DESIGN.md: "character_page.gd", "collection_page.gd", "achievements_page.gd")
+- **Change and save nothing from `CharacterPage` or `CollectionPage`;** the pencil only emits `rename_pressed`. (DESIGN.md: "character_page.gd", "collection_page.gd")
 - **Write nothing from `TranscendPage`:** `finished` is the main scene's cue for the one write, `lost` stays public for `Inventory.transcended(lost)`, and what is taken lives in `Inventory.pending_curses`, cleared as the screen comes up. (DESIGN.md: "transcend_page.gd")
   - **Make one heirloom a transcension** (`_made`), and ask before Enter the new world (`_on_finish_pressed`): its "Don't show this again" writes `SKIP_CONFIRM + WAY_ON` into `inventory.tips`, but with the heirloom unmade it asks every time, with no tick.
   - **Name a curse's tick box for its id,** and fade a row the skulls cannot pay for (`Curses.fits`, `_budget`) or that cannot stand with a ticked one (`Curses.allowed`).
 - **Give `CharacterPanel` no name** (2026-10-03) **and no mouse:** its press is the main scene's `_character_button`, and its widest figures keep clear of the fight's centred column (`test_ui_theme`). (DESIGN.md: "character_panel.gd")
   - **Mirror it by a negative `scale.x`,** its words put back through `_reads`: the kobold is never flipped, and the badge widens to its number, never the frame.
-- **Leave what unlocks a unique to the achievements page, never the log,** whose card says "Not found yet", never "everywhere" or who carries it (the user's call, 2026-09-28). (DESIGN.md: "collection_page.gd")
+- **Leave what unlocks a unique to its achievement's card under Alt, never the unique's own card,** which says "Not found yet", never "everywhere" or who carries it (the user's call, 2026-09-28). (DESIGN.md: "collection_page.gd")
   - **Write a locked unique's card as its name, its `UniqueTable.hint` and "Locked"** (`CollectionPage.write_hint`), never its stats or rule (the user's, 2026-10-07).
-  - **Under Alt, show a log square's achievement and an achievement's unique** (`ItemCard.ALT_CARD`; the user's, 2026-10-02).
+  - **Under Alt, show a trophy's achievement** (`ItemCard.ALT_CARD` = `write_card`; the user's, 2026-10-02).
   - **Draw a missing unique as `ItemSlot.shadow`, never with a ring;** once unlocked, darkened and greyed (`SHADOW`, `GREY`), never darker again (the user's "way too dark").
   - **List the log by name, Starters then Trophies** (the user's, 2026-10-02).
   - **Leave a lair's unique out of the log, square and count, until its boss is beaten** (`shown_ids`; the user's, 2026-12-08).
-  - **Glint only a square new to its page** (`ItemSlot.shine_until_hovered`; `achievements_new`, `uniques_new`), until hovered or the page is closed.
-- **Use the item card for an achievement** (`write_card`; the user's pick, 2026-10-07), with no line naming the unique and no verb; the page is one grid by name, no headings (the user's reference, 2026-09-28), a progress bar on every square. (DESIGN.md: "achievements_page.gd")
+  - **Glint only a find new to the log or a trophy whose achievement climbed** (`ItemSlot.shine_until_hovered`; `uniques_new`, `achievements_new`), until hovered or the page is closed.
+- **Make the log the achievements' page too, with two bars at its foot labelled on the bar** (the user's, 2026-12-11; `tools/qa/collection_bar_m3_a.png`): the ranks earned in green over the finds in gold. No page of their own, no rosette, no damage bonus. (DESIGN.md: "Collection and achievements as one page (2026-12-11)")
+  - **Use the item card for an achievement** (`CollectionPage.write_card`; the user's pick, 2026-10-07), with no line naming the unique and no verb.
 - **Put every dev tool on the Developer screen and nowhere else** (`SettingsPage._open_dev`, a debug build only); Fullscreen stands only where `Settings.has_window`, Controls not on a phone. (DESIGN.md: "settings_page.gd")
   - **Write `Settings` and its file at every change;** `layout()` emits `laid_out`, the generator being wider than the settings.
   - **Keep `CREDITS` in step with `credits.md`:** `test_ui_theme` holds every name it thanks in bold to a line of it.
@@ -266,9 +267,8 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `text_prompt.gd` (`TextPrompt`) | A line of text asked for over the whole window: a field, Cancel and a green verb. |
 | `settings_page.gd` (`SettingsPage`) | The settings on the left edge, and its Controls, Credits and Developer screens; with `filter_only`, the item filter's own page. |
 | `item_generator.gd` (`ItemGenerator`) | Dev only: a piece made to order and added to the bag. |
-| `achievements_page.gd` (`AchievementsPage`) | The achievements on the left edge: a share bar over one grid of squares, each with its progress bar and card. |
 | `guide_page.gd` (`GuidePage`) | The guide on the left edge: titles in four groups, each opening its section in the list's place, greyed under a lock until met (`unlocked`), new (the red pip) until opened. |
-| `collection_page.gd` (`CollectionPage`) | The collection log on the left edge: every unique by name, found, known or locked, over the bonus and the count. |
+| `collection_page.gd` (`CollectionPage`) | The collection log on the left edge, the achievements' page too: every unique by name, found, known or locked, a trophy's achievement under Alt, over the achievements' bar and the finds'. |
 | `roster_page.gd` (`RosterPage`) | The heroes on the left edge: every one of `Characters` as a square, and beside the grid the picked one standing as a fight draws it, over Buy or Select. |
 | `character_panel.gd` (`CharacterPanel`) | The player in the top corner: portrait, level badge, damage line and experience bar. |
 | `character_strip.gd` (`CharacterStrip`) | The panel's two damage figures stacked on its band alone, in its corner held upright while a page hides it. |
@@ -292,7 +292,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `loot_beam.gd` (`LootBeam`) / `loot_beam.gdshader` | The beam over a rare-or-better find or a good orb in the arena. |
 | `cursors.gd` (`Cursors`) | The mouse cursors, the orb held as one, and what a finger's tap means (`touched`, `applies`). |
 | `juice.gd` (`Juice`) | Static effects: sounds, bursts, hit stop, shake, how popups come and go, how side pages slide. |
-| `orb_shine.gdshader` | The light `ItemCard.shine` puts behind a card when an orb went into its piece. |
+| `orb_shine.gdshader` | The light `ItemCard.shine` puts behind a card when an orb went into its piece, and `SkillTreeView.shine` round a shelf a point went into. |
 | `node_glow.gdshader` | The light behind a skill node a point can go into. |
 | `nebula.gdshader` | The transcension's sky: a nebula of purples drifting slowly in whole interface pixels, dithered, with twinkling stars. |
 | `grey.gdshader` | Greys a piece the collection log knows of and the player has not found. |

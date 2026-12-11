@@ -1231,9 +1231,9 @@ func _test_unique_table() -> bool:
 	for id: String in UniqueTable.UNIQUES:
 		var row: Dictionary = UniqueTable.UNIQUES[id]
 		_check(LootTable.ITEMS.has(row["base"]), "%s is a real piece (%s)" % [id, row["base"]])
-		# A unique is a rule -- but for the Wayfarer's Torch, a starter the user asked for as a plain stat
-		# stick, which says nothing because it does nothing but carry its three lines.
-		var stick := id == "wayfarers_torch"
+		# A unique is a rule -- but for the stat sticks the user asked for: the Wayfarer's Torch, a starter, and
+		# the Giant's Leafwrap, whose rule went with the attribute requirements (2026-12-11).
+		var stick := id in ["wayfarers_torch", "giants_leafwrap"]
 		_check(not str(row["name"]).is_empty() and UniqueTable.effect_text(id).is_empty() == stick,
 				"%s has a name and says what it does" % id)
 		# A unique an achievement unlocks has four ranks of numbers, and its sentence writes each of them.

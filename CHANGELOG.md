@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.15.0 (2026-12-11)
+
+### Fights
+- A settlement is 10 monsters: an elite at the fifth and an **Enraged** elite last.
+- A wound bleeds for one second after the last blow that kept it open.
+- Every blow adds a burn of its own, so burns stack.
+- Damage, gold and experience keep their fractions: 2.2 damage hits for 3 one blow in five and for 2 the rest. Even a small increase counts.
+- Monsters inside the first ice wall grow tougher faster as you go deeper.
+- On a farm run, the clock bar stands full over **Farming**.
+
+### Skill tree
+- The skill tree is now a nested list
+- A skill point can be allocated only once every skill node above is fully allocated
+- Skill nodes are stored seperate from your bag
+- An Orb of Divinity or Exaltation works on a capstone.
+- A node's chest chance line rolls 0.1 to 0.2%.
+
+### Items
+- Gear no longer needs strength, dexterity or intelligence. Anyone can wear anything.
+- Maces and their Bleed lines bleed twice as much.
+- When you pick an orb from the tray, the piece you had open stays open with its card.
+- The worn piece's card wears an **Equipped** tag. With both rings on, **1** and **2** (or Alt+1 and Alt+2) choose which ring to compare against.
+
+### Uniques
+- **Butcher's Cleaver** needs half as much strength for each 1% Bleed: 10, 7.5, 6 or 5, by rank.
+- **Novice's Primer** doubles experience up to level 50, not 20.
+- **Giant's Leafwrap** keeps its strength and dexterity but has no special effect, since gear has no requirements left.
+- **Patchwork Satchel** loses its rank IV line.
+
+### Collection and achievements
+- Achievements live in the collection log, with two bars at its foot: **Achievements** and **Collection**. The rosette button and the **Y** key are gone.
+- The collection log no longer adds damage, and the **Forgotten** curse is gone with it.
+- **Cold Streak** is now **Venom**: reach 100, 300, 1000 or 3000% crit damage.
+- **Into the Dark** ranks at the 3rd, 5th, 10th and 20th ice wall.
+
+### The map
+- The start village is three steps along the paths from the start and always sells gear. Charts you already have keep their village.
+- A camp finds twice as many items. Its gold and experience stay the same.
+- A town's counter tabs stay lit until you open them.
+
 ## v0.14.2 (2026-12-10)
 
 ### Heroes

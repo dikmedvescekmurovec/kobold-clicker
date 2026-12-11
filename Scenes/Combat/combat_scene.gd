@@ -634,7 +634,7 @@ func _on_enemy_coming(_index: int, enemy_name: String, _hp: float) -> void:
 	_enemy_elite = fight.on_elite()
 	_stop(_enemy_hit)
 	_enemy.modulate = Color.WHITE
-	_enemy.setup_enemy(enemy_name, _actor_height(view) * _enemy_band, _snap(view), _enemy_elite)
+	_enemy.setup_enemy(enemy_name, _actor_height(view) * _enemy_band, _snap(view), _enemy_elite, fight.on_enraged())
 	_enemy_scale = _enemy.scale
 	_enemy.position = _feet(OFFSCREEN_X)
 	_enemy.play("walk")

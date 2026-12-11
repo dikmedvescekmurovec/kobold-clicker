@@ -314,7 +314,7 @@ func _test_icon_faces(theme: Theme) -> bool:
 	# The main scene has no class_name, so its constants are read off the script resource itself.
 	var scene := preload("res://Scenes/main_scene.gd")
 	var side := 0
-	for path: String in [scene.CHEST_ICON, scene.TREE_ICON, scene.HEIRLOOM_ICON, scene.ROSETTE_ICON]:
+	for path: String in [scene.CHEST_ICON, scene.TREE_ICON, scene.HEIRLOOM_ICON]:
 		var texture: Texture2D = load(path)
 		_check(texture != null, "%s is on disk" % path)
 		if texture == null:
@@ -579,6 +579,29 @@ func _test_item_card() -> bool:
 	card.equipment.worn[Equipment.Socket.WEAPON] = other
 	_check(card.worn_for(sword) == other, "a worn sword is what a hovered sword is held against")
 	_check(card.worn_for(other) == null, "and the worn piece is not held against itself")
+	# A ring with both fingers on: the worn card's 1 and 2 pick the finger, Alt+1 / Alt+2 too.
+	var left := Item.rolled("Gold Ring", ItemRarity.Rarity.COMMON, rng)
+	var right := Item.rolled("Gold Ring", ItemRarity.Rarity.COMMON, rng)
+	var ring := ItemSlot.make(Item.rolled("Gold Ring", ItemRarity.Rarity.COMMON, rng))
+	card.equipment.worn[Equipment.Socket.RING_LEFT] = left
+	_check(card.write_second(ring) and card._choice_buttons.is_empty(), "one finger on: nothing to pick")
+	card.equipment.worn[Equipment.Socket.RING_RIGHT] = right
+	_check(card.write_second(ring) and card._choice_buttons.size() == 2
+			and card._choice_buttons[0].theme_type_variation == UITheme.GO_BUTTON
+			and card.worn_for(ring.item) == left, "both on: two buttons, the left finger's green")
+	var alt_two := InputEventKey.new()
+	alt_two.keycode = KEY_2
+	alt_two.alt_pressed = true
+	alt_two.pressed = true
+	card._worn.show()
+	card._input(alt_two)
+	_check(card.worn_for(ring.item) == right and card.write_second(ring)
+			and card._choice_buttons[1].theme_type_variation == UITheme.GO_BUTTON, "Alt+2 holds it to the right")
+	card._choose(0)
+	card._worn.hide()
+	card.equipment.worn.erase(Equipment.Socket.RING_LEFT)
+	card.equipment.worn.erase(Equipment.Socket.RING_RIGHT)
+	ring.free()
 	# The keys at the card's foot: Alt while the card can answer it, and whatever the square names.
 	for key: String in ItemCard.KEY_ICONS:
 		_check(ResourceLoader.exists(ItemCard.KEY_ICONS[key]), "the %s key is cut" % key)
@@ -1144,8 +1167,8 @@ func _test_responsive() -> bool:
 			"held upright the doll stands straight over the bag, centred")
 	bag._ui_scale = 2.0
 	bag.layout()
-	_check(worn.position.x > bag._panel.position.x and worn.position.y > bag._panel.position.y,
-			"and across a monitor it stands beside the bag again")
+	_check(worn.position.x > bag._panel.position.x and worn.position.y == bag._panel.position.y,
+			"and across a monitor it stands beside the bag again, level with it")
 	bag.queue_free()
 
 	# The skills, narrow, over a tree grown three deep: a sheet no taller than half the window, its list

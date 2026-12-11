@@ -22,6 +22,7 @@ func _run() -> void:
 	_check(_test_rank_four() == true, "rank IV tests ran to the end")
 	_check(_test_a_farm_run_never_ends() == true, "farm run tests ran to the end")
 	_check(_test_a_settlement_is_a_set_piece() == true, "settlement fight tests ran to the end")
+	_check(_test_the_enraged_elite() == true, "enraged elite tests ran to the end")
 	_check(_test_a_chest_is_a_mimic() == true, "chest fight tests ran to the end")
 	_check(_test_a_lair_is_its_boss() == true, "lair fight tests ran to the end")
 	_check(_test_lair_uniques() == true, "lair unique tests ran to the end")
@@ -1016,7 +1017,7 @@ func _test_a_settlement_is_a_set_piece() -> bool:
 	for variant in ["village", "town", "fortress"]:
 		for env in _environments():
 			var fight := Encounter.for_tile(Vector2i(4, 6), env, variant)
-			_check(fight.enemies == 15 and fight.seconds == 60.0 and fight.elite_every == 5,
+			_check(fight.enemies == 10 and fight.seconds == 60.0 and fight.elite_every == 5,
 					"a %s on %s fields %d in %.0fs, an elite every %d"
 					% [variant, env, fight.enemies, fight.seconds, fight.elite_every])
 			_check(fight.time_left == fight.seconds, "and opens with its whole clock")
@@ -1039,12 +1040,14 @@ func _test_a_settlement_is_a_set_piece() -> bool:
 						elites += 1
 						_check(i % fight.elite_every == fight.elite_every - 1,
 								"an elite stands at %d, off the rhythm" % i)
-			# No boss since the bosses left the towns for their lairs (the user's, 2026-10-29): slots 4, 9
-			# and 14 are the elites.
+			# No boss since the bosses left the towns for their lairs (the user's, 2026-10-29): slots 4 and 9
+			# are the elites, the last Enraged (the user's, 2026-12-11).
 			_check(bosses == 0, "a %s on %s fields no boss (%d)" % [variant, env, bosses])
-			_check(elites == 3, "and three elites (%d)" % elites)
+			_check(elites == 2, "and two elites (%d)" % elites)
+			for i in fight.lineup.size():
+				_check(fight.enraged(i) == (i == fight.enemies - 1), "only the last is Enraged (slot %d)" % i)
 
-	# The same tile, fought twice, fields the same fifteen -- a settlement is decided before the
+	# The same tile, fought twice, fields the same ten -- a settlement is decided before the
 	# player reaches it, like every other tile.
 	_check(Encounter.for_tile(Vector2i(4, 6), "grass", "town").lineup
 			== Encounter.for_tile(Vector2i(4, 6), "grass", "town").lineup,
@@ -1073,6 +1076,46 @@ func _test_a_settlement_is_a_set_piece() -> bool:
 				"slot %d is %s, which is not the settlement rhythm" % [i, run.lineup[i]])
 	_check(run_elites > 2, "a long run on a town is thick with elites (%d)" % run_elites)
 
+	return true
+
+
+## A settlement's last body: ENRAGED_HP more health a wall inside, ENRAGED times the loot, called Enraged; nowhere
+## else, not on a run of the same town, nor an ordinary tile's last elite.
+func _test_the_enraged_elite() -> bool:
+	var cell := Vector2i(14 * TILES, 0)  # one wall inside
+	var fight := Encounter.for_tile(cell, "grass", "village")
+	var last := fight.enemies - 1
+	var rage := 1.0 + Encounter.ENRAGED_HP * Encounter.walls_inside(cell)
+	_check(fight.health[last] == roundf(Encounter.hp_of(fight.lineup[last], cell) * rage),
+			"the Enraged %s has %s health, not %s" % [fight.lineup[last], fight.health[last],
+			Encounter.hp_of(fight.lineup[last], cell) * rage])
+	_check(Encounter.walls_inside(cell) > 0, "the Enraged test tile stands past a wall")
+	var home := Vector2i(1 * TILES, 0)
+	var inside := Encounter.for_tile(home, "grass", "village")
+	_check(Encounter.walls_inside(home) == 0 and inside.health[last] == Encounter.hp_of(inside.lineup[last], home),
+			"inside the first wall an Enraged elite has an elite's health")
+	_check(fight.health[4] == Encounter.hp_of(fight.lineup[4], cell), "the fifth is an ordinary elite")
+	# Only the last left, so it is out at once.
+	fight.lineup = fight.lineup.slice(last)
+	fight.health = fight.health.slice(last)
+	fight.enemies = 1
+	fight.hp = fight.health[0]
+	_check(fight.on_enraged() and fight.enemy_title() == "Enraged", "it is called Enraged: %s" % fight.enemy_title())
+	var purses: Array = []
+	fight.gold_dropped.connect(func(_at: int, amount: float) -> void: purses.append(amount))
+	var finds: Array = []
+	fight.loot_dropped.connect(func(_at: int, item: Item) -> void: finds.append(item))
+	fight.always_drop = true
+	fight.arm({"damage": 1.0e12})
+	fight.start()
+	_play(fight, 40)
+	_check(purses.size() == 1 and purses[0] >= Encounter.gold_of(fight.lineup[0], cell) * Encounter.ENRAGED - 1.0,
+			"and carries twice an elite's purse: %s" % [purses])
+	_check(finds.size() >= int(Encounter.ENRAGED), "and rolls its gear twice: %d finds" % finds.size())
+	_check(not Encounter.for_tile(cell, "grass").on_enraged() and not Encounter.for_tile(cell, "grass").enraged(
+			Encounter.ENEMIES - 1), "an ordinary tile's last elite is not Enraged")
+	var run := Encounter.farm(cell, "grass", "village")
+	_check(not run.enraged_last, "nor is anything on a run of a village")
 	return true
 
 
@@ -1752,6 +1795,7 @@ func _test_rank_four() -> bool:
 			var stats: Dictionary = {"damage": 1.0e9}
 			stats.merge(case[3])
 			var fight := _on_last(_told(case[0], ranks, stats, 1.0e9, case[2], "village"), 1.0)
+			fight.enraged_last = false  # an Enraged elite draws twice
 			fight.uniques_after = 0
 			fight.unlocked = []
 			fight.unique_rng.seed = WORLD_SEED
@@ -1805,7 +1849,8 @@ func _test_rank_four() -> bool:
 	var best := maxf(draws.randf_range(Encounter.GAMBLE_LEAST, top), draws.randf_range(Encounter.GAMBLE_LEAST, top))
 	listen.call(die)
 	die.hit()
-	_check(blows[0] == maxf(1.0, roundf(1000.0 * best)), "the Die at IV draws the first blow twice (%s)" % [blows])
+	_check(blows[0] in [floorf(1000.0 * best), ceilf(1000.0 * best)],
+			"the Die at IV draws the first blow twice (%s)" % [blows])
 	blows.clear()
 
 	# The Tithe: an elite's gear gets through.

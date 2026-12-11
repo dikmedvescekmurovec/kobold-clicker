@@ -46,9 +46,9 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Let a version 24 save learn `farthest_land`** (version 25) in the main scene's `_credit_walls`; ignore the `seeing_stone` saved beside it until 2026-10-03. (DESIGN.md: "Only ever raise `farthest_land`")
 - **Read a version 25 save's `dungeon_floors` as `dungeon_depth * Encounter.DUNGEON.enemies`** (the field is version 26). (DESIGN.md: "Only ever raise `dungeon_floors`")
 - **Read a version 28 `achievements` list as rank I** (id -> rank since version 29; `achievements_new` and `tally` are version 28 too). (DESIGN.md: "Drop a unique only once it is unlocked")
-- **Mind the other versions** (the whole list heads `inventory_save.gd`): 38 `deepest_level` a node level (an older one its band's first column), 36 the bag's socket (below), 37 `loadout` and an item's `loadouts`, 20 the second batch of curses (`homeland`, `uniques_doubled`), 31 `hero_name`, 33 `skill_tree` and `skill_ranks`, 34 `runed` (only tiles still worked), 35 the heroes bought and the one in use (`characters`, `character`). (DESIGN.md: "Spend a skill point through the inventory, never `skills`", "inventory.gd", "Treat skill nodes as items you cannot wear")
+- **Mind the other versions** (the whole list heads `inventory_save.gd`): 38 `deepest_level` a node level (an older one its band's first column), 36 the bag's socket (below), 37 `loadout` and an item's `loadouts`, 20 the second batch of curses (`homeland`; `uniques_doubled` read past since Forgotten went, 2026-12-11), 31 `hero_name`, 33 `skill_tree` and `skill_ranks`, 34 `runed` (only tiles still worked), 35 the heroes bought and the one in use (`characters`, `character`). (DESIGN.md: "Spend a skill point through the inventory, never `skills`", "inventory.gd", "Treat skill nodes as items you cannot wear")
 - **Set `SkillTree.root_slots` before the tree is read:** `load_from` sets the root's one at the top and the save's own after `farthest_land` and before the tree, which keeps a stone only in a slot the root has. (DESIGN.md: "Only ever raise `farthest_land`")
-- **Add a saved field in `InventorySave`, in `write` and in `_read_fields`, whose order is a rule:** the level before the tree, and the uniques found before the curses, or `note_unique` doubles every find of a Forgotten world. (DESIGN.md: "inventory_save.gd")
+- **Add a saved field in `InventorySave`, in `write` and in `_read_fields`, whose order is a rule:** the level before the tree, and the uniques found before `uniques_new`, which `note_unique` fills. (DESIGN.md: "inventory_save.gd")
 - **Never save `most_worn`:** `stash()` sets it on the heirlooms. (DESIGN.md: "Spend a skill point through the inventory, never `skills`")
 - **Hold every build to the golden save** `tests/fixtures/inventory_golden.json`: read with nothing lost, written back field for field (`test_inventory._test_golden_save`, `_test_wrong_types`). A meant change shows there first; renew the file by loading and saving it. (DESIGN.md: "The walls' ladder (2026-10-09)")
 
@@ -89,8 +89,6 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Lift weights with item rarity, never add steps:** UNIQUE has no weight in `TIER_WEIGHTS` and never comes out of `ItemRarity.roll` (a test holds that). (DESIGN.md)
   - **Roll uniques with `UniqueTable.roll`, beside the gear:** item rarity reaches them in `chance_for` (`RARITY_STEP[UNIQUE]`), after the drop rate (the user's ask, 2026-09-28).
 - **Say "Epic" for the elite step and "Magic" for the uncommon** (since 2026-09-30, 2026-12-04): `ItemRarity.NAMES` is what a save holds, `LABELS` / `label_of` what the screen says. (DESIGN.md: "item_rarity.gd")
-- **Gate Equip, and nothing else, on a piece's attribute** (`LootTable.requirement` past `NEEDS_FROM`; `Inventory.why_not_equip`): a worn piece keeps working when the points fall short. (DESIGN.md)
-  - **Count the points without what the swap takes off** (`points_without(displaced)`, both dolls), so a piece never lifts itself; the heirlooms reach the player's through `keeper`, a `WeakRef` `stash()` sets.
 
 ### Modifiers
 - **Build only legal candidates in `ModifierTable.pool_for`:** PERCENT needs `has_stat` and not `can_globalize` of that stat, FLAT `can_roll`, GLOBAL `can_globalize`, MORE either from `MORE_FROM`; pass the piece's `mod_level()`. (DESIGN.md: "modifier_table.gd")
@@ -123,7 +121,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 ### Uniques, achievements and ranks
 - **Make a unique an `Item` with `unique` set:** `type` its base piece, rarity UNIQUE, its row's modifiers in the row's order, only the values rolled (`Item.rolled_unique`). (DESIGN.md)
   - **Apply only Orbs of Divinity and Exaltation to a unique** (`OrbTable.ON_UNIQUES`): neither changes which lines it carries.
-- **A lair's unique (`lair`) drops from its boss alone:** `UniqueTable.pool_for` leaves it out of every body's pool, `Achievements.is_unlocked` calls it unlocked, and it has no ranks. The Leafwrap is read in `Inventory._needs_waived`, the Hoardheart in `stats()`. (`Scenes/Combat/DESIGN.md`: "Boss lairs (2026-10-29)")
+- **A lair's unique (`lair`) drops from its boss alone:** `UniqueTable.pool_for` leaves it out of every body's pool, `Achievements.is_unlocked` calls it unlocked, and it has no ranks. The Hoardheart is read in `stats()`; the Leafwrap is a stat stick since 2026-12-11. (`Scenes/Combat/DESIGN.md`: "Boss lairs (2026-10-29)")
 - **Drop a unique only once it is unlocked** (`Achievements.unlocked`), and only by luck after `UniqueTable.FIRST_UNIQUE_KILLS` but for the promised `FIRST_UNIQUE`. (DESIGN.md)
   - **Hand every source the list less what a fortuneteller has banished** (`FortuneTeller.dropping`): banished is still unlocked, and ends with the world.
   - **Do not take found for unlocked** (the user's ruling): an old save's finds must be earned again to drop.
@@ -161,7 +159,6 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
   - **Ask `skill_worth()` what a skill point counts for** (`stats()`, `SkillCard.fill`); the capstones' effects are not doubled.
 - **Spend a skill point through the inventory, never `skills`** (`why_not_skill(path)` / `rank_up_skill(path)`): the points and the level are the inventory's to know. (DESIGN.md)
   - **Give Equip one reason to be dead:** `why_not_equip(item, socket)`, and `can_equip` is it, empty. The Gucci Hobo's "uniques only" is `_may_wear`, asked there and by `switch_loadout`, on both dolls.
-  - **Only ever grow `uniques_doubled`;** `collection_bonus()` is nothing under Forgotten.
 - **Pay skulls only from Gollux** (the user's, 2026-10-03): `skull_allowance()` is depth n paying n, the depths won added up (2026-12-09), whole again in every world. Every skull the world's curses left unspent is `Curses.SKULL_DAMAGE` more damage, the skulls added and one multiplier in `stats()` (`free_skulls`, `skull_damage`). (DESIGN.md)
 - **Only ever raise `dungeon_floors`** (the leaderboard's score; the main scene's `_bank_depths`); carried by `transcended()`. (DESIGN.md)
 - **Only ever raise `farthest_land`** (`reach(radius)`); carried by `transcended()`, it sets `SkillTree.root_slots` as it rises. (DESIGN.md)

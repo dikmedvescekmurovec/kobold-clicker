@@ -18,8 +18,7 @@
 	],
 	"curses": [
 		"hard_lessons",
-		"homeland",
-		"forgotten"
+		"homeland"
 	],
 	"deepest_level": 40,
 	"dungeon_depth": 2,
@@ -926,11 +925,6 @@
 			]
 		}
 	},
-	"uniques_doubled": [
-		"squires_blade",
-		"knucklebone_ring",
-		"worry_stone"
-	],
 	"uniques_found": [
 		"squires_blade",
 		"knucklebone_ring",

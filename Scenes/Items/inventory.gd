@@ -202,9 +202,6 @@ var pending_curses: Array[String] = []
 ## The Homeland curse's two lands, by environment. Empty, and no land leaves gear, until the main scene
 ## chooses them once the new world's map exists (`_settle_homeland`).
 var homeland: Array[String] = []
-## Every unique first found in a Forgotten world, which counts twice in the log from then on
-## (`collection_bonus`).
-var uniques_doubled: Array[String] = []
 ## On the heirlooms only, set by `stash()` each time they are asked for and never saved: the most
 ## pieces their doll may wear (-1 for no limit; the Lone Heir's reach into an `Inventory` that knows no
 ## curses), and the player's own `Inventory`, so their Equip can count the attributes of both dolls. A
@@ -431,7 +428,7 @@ func can_equip(item: Item, socket: Equipment.Socket) -> bool:
 
 ## Why `item` cannot go on at `socket`, or "" where it can: it does not fit, it is no unique under the
 ## Gucci Hobo, the bag has no room for what comes off, this doll is at `most_worn` and the press would add
-## a piece rather than swap one, or the player is short of the attribute it asks for (`LootTable.requirement`).
+## a piece rather than swap one.
 func why_not_equip(item: Item, socket: Equipment.Socket) -> String:
 	if not Equipment.fits(socket, item):
 		return "It does not go there"
@@ -445,7 +442,7 @@ func why_not_equip(item: Item, socket: Equipment.Socket) -> String:
 		return "The bag is full"
 	if most_worn >= 0 and equipment.worn.size() - off + 1 > most_worn:
 		return "Lone Heir: only one heirloom may be worn"
-	return _short_of(item, displaced)
+	return ""
 
 
 ## Whether the Gucci Hobo lets `item` be worn: a unique, or any piece in a world not under it. The
@@ -455,24 +452,10 @@ func _may_wear(item: Item) -> bool:
 	return not item.unique.is_empty() or player == null or not Curses.GUCCI_HOBO in player.curses
 
 
-## "Needs n Strength" where the attribute `item` asks for is not there with `off` taken off, or "".
-func _short_of(item: Item, off: Array[Item]) -> String:
-	var needs := LootTable.requirement(item.type, item.level)
-	if needs.is_empty():
-		return ""
-	var player: Inventory = self if keeper == null else keeper.get_ref()
-	if player == null:
-		player = self
-	if not player._needs_waived(off) and player.points_without(off)[needs[0]] < needs[1]:
-		return "Needs %d %s" % [needs[1], LootTable.STAT_LABELS[needs[0]]]
-	return ""
-
-
 ## Puts on loadout `n` (the user's rulings, 2026-11-06): what is worn is remembered as the loadout it was,
 ## everything comes off into the bag, and every piece `n` remembers that is still held goes back on. A piece gone,
-## past the Lone Heir's one, no unique under the Gucci Hobo or short of its attribute over the new set is left off,
-## and forgotten. Never refused
-## for room: a smaller set may leave the bag over its cap (`encumbered`). False for the loadout already worn.
+## past the Lone Heir's one or no unique under the Gucci Hobo is left off, and forgotten. Never refused for room:
+## a smaller set may leave the bag over its cap (`encumbered`). False for the loadout already worn.
 func switch_loadout(n: int) -> bool:
 	if n == loadout or n < 0 or n >= LOADOUTS:
 		return false
@@ -489,29 +472,8 @@ func switch_loadout(n: int) -> bool:
 		if wanted.has(socket) and (most_worn < 0 or equipment.worn.size() < most_worn) and _may_wear(wanted[socket]):
 			items.erase(wanted[socket])
 			items.append_array(equipment.equip(socket, wanted[socket]))
-	# One at a time, since each piece taken off may leave another short.
-	var short := true
-	while short:
-		short = false
-		for socket: Equipment.Socket in equipment.worn.keys():
-			var piece: Item = equipment.worn[socket]
-			if not _short_of(piece, [piece]).is_empty():
-				items.append(equipment.unequip(socket))
-				short = true
-				break
 	loadout = n
 	return true
-
-
-## The Giant's Leafwrap, and the Patchwork Satchel at rank IV: while one stays worn, on either doll, through
-## the swap (it is not in `off`), any piece may be worn whatever attribute it asks for.
-func _needs_waived(off: Array[Item]) -> bool:
-	var coat := _peak("patchwork_coat")
-	for piece: Item in equipment.items() + stash().equipment.items():
-		var effect := UniqueTable.effect_of(piece.unique)
-		if not piece in off and (effect == "leafwrap" or (coat and piece.unique == "patchwork_coat")):
-			return true
-	return false
 
 
 ## How many digits the gold held is written with: 0 for none, 1 up to 9, 2 up to 99. Divided down rather
@@ -528,23 +490,6 @@ func gold_digits() -> int:
 ## The Hoardheart's percent more damage, one piece's worth: the rule in `stats()` and its card's total.
 func hoard_more() -> float:
 	return HOARD_DIGIT * gold_digits()
-
-
-## `attributes()` as they would be with `off` taken off whichever doll wears them: what a piece's
-## requirement is met by, since what the swap takes off cannot hold it up (the user's ruling,
-## 2026-09-28). Both dolls' sockets are swapped for trimmed copies, `attributes()` read -- so the Pendant,
-## the Brand and the Echo count as they would -- and put back before anything else can run.
-func points_without(off: Array[Item]) -> Dictionary:
-	var dolls: Array[Equipment] = [equipment, stash().equipment]
-	var kept := dolls.map(func(doll: Equipment) -> Dictionary: return doll.worn)
-	for doll in dolls:
-		doll.worn = doll.worn.duplicate()
-		for piece in off:
-			doll.worn.erase(doll.worn.find_key(piece))
-	var points := attributes()
-	for index in dolls.size():
-		dolls[index].worn = kept[index]
-	return points
 
 
 ## Takes `item` out of the bag and puts it on, and drops whatever it displaced back into the bag: one
@@ -712,8 +657,6 @@ func stats() -> Dictionary:
 		var lines := _attribute_lines(piece)
 		out["attribute_lines"] += lines
 		out["pure_pieces"] += int(lines == 0)
-	# The collection log's share is a multiplier of its own, over what gear and skills made.
-	_scale(out, "damage", collection_bonus())
 	# The Hoardheart: one on each doll counts twice. Read as the stats are, so a purse picked up mid-fight
 	# counts from the next save's rearm.
 	if "hoard" in worn:
@@ -1026,16 +969,6 @@ func _counted_dolls(worn := effects()) -> Array[Equipment]:
 	return counted
 
 
-## What the collection log adds to the player's damage, in percent: `UniqueTable.COLLECTION_DAMAGE`
-## for every unique found, whether or not it is still owned, and a Forgotten world's finds
-## `Curses.FORGOTTEN_TIMES` over.
-func collection_bonus() -> int:
-	if Curses.FORGOTTEN in curses:
-		return 0
-	return (uniques_found.size() + uniques_doubled.size() * (Curses.FORGOTTEN_TIMES - 1)) \
-			* UniqueTable.COLLECTION_DAMAGE
-
-
 ## What changes how a fight plays rather than a number: the capstones learned, the uniques worn on each
 ## doll, the curses and the Homeland's lands, as one list of effect ids for `Encounter.effects`.
 func effects() -> Array:
@@ -1165,7 +1098,6 @@ func transcended() -> Inventory:
 	next.character = character
 	next.uniques_found = uniques_found.duplicate()
 	next.uniques_new = uniques_new.duplicate()
-	next.uniques_doubled = uniques_doubled.duplicate()
 	next.achievements = achievements.duplicate()
 	next.achievements_new = achievements_new.duplicate()
 	next.tally = tally.duplicate()
@@ -1210,8 +1142,6 @@ func note_unique(id: String) -> bool:
 		return false
 	uniques_found.append(id)
 	uniques_new.append(id)
-	if Curses.FORGOTTEN in curses:
-		uniques_doubled.append(id)
 	return true
 
 

@@ -85,7 +85,6 @@ const SECTIONS: Array[Dictionary] = [
 			["Bounties", "`J`"],
 			["Characters", "`R`"],
 			["Collection", "`L`"],
-			["Achievements", "`Y`"],
 			["Leaderboard", "`P`"],
 			["Settings", "`O`"],
 			["Guide", "`G`"],
@@ -346,10 +345,10 @@ const SECTIONS: Array[Dictionary] = [
 			"**Uniques** are named items with fixed modifiers and an effect no other item has. Any enemy can drop "
 					+ "one once you have made 100 kills.",
 			"### Collection",
-			"Every unique you find is recorded in your **Collection** `L`. Each one adds +1% damage for good, "
-					+ "whether you keep it or not.",
+			"Every unique you find is recorded in your **Collection** `L`, whether you keep it or not.",
 			"### Achievements",
-			"Only a few uniques can drop at first. Each **achievement** `Y` you earn unlocks another one.",
+			"Only a few uniques can drop at first. Each **achievement** you earn unlocks another one. Hold `Alt` "
+					+ "over a unique in your Collection to see its achievement.",
 			"- Achievements have four ranks. Each rank makes its unique stronger.",
 			"- At rank IV, the unique gains an extra effect.",
 			"Your collection and achievements are kept when you transcend."]},

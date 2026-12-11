@@ -23,10 +23,6 @@ const TIER_CHANCE := {
 	EnemyRoster.Tier.BOSS: 0.10,
 }
 
-## What every unique in the collection log adds to the player's damage, in percent, worn or not
-## (`Inventory.collection_bonus`).
-const COLLECTION_DAMAGE := 1
-
 ## The most modifiers a row may carry, which a test holds: a unique is not an elite with a rule on top.
 const MOST_MODS := 3
 
@@ -395,7 +391,6 @@ const UNIQUES := {
 		"effect": "patchwork",
 		"effect_text": "{more}% more damage for every attribute modifier you wear.",
 		"ranks": {"more": [4, 6, 8, 12]},
-		"peak": "You may wear any item, whatever attribute it needs.",
 	},
 	"purists_seal": {
 		"name": "Purist's Seal", "base": "Pearl Ring",
@@ -485,8 +480,8 @@ const UNIQUES := {
 	"giants_leafwrap": {
 		"name": "Giant's Leafwrap", "base": "Belt Pouch", "lair": "Cyclops",
 		"mods": ["added_strength", "added_dexterity"],
-		"effect": "leafwrap",
-		"effect_text": "You meet every attribute requirement.",
+		"effect": "",
+		"effect_text": "",
 	},
 	"hoardheart": {
 		"name": "Hoardheart", "base": "Gold Ring", "lair": "Dragon",

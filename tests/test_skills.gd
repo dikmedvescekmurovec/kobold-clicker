@@ -221,9 +221,10 @@ func _test_stacking() -> bool:
 	_check(is_equal_approx(strength, 5.0 * 2), "the tree's strength reaches the hero (%s)" % strength)
 	var fight := Encounter.for_tile(Vector2i(1, 0), "grass")
 	fight.arm(inventory.stats())
-	var want := roundi((sword + 6.0) * 1.2 * 1.2 * (1.0 + Inventory.attribute_bonus(strength) / 100.0)) \
+	var want := (sword + 6.0) * 1.2 * 1.2 * (1.0 + Inventory.attribute_bonus(strength) / 100.0) \
 			+ Encounter.BARE_DAMAGE
-	_check(fight.damage == want, "a fight hits for gear and stones together (%d, want %d)" % [fight.damage, want])
+	_check(is_equal_approx(fight.damage, want),
+			"a fight hits for gear and stones together (%s, want %s)" % [fight.damage, want])
 	return true
 
 
@@ -623,6 +624,9 @@ func _test_page() -> bool:
 	view.slot_pressed.emit("")
 	_check(inventory.skills.rank_of("") == 1 and flashes == [SkillTreeView.ROOT_GLOW] and _badge(view, "") == "1",
 			"the first point goes into the root, on its badge, its card lit in the root's grey (%s)" % [flashes])
+	var shine := view.get_node_or_null(ItemCard.SHINE_NAME) as Node2D
+	_check(shine != null and (shine.material as ShaderMaterial).get_shader_parameter("hollow") == true,
+			"and a light swells round its shelf, as round a card an orb went into")
 	_check(Inventory.FIRST_POINT in inventory.tips and view._lights[""].visible
 			and _glow(view, "").get_shader_parameter("pulse") == 0.0
 			and _glow(view, "").get_shader_parameter("reach") == SkillTreeView.GLOW_REACH
@@ -649,8 +653,8 @@ func _test_page() -> bool:
 			"with points to spend one can go into the root or the node, its badge 0 of its 3 (%s)" % _badge(view, "0"))
 	_check(view._lights["0"].visible and lit_in.call("0") == SkillTreeView.LIGHTS["dexterity"],
 			"the dexterity node lit in green (%s)" % [lit_in.call("0")])
-	_check(_said(view, "0") == Array(stone.stat_lines()) + Array(stone.mod_lines(Settings.item_details)),
-			"its shelf writing its lines (%s)" % [_said(view, "0")])
+	_check(_said(view, "0") == Array(stone.stat_lines()) + Array(stone.mod_lines()),
+			"its shelf writing its lines, never the detailed ones off the black screen (%s)" % [_said(view, "0")])
 	view.slot_pressed.emit("0")
 	_check(inventory.skills.rank_of("0") == 1 and _badge(view, "0") == "1/3", "a press is a point, on the badge")
 	view.slot_pressed.emit("0")

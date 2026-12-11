@@ -286,7 +286,8 @@ func effective_stats(lift := 0.0) -> Dictionary:
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == ModifierTable.Kind.FLAT:
-			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + float(mod["value"]) * worth
+			var tenth := 0.1 if entry.get("tenths", false) else 1.0
+			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + float(mod["value"]) * worth * tenth
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == ModifierTable.Kind.PERCENT:
@@ -552,6 +553,9 @@ static func _read(data: Variant, lost: Array) -> Item:
 				value *= int(renamed[1])
 				if item.mods.any(func(held: Dictionary) -> bool: return held["id"] == id):
 					continue
+			# A node's chest line was whole points until 2026-12-11: the same number now reads as tenths.
+			if id == "added_chest_chance" and SkillTree.LINES.has(item_type):
+				id = "added_node_chest_chance"
 			if not ModifierTable.MODS.has(id):
 				lost.append("%s on %s" % [id, item_type])
 				continue

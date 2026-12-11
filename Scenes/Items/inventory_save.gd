@@ -17,6 +17,7 @@ extends RefCounted
 ##     and `heirloom_picks`, 15's `super_orbs`: both ignored since the super orbs went (2026-10-30)
 ## 16  `play_seconds`   17  `camp`   18  `curses`
 ## 19  `skill_sunk`, `skill_transcends` (gone at 24, ignored)   20  `homeland`, `uniques_doubled`
+##     (ignored since the Forgotten curse went, 2026-12-11)
 ## 21  `skull_budget` (ignored since 2026-10-03: only Gollux pays skulls)   22  `dungeon_depth`
 ## 23  `saved_at` for `camp`: an older save camped somewhere counts from that camp's `since`
 ## 25  `farthest_land` (an older save learns it off the map, the main scene's `_credit_walls`);
@@ -81,7 +82,6 @@ static func write(inventory: Inventory, path: String, stamp: float) -> bool:
 		"walls_credited": inventory.walls_credited,
 		"curses": inventory.curses,
 		"homeland": inventory.homeland,
-		"uniques_doubled": inventory.uniques_doubled,
 		"achievements": inventory.achievements,
 		"achievements_new": inventory.achievements_new,
 		"tally": inventory.tally,
@@ -222,7 +222,6 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 		var state := RuneTable.from_dict(worked[key], lost)
 		if RuneTable.working(state):
 			inventory.runed[str(key)] = state
-	# Before the curses are read: `note_unique` would count each twice in a Forgotten world.
 	for id: Variant in _list(data.get("uniques_found")):
 		if not UniqueTable.UNIQUES.has(str(id)):
 			lost.append(str(id))
@@ -248,9 +247,6 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 			lost.append(str(curse))
 	# A homeland that is no land's name simply never matches a fight's.
 	inventory.homeland.append_array(_strings(data.get("homeland")))
-	for id: String in _strings(data.get("uniques_doubled")):
-		if UniqueTable.UNIQUES.has(id) and not inventory.uniques_doubled.has(id):
-			inventory.uniques_doubled.append(id)
 	# A version 28 save kept a list, every one of it rank I; since then a rank each, held to I..IV.
 	var earned: Variant = data.get("achievements")
 	for id: String in _strings(earned):

@@ -16,7 +16,6 @@ const BASE_AFFIXES := ["tile_ward", "less_health", "extra_enemies"]
 ##   slot         where it is worn (`Equipment.TAKES`); "stone" is never worn.
 ##   weight       the kind's share of the gear draw; 0 is never dealt. The weights' sum keeps each
 ##                slot's share of drops (CLAUDE.md).
-##   needs        the attribute a piece asks for past `NEEDS_FROM` (`requirement`); absent: none.
 ##   stats        what the piece shows, and all a PERCENT modifier can scale.
 ##   affixes      stats it shows none of and may roll a FLAT modifier for; never one of `stats`.
 ##   globals      stats it may roll a GLOBAL modifier for: the jewellery's alone.
@@ -32,7 +31,7 @@ const BASE_AFFIXES := ["tile_ward", "less_health", "extra_enemies"]
 const KINDS := {
 	# --- Boots
 	"boot": {
-		"slot": "boots", "weight": 9, "needs": "dexterity",
+		"slot": "boots", "weight": 9,
 		"stats": {"move_speed": 5},
 		"affixes": ["dexterity", "orb_find", "xp_more", "crit_chance"],
 		"tiers": ["Leather Boots", "Studded Boots", "Ranger's Boots", "Shadow Boots", "Masterwork Boots"],
@@ -40,7 +39,7 @@ const KINDS := {
 	# No first material (the Bronze Greaves went: the user's, 2026-09-24), so a greaves roll under level 3
 	# is dealt as the Leather Boots (`tier_at`).
 	"greaves": {
-		"slot": "boots", "weight": 9, "needs": "strength",
+		"slot": "boots", "weight": 9,
 		"stats": {"move_speed": 4},
 		"affixes": ["strength", "orb_find", "xp_more", "crit_damage"],
 		"tier_levels": [3, 5, 7, 9],
@@ -49,14 +48,14 @@ const KINDS := {
 	# --- Weapons: one base damage and a `power` factor apiece. Every number of the mace's sits between
 	# the sword's and the greatsword's (the user's ruling, 2026-09-24; DESIGN.md).
 	"sword": {
-		"slot": "weapon", "weight": 24, "needs": "strength",
+		"slot": "weapon", "weight": 24,
 		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 50, "attack_speed": 1.0},
 		"affixes": ["strength",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
 		"tiers": ["Wooden Sword", "Iron Sword", "Steel Sword", "Golden Sword", "Masterwork Sword"],
 	},
 	"dagger": {
-		"slot": "weapon", "weight": 18, "needs": "dexterity",
+		"slot": "weapon", "weight": 18,
 		"stats": {"damage": 1, "crit_chance": 8, "crit_damage": 50, "attack_speed": 1.8},
 		"affixes": ["dexterity",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
@@ -64,7 +63,7 @@ const KINDS := {
 		"tiers": ["Bone Knife", "Iron Dagger", "Steel Stiletto", "Golden Kris", "Masterwork Dagger"],
 	},
 	"mace": {
-		"slot": "weapon", "weight": 18, "needs": "strength",
+		"slot": "weapon", "weight": 18,
 		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 60, "attack_speed": 0.75, "bleed": 40},
 		"affixes": ["strength",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
@@ -72,7 +71,7 @@ const KINDS := {
 		"tiers": ["Wooden Club", "Iron Mace", "Steel Morningstar", "Golden Sceptre", "Masterwork Mace"],
 	},
 	"greatsword": {
-		"slot": "weapon", "weight": 12, "needs": "strength", "two_handed": true,
+		"slot": "weapon", "weight": 12, "two_handed": true,
 		"stats": {"damage": 1, "crit_chance": 5, "crit_damage": 75, "attack_speed": 0.5},
 		"affixes": ["strength",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
@@ -81,7 +80,7 @@ const KINDS := {
 	},
 	# `FIRST_DROP` and nothing else: weight 0, so no roll deals one.
 	"broken_sword": {
-		"slot": "weapon", "weight": 0, "needs": "strength",
+		"slot": "weapon", "weight": 0,
 		"stats": {"damage": 1},
 		"affixes": ["strength",
 			"click_damage", "swing_damage", "elite_damage", "first_blow", "double_strike", "after_click"],
@@ -89,13 +88,13 @@ const KINDS := {
 	},
 	# --- Offhand. Shield and buckler weigh 0, never dropped (the user's, 2026-11-08); their pieces still load.
 	"shield": {
-		"slot": "offhand", "weight": 0, "needs": "strength",
+		"slot": "offhand", "weight": 0,
 		"stats": {"crit_damage": 15},
 		"affixes": ["strength", "crit_chance", "xp_more", "orb_find"],
 		"tiers": ["Wooden Shield", "Iron Shield", "Steel Kite Shield", "Golden Aegis", "Masterwork Shield"],
 	},
 	"buckler": {
-		"slot": "offhand", "weight": 0, "needs": "dexterity",
+		"slot": "offhand", "weight": 0,
 		"stats": {"crit_chance": 3},
 		"affixes": ["dexterity", "crit_damage", "xp_more", "orb_find"],
 		"tiers": ["Hide Buckler", "Iron Buckler", "Steel Targe", "Golden Buckler", "Masterwork Buckler"],
@@ -104,7 +103,7 @@ const KINDS := {
 	# base number for a PERCENT modifier to scale every affix is flat, and there are enough of them for an
 	# epic's six lines.
 	"torch": {
-		"slot": "offhand", "weight": 18, "needs": "intelligence",
+		"slot": "offhand", "weight": 18,
 		"tier_levels": [1, 5, 9],
 		"tier_stats": [{"sight": 1}, {"sight": 2}, {"sight": 3}],
 		"affixes": ["crit_chance", "crit_damage", "intelligence", "burn", "move_speed",
@@ -113,7 +112,7 @@ const KINDS := {
 	},
 	# `BROKEN_TORCH`: weight 0, a Wooden Torch's Sight, handed out only by `Inventory.transcended()`.
 	"broken_torch": {
-		"slot": "offhand", "weight": 0, "needs": "intelligence",
+		"slot": "offhand", "weight": 0,
 		"stats": {"sight": 1},
 		"affixes": ["crit_chance", "crit_damage", "intelligence", "burn", "move_speed",
 			"xp_more", "orb_find"],
@@ -123,7 +122,7 @@ const KINDS := {
 	# grows as any stat does; the shovel's is stated a material, as Sight is: the chance a Chart fight is a chest
 	# (`MapBuilder.dug_chest`).
 	"book": {
-		"slot": "offhand", "weight": 12, "needs": "intelligence",
+		"slot": "offhand", "weight": 12,
 		"tier_levels": [1, 5, 9],
 		"stats": {"intelligence": 3},
 		"affixes": BASE_AFFIXES + ["xp_more", "strength_stones", "intelligence_stones", "dexterity_stones",
@@ -131,7 +130,7 @@ const KINDS := {
 		"tiers": ["Tattered Book of Magic", "Bound Book of Magic", "Masterwork Book of Magic"],
 	},
 	"parrier": {
-		"slot": "offhand", "weight": 12, "needs": "dexterity",
+		"slot": "offhand", "weight": 12,
 		"tier_levels": [1, 5, 9],
 		"stats": {"swing_damage": 10},
 		"affixes": ["dexterity", "click_damage", "elite_damage", "first_blow", "double_strike",
@@ -139,7 +138,7 @@ const KINDS := {
 		"tiers": ["Bone Parrier", "Steel Main-Gauche", "Masterwork Parrying Dagger"],
 	},
 	"shovel": {
-		"slot": "offhand", "weight": 12, "needs": "strength",
+		"slot": "offhand", "weight": 12,
 		"tier_levels": [1, 5, 9],
 		"tier_stats": [{"chest_chance": 1}, {"chest_chance": 2}, {"chest_chance": 3}],
 		"affixes": BASE_AFFIXES + ["item_rarity", "gold_find", "orb_find"],
@@ -153,7 +152,7 @@ const KINDS := {
 		"affixes": BASE_AFFIXES + ["camp_earnings", "gold_find", "orb_find", "salvage_share", "unburdened"],
 		"tiers": ["Belt Pouch", "Travel Satchel", "Masterwork Rucksack"],
 	},
-	# --- Jewellery: one material apiece, no `needs`, and the only `globals`. Offence is all modifiers
+	# --- Jewellery: one material apiece, and the only `globals`. Offence is all modifiers
 	# here. A global on a stat the piece shows takes the place of its own percent
 	# (`ModifierTable.pool_for`). The five rings share the slot's weight of 24; every ring may roll every
 	# finder but drop rate, which is the amulets'.
@@ -255,11 +254,6 @@ const KINDS := {
 ## greaves' first piece takes iron's and the torch's three the plainest's, steel's and the masterwork's.
 const TIER_MIN_LEVEL := [1, 3, 5, 7, 9]
 const TIER_POWER := 0.5
-## What wearing a piece asks for (the user's, 2026-09-28): nothing up to item level `NEEDS_FROM`, and
-## past it its kind's `needs` at `NEEDS_LINE` grown by `scale`, about one attribute line of its level
-## (`requirement`). Both are dials.
-const NEEDS_FROM := 5
-const NEEDS_LINE := 5.0
 ## The player's first piece of gear: while it is owed (`Encounter.PROMISED`'s `SWORD`) the fight swaps
 ## it in for whatever was rolled, common and level 1.
 const FIRST_DROP := "Broken Sword"
@@ -406,6 +400,8 @@ const RATE_STATS := ["attack_speed"]
 ## Read and written only through `seconds_of` / `seconds_text` (`stat_value`, `stat_delta`,
 ## `ModifierTable.amount`, `Encounter.arm`).
 const SECONDS_STATS := ["fight_clock"]
+## Percentages written to a tenth under 100 (`stat_value`, `stat_delta`): a node's chest line is 0.1-0.2%.
+const TENTH_STATS := ["chest_chance"]
 
 ## What one level multiplies a scaled number by (`scale`). `Encounter.HP_GROWTH` is the enemies' side.
 const LEVEL_GROWTH := 1.12
@@ -516,17 +512,6 @@ static func two_handed(item: String) -> bool:
 	return bool(KINDS[kind_of(item)].get("two_handed", false))
 
 
-## What a piece of `item` at `level` asks of the player: [attribute, points], or [] for nothing. A
-## unique asks what its base does. `Inventory.why_not_equip` is the gate.
-static func requirement(item: String, level: int) -> Array:
-	var attribute: String = KINDS[kind_of(item)].get("needs", "")
-	if attribute.is_empty() or level <= NEEDS_FROM:
-		return []
-	# ponytail: what it asks is a whole int, which passes int64 near item level 370 -- far past where a
-	# monster's health would have; `roundf` then.
-	return [attribute, roundi(scale(attribute, NEEDS_LINE, level))]
-
-
 static func affixes_of(item: String) -> Array:
 	return ITEMS[item]["affixes"]
 
@@ -576,6 +561,8 @@ static func stat_line(stat: String, value: float) -> String:
 
 ## The number alone: "5", "5%", "1.0/s".
 static func stat_value(stat: String, value: float) -> String:
+	if stat in TENTH_STATS and absf(value) < 100.0:
+		return String.num(snappedf(value, 0.1), 1) + "%"
 	if stat in PERCENT_STATS:
 		return BigNumber.format(value) + "%"
 	if stat in RATE_STATS:
@@ -589,6 +576,8 @@ static func stat_value(stat: String, value: float) -> String:
 ## Speed".
 static func stat_delta(stat: String, delta: float) -> String:
 	var label: String = STAT_LABELS.get(stat, stat)
+	if stat in TENTH_STATS and absf(delta) < 100.0:
+		return "%s%s%% %s" % ["+" if delta >= 0.0 else "", String.num(snappedf(delta, 0.1), 1), label]
 	if stat in PERCENT_STATS:
 		return "%s%% %s" % [BigNumber.format(delta, true), label]
 	if stat in RATE_STATS:

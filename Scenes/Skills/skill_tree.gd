@@ -118,7 +118,7 @@ const LINES := {
 	"Intelligence Node": {
 		"added_intelligence": 1, "global_increased_crit": 1, "added_orb_find": 1, "added_item_rarity": 1,
 		"added_experience": 1, "added_stone_ranks": 1,
-		"added_chest_chance": 2, "added_gold_find": 2, "added_camp_earnings": 2, "added_salvage_share": 2,
+		"added_node_chest_chance": 2, "added_gold_find": 2, "added_camp_earnings": 2, "added_salvage_share": 2,
 		"added_burn": 3, "added_elite_chance": 3, "added_drop_rate": 3, "added_linked_damage": 3,
 		"added_tile_ward": 4,
 		"added_crit": 5,

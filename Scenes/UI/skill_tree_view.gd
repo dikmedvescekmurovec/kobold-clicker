@@ -59,6 +59,10 @@ const GLOW_REACH := 6.0
 ## The root's light while `teaching`: further, and breathing but at `Anim.NONE`.
 const TEACH_REACH := 9.0
 const TEACH_PULSE := 0.7
+## How far past a shelf's edges its light reaches as a point goes in (`shine`), in its pixels, and how strong,
+## of an orb's 0 to 1: past the card's `POINT_POWER`, so the shelf's own light reads (the user's, 2026-12-11).
+const SHINE_REACH := 32.0
+const SHINE_POWER := 0.5
 ## A drag held this near the scroll's top or foot scrolls the list, `EDGE_SPEED` of its pixels a second.
 const EDGE_SCROLL := 24.0
 const EDGE_SPEED := 240.0
@@ -291,7 +295,7 @@ func _badge(path: String) -> PanelContainer:
 
 
 ## The lines on the shelf at `path`: a capstone's effect, the node's stats and its lines; the root's what its
-## points add up to.
+## points add up to. The detailed lines (`Settings.item_details`) only on the black screen (the user's, 2026-12-11).
 func _write(path: String) -> void:
 	var words: VBoxContainer = _words[path]
 	UITheme.clear(words)
@@ -305,7 +309,7 @@ func _write(path: String) -> void:
 		if not stone.effect_text().is_empty():
 			lines.append(stone.effect_text())
 		lines.append_array(stone.stat_lines())
-		lines.append_array(stone.mod_lines(Settings.item_details))
+		lines.append_array(stone.mod_lines(Settings.item_details and black))
 	for text: String in lines:
 		var label := UITheme.label(text, Palette.BONE, true)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -411,6 +415,47 @@ static func _dashes(on: CanvasItem, box: Rect2, colour: Color) -> void:
 		var long := mini(3, high.y - y)
 		on.draw_rect(Rect2(low.x, y, 1, long), colour)
 		on.draw_rect(Rect2(high.x, y, 1, long), colour)
+
+
+## A point has just gone into `path`: a small light round its shelf in its light's colour, as `ItemCard.flash`
+## lights a card an orb went into (the user's ask, 2026-12-11). A child of the list drawn over the rows, hollow
+## over the shelf, since behind it the next shelf would cover its lower half; a second swells on from where the
+## last had got to, so a held press holds it up. A rebuild frees it with the rows; ranking never rebuilds.
+func shine(path: String) -> void:
+	var shelf: Control = shelves.get(path)
+	if shelf == null or Settings.animations == Settings.Anim.NONE:
+		return
+	var from := 0.0
+	var old := get_node_or_null(ItemCard.SHINE_NAME) as Node2D
+	if old != null:
+		from = float((old.material as ShaderMaterial).get_shader_parameter("life"))
+		remove_child(old)
+		old.queue_free()
+	var stone: Item = _skills.stones.get(path)
+	var glow := ShaderMaterial.new()
+	glow.shader = ItemCard.ORB_SHINE
+	glow.set_shader_parameter("colour", ROOT_LIGHT if stone == null else LIGHTS[SkillTree.base_of(stone)])
+	glow.set_shader_parameter("power", SHINE_POWER)
+	glow.set_shader_parameter("reach", SHINE_REACH)
+	glow.set_shader_parameter("hollow", true)
+	glow.set_shader_parameter("life", from)
+	var light := Node2D.new()
+	light.name = ItemCard.SHINE_NAME
+	light.material = glow
+	light.draw.connect(func() -> void:
+		light.draw_rect(Rect2(-Vector2.ONE * SHINE_REACH, shelf.size + Vector2.ONE * SHINE_REACH * 2.0), Color.WHITE))
+	add_child(light)
+	# Read off the shelf each step: the list may still be laying out, or scroll under it.
+	var lit := func(life: float) -> void:
+		light.position = _rect_of(shelf).position
+		glow.set_shader_parameter("life", life)
+		glow.set_shader_parameter("card", shelf.size)
+		light.queue_redraw()
+	var fade := light.create_tween()
+	fade.tween_method(lit, from, 1.0, ItemCard.SHINE_RISE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var dies := lerpf(ItemCard.SHINE_TIME.x, ItemCard.SHINE_TIME.y, SHINE_POWER)
+	fade.tween_method(lit, 1.0, 0.0, dies).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fade.tween_callback(light.queue_free)
 
 
 ## The colour a node's card flashes as a point goes in; null is the root, which is no stone.
