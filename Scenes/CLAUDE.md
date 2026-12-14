@@ -27,7 +27,7 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 - **Tile modifiers** (`_mods_of`, `TilePanel._mods`): what a tile's fight is built with and what the panel writes.
 - **Curses:** the Ring of Walls (`view.wall_step`), the homeland (`_settle_homeland`), No Second Chances, `_sight` and `_cannot_camp`.
 - **The dungeon** (`_on_cave_pressed`, `_on_dungeon_pressed`, `_on_dungeon_finished`, `_bank_depths`): the descent from the Gollux cave.
-- **The cloud** (`cloud`, `leaderboard_page`, `_cloud_question`): the account, the cloud save and the board; the server is `backend/leaderboard/README.md`.
+- **The cloud** (`cloud`, `leaderboard_page`, `_cloud_question`, `_cloud_loading`): the account, the cloud save and the board; the server is `backend/leaderboard/README.md`.
 - **The cave felt** (`_cave_sense`, a `CaveSense`): the red light at the map's edge toward an unseen cave.
 - **Camps** (`_camp_while_away`, `_bank_camp_finds`, `_break_camp`): pay for the hours the game was shut, finds and all, under `CampScene`.
 - **Farm runes** (`_on_farm_pressed`, `_on_kill_paid`): a tile's rune work (`inventory.rune_work`), counted down a body at a time.
@@ -74,10 +74,12 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 
 ### The cloud
 - **Keep the cloud on only beside the player's own save:** `_find_cloud` finds the run's one under the root (`Cloud.NODE`) or makes it, off in a test or a screenshot; quitting goes through `Cloud.leave`. (DESIGN.md: "The cloud")
-- **Run `cloud.launched()` before `_ready` writes anything,** or every change of device becomes a question: the first sync judges the device by the files as found. (DESIGN.md: "The cloud", "The cloud save (2026-09-30)")
+- **Check the cloud once a run, as the game loads** (and at a sign-in; the user's, 2026-12-14): after that `Cloud.sync` only uploads, an upload another device beat asks nothing, and the settings' Load cloud save is the one other way down. (DESIGN.md: "The prompt that came up all the time (2026-12-14)")
+- **Run `cloud.launched()` before `_ready` writes anything,** or every change of device becomes a question: the load's check judges the device by the files as found. (DESIGN.md: "The cloud", "The cloud save (2026-09-30)")
 - **Block the cloud on a refused save** (`cloud.blocked`; the next scene's `_find_cloud` clears it, which is why that runs before either save is loaded). (DESIGN.md: "The cloud")
-- **Hold a download or a question for `cloud.calm`, never an upload;** the launch's first sync waits for calm whole, so a start-up camp syncs in `_break_camp`. (DESIGN.md: "The cloud")
-- **Reload on a download** (`_on_cloud_replaced` sets `_resetting`), so nothing of the old scene is written over the files; a download is read before it is written (`Cloud._download`). (DESIGN.md: "The cloud")
+- **Hold a download or a question for `cloud.calm`, never an upload;** the load's check waits for calm whole, so a start-up camp syncs in `_break_camp`. (DESIGN.md: "The cloud")
+- **Send what a leaving game uploads through `Cloud.push`:** it goes at once (`_send_at_once`), where an `HTTPRequest` waits for a frame a paused phone or a hidden tab never draws. (DESIGN.md: "The prompt that came up all the time (2026-12-14)")
+- **Reload on a download** (`_on_cloud_replaced` sets `_resetting`), so nothing of the old scene is written over the files; a download is read before it is written (`Cloud._fetch`), and `CloudLoading` stands over the window from its call to the reload (`_on_cloud_changed`). (DESIGN.md: "The cloud")
 
 ### Fights and loot
 - **Take every gain as it lands,** in every fight; when it is written is `FightLedger`'s rule alone: in any fight once a minute has gone by since the last save (`SAVE_EVERY`), as it ends (`won`, `lost`) and at `bank_kills`, which both ways out call (`_on_combat_finished`, `_exit_tree`). (DESIGN.md: "Take every gain as it lands")

@@ -80,7 +80,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Ask a second time about a level's uniques** (`_drop_level`, under `Settings.uniques` Ask): the tick keeps the answer in `Settings.uniques` (Sell or Keep), never in `tips`. A lone piece's own Sell or Discard asks nothing.
 - **Ask every time before an heirloom's Discard** (`_ask(..., can_skip false)`), and hold a banner behind any question (`BagPage.asking()`). (DESIGN.md: "bag_page.gd")
 - **Build the fortuneteller's answer as `BagPage._ask` is built** (`TownPage._tell`, `_place_told`): a ticked Dismiss writes `SKIP_TOLD + reading` into `inventory.tips`, Escape reads no tick, and the appraisal alone offers none. (DESIGN.md: "town_page.gd")
-- **Let no key past `CloudQuestion`** (no X, no Escape; every key taken in `_input`) **or `TextPrompt`** (it eats every key its field leaves), so no hotkey opens a page under them. (DESIGN.md: "cloud_question.gd", "text_prompt.gd")
+- **Let no key past `CloudQuestion` or `CloudLoading`** (no X, no Escape; every key taken in `_input`) **or `TextPrompt`** (it eats every key its field leaves), so no hotkey opens a page under them. (DESIGN.md: "cloud_question.gd", "text_prompt.gd")
 - **Lay `Comic` out from `Assets/Comic/comic.json` alone** (`build_comic.py`): a page whole across a window, a webtoon column at one whole zoom held upright. Every click is its own; Skip and Escape let it go whole, by its own `leave()`. (DESIGN.md: "comic.gd")
 - **Give `DialogueBox` no button:** every click anywhere is its own (every child `MOUSE_FILTER_IGNORE`), it leaves by its own `leave()`, not `Juice.pop_out`, and only a `TIPS` entry with a fourth element raises it. (DESIGN.md: "dialogue_box.gd")
   - **Put the hero's portrait on the left, everyone else's on the right** (`PLAYER`; the user's rule), every frame `PORTRAIT_HEIGHT` tall, stacked top to bottom.
@@ -266,6 +266,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `bounty_rewards.gd` (`BountyRewards`) | What the bounty board hands over, each a panel in a screen-wide catch over the town: a claim's verdict (`show_paid`) and a cleared board's three options over the tier's chest (`show_choice`). |
 | `leaderboard_page.gd` (`LeaderboardPage`) | The leaderboards on the left edge, a tab a board: the top three on a podium, the table, the player's row lit or pinned, the sign-in and the name. |
 | `cloud_question.gd` (`CloudQuestion`) | The cloud's "Keep which save?" over the whole window: the two saves and a button each. |
+| `cloud_loading.gd` (`CloudLoading`) | "Loading..." over the whole window while the cloud's save comes down and until the reload. |
 | `text_prompt.gd` (`TextPrompt`) | A line of text asked for over the whole window: a field, Cancel and a green verb. |
 | `settings_page.gd` (`SettingsPage`) | The settings on the left edge, and its Controls, Credits and Developer screens; with `filter_only`, the item filter's own page. |
 | `item_generator.gd` (`ItemGenerator`) | Dev only: a piece made to order and added to the bag. |

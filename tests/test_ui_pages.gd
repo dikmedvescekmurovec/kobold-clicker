@@ -457,6 +457,14 @@ func _pages(hero: Inventory) -> Dictionary:
 			var page := CloudQuestion.new({"local": summary, "cloud": summary}, scale)
 			root.add_child(page)
 			return page,
+		"cloud_loading": func(scale: float) -> Control:
+			var page := CloudLoading.new(scale)
+			root.add_child(page)
+			return page,
+		"settings_load_cloud": func(scale: float) -> Control:
+			var page: SettingsPage = settings.call(scale)
+			page._ask_account("load")
+			return page,
 		"text_prompt": func(scale: float) -> Control:
 			var page := TextPrompt.new("Rename", "Adventurer", "Rename", Inventory.NAME_MOST, scale)
 			root.add_child(page)

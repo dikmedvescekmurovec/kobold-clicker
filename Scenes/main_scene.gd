@@ -292,6 +292,8 @@ var guide_page: GuidePage
 var cloud: Cloud
 ## The question the cloud asked (which of two saves to keep), while it is up; null otherwise.
 var _cloud_question: Control
+## Over the window while the cloud's save comes down (`_on_cloud_changed`); null otherwise.
+var _cloud_loading: Control
 ## See-through, over the character panel, which takes no mouse itself because it stands over fights
 ## too. This one comes and goes with the corner buttons.
 var _character_button: Button
@@ -392,11 +394,9 @@ func _notification(what: int) -> void:
 	elif (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT) \
 			and OS.has_feature("web"):
 		_keep_run()
-	elif (what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN) \
-			and cloud != null and not _resetting:
-		# Back from another window, perhaps from playing on another device: the cloud's tick no longer
-		# reads `/me`, so this is where a save made elsewhere comes down (the user's, 2026-10-30).
-		cloud.sync()
+		# A hidden tab has no frames, so no tick: what was just written goes up now or not until it is back.
+		if cloud != null and not _resetting:
+			cloud.push()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Answered wherever Escape is -- a fight, the bag, a question, this scene -- by being Escape.
 		for down: bool in [true, false]:
@@ -579,6 +579,7 @@ func _find_cloud() -> void:
 				and _fight_target == HexMap.NO_CELL and _dark_way.is_empty())
 	cloud.replaced.connect(_on_cloud_replaced)
 	cloud.asked.connect(_on_cloud_asked)
+	cloud.changed.connect(_on_cloud_changed)
 
 
 ## The cloud's save is on disk now: nothing of this one may be written over it, and the scene loads it.
@@ -593,6 +594,17 @@ func _on_cloud_replaced() -> void:
 func _reload() -> void:
 	if get_tree().current_scene == self:
 		get_tree().reload_current_scene()
+
+
+## Stands `CloudLoading` up while a save comes down. One that arrived leaves it there for the reload
+## (`_resetting`), whose last frame it is.
+func _on_cloud_changed() -> void:
+	if cloud.loading and _cloud_loading == null and _ui_layer != null:
+		_cloud_loading = CloudLoading.new(ui_scale)
+		_ui_layer.add_child(_cloud_loading)
+	elif not cloud.loading and _cloud_loading != null and not _resetting:
+		_cloud_loading.queue_free()
+		_cloud_loading = null
 
 
 ## Two saves to choose between: asked over the whole window.
@@ -756,9 +768,10 @@ func _process(delta: float) -> void:
 		bag_page.foldable = _tutored()
 
 
-## Whether a page's question, the fortuneteller's answer or the cloud's question stands over the window.
+## Whether a page's question, the fortuneteller's answer, the cloud's question or its loading stands over
+## the window.
 func _popup_up() -> bool:
-	return _cloud_question != null \
+	return _cloud_question != null or _cloud_loading != null \
 			or (bag_page != null and (bag_page.asking() or heirloom_page.asking() or town_page.telling()))
 
 

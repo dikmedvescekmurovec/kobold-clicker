@@ -25,7 +25,13 @@ func _run() -> void:
 	_check(await _test_a_blocked_cloud_moves_nothing() == true, "blocked tests ran to the end")
 	_check(await _test_the_launch_hash_waits_for_calm() == true, "launch hash tests ran to the end")
 	_check(await _test_an_answer_is_a_sync_of_its_own() == true, "answer tests ran to the end")
-	_check(await _test_a_tick_reads_the_cloud_only_when_owed() == true, "tick tests ran to the end")
+	_check(await _test_the_cloud_is_checked_once_a_load() == true, "load check tests ran to the end")
+	_check(_test_the_clocks_are_no_change() == true, "clock tests ran to the end")
+	_check(await _test_an_upload_whose_reply_was_lost() == true, "lost reply tests ran to the end")
+	_check(await _test_leaving_holds_off_a_sync() == true, "leaving tests ran to the end")
+	_check(await _test_a_load_offline() == true, "offline tests ran to the end")
+	_check(await _test_load_cloud() == true, "load cloud tests ran to the end")
+	_check(await _test_send_at_once() == true, "send at once tests ran to the end")
 	_check(await _test_a_held_download_is_the_ticks_to_finish() == true, "held download tests ran to the end")
 	for path: String in [ACCOUNT, INVENTORY, MAP]:
 		SafeFile.remove(path)
@@ -130,9 +136,9 @@ func _scripted(replies: Dictionary, sent: Array) -> Cloud:
 	return cloud
 
 
-## The two scratch files as a device holds them: an inventory at `level`, and a map.
-func _write_saves(level: int) -> void:
-	for file: Array in [[INVENTORY, JSON.stringify({"version": 1, "level": level})], [MAP, "{}"]]:
+## The two scratch files as a device holds them: an inventory at `level`, last written at `saved_at`, and a map.
+func _write_saves(level: int, saved_at := 0) -> void:
+	for file: Array in [[INVENTORY, JSON.stringify({"version": 1, "level": level, "saved_at": saved_at})], [MAP, "{}"]]:
 		var out := FileAccess.open(file[0], FileAccess.WRITE)
 		out.store_string(file[1])
 		out.close()
@@ -152,7 +158,7 @@ func _test_a_first_save_goes_up() -> bool:
 	cloud.revision = 4
 	cloud.synced = "of another account"
 	await cloud.sync()
-	_check(_routes(sent) == ["GET /me", "PUT /save"] and sent[1][1].base_revision == 0 and not sent[1][1].replace,
+	_check(_routes(sent) == ["GET /me", "PUT /save"] and sent[1][1].base_revision == 0,
 			"a cloud with no save is sent this device's, as its first (%s)" % [_routes(sent)])
 	_check(cloud.revision == 1 and cloud.synced == Cloud.hash_of(cloud.files()) and cloud.player_name == "Kobold",
 			"and the device stands at that revision")
@@ -189,7 +195,7 @@ func _test_a_409_is_said_unless_it_is_a_save() -> bool:
 	await cloud.sync()
 	_check(_routes(sent).slice(1) == ["GET /me", "PUT /save"] and cloud.problem.is_empty(),
 			"a save another device beat to the cloud is no problem to show (%s)" % cloud.problem)
-	_check(cloud.revision == 2 and cloud.synced == "as it was", "and the next sync still has it to ask about")
+	_check(cloud.revision == 2 and cloud.synced == "as it was", "and the next load still has it to ask about")
 	cloud.free()
 	return true
 
@@ -225,12 +231,14 @@ func _test_a_download_is_read_before_it_is_written() -> bool:
 			{"revision": 5, "inventory": newer, "map": ""},
 			{"revision": 5, "inventory": JSON.stringify({"version": 1}), "map": "not a map"}]:
 		replies["GET /save"] = {"status": 200, "data": carried}
+		cloud._owed = true
 		await cloud.sync()
 		_check(Cloud.hash_of(cloud.files()) == held and cloud.revision == 2 and replaced.is_empty(),
 				"a reply that is no save this build reads is not written (%s)" % [carried])
 		_check(not cloud.problem.is_empty(), "and the pages say the cloud's save cannot be loaded")
 	replies["GET /save"] = {"status": 200, "data": {"revision": 5,
 			"inventory": JSON.stringify({"version": 1, "level": 9}), "map": ""}}
+	cloud._owed = true
 	await cloud.sync()
 	_check(replaced.size() == 1 and cloud.revision == 5 and Cloud.summary_of(cloud.files().inventory).level == 9
 			and not FileAccess.file_exists(MAP), "one that reads comes down, a save with no map taking the map away")
@@ -275,12 +283,18 @@ func _test_the_launch_hash_waits_for_calm() -> bool:
 	await cloud.sync(true)
 	_check(_routes(sent) == ["GET /me", "GET /save"] and cloud.question.is_empty() and cloud.revision == 3,
 			"and once the camp is struck the other device's save comes down, unasked (%s)" % [_routes(sent)])
-	# Later, what was saved since is play: both sides moved on, and that is a question.
-	_write_saves(5)
-	sent.clear()
+	# Played since the start-up, the same launch is judged by that play: both sides moved on.
+	_write_saves(3)
 	cloud.revision = 2
+	cloud.synced = Cloud.hash_of(cloud.files())
+	cloud.launched()
+	cloud._owed = true
+	cloud._settled = "as the start-up left it"
+	cloud._reached = true
+	sent.clear()
+	_write_saves(5)
 	await cloud.sync(true)
-	_check(_routes(sent) == ["GET /me"] and not cloud.question.is_empty(), "the launch's hash is read once")
+	_check(_routes(sent) == ["GET /me"] and not cloud.question.is_empty(), "play is never written over unasked")
 	cloud.free()
 	return true
 
@@ -291,13 +305,17 @@ func _test_an_answer_is_a_sync_of_its_own() -> bool:
 	var sent: Array = []
 	var cloud := _scripted({}, sent)
 	cloud.revision = 2
-	cloud.transport = func(_method: int, route: String, _body: Variant, _bearer: String) -> Dictionary:
+	var based: Array = []
+	cloud.transport = func(_method: int, route: String, body: Variant, _bearer: String) -> Dictionary:
 		sent.append(route)
+		based.append(body.base_revision if body is Dictionary else -1)
 		if route == "/save":
 			await process_frame
 			return {"status": 200, "data": {"revision": 7}}
 		return {"status": 200, "data": {"save": {"revision": 6, "summary": {}}}}
-	cloud.question = {"local": {}, "cloud": {}}
+	cloud.question = {"local": {}, "cloud": {}, "revision": 6}
+	cloud._owed = false
+	cloud._behind = true
 	var heard: Array = []
 	cloud.changed.connect(func() -> void: heard.append(cloud.busy()))
 	cloud.keep_device()
@@ -308,15 +326,14 @@ func _test_an_answer_is_a_sync_of_its_own() -> bool:
 		await process_frame
 	_check(cloud.revision == 7 and cloud.synced == Cloud.hash_of(cloud.files()), "the answer lands")
 	_check(not heard.is_empty() and heard[-1] == false, "and the pages are told when it has")
-	await cloud.sync()
-	_check(sent.slice(0, 2) == ["/save", "/me"], "and the next tick syncs as ever (%s)" % [sent])
+	_check(based == [6], "grown from the save it stands in for (%s)" % [based])
 	cloud.free()
 	return true
 
 
-## A tick reads `/me` only while a sync is owed: otherwise it uploads a changed save when due, and an
-## upload another device beat to the cloud (409) is a sync there and then.
-func _test_a_tick_reads_the_cloud_only_when_owed() -> bool:
+## The cloud is read as the game loads and never again in the run: a tick uploads a changed save when due,
+## and an upload another device beat stops the uploads and asks nothing (the user's, 2026-12-14).
+func _test_the_cloud_is_checked_once_a_load() -> bool:
 	_write_saves(3)
 	var sent: Array = []
 	var replies := {"GET /me": {"status": 200, "data": {"save": {"revision": 2, "summary": {}}}},
@@ -324,25 +341,209 @@ func _test_a_tick_reads_the_cloud_only_when_owed() -> bool:
 	var cloud := _scripted(replies, sent)
 	cloud.revision = 2
 	cloud.synced = Cloud.hash_of(cloud.files())
-	await cloud._tick()
-	_check(_routes(sent) == ["GET /me"], "a new cloud's first tick is a full sync (%s)" % [_routes(sent)])
+	await cloud.sync(true)
+	_check(_routes(sent) == ["GET /me"], "the load reads the cloud (%s)" % [_routes(sent)])
 	sent.clear()
-	await cloud._tick()
-	_check(sent.is_empty(), "a tick over an unchanged save calls nobody (%s)" % [_routes(sent)])
+	await cloud.sync(true)
+	_check(sent.is_empty(), "and over an unchanged save nothing calls again (%s)" % [_routes(sent)])
 	_write_saves(4)
-	await cloud._tick()
-	_check(_routes(sent) == ["PUT /save"] and cloud.revision == 3,
-			"a changed save goes up with no /me before it (%s)" % [_routes(sent)])
+	await cloud.sync()
+	_check(_routes(sent) == ["PUT /save"] and cloud.revision == 3, "a changed one goes up (%s)" % [_routes(sent)])
 	_write_saves(5)
 	sent.clear()
-	await cloud._tick()
+	await cloud.sync()
 	_check(sent.is_empty(), "and the next change waits for UPLOAD_EVERY (%s)" % [_routes(sent)])
-	cloud._uploaded_ms = -1
 	replies["PUT /save"] = {"status": 409, "data": {"error": "The cloud has a newer save", "revision": 4}}
-	replies["GET /me"] = {"status": 200, "data": {"save": {"revision": 4, "summary": {}}}}
-	await cloud._tick()
-	_check(_routes(sent) == ["PUT /save", "GET /me"] and not cloud.question.is_empty(),
-			"an upload another device beat syncs at once, and asks (%s)" % [_routes(sent)])
+	await cloud.sync(true)
+	_check(_routes(sent) == ["PUT /save"] and cloud.question.is_empty(),
+			"an upload another device beat asks nothing (%s)" % [_routes(sent)])
+	_check(cloud.status_text() == "The cloud has a newer save", "the settings say so (%s)" % cloud.status_text())
+	sent.clear()
+	await cloud.sync(true)
+	await cloud.push()
+	_check(sent.is_empty(), "and nothing more goes up in this run (%s)" % [_routes(sent)])
+	cloud.free()
+	return true
+
+
+## A save written again with nothing played -- a web tab looked away from -- is the same save, also in
+## the file the game really writes; and an account file kept the old way still reads as in step.
+func _test_the_clocks_are_no_change() -> bool:
+	var hero := Inventory.new()
+	var hashes: Array = []
+	for at in 2:
+		hero.play_seconds = 100.0 + at
+		InventorySave.write(hero, INVENTORY, 1790000000.0 + at)
+		hashes.append(Cloud.hash_of({"inventory": FileAccess.get_file_as_string(INVENTORY), "map": "{}"}))
+	_check(hashes[0] == hashes[1], "two clocks are no change")
+	hero.gold += 1.0
+	InventorySave.write(hero, INVENTORY, 1790000002.0)
+	_check(Cloud.hash_of({"inventory": FileAccess.get_file_as_string(INVENTORY), "map": "{}"}) != hashes[0],
+			"and a gold piece is")
+	var cloud := _scripted({}, [])
+	cloud.synced = Cloud._whole_hash(cloud.files())
+	cloud.launched()
+	_check(cloud.synced == Cloud.hash_of(cloud.files()), "a hash from before the clocks were left out is carried over")
+	cloud.free()
+	return true
+
+
+## An upload that landed with its reply lost is this device's own save, not another's: neither the next
+## upload nor the next start of the game takes it for a conflict.
+func _test_an_upload_whose_reply_was_lost() -> bool:
+	var landed := {"revision": 3, "summary": {"level": 4, "saved_at": 1790000004}}
+	for restarted: bool in [false, true]:
+		_write_saves(4, 1790000004)
+		var sent: Array = []
+		var replies := {"GET /me": {"status": 200, "data": {"save": landed}}}
+		var cloud := _scripted(replies, sent)
+		cloud.revision = 2
+		cloud.synced = "as it was"
+		cloud._owed = false
+		await cloud.push()
+		_check(_routes(sent) == ["PUT /save"] and cloud.revision == 2, "the reply is lost")
+		if restarted:
+			cloud.free()
+			cloud = _scripted(replies, sent)
+			_check(cloud._sent == [1790000004], "what was sent outlives the app (%s)" % [cloud._sent])
+			cloud.revision = 2
+			cloud.synced = "as it was"
+		_write_saves(5, 1790000005)
+		# A server that takes only what grew from its newest, 3.
+		var scripted := cloud.transport
+		cloud.transport = func(method: int, route: String, body: Variant, bearer: String) -> Dictionary:
+			await scripted.call(method, route, body, bearer)
+			if method == HTTPClient.METHOD_GET:
+				return replies["GET /me"]
+			return {"status": 200, "data": {"revision": 4}} if body.base_revision == 3 \
+					else {"status": 409, "data": landed}
+		await cloud.sync(true)
+		_check(cloud.question.is_empty() and not cloud._behind and cloud.revision == 4
+				and cloud.synced == Cloud.hash_of(cloud.files()) and cloud._sent.is_empty(),
+				"its own upload is built on, unasked (restarted %s, %s)" % [restarted, _routes(sent)])
+		cloud.free()
+	# The same revision from another device is a conflict as ever.
+	_write_saves(5, 1790000005)
+	var other := _scripted({"GET /me": {"status": 200, "data": {"save": {"revision": 3,
+			"summary": {"saved_at": 1790000009}}}}}, [])
+	other.revision = 2
+	other._sent = [1790000004]
+	await other.sync(true)
+	_check(not other.question.is_empty(), "and another device's is still asked about")
+	other.free()
+	return true
+
+
+## The upload on the way out is a sync like any other: coming back in the middle of it reads nothing.
+func _test_leaving_holds_off_a_sync() -> bool:
+	_write_saves(3)
+	var sent: Array = []
+	var cloud := _scripted({}, sent)
+	cloud.revision = 2
+	cloud.transport = func(_method: int, route: String, _body: Variant, _bearer: String) -> Dictionary:
+		sent.append(route)
+		await process_frame
+		return {"status": 200, "data": {"revision": 3}}
+	cloud.push()
+	await cloud.sync(true)
+	_check(sent == ["/save"], "a sync waits for the upload that is out (%s)" % [sent])
+	for i in 3:
+		await process_frame
+	_check(cloud.revision == 3 and not cloud._syncing and not cloud._at_once, "which lands")
+	cloud.free()
+	return true
+
+
+## A game started offline is checked when the server is first reached, as the save it launched on; but not
+## once it has been played, when a question would come out of nowhere.
+func _test_a_load_offline() -> bool:
+	for played: bool in [false, true]:
+		_write_saves(3)
+		var sent: Array = []
+		var replies := {}
+		var cloud := _scripted(replies, sent)
+		cloud.revision = 2
+		cloud.synced = Cloud.hash_of(cloud.files())
+		cloud.launched()
+		_write_saves(4)
+		await cloud.sync(true)
+		replies["GET /me"] = {"status": 200, "data": {"save": {"revision": 3, "summary": {}}}}
+		replies["GET /save"] = {"status": 200, "data": {"revision": 3,
+				"inventory": JSON.stringify({"version": 1, "level": 9}), "map": ""}}
+		if played:
+			_write_saves(5)
+		await cloud.sync()
+		await cloud.sync()
+		_check(cloud.question.is_empty(), "nothing is asked (played %s)" % played)
+		_check(_routes(sent) == (["GET /me", "PUT /save"] if played else ["GET /me", "GET /me", "GET /save"]),
+				"played %s: %s" % [played, _routes(sent)])
+		cloud.free()
+	return true
+
+
+## The settings' button: the cloud's save over this device's whatever either holds, never in a fight, with
+## `loading` up from the call to the reload.
+func _test_load_cloud() -> bool:
+	_write_saves(8)
+	var sent: Array = []
+	var cloud := _scripted({"GET /save": {"status": 200, "data": {"revision": 4,
+			"inventory": JSON.stringify({"version": 1, "level": 6}), "map": "{}"}}}, sent)
+	cloud._owed = false
+	cloud._behind = true
+	var calm := [false]
+	cloud.calm = func() -> bool: return calm[0]
+	await cloud.load_cloud()
+	_check(sent.is_empty() and not cloud.problem.is_empty(), "not in a fight, and it says so")
+	calm[0] = true
+	var seen: Array = []
+	cloud.changed.connect(func() -> void: seen.append(cloud.loading))
+	cloud.replaced.connect(func() -> void: seen.append("replaced"))
+	await cloud.load_cloud()
+	_check(_routes(sent) == ["GET /save"] and Cloud.summary_of(cloud.files().inventory).level == 6
+			and cloud.revision == 4 and not cloud._behind, "the cloud's save is this device's")
+	_check(seen[0] == true and seen[seen.find("replaced") - 1] == true and seen[-1] == false,
+			"loading until it is applied (%s)" % [seen])
+	cloud.free()
+	return true
+
+
+## The request that cannot wait for a frame, against a server that answers in this process: sent, read and
+## back with none drawn; and one nobody answers gives up.
+func _test_send_at_once() -> bool:
+	var server := TCPServer.new()
+	_check(server.listen(0, "127.0.0.1") == OK, "a server to answer")
+	var heard: Array = []
+	var answering := Thread.new()
+	answering.start(func() -> String:
+		var until := Time.get_ticks_msec() + 5000
+		while not server.is_connection_available() and Time.get_ticks_msec() < until:
+			OS.delay_msec(5)
+		var peer := server.take_connection()
+		if peer == null:
+			return ""
+		var text := ""
+		while not text.ends_with("{\"a\":1}") and Time.get_ticks_msec() < until:
+			peer.poll()
+			text += peer.get_utf8_string(peer.get_available_bytes()) if peer.get_available_bytes() > 0 else ""
+			OS.delay_msec(5)
+		var reply := "{\"revision\":7}"
+		peer.put_data(("HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s" % [reply.length(), reply]).to_utf8_buffer())
+		OS.delay_msec(100)
+		return text)
+	OS.set_environment("LEADERBOARD_URL", "http://127.0.0.1:%d" % server.get_local_port())
+	var cloud := Cloud.new(ACCOUNT)
+	root.add_child(cloud)
+	cloud._at_once = true
+	var frame := Engine.get_process_frames()
+	var reply: Dictionary = await cloud._send(HTTPClient.METHOD_PUT, "/save", {"a": 1}, "secret")
+	_check(Engine.get_process_frames() == frame, "no frame went by")
+	heard.append(answering.wait_to_finish())
+	_check(reply.status == 200 and int(reply.data.get("revision", 0)) == 7, "the reply is read (%s)" % [reply])
+	_check("PUT /save HTTP/1.1" in heard[0] and "Authorization: Bearer secret" in heard[0], "the request is whole")
+	server.stop()
+	reply = await cloud._send(HTTPClient.METHOD_PUT, "/save", {"a": 1}, "secret")
+	_check(reply.status == 0, "and nobody there is no reply (%s)" % [reply])
+	OS.unset_environment("LEADERBOARD_URL")
 	cloud.free()
 	return true
 
@@ -361,11 +562,11 @@ func _test_a_held_download_is_the_ticks_to_finish() -> bool:
 	await cloud.sync(true)
 	_check(_routes(sent) == ["GET /me"] and cloud.revision == 2, "mid-fight the newer save waits")
 	calm[0] = true
-	await cloud._tick()
+	await cloud.sync()
 	_check(_routes(sent) == ["GET /me", "GET /me", "GET /save"] and cloud.revision == 3,
 			"and the next calm tick brings it down (%s)" % [_routes(sent)])
 	sent.clear()
-	await cloud._tick()
+	await cloud.sync()
 	_check(sent.is_empty(), "after which a tick calls nobody (%s)" % [_routes(sent)])
 	cloud.free()
 	return true

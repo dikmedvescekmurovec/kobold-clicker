@@ -27,6 +27,7 @@ func _run() -> void:
 	_check(await _test_a_page_stays_up_into_a_fight() == true, "page into a fight tests ran to the end")
 	_check(await _test_a_first_run_opens_on_the_comic() == true, "comic tests ran to the end")
 	_check(await _test_no_key_reaches_under_the_clouds_question() == true, "cloud question tests ran to the end")
+	_check(await _test_the_clouds_loading_stands_until_the_reload() == true, "cloud loading tests ran to the end")
 	_check(await _test_a_retry_refused_runs_the_hero_back() == true, "refused retry tests ran to the end")
 	_check(_test_every_tip_has_its_rule() == true, "tip rule tests ran to the end")
 	_check(await _test_every_page_has_its_button_and_key() == true, "page list tests ran to the end")
@@ -476,6 +477,27 @@ func _test_no_key_reaches_under_the_clouds_question() -> bool:
 	main._unhandled_input(key)
 	_check(not main.settings_page.visible, "and a corner key opens nothing under it")
 	main.free()
+	await process_frame
+	return true
+
+
+## A save coming down stands its loading over the window, and holds it there for the reload; one that did
+## not come puts it away.
+func _test_the_clouds_loading_stands_until_the_reload() -> bool:
+	_clear()
+	var main := await _launch()
+	for arrived: bool in [false, true]:
+		main.cloud.loading = true
+		main.cloud.changed.emit()
+		main.cloud.changed.emit()
+		var up: Control = main._cloud_loading
+		_check(up != null and up.is_inside_tree() and main._popup_up(), "the loading stands over the window")
+		if arrived:
+			main.cloud.replaced.emit()
+		main.cloud.loading = false
+		main.cloud.changed.emit()
+		_check((main._cloud_loading != null) == arrived, "and is there at the end only for the reload (%s)" % arrived)
+	main.queue_free()
 	await process_frame
 	return true
 

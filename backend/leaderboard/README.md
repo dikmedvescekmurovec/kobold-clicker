@@ -165,14 +165,17 @@ grew from.
 This device's side is kept in `cloud.cfg`:
 
 - **`revision`**: the cloud revision this device's files grew from, or 0 for none.
-- **`hash`**: the SHA-256 of the two files as they were at that revision.
+- **`hash`**: the SHA-256 of the two files as they were at that revision, without the inventory's two clocks
+  (`saved_at`, `play_seconds`), which every write moves whether or not anything was played.
+- **`sent`**: the `saved_at` of every upload since then whose reply never came. The next revision carrying one
+  of them is this device's own upload and no conflict.
 
 So the game can tell whether **this device** changed (the files' hash differs from `hash`) and whether
 **the cloud** changed (its newest revision differs from `revision`).
 
 ```mermaid
 flowchart TD
-    S["sync: GET /me"] --> E{"Cloud has a save?"}
+    S["the game loads: GET /me"] --> E{"Cloud has a save?"}
     E -- "No" --> U0["Upload as a first save"]
     E -- "Yes" --> Q1{"This device changed?"}
     Q1 -- "No" --> Q2{"Cloud changed?"}
@@ -187,12 +190,12 @@ When it syncs:
 
 | When | What |
 |---|---|
-| Start-up | Right after the scene is built. It judges "this device changed" by the files **as the scene found them**, before start-up wrote anything (`Cloud.launched`). Otherwise a start-up's own writes (the map, a camp's pay) would make every change of device a question. While it still holds that judgement and the game is not calm (a start-up that stands a camp up), the first sync waits: it goes as the camp is struck. |
-| Every 30 s while playing (`Cloud._tick`) | Uploads a changed save when due (at most every `UPLOAD_EVERY`, 5 min) straight to `PUT /save`, with no `/me` first: a save another device beat to the cloud is refused (409), and that makes a full sync owed. An unchanged save calls nobody. While a full sync is owed (none yet, a 409, or a download or question that waited) the tick makes one. A download or a question waits until the game is **calm**: not in a fight, walking to one, a camp, the black screen or another question. |
-| The window or tab coming back into focus | A full sync: where a save made on another device is noticed. |
+| Start-up (and a sign-in) | **The only time the two are compared**, right after the scene is built. It judges "this device changed" by the files **as the scene found them**, before start-up wrote anything (`Cloud.launched`). Otherwise a start-up's own writes (the map, a camp's pay) would make every change of device a question. It waits until the game is **calm**: not in a fight, walking to one, a camp, the black screen or another question. With no connection it is tried again every 30 s, until something has been played. |
+| Every 30 s while playing (`Cloud.sync`) | Uploads a changed save when due (at most every `UPLOAD_EVERY`, 5 min) straight to `PUT /save`. A save another device beat to the cloud is refused (409): nothing is asked, the settings say "The cloud has a newer save", and nothing more goes up until the next load asks or the player loads it. |
+| Load cloud save (settings) | Downloads the cloud's save over this device's, after asking. Not during a fight. |
 | After a descent | Uploads at once, so the board catches up. |
 | Opening the leaderboard page | Uploads at once, then reads the board. |
-| Closing the window | The scene closes (it banks the run and writes its saves), the upload goes with a 4 s timeout, then the game quits. On Android and iOS, when the app is paused. |
+| Leaving | Closing the window: the scene closes (it banks the run and writes its saves), the save is uploaded with a 3 s timeout, then the game quits. On Android and iOS as the app is paused, on the web as the tab loses the focus. All three go out at once (`Cloud._send_at_once`), not at the next frame, which may never come. |
 
 **A download** is read before it is written: an inventory that does not parse, or one (or a map) from
 a newer build than this one, writes nothing and is said on the page (`Cloud.problem`). Then both files
@@ -207,7 +210,8 @@ file never goes up over the cloud's readable one.
 replaced until the player picks:
 
 - *Keep the cloud's*: the cloud's save is downloaded.
-- *Keep this device's*: it's uploaded with `replace`, in the cloud's place.
+- *Keep this device's*: it's uploaded as grown from the cloud's revision, in its place. (`replace` is what
+  builds before 2026-12-14 send.)
 
 ```mermaid
 sequenceDiagram
@@ -223,10 +227,10 @@ sequenceDiagram
     A->>A: plays, files change
     B->>B: plays, files change
     B->>W: PUT /save base 5 (rev 6)
-    A->>W: GET /me, cloud is 6, A has 5, and A changed
+    A->>W: loads again: GET /me, cloud is 6, A has 5, and A changed
     A-->>A: question: this device's or the cloud's?
     alt keep this device's
-        A->>W: PUT /save base 5, replace (rev 7)
+        A->>W: PUT /save base 6 (rev 7)
     else keep the cloud's
         A->>W: GET /save, rev 6 over A's files
     end
@@ -412,7 +416,7 @@ edit one that has been applied to the live database (`npx wrangler d1 migrations
 
 | Piece | What it does |
 |---|---|
-| `Scenes/cloud.gd` (`Cloud`) | Everything above, from the game's side. Signing in, out and deleting (`sign_in`, `cancel_sign_in`, `sign_out`, `delete_account`), the board name (`choose_name`), the board (`refresh`), syncing (`sync`, `push`, `leave`, `keep_cloud`, `keep_device`, `forget_save`), and `decide`, `summary_of`, `hash_of`, `score_text`. One lives under the root (`NODE`), so it outlives the scene's reloads. Off (`path` empty) anywhere but the player's own save. |
+| `Scenes/cloud.gd` (`Cloud`) | Everything above, from the game's side. Signing in, out and deleting (`sign_in`, `cancel_sign_in`, `sign_out`, `delete_account`), the board name (`choose_name`), the board (`refresh`), syncing (`sync`, `push`, `leave`, `keep_cloud`, `keep_device`, `load_cloud`, `forget_save`), and `decide`, `summary_of`, `hash_of`, `score_text`. One lives under the root (`NODE`), so it outlives the scene's reloads. Off (`path` empty) anywhere but the player's own save. |
 | `Scenes/UI/cloud_question.gd` (`CloudQuestion`) | The question over the whole window: two saves side by side, and two answers. |
 | `Scenes/UI/settings_page.gd` | **Cloud save** section: Sign in, the four letters and Cancel while signing in, then "Signed in with Google", when it last saved, Sign out, and Delete cloud account (asked in place). Reset's question says "here and in the cloud" while signed in. |
 | `Scenes/UI/leaderboard_page.gd` | Sign in, a name to choose, or the player's row, over the board anyone may read. No explanatory sentences on the game's pages: what a button does is in its tooltip. |

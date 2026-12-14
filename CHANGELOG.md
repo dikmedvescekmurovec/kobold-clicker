@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.15.2 (2026-12-11)
+
+### Skill tree
+- Improved UX for the skill tree
+
+### Cloud save
+- The game asks which save to keep only as it loads, and no longer when nothing was played.
+- **Load cloud save** in the settings brings the cloud's save to this device.
+- A loading screen shows while the cloud's save comes down.
+
 ## v0.15.1 (2026-12-11)
 
 ### A new start

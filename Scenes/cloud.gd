@@ -5,13 +5,14 @@ extends Node
 ##
 ## Signing in is optional. `sign_in` opens the browser at the server's sign-in page, where the player
 ## picks Google or Discord; the game polls until the server hands it a session token, and shows the
-## same four letters the page shows (`signing_check`). From then on `sync` keeps the two save files and
-## the cloud together: this device's files are the cloud's `revision`, as they were when their hash was
-## `synced`. A change here alone is uploaded; a change in the cloud alone is downloaded over the files
-## and the main scene reloads (`replaced`); both is a question (`asked`) the player answers with
-## `keep_cloud` or `keep_device`. The server takes every save at its word: the player is trusted not
-## to cheat. Nothing here ever blocks the game: a call that fails is a sentence (`problem`) and the next
-## tick tries again.
+## same four letters the page shows (`signing_check`). This device's files are the cloud's `revision`, as
+## they were when their hash was `synced`. **The two are compared once a run, as the game loads** (and at a
+## sign-in; the user's, 2026-12-14: `_check`): a change here alone is uploaded; a change in the cloud alone
+## is downloaded over the files and the main scene reloads (`replaced`); both is a question (`asked`) the
+## player answers with `keep_cloud` or `keep_device`. After that `sync` only uploads, and an upload another
+## device beat (409) stops them for the run (`_behind`) and asks nothing: the next load does, or the
+## settings' Load cloud save (`load_cloud`). The server takes every save at its word: the player is trusted
+## not to cheat. A call that fails is a sentence (`problem`) and the next tick tries again.
 ##
 ## One lives under the root for the whole run (`NODE`), outliving the reloads a download or a
 ## transcension makes; the main scene finds it again each time. Off (`path` empty) everywhere but the
@@ -37,13 +38,15 @@ const DEV_PATH := "user://cloud_dev.cfg"
 ## sign-in, so the server hands that name to the account, and the file is then deleted.
 const LEGACY_PATHS := ["user://leaderboard.cfg", "user://leaderboard_dev.cfg"]
 const TIMEOUT := 10.0
-## On the way out of the game: a slow server must not hold the window open for long.
-const QUIT_TIMEOUT := 4.0
+## On the way out of the game, which stands still meanwhile (`_send_at_once`): under the 5 s after which
+## Android calls an app hung.
+const QUIT_TIMEOUT := 3.0
+## The same on the web, where nothing may stand still: counted in frames, since a hidden tab has none.
+const QUIT_FRAMES := 600
 ## How many of the top the board page asks for and shows (the user's, 2026-12-09); the server gives at most 100.
 const TOP := 20
-## How often the game's tick runs, and uploads at most: a tick asks the cloud nothing unless a sync is
-## owed (`_behind`), so an hour played costs about one upload each `UPLOAD_EVERY` (the user's, 2026-10-30).
-## Leaving the game and a descent upload at once.
+## How often the game's tick runs, and uploads at most: an hour played costs about one upload each
+## `UPLOAD_EVERY` (the user's, 2026-10-30). Leaving the game and a descent upload at once.
 const TICK := 30.0
 const UPLOAD_EVERY := 300.0
 ## A sign-in: how often the game asks whether the player has finished it, and for how long.
@@ -67,9 +70,11 @@ var synced := ""
 var synced_at := 0.0
 ## The four letters a sign-in under way shows, "" when none is.
 var signing_check := ""
-## Two saves that both moved on, waiting for the player to keep one, `{local, cloud}` (each a
-## `summary_of`); empty when nothing waits. `sync` holds back while it waits.
+## Two saves that both moved on, waiting for the player to keep one, `{local, cloud, revision}` (each a
+## `summary_of`, and the cloud's revision); empty when nothing waits. `sync` holds back while it waits.
 var question := {}
+## The cloud's save is coming down over this device's: the main scene shows `CloudLoading`.
+var loading := false
 ## The boards the server keeps: Gollux's floors, ice walls broken in every world (`tally.walls`) and
 ## the deepest tile charted (`Inventory.deepest_level`).
 const BOARDS: Array[String] = ["gollux", "walls", "deepest"]
@@ -94,15 +99,27 @@ var transport: Callable = _send
 
 var _out := 0
 var _syncing := false
-## The files' hash as a scene found them, before its start-up wrote anything (`launched`): the first
-## sync judges this device by it, so the start-up's own writes are not taken for play.
+## The load's check (`_check`) is still to be made, or waits for calm to act on what it found.
+var _owed := true
+## The files' hash as a scene found them, before its start-up wrote anything (`launched`), and as that
+## start-up left them (`_settled`): until they move on from there the load's check judges this device by
+## the first, so the start-up's own writes are not taken for play.
 var _launch_hash := ""
-## When the last upload went, in engine ticks (ms); a start-up's first sync uploads whenever it is due.
+var _settled := ""
+## The load's check has had its answer from the server.
+var _reached := false
+## The cloud holds a save this device does not: nothing goes up until one of the two is kept.
+var _behind := false
+## The `saved_at` of every upload sent since `revision` whose reply never came: one of them may be the
+## cloud's next revision, which is then this device's own and no conflict (`_is_ours`). Kept on disk, as
+## it is the app being closed that loses a reply.
+var _sent: Array[int] = []
+## When the last upload went, in engine ticks (ms); a run's first goes whenever it is due.
 var _uploaded_ms := -1
-## A full sync is owed: none has read `/me` yet, a download or a question waited for calm, or an upload
-## was beaten to the cloud (409). The tick syncs while it is set, and only uploads while it is not.
-var _behind := true
-var _timeout := TIMEOUT
+## Requests go through `_send_at_once`: the game is being left (`push`).
+var _at_once := false
+## The clocks every write of the inventory moves, played or not.
+static var _clocks := RegEx.create_from_string("\"(saved_at|play_seconds)\":\\s*[-+.\\w]+")
 
 
 func _init(account_path := "") -> void:
@@ -118,6 +135,7 @@ func _init(account_path := "") -> void:
 		revision = int(saved.get_value("sync", "revision", 0))
 		synced = str(saved.get_value("sync", "hash", ""))
 		synced_at = float(saved.get_value("sync", "at", 0.0))
+		_sent.assign(saved.get_value("sync", "sent", []))
 
 
 func _ready() -> void:
@@ -125,7 +143,7 @@ func _ready() -> void:
 		return
 	var timer := Timer.new()
 	timer.wait_time = TICK
-	timer.timeout.connect(_tick)
+	timer.timeout.connect(sync)
 	add_child(timer)
 	timer.start()
 
@@ -200,7 +218,15 @@ func files() -> Dictionary:
 	}
 
 
+## What two saves are compared by: the clocks left out, or a tab merely looked away from (`_keep_run`) is a
+## save that moved on, and every change of device a question.
 static func hash_of(saved: Dictionary) -> String:
+	return _whole_hash({"inventory": _clocks.sub(str(saved.get("inventory", "")), "", true),
+			"map": saved.get("map", "")})
+
+
+## The files byte for byte, as `synced` was kept before 2026-12-14.
+static func _whole_hash(saved: Dictionary) -> String:
 	return (str(saved.get("inventory", "")) + "\n" + str(saved.get("map", ""))).sha256_text()
 
 
@@ -210,6 +236,8 @@ func status_text() -> String:
 		return ""
 	if not question.is_empty():
 		return "Waiting for your answer"
+	if _behind:
+		return "The cloud has a newer save"
 	if synced_at <= 0.0:
 		return "Not saved to the cloud yet"
 	var ago := int(Time.get_unix_time_from_system() - synced_at)
@@ -251,6 +279,10 @@ func sign_in() -> void:
 			synced = ""
 			# Nor is it judged by what it held at the launch: nothing agrees with the cloud to compare against.
 			_launch_hash = ""
+			_settled = ""
+			_owed = true
+			_reached = false
+			_sent.clear()
 			_save()
 			for legacy: String in LEGACY_PATHS:
 				if FileAccess.file_exists(legacy):
@@ -318,80 +350,100 @@ func launched() -> void:
 	# A cloud that is off (a test, a headless run) reads nobody's files.
 	var saved := files() if enabled() else {}
 	_launch_hash = hash_of(saved) if not saved.is_empty() else ""
+	# An account file from before the clocks were left out: the same save, hashed the new way.
+	if not saved.is_empty() and synced == _whole_hash(saved):
+		synced = _launch_hash
+		_save()
 
-## Brings this device and the cloud together (`decide`). An upload waits for `UPLOAD_EVERY` unless
-## `now`; a download or a question waits for `calm`. Safe to call as often as wanted.
+
+## The load's check while it is owed, and from then on an upload of what changed here, which waits for
+## `UPLOAD_EVERY` unless `now`. Safe to call as often as wanted: the timer does.
 func sync(now := false) -> void:
 	if blocked or not signed_in() or _syncing or not question.is_empty():
 		return
-	# The sync that reads the launch's hash waits for calm itself: a start-up may stand a camp up before
-	# it, and a hash spent on a sync that could not download leaves the camp's pay to be read as play,
-	# and a change of device to be asked about. The main scene syncs again as the camp is struck.
-	if not _launch_hash.is_empty() and not _calm():
-		return
-	_syncing = true
-	# Only the first sync after a start-up may read the launch's hash, reached or not: later, what was
-	# saved since is real play, and a download judged by the old hash would overwrite it.
-	var launch := _launch_hash
-	_launch_hash = ""
-	var reply := await _call(HTTPClient.METHOD_GET, "/me")
-	if reply.status == 200:
-		_behind = false
-		_take_me(reply.data)
+	if _owed:
+		# A start-up may stand a camp up, over which nothing may come down: the main scene syncs again as
+		# it is struck, and the camp's pay is then part of what the start-up wrote.
+		if not _launch_hash.is_empty() and not _calm():
+			return
+		_syncing = true
+		await _check()
+	else:
 		var saved := files()
-		var cloud: Variant = reply.data.get("save")
-		var cloud_revision := int(cloud.get("revision", 0)) if cloud is Dictionary else 0
-		if not saved.is_empty():
-			if cloud_revision == 0:
-				# The cloud holds nothing (a first sign-in, or a reset elsewhere): this device's save is it.
-				revision = 0
-				await _upload(saved, false)
-			else:
-				var here := launch if not launch.is_empty() else hash_of(saved)
-				match decide(here != synced, cloud_revision != revision):
-					Action.UPLOAD:
-						if now or _uploaded_ms < 0 or Time.get_ticks_msec() - _uploaded_ms >= UPLOAD_EVERY * 1000.0:
-							await _upload(saved, false)
-					Action.DOWNLOAD:
-						if _calm():
-							await _download()
-						else:
-							_behind = true
-					Action.ASK:
-						if _calm():
-							_ask(saved, cloud.get("summary", {}))
-						else:
-							_behind = true
+		if _behind or saved.is_empty() or hash_of(saved) == synced or (not now and _uploaded_ms >= 0
+				and Time.get_ticks_msec() - _uploaded_ms < UPLOAD_EVERY * 1000.0):
+			return
+		_syncing = true
+		await _upload(saved)
 	_syncing = false
 	changed.emit()
 
 
-## The timer's: a full sync while one is owed, else an upload when due with no `/me` before it. The
-## server refuses an upload a newer save beat (409, `base_revision`), which makes a sync owed.
-func _tick() -> void:
-	if blocked or not signed_in() or _syncing or not question.is_empty():
+## Compares this device with the cloud (`decide`), once a run. Stays owed while the server cannot be
+## reached, but only until something is played: a question then would come up in the middle of a game
+## started long ago, so the uploads take over and the next load asks. Once answered, a download or a
+## question waits for `calm`.
+func _check() -> void:
+	var before := hash_of(files())
+	if _settled.is_empty():
+		_settled = before
+	elif not _reached and before != _settled:
+		_owed = false
 		return
-	if not _behind:
-		var saved := files()
-		if saved.is_empty() or hash_of(saved) == synced \
-				or _uploaded_ms >= 0 and Time.get_ticks_msec() - _uploaded_ms < UPLOAD_EVERY * 1000.0:
-			return
-		_syncing = true
-		await _upload(saved, false)
-		_syncing = false
-	if _behind:
-		await sync()
+	var reply := await _call(HTTPClient.METHOD_GET, "/me")
+	if reply.status != 200:
+		return
+	_reached = true
+	_take_me(reply.data)
+	var saved := files()
+	var cloud: Variant = reply.data.get("save")
+	var cloud_revision := int(cloud.get("revision", 0)) if cloud is Dictionary else 0
+	if cloud_revision == 0:
+		# The cloud holds nothing (a first sign-in, or a reset elsewhere): this device's save is it.
+		_owed = false
+		revision = 0
+		if not saved.is_empty():
+			await _upload(saved)
+		return
+	if _is_ours(cloud_revision, cloud.get("summary")):
+		_adopt(cloud_revision)
+	# Played since the start-up, be it while the call was out: that is no longer the save it launched on.
+	var here := hash_of(saved)
+	if here == _settled and not _launch_hash.is_empty():
+		here = _launch_hash
+	match decide(not saved.is_empty() and here != synced, cloud_revision != revision):
+		Action.NONE:
+			_owed = false
+		Action.UPLOAD:
+			_owed = false
+			await _upload(saved)
+		Action.DOWNLOAD:
+			if _calm():
+				_behind = true
+				# With no problem to show, the game stopped being calm as it came down: the next tick's.
+				_owed = not await _download() and problem.is_empty()
+		Action.ASK:
+			if _calm():
+				_owed = false
+				_behind = true
+				question = {"local": summary_of(saved.inventory), "cloud": cloud.get("summary", {}),
+						"revision": cloud_revision}
+				asked.emit()
 
 
 ## Uploads now if this device has changed since it last agreed with the cloud, and nothing else: the
 ## way out of the game, where nothing may be asked or replaced. Quick to give up.
 func push() -> void:
-	var saved := files()
-	if blocked or not signed_in() or not question.is_empty() or saved.is_empty() or hash_of(saved) == synced:
+	if blocked or not signed_in() or _syncing or _behind or not question.is_empty():
 		return
-	_timeout = QUIT_TIMEOUT
-	await _upload(saved, false)
-	_timeout = TIMEOUT
+	var saved := files()
+	if saved.is_empty() or hash_of(saved) == synced:
+		return
+	_syncing = true
+	_at_once = true
+	await _upload(saved)
+	_at_once = false
+	_syncing = false
 
 
 ## Closes `scene` the way quitting would -- its `_exit_tree` banks the run and writes the saves --
@@ -400,12 +452,15 @@ func leave(scene: Node) -> void:
 	var tree := get_tree()
 	scene.get_parent().remove_child(scene)
 	scene.queue_free()
+	# A tick's upload on its way carries the save as it was: the last one goes after it.
+	var until := Time.get_ticks_msec() + int(QUIT_TIMEOUT * 1000.0)
+	while _syncing and Time.get_ticks_msec() < until:
+		await tree.process_frame
 	await push()
 	tree.quit()
 
 
-## The question answered for the cloud's save: it comes down over this device's files. A sync of its
-## own, so a tick in the middle of it does not ask again.
+## The question answered for the cloud's save: it comes down over this device's files.
 func keep_cloud() -> void:
 	question = {}
 	_syncing = true
@@ -414,14 +469,26 @@ func keep_cloud() -> void:
 	changed.emit()
 
 
-## The question answered for this device's save: it goes up in the cloud's place.
+## The question answered for this device's save: from here on it grew from the cloud's, so it goes up in
+## its place, and an upload that fails is tried again without asking again.
 func keep_device() -> void:
+	_adopt(int(question.get("revision", revision)))
 	question = {}
-	var saved := files()
-	if not saved.is_empty():
-		_syncing = true
-		await _upload(saved, true)
-		_syncing = false
+	_behind = false
+	await sync(true)
+
+
+## The settings' Load cloud save: the cloud's save over this device's, whichever is newer.
+func load_cloud() -> void:
+	if blocked or not signed_in() or _syncing or not question.is_empty():
+		return
+	if not _calm():
+		problem = "The cloud save cannot be loaded during a fight"
+		changed.emit()
+		return
+	_syncing = true
+	await _download()
+	_syncing = false
 	changed.emit()
 
 
@@ -432,13 +499,33 @@ func forget_save() -> void:
 		return
 	var reply := await _call(HTTPClient.METHOD_DELETE, "/save")
 	if reply.status == 200:
-		revision = 0
-		synced = ""
+		_behind = false
+		_adopt(0)
+
+
+## Whether the cloud's save is an upload of this device's own whose reply never came.
+## ponytail: only while it is still the newest; one another device has since built on asks at the next
+## load. Telling those apart needs the server to keep an id an upload.
+func _is_ours(cloud_revision: int, summary: Variant) -> bool:
+	return cloud_revision == revision + 1 and summary is Dictionary \
+			and int((summary as Dictionary).get("saved_at", 0)) in _sent
+
+
+## This device's files grew from the cloud's revision `at`, and are to go up after it.
+func _adopt(at: int) -> void:
+	revision = at
+	synced = ""
+	_sent.clear()
+	_save()
+
+
+func _upload(saved: Dictionary) -> void:
+	var unanswered := _sent.duplicate()
+	var stamp: int = summary_of(saved.inventory).saved_at
+	if stamp > 0 and stamp not in _sent:
+		_sent.append(stamp)
 		_save()
-
-
-func _upload(saved: Dictionary, replace: bool) -> void:
-	var reply := await _call(HTTPClient.METHOD_PUT, "/save", {"base_revision": revision, "replace": replace,
+	var reply := await _call(HTTPClient.METHOD_PUT, "/save", {"base_revision": revision,
 			"inventory": saved.inventory, "map": saved.map})
 	match reply.status:
 		200:
@@ -446,41 +533,60 @@ func _upload(saved: Dictionary, replace: bool) -> void:
 			synced = hash_of(saved)
 			synced_at = Time.get_unix_time_from_system()
 			_uploaded_ms = Time.get_ticks_msec()
+			_behind = false
+			_launch_hash = ""
+			_sent.clear()
 			_take_me(reply.data)
 			_save()
 		409:
-			# Another device got there first; the next sync finds out and asks.
+			# Not a problem to show: the status line says it (`_behind`).
 			problem = ""
-			_behind = true
+			_sent.assign(unanswered)
+			if _is_ours(int(reply.data.get("revision", 0)), reply.data.get("summary")):
+				_adopt(int(reply.data.revision))
+				await _upload(saved)
+			else:
+				_behind = true
+				_save()
+
+
+## `_fetch` with `loading` up around it. Returns whether the cloud's save is now this device's.
+func _download() -> bool:
+	loading = true
+	var done := await _fetch()
+	loading = false
+	changed.emit()
+	return done
 
 
 ## The cloud's save written over this device's files, and `replaced` for the main scene to reload. Not
-## if the game stopped being calm while it came down: then the next tick syncs again (`_behind`).
-func _download() -> void:
+## if the game stopped being calm while it came down.
+func _fetch() -> bool:
 	var reply := await _call(HTTPClient.METHOD_GET, "/save")
-	if reply.status != 200:
-		return
-	if not _calm():
-		_behind = true
-		return
+	if reply.status != 200 or not _calm():
+		return false
 	var saved := {"inventory": str(reply.data.get("inventory", "")), "map": str(reply.data.get("map", ""))}
 	# Nothing is written that this build could not read back: a reply that is no save would empty the
 	# files, and a save from a newer build replace one that plays with one the next start-up refuses.
 	if not _reads(saved.inventory, Inventory.VERSION) \
 			or not (saved.map.is_empty() or _reads(saved.map, MapSave.VERSION)):
 		problem = "The cloud's save cannot be loaded by this version of the game"
-		return
+		return false
 	if not SafeFile.write(inventory_path, saved.inventory):
-		return
+		return false
 	if saved.map.is_empty():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(map_path))
 	elif not SafeFile.write(map_path, saved.map):
-		return
+		return false
 	revision = int(reply.data.get("revision", 0))
 	synced = hash_of(saved)
 	synced_at = Time.get_unix_time_from_system()
+	_sent.clear()
+	_owed = false
+	_behind = false
 	_save()
 	replaced.emit()
+	return true
 
 
 ## Whether `text` is a save file no newer than `newest`, the version this build writes.
@@ -488,12 +594,6 @@ static func _reads(text: String, newest: int) -> bool:
 	var reader := JSON.new()
 	return reader.parse(text) == OK and reader.data is Dictionary \
 			and int((reader.data as Dictionary).get("version", 0)) <= newest
-
-
-func _ask(saved: Dictionary, cloud_summary: Variant) -> void:
-	question = {"local": summary_of(saved.inventory),
-			"cloud": cloud_summary if cloud_summary is Dictionary else {}}
-	asked.emit()
 
 
 func _calm() -> bool:
@@ -525,6 +625,8 @@ func _forget() -> void:
 	synced = ""
 	synced_at = 0.0
 	question = {}
+	_behind = false
+	_sent.clear()
 	me = {}
 	_save()
 	changed.emit()
@@ -554,24 +656,70 @@ func _call(method: HTTPClient.Method, route: String, body: Variant = null, beare
 
 ## The request itself, over HTTP: what `transport` is anywhere but a test.
 func _send(method: HTTPClient.Method, route: String, body: Variant, bearer: String) -> Dictionary:
-	var request := HTTPRequest.new()
-	request.timeout = _timeout
-	add_child(request)
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	if not bearer.is_empty():
 		headers.append("Authorization: Bearer " + bearer)
+	if _at_once:
+		return await _send_at_once(method, route, headers, "" if body == null else JSON.stringify(body))
+	var request := HTTPRequest.new()
+	request.timeout = TIMEOUT
+	add_child(request)
 	var status := 0
 	var data := {}
 	if request.request(url() + route, headers, method, "" if body == null else JSON.stringify(body)) == OK:
 		var reply: Array = await request.request_completed
 		if reply[0] == HTTPRequest.RESULT_SUCCESS:
 			status = reply[1]
-			var reader := JSON.new()
-			if reader.parse((reply[3] as PackedByteArray).get_string_from_utf8()) == OK \
-					and reader.data is Dictionary:
-				data = reader.data
+			data = _read(reply[3])
 	request.queue_free()
 	return {"status": status, "data": data}
+
+
+## A request sent before this returns to the engine, for a game whose frames are about to stop: an
+## `HTTPRequest` sends nothing until the next frame, and a paused phone or a hidden tab has none. Everywhere
+## but the web the reply is waited for here too, the game standing still for `QUIT_TIMEOUT` at most; the web
+## cannot wait, so there the request is on its way and the reply is read once frames come again.
+func _send_at_once(method: HTTPClient.Method, route: String, headers: PackedStringArray,
+		body: String) -> Dictionary:
+	var web := OS.has_feature("web")
+	var client := HTTPClient.new()
+	var address := url()
+	var port := address.get_slice(":", address.get_slice_count(":") - 1)
+	if port.is_valid_int():
+		address = address.trim_suffix(":" + port)
+	if client.connect_to_host(address, int(port) if port.is_valid_int() else -1) != OK:
+		return {"status": 0, "data": {}}
+	var until := Time.get_ticks_msec() + int(QUIT_TIMEOUT * 1000.0)
+	var frames := 0
+	var asked_for := false
+	var status := 0
+	var read := PackedByteArray()
+	while frames < QUIT_FRAMES if web else Time.get_ticks_msec() < until:
+		client.poll()
+		match client.get_status():
+			HTTPClient.STATUS_RESOLVING, HTTPClient.STATUS_CONNECTING, HTTPClient.STATUS_REQUESTING:
+				pass
+			HTTPClient.STATUS_CONNECTED when not asked_for:
+				if client.request(method, route, headers, body) != OK:
+					break
+				asked_for = true
+			HTTPClient.STATUS_BODY:
+				status = client.get_response_code()
+				read.append_array(client.read_response_body_chunk())
+			# The reply read to its end, or a connection that failed.
+			_:
+				break
+		if not web:
+			OS.delay_msec(5)
+		elif asked_for:
+			frames += 1
+			await get_tree().process_frame
+	return {"status": status, "data": _read(read)}
+
+
+static func _read(reply: PackedByteArray) -> Dictionary:
+	var reader := JSON.new()
+	return reader.data if reader.parse(reply.get_string_from_utf8()) == OK and reader.data is Dictionary else {}
 
 
 func _save() -> void:
@@ -584,4 +732,5 @@ func _save() -> void:
 	saved.set_value("sync", "revision", revision)
 	saved.set_value("sync", "hash", synced)
 	saved.set_value("sync", "at", synced_at)
+	saved.set_value("sync", "sent", _sent)
 	SafeFile.write(path, saved.encode_to_text())

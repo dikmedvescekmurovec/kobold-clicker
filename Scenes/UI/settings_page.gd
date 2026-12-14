@@ -119,8 +119,8 @@ var _rows: VBoxContainer
 var _account: VBoxContainer
 ## When the cloud last took the save ("3 min ago"), kept current while the page is up.
 var _synced: Label
-## Delete cloud account was pressed and asks its question in place.
-var _deleting := false
+## The cloud section's question, asked in place: "delete" (the account), "load" (the cloud's save), or none.
+var _asking := ""
 ## The slider's knob, plain and lit, made once.
 static var _knobs := {}
 
@@ -183,7 +183,7 @@ func open() -> void:
 	_rows.add_child(_choice(UNIQUES_NAMES, UNIQUES_TIPS, Settings.uniques,
 			func(rule: int) -> void: Settings.uniques = rule as Settings.Uniques))
 	if cloud != null and cloud.enabled():
-		_deleting = false
+		_asking = ""
 		_account = UITheme.vbox(ROW_GAP, WIDTH)
 		_rows.add_child(_account)
 		_draw_account()
@@ -208,24 +208,32 @@ func _draw_account() -> void:
 				+ " any device. You sign in with Google or Discord, in your browser", cloud.sign_in)
 		sign_in.disabled = cloud.busy()
 		_account.add_child(sign_in)
-	elif _deleting:
+	elif _asking == "delete":
 		_account.add_child(BountyList.wrapped("Delete your cloud account?", WIDTH, Palette.RUST))
-		_account.add_child(_cancel_or_delete(_ask_delete.bind(false), cloud.delete_account))
+		_account.add_child(_cancel_or(_ask_account.bind(""), cloud.delete_account))
+	elif _asking == "load":
+		_account.add_child(BountyList.wrapped("Replace this device's save with the cloud's?", WIDTH, Palette.RUST))
+		_account.add_child(_cancel_or(_ask_account.bind(""), func() -> void:
+			_asking = ""
+			cloud.load_cloud(), "Load"))
 	else:
 		_account.add_child(UITheme.label("Signed in with %s" % cloud.provider.capitalize(), null, true))
 		_synced = UITheme.label(cloud.status_text(), Palette.TEXT_SOFT, true)
 		_account.add_child(_synced)
+		var load_save := _button("Load cloud save", "LightButton", "", _ask_account.bind("load"))
+		load_save.disabled = cloud.busy()
+		_account.add_child(load_save)
 		_account.add_child(_button("Sign out", "LightButton",
 				"This device stops saving to the cloud and keeps its save", cloud.sign_out))
 		_account.add_child(_button("Delete cloud account", "LightDangerButton",
 				"Delete your cloud save, your board name and your place on the board. This device keeps its save",
-				_ask_delete.bind(true)))
+				_ask_account.bind("delete")))
 	if not cloud.problem.is_empty():
 		_account.add_child(BountyList.wrapped(cloud.problem, WIDTH, Palette.BRICK))
 
 
-func _ask_delete(asking: bool) -> void:
-	_deleting = asking
+func _ask_account(asking: String) -> void:
+	_asking = asking
 	_draw_account()
 
 
@@ -235,12 +243,12 @@ func _button(text: String, variation: String, tooltip: String, deed: Callable) -
 	return made
 
 
-## Cancel beside Delete, sharing the row: the answers to a question asked in place.
-func _cancel_or_delete(cancel: Callable, delete: Callable) -> HBoxContainer:
+## Cancel beside `verb`, sharing the row: the answers to a question asked in place.
+func _cancel_or(cancel: Callable, deed: Callable, verb := "Delete") -> HBoxContainer:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 2)
 	for made: Button in [_button("Cancel", "LightButton", "", cancel),
-			_button("Delete", "LightDangerButton", "", delete)]:
+			_button(verb, "LightDangerButton", "", deed)]:
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(made)
 	return buttons
@@ -420,7 +428,7 @@ func _foot(asking: bool) -> VBoxContainer:
 	if asking:
 		foot.add_child(BountyList.wrapped("Delete everything, here and in the cloud, and start over?"
 				if cloud != null and cloud.signed_in() else "Delete everything and start over?", WIDTH, Palette.RUST))
-		foot.add_child(_cancel_or_delete(_ask.bind(false), reset_pressed.emit))
+		foot.add_child(_cancel_or(_ask.bind(false), reset_pressed.emit))
 		return foot
 	# One row of the small faces, and Reset small too: the settings fit a 648 px window to the foot.
 	var pages := HBoxContainer.new()
@@ -435,6 +443,12 @@ func _foot(asking: bool) -> VBoxContainer:
 	foot.add_child(pages)
 	foot.add_child(_button("Reset save", "SmallDangerButton", "Delete the saves and start a new game",
 			_ask.bind(true)))
+	# The newest CHANGELOG.md heading: the one version string every build packs (export_presets.cfg is not).
+	var versions := Changelog.versions()
+	if not versions.is_empty():
+		var shown := UITheme.label(versions[0]["version"], Palette.TEXT_SOFT, true)
+		shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		foot.add_child(shown)
 	return foot
 
 
