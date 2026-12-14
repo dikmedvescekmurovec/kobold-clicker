@@ -18,7 +18,7 @@ func _run() -> void:
 	_check(_test_stones() == true, "skill stone tests ran to the end")
 	_check(await _test_bag_filter() == true, "bag filter tests ran to the end")
 	_check(_test_deltas() == true, "delta tests ran to the end")
-	_check(_test_upgrade_mark() == true, "upgrade mark tests ran to the end")
+	_check(await _test_upgrade_mark() == true, "upgrade mark tests ran to the end")
 	_check(await _test_comparing() == true, "comparison tests ran to the end")
 	_check(await _test_heirlooms() == true, "heirloom tests ran to the end")
 	_check(_test_mod_tiers() == true, "modifier tier tests ran to the end")
@@ -368,6 +368,17 @@ func _test_upgrade_mark() -> bool:
 	_check(BagPage.is_upgrade(_piece(ItemRarity.Rarity.COMMON, 5), player), "a stronger one is")
 	_check(not BagPage.is_upgrade(_piece(ItemRarity.Rarity.COMMON, 3), player), "an equal one gains nothing")
 	_check(not BagPage.is_upgrade(mid, player), "and the worn piece is never its own upgrade")
+
+	# The page asks for it only until a wall has fallen in any world.
+	player.items.append(_piece(ItemRarity.Rarity.COMMON, 5))
+	for walls: int in [0, 1]:
+		player.farthest_land = MapBuilder.START_LAND_RADIUS + walls * MapBuilder.WALL_STEP
+		var page := BagPage.new(player, TEST_PATH, 2.0)
+		root.add_child(page)
+		await process_frame
+		_check(page._squares()[0].has_node(BagPage.UPGRADE_NAME) == (walls == 0),
+				"%d wall(s) down, a better piece %s the arrow" % [walls, "wears" if walls == 0 else "goes without"])
+		page.free()
 	return true
 
 

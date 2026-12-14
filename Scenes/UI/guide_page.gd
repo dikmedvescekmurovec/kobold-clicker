@@ -49,7 +49,8 @@ const SECTIONS: Array[Dictionary] = [
 			"- Select a tile next to your charted land and press **Chart** to fight for it.",
 			"- Win the fight to chart the tile. The fog clears from the tiles around it.",
 			"- Enemies drop gold, items and orbs. Everything goes straight into your bag.",
-			"- Open **Items** `I` to equip what you find. A green arrow marks an item better than the one you wear.",
+			"- Open **Items** `I` to equip what you find. Until your first ice wall falls, a green "
+			+ "arrow marks an item better than the one you wear.",
 			"- Every level you gain gives a skill point for your skill tree.",
 			"- Select any charted tile and press **Move here** to walk to it.",
 			"Each menu has a hotkey. **Settings > Controls** lists them all."]},

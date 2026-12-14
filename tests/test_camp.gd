@@ -254,7 +254,7 @@ func _test_the_map_camps_and_strikes_camp() -> bool:
 	_check(main.inventory.items.has(wanted) and not main.inventory.items.has(unwanted),
 			"and only the kept one is in the bag")
 	_check(main.inventory.orb_count(OrbTable.FIRST_ORB) == orbs + 2, "with its orbs")
-	_check(not main.ledger.farming, "and the ledger is left a tile fight's, as it was found")
+	_check(not main.ledger.banking, "and the ledger is left to save again")
 	main.free()
 	await process_frame
 	_clear_scene()

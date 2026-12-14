@@ -3,9 +3,12 @@ extends RefCounted
 ## What one fight has earned, and the one rule for when it is written down (`_write`).
 ##
 ## Every gain goes into the inventory as it lands, whatever the fight: the bag can be opened over any
-## fight, so what it shows has to be what the fight has turned up. A charting fight also writes each
-## one to disk, so closing the game mid-fight never costs a find. A farm run could go an hour, so it
-## leaves the writing to whatever saves next -- at the latest `bank_kills`, which both ways out call.
+## fight, so what it shows has to be what the fight has turned up. It is written to disk once
+## `SAVE_EVERY` has gone by since the last save of any kind, and as the fight ends: a save is the whole
+## file, and one a gain cost every kill 15 ms or more (the user's, 2026-12-14).
+
+## Seconds between a fight's own saves.
+const SAVE_EVERY := 60.0
 
 ## A body the accepted bounty took, and what that bounty stands at with it: `have >= need` is filled.
 ## The one thing the screen hears of a bounty mid-fight.
@@ -16,8 +19,10 @@ signal bounty_too_low(enemy: String, level: int)
 
 ## What the fight has turned up. Kept after it ends, for the report.
 var drops: Array[Item] = []
-## A farm run, which writes once as it ends; a fight for a tile writes as it goes.
+## A farm run, not a fight for a tile.
 var farming: bool
+## A camp's finds are being handed over: nothing is written, the camp's one save follows.
+var banking := false
 ## The level of the tile being fought on, which a bounty asks about. -1 until the main scene says.
 var tile_level := -1
 
@@ -96,7 +101,7 @@ func discard(item: Item) -> bool:
 
 
 ## A fight's kills go on the lifetime count, which is what holds the first orb back. Both ways out of
-## every fight call it, so it is also where a run is written down.
+## every fight call it, so it is also where a fight is written down.
 func bank_kills(kills: int) -> void:
 	_inventory.kills += kills
 	_inventory.save(_path)
@@ -109,5 +114,5 @@ func _note(id: String) -> void:
 
 
 func _write() -> void:
-	if not farming:
+	if not banking and Time.get_unix_time_from_system() - _inventory.saved_at >= SAVE_EVERY:
 		_inventory.save(_path)

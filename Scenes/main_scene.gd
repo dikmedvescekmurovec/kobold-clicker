@@ -353,9 +353,6 @@ var _flashes := {}
 var _camp: CampScene
 ## The levels that pay brought, celebrated once its screen is gone.
 var _camp_levels := 0
-## While a camp's finds are banked: the bag is drawn once after them, not once a find, which on a phone's
-## web build made a long camp's start-up take minutes (`_bank_camp_finds`, 2026-12-09).
-var _banking := false
 ## The weather and the day over the map.
 var _ambient: Ambient
 ## The badge pointing at the chest a fortuneteller was paid to find (`_sync_marks`).
@@ -388,6 +385,9 @@ func _notification(what: int) -> void:
 		else:
 			get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and cloud != null:
+		# A phone may kill a paused app without another word, up to a minute after the fight's last save.
+		if _combat != null:
+			_keep_run()
 		cloud.push()
 	elif (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT) \
 			and OS.has_feature("web"):
@@ -418,10 +418,10 @@ func _save_inventory() -> bool:
 	return _may_save() and inventory.save(inventory_path)
 
 
-## What is held and not yet on disk, written now, and safe to write again: the web build's one chance,
-## whose tab closes with no close request and no `_exit_tree`. A farm run's finds are in the inventory
-## as they land (`FightLedger`) and a descent's depths are each a most-ever (`_bank_depths`); a run's
-## kills still wait for its end, since `bank_kills` counts a fight's whole tally once.
+## What is held and not yet on disk, written now, and safe to write again: the one chance of the web build,
+## whose tab closes with no close request and no `_exit_tree`, and of a paused phone. A fight's finds are
+## in the inventory as they land (`FightLedger`) and a descent's depths are each a most-ever
+## (`_bank_depths`); a fight's kills still wait for its end, since `bank_kills` counts its whole tally once.
 func _keep_run() -> void:
 	if _combat != null and _combat.fight != null and _combat.fight.dungeon:
 		_bank_depths()
@@ -1430,9 +1430,7 @@ func _hand_camp_drops(fight: Encounter) -> bool:
 func _bank_camp_finds(found: Dictionary, land: int) -> Dictionary:
 	var kept: Array[Item] = []
 	var left := 0
-	# A run's ledger writes nothing of its own, which is what a camp's hundred finds want.
-	ledger.farming = true
-	_banking = true
+	ledger.banking = true
 	for item: Item in found[Camp.ITEMS]:
 		if inventory.leaves_behind(item, land):
 			left += 1
@@ -1443,9 +1441,8 @@ func _bank_camp_finds(found: Dictionary, land: int) -> Dictionary:
 	for orb: String in found[Camp.ORBS]:
 		for one in int(found[Camp.ORBS][orb]):
 			_on_orb_gained(orb)
-	ledger.farming = false
-	_banking = false
-	bag_page.refresh()
+	ledger.banking = false
+	# No redraw: the bag is shut at start-up, and opening it draws it (the user's, 2026-12-14).
 	return {Camp.ITEMS: kept, Camp.ORBS: found[Camp.ORBS], "left": left}
 
 
@@ -1550,6 +1547,9 @@ func _open_fight(fight: Encounter, cell: Vector2i, farming: bool) -> void:
 	# and the boards want the monster's name, not a drop.
 	fight.enemy_died.connect(_on_enemy_died)
 	fight.kill_paid.connect(_on_kill_paid)
+	# Over is written down at once, not at Collect: the verdict can stand for as long as the player likes.
+	fight.won.connect(_save_inventory)
+	fight.lost.connect(_save_inventory)
 	ledger.bounty_counted.connect(_on_bounty_counted)
 	ledger.bounty_too_low.connect(_on_bounty_too_low)
 	_combat = load(COMBAT_SCENE).instantiate()
@@ -1714,7 +1714,7 @@ func _on_combat_finished(won: bool, cell: Vector2i, retrying := false) -> void:
 	var kills: int = _combat.fight.kills()
 	# Read before the fight is freed.
 	var earned: float = _combat.fight.gold
-	# Before the kills are banked, whose save -- a run's one write -- is what the achievements are checked on.
+	# Before the kills are banked, whose save is what the achievements are checked on.
 	Achievements.record(inventory, _combat.fight)
 	ledger.bank_kills(kills)
 	_combat.queue_free()
@@ -2074,7 +2074,7 @@ func _on_loot_dropped(_index: int, item: Item) -> void:
 		banner.unique(item)
 	# Only an open bag: rebuilding a shut one cost every drop ~70 ms on a 20-piece bag, more as it fills
 	# (2026-12-09), and every way a bag page comes up (`open`, `shop`) rebuilds it anyway.
-	if not _banking and bag_page.visible:
+	if bag_page.visible:
 		bag_page.refresh()
 
 
@@ -2088,7 +2088,7 @@ func _on_orb_gained(orb: String) -> void:
 	if orb == OrbTable.SECOND_ORB and Inventory.FIRST_AUGMENT not in inventory.tips:
 		inventory.tips.append(AUGMENT_STEP)
 	ledger.add_orb(orb)
-	if not _banking and bag_page.visible:
+	if bag_page.visible:
 		bag_page.refresh_orbs()
 
 
@@ -3111,8 +3111,8 @@ func _stand_at_counter() -> void:
 	_counter_page().shop(services)
 
 
-## Quitting mid-fight. A run has written nothing since it began, and `bank_kills` is its write --
-## a run left by closing the window found what it found -- and the map goes down as it stands.
+## Quitting mid-fight. `bank_kills` writes what the fight found since its last save -- a run left by
+## closing the window found what it found -- and the map goes down as it stands.
 func _exit_tree() -> void:
 	Cursors.put_away()
 	# A refused save built nothing, so there is nothing to bank and nothing that may be written.

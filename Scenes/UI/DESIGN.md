@@ -527,7 +527,7 @@ The colours drawn in code, **every one in ENDESGA 64** (`E64`; `test_ui_theme` h
 
 #### bag_page.gd
 The bag, the character sheet beside it and the orb tray at its foot, as one Control.
-A square whose piece loses nothing and gains something against what Equip would take off wears a green arrow (`is_upgrade(item, player)`, static, tested in `inventory`) -- and only a piece Equip would take (`Inventory.can_equip`: the attribute it asks for, above all), never one under a greyed Equip.
+A square whose piece loses nothing and gains something against what Equip would take off wears a green arrow (`is_upgrade(item, player)`, static, tested in `inventory`) -- and only a piece Equip would take (`Inventory.can_equip`: the attribute it asks for, above all), never one under a greyed Equip. None once a wall has fallen in any world (`_fill_grid`; the user's, 2026-12-14; why: `Scenes/DESIGN.md`, "An upgrade arrow").
 `asking()` says whether one of its questions stands over the window (a banner waits behind it).
 **Built twice:** `BagPage.new(inventory, path, scale, true)` is the heirlooms' page, the same page over `inventory.stash()` -- `inventory` is whose grid and doll it shows, `_purse` always the player's (gold, orbs, tips, and the one thing ever saved).
 The heirlooms' page has no Auto or bin on a heading, no Sell (`_buys` is false for gear), no count of the heirlooms, and a Discard that asks every time (`_ask(..., can_skip false)`: no tick box).

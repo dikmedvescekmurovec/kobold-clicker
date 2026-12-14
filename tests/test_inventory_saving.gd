@@ -43,12 +43,15 @@ func _test_saving() -> bool:
 	# The ledger spends the sword on any drop, as it banks.
 	var ledger := FightLedger.new(loaded, TEST_PATH)
 	ledger.add_loot(Item.rolled("Wooden Sword", ItemRarity.Rarity.COMMON, rng))
+	ledger.bank_kills(0)
 	_check(Inventory.load_from(TEST_PATH).first_sword_taken, "a drop spends the promised sword")
 	_check(not Inventory.load_from(TEST_PATH).first_orb_taken, "and the promised orb is still owed")
 	var orb_ledger := FightLedger.new(Inventory.load_from(TEST_PATH), TEST_PATH)
 	orb_ledger.add_orb("Orb of Alchemy")
+	orb_ledger.bank_kills(0)
 	_check(not Inventory.load_from(TEST_PATH).first_orb_taken, "another orb does not spend it")
 	orb_ledger.add_orb(OrbTable.FIRST_ORB)
+	orb_ledger.bank_kills(0)
 	_check(Inventory.load_from(TEST_PATH).first_orb_taken, "a Transmutation does")
 
 	# An item written by hand, to pin the file's shape rather than only its round trip.
@@ -737,6 +740,8 @@ func _test_a_farm_run_holds_its_loot() -> bool:
 	# past the first nodes' script, whose fights drop nothing but what it deals.
 	fight.always_drop = true
 	fight.promised.clear()
+	# As if saved as the run began: a fight writes nothing of its own for `FightLedger.SAVE_EVERY` after.
+	main.inventory.saved_at = Time.get_unix_time_from_system()
 
 	var guard := 0
 	while main.ledger.drops.size() < 3 and guard < 2000:
@@ -750,7 +755,7 @@ func _test_a_farm_run_holds_its_loot() -> bool:
 			"every one of them in the bag already: %d" % main.inventory.total())
 	_check(fight.gold > 0 and main.inventory.gold == fight.gold,
 			"and the gold in the purse: %s of %s" % [main.inventory.gold, fight.gold])
-	_check(not FileAccess.file_exists(TEST_PATH), "but nothing written to disk while the run goes on")
+	_check(not FileAccess.file_exists(TEST_PATH), "but nothing written to disk within a minute of a save")
 	_check(combat.hud._loot_button.text == str(main.ledger.drops.size()),
 			"the counter has been keeping score all along")
 

@@ -249,7 +249,7 @@ func _test_a_run_is_kept_as_it_goes() -> bool:
 	_slay(fight, 2)
 	main._on_gold_gained(7.0)
 	_check(not is_equal_approx(Inventory.load_from(SCRATCH_INVENTORY).gold, main.inventory.gold),
-			"a run writes nothing of its own")
+			"a run writes nothing within a minute of a save")
 	main._keep_run()
 	main._keep_run()
 	var kept := Inventory.load_from(SCRATCH_INVENTORY)
@@ -259,6 +259,22 @@ func _test_a_run_is_kept_as_it_goes() -> bool:
 	main._combat._on_back_pressed()
 	await process_frame
 	_check(main.inventory.kills == 2, "and they are counted once when it ends (%d)" % main.inventory.kills)
+
+	# A tile's fight the same: a paused phone keeps it, and so does its end, before Collect is pressed.
+	fight = _fight_for(main, _next_door(main.view))
+	_slay(fight, 1)
+	main._on_gold_gained(7.0)
+	_check(not is_equal_approx(Inventory.load_from(SCRATCH_INVENTORY).gold, main.inventory.gold),
+			"a tile's fight writes nothing within a minute of a save either")
+	main._notification(main.NOTIFICATION_APPLICATION_PAUSED)
+	_check(is_equal_approx(Inventory.load_from(SCRATCH_INVENTORY).gold, main.inventory.gold),
+			"a phone's pause writes it")
+	_slay(fight, fight.enemies)
+	_check(fight.victory and main._combat != null
+			and is_equal_approx(Inventory.load_from(SCRATCH_INVENTORY).gold, main.inventory.gold),
+			"and so does the last body, under the verdict")
+	main._combat._on_back_pressed()
+	await process_frame
 
 	main._on_dungeon_pressed()
 	fight = main._combat.fight

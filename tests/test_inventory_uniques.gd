@@ -1223,40 +1223,41 @@ func _test_character_page() -> bool:
 	return true
 
 
-## The ledger on its own, with no scene: every gain reaches the inventory as it lands; a tile fight
-## writes each one down and a run writes at `bank_kills`, as it ends.
+## The ledger on its own, with no scene: every gain reaches the inventory as it lands, and a tile fight
+## and a run alike write it down once a minute, and at `bank_kills` as they end.
 func _test_fight_ledger() -> bool:
-	_clear_save()
 	var sword := Item.new()
 	sword.type = LootTable.ITEMS.keys()[0]
 	var orb: String = OrbTable.ORBS.keys()[0]
-
-	var bag := Inventory.new()
-	var tile := FightLedger.new(bag, TEST_PATH)
-	tile.add_loot(sword)
-	tile.add_gold(7)
-	tile.add_orb(orb)
-	tile.add_xp(1)
-	var on_disk := Inventory.load_from(TEST_PATH)
-	_check(bag.items.has(sword) and bag.gold == 7 and bag.orb_count(orb) == 1 and bag.xp + bag.level > 1,
-			"a tile fight banks every gain as it lands")
-	_check(on_disk.total() == 1 and on_disk.gold == 7 and on_disk.first_sword_taken, "and writes it down")
-	_check(tile.discard(sword) and bag.total() == 0, "a find thrown away comes back out of the bag")
-	_check(not tile.discard(sword), "and one no longer there is not thrown away twice")
-
-	_clear_save()
-	bag = Inventory.new()
-	var run := FightLedger.new(bag, TEST_PATH, true)
-	run.add_loot(sword)
-	run.add_gold(7)
-	run.add_orb(orb)
-	run.add_xp(1)
-	_check(bag.items.has(sword) and bag.gold == 7 and bag.orb_count(orb) == 1 and bag.first_sword_taken,
-			"a run puts what it earns in the bag at once")
-	_check(not FileAccess.file_exists(TEST_PATH), "and writes none of it while it goes on")
-	run.bank_kills(1)
-	var written := Inventory.load_from(TEST_PATH)
-	_check(written.total() == 1 and written.gold == 7 and written.kills == 1, "until its kills are banked, in one write")
+	for farming: bool in [false, true]:
+		var fight := "a run" if farming else "a tile fight"
+		_clear_save()
+		var bag := Inventory.new()
+		bag.saved_at = Time.get_unix_time_from_system()
+		var ledger := FightLedger.new(bag, TEST_PATH, farming)
+		ledger.add_loot(sword)
+		ledger.add_gold(7)
+		ledger.add_orb(orb)
+		ledger.add_xp(1)
+		_check(bag.items.has(sword) and bag.gold == 7 and bag.orb_count(orb) == 1 and bag.first_sword_taken
+				and bag.xp + bag.level > 1, "%s banks every gain as it lands" % fight)
+		_check(not FileAccess.file_exists(TEST_PATH), "and %s writes none of it within a minute of a save" % fight)
+		bag.saved_at -= FightLedger.SAVE_EVERY
+		ledger.banking = true
+		ledger.add_gold(1)
+		_check(not FileAccess.file_exists(TEST_PATH), "nor ever while a camp is banked")
+		ledger.banking = false
+		ledger.add_gold(1)
+		var on_disk := Inventory.load_from(TEST_PATH)
+		_check(on_disk.total() == 1 and on_disk.gold == 9 and on_disk.first_sword_taken,
+				"a minute on, %s writes it all down" % fight)
+		ledger.add_gold(1)
+		_check(Inventory.load_from(TEST_PATH).gold == 9, "and then not again for another")
+		ledger.bank_kills(1)
+		on_disk = Inventory.load_from(TEST_PATH)
+		_check(on_disk.gold == 10 and on_disk.kills == 1, "until its kills are banked")
+		_check(ledger.discard(sword) and bag.total() == 0, "a find thrown away comes back out of the bag")
+		_check(not ledger.discard(sword), "and one no longer there is not thrown away twice")
 	_clear_save()
 	return true
 

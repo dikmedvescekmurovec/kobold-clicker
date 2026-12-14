@@ -136,7 +136,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 - **Save through `_save()` after every change;** it does nothing without a path, so a transcension's bag (`transcending`, the fifth argument) writes no file.
 - **Keep `_purse` the player's** (gold, orbs, tips, the one thing ever saved) on the heirlooms' page too: `BagPage` with a fourth argument `true`, over `inventory.stash()`, with no Auto, bin, Sell or count.
 - **Make no heirloom in the ordinary bag:** Make heirloom (`_make_button`, asks first) stands only on a transcension's, where a selected piece gets no buttons.
-- **Put the upgrade arrow only on a piece Equip would take** (`is_upgrade`, `Inventory.can_equip`), never over a greyed Equip.
+- **Put the upgrade arrow only on a piece Equip would take** (`is_upgrade`, `Inventory.can_equip`), never over a greyed Equip, and ask for it only until the first wall falls in any world (the user's, 2026-12-14).
 - **Show only the doll in the sheet:** what a selected piece would replace is the hover card's under Alt, and Equip's tooltip names what it takes off (`Equipment.displaced_by`).
 - **Let a level's bin and Sell all take only what the open filter tab shows** (`Inventory.discard_level(.., slot)`); never hide a level holding nothing at all, and keep a hidden piece selected. (DESIGN.md: "The bag's filter tabs (2026-10-07)")
 - **Pass a locked piece by in Sell all and the bin** (`Item.locked`, in the save; `Inventory.discard_level`): its own Sell is greyed too, its own Discard still takes it. Its toggle reads "Never sell", never Lock, the smith's word. (DESIGN.md: "Give a level's heading marks, not words")

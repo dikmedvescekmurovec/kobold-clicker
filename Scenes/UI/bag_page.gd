@@ -688,6 +688,9 @@ func _fill_grid() -> void:
 		if _shows(inventory.items[i]):
 			by_level.get_or_add(inventory.items[i].level, []).append(i)
 	var keys := _bag_keys()
+	# Only until the first wall falls in any world (the user's, 2026-12-14): an arrow weighs its piece against the
+	# whole doll, most of what a redraw cost. Nor on the way out of a world, where the bag is only chosen from.
+	var arrows := not _transcending and _purse.walls_ever() == 0
 	for level: int in inventory.levels():
 		# A filter leaves out a level holding none of its slot, but never one holding nothing at all:
 		# a level under a rule keeps its heading, the only place the rule can be undone.
@@ -711,8 +714,7 @@ func _fill_grid() -> void:
 				slot.set_meta(ItemCard.BESIDE, _actions)
 				_pin_for_orb(slot)
 			_dim_for_orb(slot, item)
-			# No arrow on the way out of a world: there the bag is only being chosen from.
-			if not _transcending and is_upgrade(item, inventory):
+			if arrows and is_upgrade(item, inventory):
 				slot.add_child(_upgrade_mark())
 			if not item.loadouts.is_empty():
 				slot.add_child(_kept_mark())

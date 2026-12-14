@@ -831,7 +831,8 @@ func _test_bounty_kills() -> bool:
 	charting.add_kill(target)
 	_check(_have(drawer, 0) == 1, "a charting fight counts a body as it falls (%d)" % _have(drawer, 0))
 	_check(said == [[target, 1, 5]], "and says what the bounty stands at (%s)" % [said])
-	_check(_have(Inventory.load_from(TEST_PATH).towns.visit(spot), 0) == 1, "and writes it down at once")
+	charting.bank_kills(1)
+	_check(_have(Inventory.load_from(TEST_PATH).towns.visit(spot), 0) == 1, "and writes it down as it ends")
 
 	# The ledger carries the tile's level to the board, both ways in.
 	BountyBoard.bounties(drawer)[0][BountyBoard.NODE_LEVEL] = 5 + BountyBoard.SLACK
@@ -858,7 +859,8 @@ func _test_bounty_kills() -> bool:
 	_check(_have(drawer, 0) == 4, "a run's bodies count as they fall (%d)" % _have(drawer, 0))
 	_check(said.slice(1) == [[target, 2, 5], [target, 3, 5], [target, 4, 5]],
 			"and each is said as it falls (%s)" % [said])
-	_check(_have(Inventory.load_from(TEST_PATH).towns.visit(spot), 0) == 1, "but nothing is written while the run goes on")
+	_check(_have(Inventory.load_from(TEST_PATH).towns.visit(spot), 0) == 1,
+			"but nothing is written within a minute of a save")
 	run.bank_kills(3)
 	_check(_have(Inventory.load_from(TEST_PATH).towns.visit(spot), 0) == 4, "until its kills are banked")
 

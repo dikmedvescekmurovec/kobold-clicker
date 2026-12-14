@@ -77,7 +77,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **Skill nodes roll on their own** (`SkillTree.roll`, `stone_rng`), only while `stone_drops` is on and never while the first node is owed. Neither a curse nor a unique that keeps gear from falling keeps a stone. (DESIGN.md: "Skill nodes roll on their own")
 - **Orbs never enter `_drops`;** only the verdict hands them over, so every `_result_drops.fill` passes `fight.orbs`. (DESIGN.md: "Orbs never enter `_drops`")
 - **`even_loot` replaces gear and unique rolls** (dev, `_even_find`); a chest keeps its own rules, and the purse and the orb are rolled as ever. (DESIGN.md: "`even_loot` replaces gear and unique rolls")
-- **`FightLedger` holds the one rule for when a gain is written** (see `Scenes/CLAUDE.md`): a tile fight saves each, a run (`farming`) writes at `bank_kills`. `add_kill` says a bounty body by `bounty_counted`, or by `bounty_too_low` on land shallower than the posting's `level`, and one past `need` by neither. (DESIGN.md: "fight_ledger.gd")
+- **`FightLedger` holds the one rule for when a gain is written** (see `Scenes/CLAUDE.md`): once a minute (`SAVE_EVERY`) and at `bank_kills`, a tile fight and a run alike, and never while a camp is `banking`. `add_kill` says a bounty body by `bounty_counted`, or by `bounty_too_low` on land shallower than the posting's `level`, and one past `need` by neither. (DESIGN.md: "fight_ledger.gd")
 - **`DropsView` never edits its own list:** with `discardable` it emits `discarded(item)`. (DESIGN.md: "drops_view.gd")
 
 ### Tile modifiers, runes and curses
