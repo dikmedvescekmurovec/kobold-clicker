@@ -1142,10 +1142,6 @@ func _build_pages(layer: CanvasLayer) -> void:
 	skills_page.learned.connect(_item_card.flash)
 	bag_page.learned.connect(_item_card.flash)
 	bag_page.points_moved.connect(func() -> void: _pulse(_skills_button, "skill_point", _skill_point_free()))
-	# A node's Place: the star's tree, the node still open for a slot to be tapped.
-	bag_page.place_asked.connect(func(item: Item) -> void:
-		_open_bag(true)
-		bag_page.select_piece(item))
 	# Every `tooltip_text` there is, on the same cream card and the same layer.
 	top.add_child(TipCard.new(ui_scale))
 	rewards = BountyRewards.new(town_page, _item_card, ui_scale)

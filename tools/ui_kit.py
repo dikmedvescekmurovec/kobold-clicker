@@ -1071,8 +1071,7 @@ HEIRLOOM_GLEAM = """
 """
 HEIRLOOM_GLEAM_AT = (7, 0)
 # The bag's filter tabs (BagPage.FILTERS), one an equipment slot -- the weapon's is the sword above --
-# "all", a two-by-two grid, and the skill stones', a disc with a carved I like the stones' own faces (the
-# user's pick, qa/bag_filter_stones.png, 2026-10-09). Silhouettes shaded by `_edged`, as the character panel's marks
+# and "all", a two-by-two grid. Silhouettes shaded by `_edged`, as the character panel's marks
 # are; H
 # is the ramp's dark, k a gap in the outline's dark (the user's pick, qa/bag_filter_m1_b.png, 2026-10-07).
 SLOT_MARKS = {
@@ -1160,19 +1159,6 @@ SLOT_MARKS = {
         "..XXHHHXX..",
         "...XXHXX...",
         "....XXX....",
-    ],
-    "ui_icon_slot_stone": [
-        "...XXXXX...",
-        "..XXXXXXX..",
-        ".XXXXXXXXX.",
-        "XXXXXHXXXXX",
-        "XXXXXHXXXXX",
-        "XXXXXHXXXXX",
-        "XXXXXHXXXXX",
-        "XXXXXHXXXXX",
-        ".XXXXXXXXX.",
-        "..XXXXXXX..",
-        "...XXXXX...",
     ],
 }
 

@@ -731,13 +731,11 @@ func _test_bag_filter() -> bool:
 	await process_frame
 	_check(shown.call().size() == 3, "All items brings every piece back")
 
-	# The skill stones' tab, the last: the stones alone.
+	# No tab for the skill nodes, and All items leaves them out: they show beside the tree.
 	bag.add(Item.rolled("Dexterity Node", ItemRarity.Rarity.COMMON, RandomNumberGenerator.new(), 3))
 	page.refresh()
-	tabs = page._filter_tabs.get_children().filter(func(n: Node) -> bool: return n is Button)
-	tabs.filter(func(b: Button) -> bool: return b.tooltip_text == "Skill nodes")[0].pressed.emit()
-	await process_frame
-	_check(shown.call() == ["Dexterity Node"], "Skill nodes shows the stones alone (%s)" % [shown.call()])
+	_check(not BagPage.FILTERS.has(SkillTree.SLOT) and "Dexterity Node" not in shown.call()
+			and shown.call().size() == 3, "a skill node shows under no tab (%s)" % [shown.call()])
 	page.queue_free()
 	_clear_save()
 	return true

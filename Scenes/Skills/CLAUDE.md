@@ -1,7 +1,7 @@
 <!-- Loaded automatically when a file in this folder is read. The project overview and shared rules are in the root CLAUDE.md. -->
 
 ## Skills (`Scenes/Skills/`)
-**The player calls them skill nodes** (the user's rename, 2026-10-09: "Strength Node", the bag's "Skill nodes" tab, `LootTable.RENAMED` carrying old saves over); the code still says stone (`is_stone`, `stone_tier`, the slot `"stone"`, the save's keys).
+**The player calls them skill nodes** (the user's rename, 2026-10-09: "Strength Node", `LootTable.RENAMED` carrying old saves over); the code still says stone (`is_stone`, `stone_tier`, the slot `"stone"`, the save's keys).
 The player's own skill tree (the user's design, 2026-10-08; the why is `DESIGN.md`), grown out of a fixed root from **skill stones**: items that drop and are crafted like gear, placed from the bag during a run, where they stay inert until the next world, or on the black screen of a transcension. Every level past the first is one skill point, spent as a rank in a placed stone. The points are **not stored**: the free points are `Skills.earned(level) - spent()`, so a save can never disagree with itself.
 
 | File | Contents |
