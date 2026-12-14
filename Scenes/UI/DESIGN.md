@@ -232,7 +232,7 @@ seen in a screenshot (gold on the cream again).
 The node carried by its grip wears the same ring, as in the mock: fading it with its branch was built first and
 turned back to the mock's look. The root is never ringed.
 
-**Moving.** The grip lifts a placed node with everything under it: dragged (`lift_asked`, then the bag's `_lift`), or
+**Moving** (on the black screen alone since 2026-12-14). The grip lifts a placed node with everything under it: dragged (`lift_asked`, then the bag's `_lift`), or
 tapped (`grip_tapped`, the bag's `_carry`) and then a free socket tapped to put it there; any other tap puts it down.
 It goes only into an empty slot (`SkillTree.can_move`: never into its own branch, and no stone of it deeper than that
 stone reaches) and keeps its points (`Skills.move`, then `settle`: a point in a node with no point above it any more
@@ -250,6 +250,19 @@ root breathing until the first point ever. The card is the item card, from the s
 **Where it stands is unchanged:** the star's titled panel at most `TREE_MOST` across, the black screen's stones page,
 and `SkillsPage` for the reels, all one `SkillTreeView`. Across the default window the star's tree gets about 180
 panel pixels, so its lines wrap more there than held upright; its room was left as it was.
+
+## Deep trees and the grip (2026-12-14)
+
+**The indents share a fixed room.** Each step down took `INDENT` (10) off a shelf, all of it out of the words: in the
+180 px the star's tree has across the default window a node nine deep had some 30 px left, broke words in two and stood
+179 px tall. The user picked "the step fits the depth" off `tools/qa/skill_indent_m1.png`, over ten pixels for three
+levels and three after: `_step_for` shares `INDENT_ROOM` (40) among the deepest stone's steps, never over `INDENT` nor
+under `INDENT_LEAST`, the least an elbow reads in. A tree up to four deep is as it was. Only stones count, not free
+slots, or lifting a node would shift every row. At 320 px nothing wrapped more for its depth.
+
+**The grip is the black screen's alone** (the user's: "remove the drag and drop icon when not in ascension view"). In a
+run the dots and their zone are gone, the words have their 12 px and a press there is a point like anywhere on the
+shelf, so a placed node cannot be moved until the transcension; one from the bag is still placed, and still replaces.
 
 ## Empty slots and elbows (2026-12-11)
 
@@ -806,8 +819,8 @@ The floating card for the orb under the cursor: name, what it does, a status lin
 `OrbCard.fill`'s `note` replaces the status line -- `TownPage._orb_square` puts the orb vendor's price or trade there, on its own card, in place of a `tooltip_text`, on the item card's cream `TextPanel` in the colours picked for cream (`TEXT`, `TEXT_SOFT`, leaf, rust, `SLOT_TAN_DK` where gold would be). `WIDTH` (150, `ItemCard`'s and `DropsView.INSPECT_WIDTH` too) is narrow enough to place anywhere and wide enough that a sentence is three lines and not seven. With none held it says so in words because a faded icon cannot say whether the orb was spent or never found
 
 #### skill_tree_view.gd
-The skill tree as a list (the user's, 2026-12-10; the why: "The skill tree as a list (2026-12-10)"): a `VBoxContainer` of rows, each `INDENT` a step down the tree of air, then a shelf or a socket, then `GAP` of air before the scroll's bar, in `_rows`' order (the root, then each node followed by all that hangs off it).
-**A shelf** (`_shelf`, a `PanelContainer` on `_wood()`: the `WoodPanel` with `STONE_AT` round the stone and `WOOD_RIGHT`, at least `SHELF_LEAST` tall): a holder `LINES_AT` wide holding the stone's `ItemSlot.bare` (its `icon()`, the root's `SkillTree.icon("root")`, no card since 2026-12-11: the shelf writes its totals) and the badge (`_badge`: `ui_char_badge.png` as a `StyleBoxTexture`, at least `BADGE_TALL`, grown both ways about the stone's middle and up off the holder's foot, the holder held at the shelf's least height so it stays at the stone's foot); the lines (`_write`: a capstone's effect, `stat_lines`, `mod_lines(Settings.item_details)`, autowrapped `BONE` body text; the root's damage, written again at each `_dress`); and on a placed node the grip (`_grip_mark`, `GRIP`'s dots in `GRIP_INK`, `GRIP_ZONE` wide).
+The skill tree as a list (the user's, 2026-12-10; the why: "The skill tree as a list (2026-12-10)"): a `VBoxContainer` of rows, each `_step` (`_step_for`) a step down the tree of air, then a shelf or a socket, then `GAP` of air before the scroll's bar, in `_rows`' order (the root, then each node followed by all that hangs off it).
+**A shelf** (`_shelf`, a `PanelContainer` on `_wood()`: the `WoodPanel` with `STONE_AT` round the stone and `WOOD_RIGHT`, at least `SHELF_LEAST` tall): a holder `LINES_AT` wide holding the stone's `ItemSlot.bare` (its `icon()`, the root's `SkillTree.icon("root")`, no card since 2026-12-11: the shelf writes its totals) and the badge (`_badge`: `ui_char_badge.png` as a `StyleBoxTexture`, at least `BADGE_TALL`, grown both ways about the stone's middle and up off the holder's foot, the holder held at the shelf's least height so it stays at the stone's foot); the lines (`_write`: a capstone's effect, `stat_lines`, `mod_lines(Settings.item_details)`, autowrapped `BONE` body text; the root's damage, written again at each `_dress`); and on a placed node of the black screen's the grip (`_grip_mark`, `GRIP`'s dots in `GRIP_INK`, `GRIP_ZONE` wide).
 **`fill(skills, ranked, fits, points, more)` builds the rows only when `_shape` changes** (the root's slots, the stones, the free slots, `carried`), else re-dresses them, since rebuilding a grown tree at every point made a held press crawl. `ranked` is spending `points` (`more` is `SkillTree.most_ranks`'); `fits`, while a node is held, is where it may go: the empty slots it fits (`_empty`) stand as sockets (`_socket`: `SOCKET_FILL`, an ink edge, `SOCKET_DASH` dashes inside) and the shelves it fits are ringed.
 **`_dress(path)`:** grey (`_greyed`: `grey.gdshader` on the shelf, `use_parent_material` down it) while inert but on the black screen (`black`); lit where `ranked` and `SkillTree.can_rank` (`_light`: since 2026-12-11, the user's ask, the light a card wears while the orb in hand could go into it -- `orb_shine` at `ItemCard.HOVER_LIFE`, power 0 -- round the whole shelf, a child of the list added after the rows and hollow over the shelf as `shine`'s, refitted as the rows move; set to `LIGHTS` or `ROOT_LIGHT`, `GLOW_REACH` the card's `SHINE_REACH`; while `teaching` the root's `TEACH_REACH` breathing by `TEACH_PULSE`, still at `Anim.NONE`); ringed (`_ring` on the shelf's `draw`: `RING` dashes over its own edge, `_dashes`' three on and two off) where `fits` says, and the `carried` node, never the root; the badge's `INERT_MARK`, the root's count or `rank/most`; `ItemCard.STAYS` on the square where a press spends. `_rings` is every path something can go into, lit, ringed or a socket.
 **Presses** (`_gui_input`; nothing in the view takes the mouse): the hand over a shelf, `GRAB` over a grip; a press counts as it lets go. Off a grip, `slot_pressed(path)`, or past `_slop()` (`BagPage.DRAG_THRESHOLD`, a finger's `Cursors.TOUCH_SLOP`) a drag of the scroll it stands in; held still where `ranked`, a press again after `HOLD_DELAY`, each wait `HOLD_SPEEDUP` of the last down to `HOLD_FASTEST` (`repeating`, `hold_ended`). On a grip, `grip_tapped(path)` as it lets go where it went down, or `lift_asked(path)` once it travels. While Godot drags (`gui_is_dragging`) or a press is held, `_process` scrolls the scroll when the mouse is within `EDGE_SCROLL` of its top or foot (`_scroll_at_edge`, `EDGE_SPEED`).

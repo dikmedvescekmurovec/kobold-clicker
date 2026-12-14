@@ -3,9 +3,9 @@ extends VBoxContainer
 ## The skill tree as a list (the user's, 2026-12-10; the mock is `tools/qa/skill_list_m3.png`): a wood shelf a
 ## node, in the order a walk down the tree meets them, each stepped in a little past the one it hangs off. On a
 ## shelf, the node's stone with its points on a badge at its foot (the player's level badge), its lines beside it,
-## and on its right the grip that lifts it. A slot nothing stands in shows while a node is held, and always on the
-## black screen, as a socket among the shelves (`fill`'s `fits`). Nothing in it takes the mouse, for the bag's
-## reason: this Control hears every press and works out the shelf (`slot_pressed`, `grip_tapped`, `lift_asked`).
+## and on the black screen alone, on its right, the grip that lifts it. A slot nothing stands in shows while a node
+## is held, and always on the black screen, as a socket among the shelves (`fill`'s `fits`). Nothing in it takes
+## the mouse, for the bag's reason: this Control hears every press and works out the shelf (`slot_pressed`, `grip_tapped`, `lift_asked`).
 
 ## A press on a shelf or a socket, by path (`SkillTree`), off its grip.
 signal slot_pressed(path: String)
@@ -16,8 +16,12 @@ signal lift_asked(path: String)
 ## A press held on a shelf has let go after spending at least once (`repeating`).
 signal hold_ended
 
-## How far in each step down the tree stands, the air between two shelves, and a shelf at its shortest.
+## How far in each step down the tree stands: `INDENT` until the deepest node's would pass `INDENT_ROOM`, then that
+## room shared out, or a deep shelf has no width left for its words (`_step`; the user's, 2026-12-14).
 const INDENT := 10
+const INDENT_LEAST := 4
+const INDENT_ROOM := 40
+## The air between two shelves, and a shelf at its shortest.
 const GAP := 3
 ## The elbow from a row's parent to it (`_draw`).
 const LINK := Palette.INK
@@ -79,7 +83,8 @@ var shelves := {}
 ## Whether the root's light is the tutorial's, until the player's first point ever is spent
 ## (`Inventory.FIRST_POINT`). Set before `fill`.
 var teaching := false
-## The black screen's: an inert node is about to wake there, and is drawn as any other. Set before `fill`.
+## The black screen's: an inert node is about to wake there, and is drawn as any other, and a placed node wears
+## its grip there alone (the user's, 2026-12-14). Set before `fill`.
 var black := false
 ## Every free slot stands, held node or not, as on the black screen (`Settings.tree_slots`). Set before `fill`.
 var all_slots := false
@@ -103,6 +108,8 @@ var _badges := {}
 var _words := {}
 ## What the rows were built for: the root's slots, the stones, the free slots, `carried` (`fill`).
 var _shape := []
+## The indent a step down the tree, as the rows were built (`_step_for`).
+var _step := INDENT
 ## A press: where it went down, how far it has moved, and the grip it went down on (a path, or null).
 var _press_at := Vector2.INF
 var _dragged := 0.0
@@ -138,7 +145,8 @@ func _draw() -> void:
 			continue
 		var from := _rect_of(parent)
 		var to := _rect_of(shelves[path])
-		var x := from.position.x + (INDENT - LINK_WIDE) / 2.0
+		# Whole pixels, the step being odd at some depths.
+		var x := from.position.x + floorf((_step - LINK_WIDE) / 2.0)
 		var mid := to.get_center().y
 		draw_rect(Rect2(x, from.end.y, LINK_WIDE, mid - from.end.y + LINK_WIDE / 2.0), LINK)
 		draw_rect(Rect2(x, mid - LINK_WIDE / 2.0, to.position.x - x, LINK_WIDE), LINK)
@@ -207,11 +215,12 @@ func _build(free: Array[String]) -> void:
 	_lights = {}
 	_badges = {}
 	_words = {}
+	_step = _step_for(_skills.stones)
 	for path: String in _rows("", free, []):
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 0)
-		row.add_child(_air(0 if flat else SkillTree.depth_of(path) * INDENT))
+		row.add_child(_air(0 if flat else SkillTree.depth_of(path) * _step))
 		var shelf := _socket() if path in free else _shelf(path)
 		shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(shelf)
@@ -228,6 +237,15 @@ func _build(free: Array[String]) -> void:
 		add_child(light)
 
 
+## The indent a tree of `stones` stands at. The stones' depth, never a free slot's: lifting a node shows the slots,
+## and must not shift the rows.
+static func _step_for(stones: Dictionary) -> int:
+	var deepest := 1
+	for path: String in stones:
+		deepest = maxi(deepest, SkillTree.depth_of(path))
+	return clampi(INDENT_ROOM / deepest, INDENT_LEAST, INDENT)
+
+
 static func _air(wide: float) -> Control:
 	var air := Control.new()
 	air.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -235,7 +253,8 @@ static func _air(wide: float) -> Control:
 	return air
 
 
-## A placed node's shelf (or the root's): the stone over its light, the badge at its foot, the lines, the grip.
+## A placed node's shelf (or the root's): the stone over its light, the badge at its foot, the lines, and on the
+## black screen the grip.
 func _shelf(path: String) -> PanelContainer:
 	var stone: Item = _skills.stones.get(path)
 	var shelf := PanelContainer.new()
@@ -266,7 +285,7 @@ func _shelf(path: String) -> PanelContainer:
 	line.add_child(words)
 	_words[path] = words
 	_write(path)
-	if stone != null:
+	if stone != null and black:
 		line.add_child(_grip_mark())
 	return shelf
 
@@ -631,9 +650,10 @@ func slot_at(at: Vector2) -> Variant:
 	return null
 
 
-## The placed node whose grip is under `at`, or null: the shelf's right `GRIP_ZONE`, its margin and all.
+## The placed node whose grip is under `at`, or null: the shelf's right `GRIP_ZONE`, its margin and all. Only the
+## black screen has grips (`black`).
 func _grip_at(at: Vector2) -> Variant:
-	var path: Variant = slot_at(at)
+	var path: Variant = slot_at(at) if black else null
 	if path == null or not _skills.stones.has(path):
 		return null
 	return path if at.x >= _rect_of(shelves[path]).end.x - GRIP_ZONE - WOOD_RIGHT else null

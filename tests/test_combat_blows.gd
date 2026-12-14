@@ -1358,6 +1358,9 @@ func _test_settings() -> bool:
 	var band := ModifierTable.band_for("increased_damage", piece.level)
 	_check(piece.mod_lines(true)[0] == "+14(%d-%d)%% increased Damage T1" % band,
 			"a detailed line carries its band: %s" % piece.mod_lines(true)[0])
+	piece.mods = [{"id": "increased_damage", "value": 5619}]
+	_check(piece.mod_lines(true)[0] == "+5,619(%d-%d)%% increased Damage T1" % band,
+			"after the whole of a number with a comma in it: %s" % piece.mod_lines(true)[0])
 
 	Settings.animations = Settings.Anim.NONE
 	var combat: CombatScene = load("res://Scenes/Combat/combat_scene.tscn").instantiate()

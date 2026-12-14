@@ -407,10 +407,10 @@ func _mod_line(mod: Dictionary, detailed: bool) -> String:
 	var line := ModifierTable.line(mod)
 	if detailed and not line.is_empty():
 		# The band goes hard against the line's first number and ahead of its unit: "+4(1-4)s",
-		# "come 30(20-40)% later". The number may be `BigNumber`'s "1.23M" or "1.23e36". The band is written
-		# the way the number is (`ModifierTable.amount`) less the unit; a signed one as its reach ("±2"),
+		# "come 30(20-40)% later". The number may be `BigNumber`'s "5,619", "1.23M" or "1.23e36". The band is
+		# written the way the number is (`ModifierTable.amount`) less the unit; a signed one as its reach ("±2"),
 		# and a band of one number not at all.
-		var number := RegEx.create_from_string("[+-]?[0-9][0-9.]*(e[0-9]+|[A-Z][a-z]?)?").search(line)
+		var number := RegEx.create_from_string("[+-]?[0-9][0-9.]*(,[0-9]{3})*(e[0-9]+|[A-Z][a-z]?)?").search(line)
 		var id := str(mod["id"])
 		var band := ModifierTable.band_for(id, tier_of(mod))
 		if number != null and band[0] != band[1]:

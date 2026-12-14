@@ -225,8 +225,8 @@ const SECTIONS: Array[Dictionary] = [
 			"Drag a skill node onto the tree. Drop it on a free slot to place it, or on a node to "
 					+ "replace that node. Slots too far from the root for its tier are dimmed.",
 			"You can also click or tap a node, then a free slot or a placed node.",
-			"To move a node, drag it by the grip on its right. Everything under it moves with it, points and all. "
-					+ "Or tap the grip, then tap a free slot.",
+			"You can move a placed node only while you transcend: drag it by the grip on its right, or tap the grip, "
+					+ "then a free slot. Everything under it moves with it.",
 			"A skill node you place during a run remains **inert** and can't accept skill points until you transcend. "
 					+ "A node you replace goes back to your bag. Points in nodes that lose the node above them come back "
 					+ "to you.",

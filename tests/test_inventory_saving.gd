@@ -1006,7 +1006,7 @@ func _test_key_clicks() -> bool:
 ## The ordinary bag's tree, during a run: there only under the star, never at a counter, a node open wearing
 ## Place instead (the user's, 2026-11-08);
 ## a node let go on a free slot is placed inert and saved; an orb lands on an inert node alone; a press on one
-## with nothing in hand says why it does nothing; and a placed node moves by its grip, tapped or dragged.
+## with nothing in hand says why it does nothing; and a placed node has no grip to move it by.
 func _test_tree_in_run() -> bool:
 	var run := Inventory.new()
 	var awake := Item.new()
@@ -1092,14 +1092,10 @@ func _test_tree_in_run() -> bool:
 	_check(page._tree._told == "0.0" and page._tree.has_meta(TipCard.NOW),
 			"a press on it with nothing in hand says why it does nothing")
 
-	# Moved by its grip (the user's, 2026-12-10): a tap picks it up, the free slots it fits showing and its shelf
-	# ringed, and a tap on one puts it there, still inert; a tap anywhere else puts it down.
-	page._tree.grip_tapped.emit("0.0")
-	_check(page._carried == "0.0" and page._tree.shelves.has("0.1")
-			and page._tree.shelves["0.0"].get_meta("ringed"), "a tap on its grip picks it up")
-	page._on_tree_pressed("0")
-	_check(page._carried.is_empty() and run.skills.stones["0.0"] == found and not page._tree.shelves.has("0.1"),
-			"a tap on a node puts it down")
+	# No grip during a run (the user's, 2026-12-14): a node is moved on the black screen alone.
+	var shelf: Rect2 = page._tree._rect_of(page._tree.shelves["0.0"])
+	_check(page._tree._grip_at(Vector2(shelf.end.x - 4.0, shelf.get_center().y)) == null,
+			"a node placed has no grip in a run")
 	page._tree_slots.button_pressed = true
 	_check(Settings.tree_slots and page._tree.shelves.has("0.1"), "the toggle on, every empty slot stands")
 	_check(not page._tree_auto.visible, "no auto-fill toggle before the seventh wall")
@@ -1108,27 +1104,6 @@ func _test_tree_in_run() -> bool:
 			"and it switches the auto-fill")
 	page._tree_auto.button_pressed = true
 	_check(Settings.tree_auto and page._tree_auto.theme_type_variation == "GreenIconButton", "green while on")
-	page._tree.grip_tapped.emit("0.0")
-	page._on_tree_pressed("0.1")
-	_check(run.skills.stones.get("0.1") == found and not run.skills.stones.has("0.0") and found.inert
-			and page._carried.is_empty(), "and one on a free slot moves it there, still inert")
-	_check(Inventory.load_from(TEST_PATH).skills.stones.get("0.1") != null, "written at once")
-	# Dragged by its grip: the drag's slots are the carried node's, so the one aimed for is found that way.
-	await process_frame
-	var shelf: Control = page._tree.shelves["0.1"]
-	var grip := shelf.get_global_transform_with_canvas() * Vector2(shelf.size.x - 4.0, shelf.size.y / 2.0)
-	page._tree.grip_tapped.emit("0.1")
-	await process_frame
-	await process_frame
-	# The slot over it: the one under it stands past the foot of the scroll here.
-	var aim := _middle(page._tree.shelves["0.0"])
-	page._tree.grip_tapped.emit("0.1")
-	await process_frame
-	await process_frame
-	await _mouse_drag(grip, aim)
-	await process_frame
-	_check(run.skills.stones.get("0.0") == found and not run.skills.stones.has("0.1"),
-			"a node dragged by its grip onto a free slot moves there (%s)" % [run.skills.stones.keys()])
 
 	# Spending on the star's tree: a point a press, the head and the Reset following, on the same squares.
 	run.level = 5
@@ -1227,6 +1202,29 @@ func _test_drag_and_drop() -> bool:
 	_check(inventory.skills.stones["0"] == stone and starter in inventory.items and stone not in inventory.items,
 			"a stone let go over the tree's node is placed, and the one it replaces comes back to the bag")
 	_check(tree_view.call()._rings.is_empty(), "and nothing is ringed after")
+
+	# A placed node moved by its grip (the user's, 2026-12-10): a tap picks it up, its shelf ringed, and a tap on a
+	# free slot puts it there; a tap anywhere else puts it down.
+	var moved := _node("Dexterity Node", "global_increased_attack_speed")
+	moved.stone_tier = 2
+	inventory.skills.stones["0.0"] = moved
+	stones.refresh()
+	stones._tree.grip_tapped.emit("0.0")
+	_check(stones._carried == "0.0" and stones._tree.shelves["0.0"].get_meta("ringed"), "a tap on its grip picks it up")
+	stones._on_tree_pressed("0")
+	_check(stones._carried.is_empty() and inventory.skills.stones["0.0"] == moved, "a tap on a node puts it down")
+	stones._tree.grip_tapped.emit("0.0")
+	stones._on_tree_pressed("0.1")
+	_check(inventory.skills.stones.get("0.1") == moved and not inventory.skills.stones.has("0.0")
+			and stones._carried.is_empty(), "and one on a free slot moves it there")
+	await process_frame
+	await process_frame
+	var shelf: Control = stones._tree.shelves["0.1"]
+	var grip := shelf.get_global_transform_with_canvas() * Vector2(shelf.size.x - 4.0, shelf.size.y / 2.0)
+	await _mouse_drag(grip, _middle(stones._tree.shelves["0.0"]))
+	await process_frame
+	_check(inventory.skills.stones.get("0.0") == moved and not inventory.skills.stones.has("0.1"),
+			"a node dragged by its grip onto a free slot moves there (%s)" % [inventory.skills.stones.keys()])
 	stones.queue_free()
 	_check(await _test_tree_in_run() == true, "the tree in a run tests ran to the end")
 	var back := InputEventMouseMotion.new()

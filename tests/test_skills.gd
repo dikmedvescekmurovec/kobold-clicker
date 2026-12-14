@@ -731,14 +731,16 @@ func _test_page() -> bool:
 	_check(not middle.hint.is_valid() and middle.tooltip_text.is_empty(), "the root's stone has no card")
 	_check(middle.has_meta(ItemCard.STAYS) and view.squares["0"].has_meta(ItemCard.STAYS),
 			"and a card stays up through the press that spends a point")
-	# The grip, on a node's right and never the root's: a press there let go where it went down picks the node
-	# up, one that travels lifts it, and neither spends a point.
+	# The grip, the black screen's alone (the user's, 2026-12-14), on a node's right and never the root's: a press
+	# there let go where it went down picks the node up, one that travels lifts it, and neither spends a point.
 	var tapped: Array = []
 	var lifted: Array = []
 	view.grip_tapped.connect(func(path: String) -> void: tapped.append(path))
 	view.lift_asked.connect(func(path: String) -> void: lifted.append(path))
 	var shelf_rect: Rect2 = view._rect_of(view.shelves["0"])
 	var grip := Vector2(shelf_rect.end.x - 4.0, shelf_rect.get_center().y)
+	_check(view._grip_at(grip) == null, "no grip off the black screen: a press there is the shelf's")
+	view.black = true
 	_check(view._grip_at(grip) == "0" and view._grip_at(on) == null
 			and view._grip_at(Vector2(view._rect_of(view.shelves[""]).end.x - 4.0, centre.y)) == null,
 			"a node's grip is its shelf's right, and the root has none")
@@ -751,6 +753,7 @@ func _test_page() -> bool:
 	view._gui_input(_left(grip, false))
 	_check(lifted == ["0"] and tapped == ["0"], "a drag from it lifts the node (%s)" % [lifted])
 	_check(pressed == ["0", ""] and inventory.skills.spent() == spent, "and neither is a point")
+	view.black = false
 	# A press held still puts a point in again and again, and letting go adds none more.
 	inventory.level = 20
 	page.open()
@@ -843,8 +846,20 @@ func _test_layout() -> bool:
 	_check(view.shelves.keys().all(stepped), "each a step further in than the last")
 	_check((view.squares["0.1"] as ItemSlot).item == skills.stones["0.1"] and (view.squares[""] as ItemSlot).item == null,
 			"a node's stone a square the card can write, and the root's")
-	_check(view.shelves["0"].get_child(0).get_child_count() == 3 and view.shelves[""].get_child(0).get_child_count() == 2,
-			"a node with its grip on the right, the root with none")
+	_check(view.shelves["0"].get_child(0).get_child_count() == 2, "no grip on a node during a run")
+	var black := SkillTreeView.new()
+	black.black = true
+	black.fill(skills, false)
+	_check(black.shelves["0"].get_child(0).get_child_count() == 3 and black.shelves[""].get_child(0).get_child_count() == 2,
+			"on the black screen a node with its grip on the right, the root with none")
+	black.free()
+	# A deep tree's steps shrink, so its last shelf keeps its width (the user's, 2026-12-14).
+	var deep := {}
+	for depth in range(1, 10):
+		deep["0" + ".0".repeat(depth - 1)] = null
+		var step := SkillTreeView._step_for(deep)
+		_check(step == SkillTreeView.INDENT if depth <= 4 else step * depth <= SkillTreeView.INDENT_ROOM,
+				"%d deep, the indents keep to their room (%d a step)" % [depth, step])
 	view.fill(skills, false, func(_path: String) -> bool: return true)
 	_check(view.shelves.keys() == ["", "0", "0.0", "0.0.0", "0.0.1", "0.1", "0.2"],
 			"held, the free slots stand where they are (%s)" % [view.shelves.keys()])
