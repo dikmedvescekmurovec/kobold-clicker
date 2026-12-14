@@ -29,7 +29,7 @@ const SHOWN := {
 	DISTANT: {"name": "Distant charting", "icon": "res://Assets/UI/ui_icon_flag.png",
 			"tip": "Chart any tile you can see, fighting for every tile on the way"},
 	LOADOUTS: {"name": "Loadouts", "icon": "res://Assets/UI/ui_icon_swap.png",
-			"tip": "Three sets of gear for each doll, switched in one press"},
+			"tip": "Three sets of gear for you and three for your heirlooms, switched in one press"},
 	FILTER: {"name": "Item filter", "icon": "res://Assets/UI/ui_icon_filter_brown.png",
 			"tip": "Leave behind the loot you do not want"},
 	AUTOFILL: {"name": "Auto-fill", "icon": "res://Assets/UI/ui_icon_tree.png",

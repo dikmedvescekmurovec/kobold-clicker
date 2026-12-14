@@ -434,7 +434,7 @@ const UNIQUES := {
 		"hint": "The attributes on your heirlooms count for more.",
 		"mods": ["added_intelligence", "added_crit"],
 		"effect": "echo",
-		"effect_text": "The attributes on your heirlooms' doll count {times} times.",
+		"effect_text": "The attributes on your equipped heirlooms count {times} times.",
 		"ranks": {"times": [2, 2.5, 3, 4]},
 		"peak": "Every heirloom counts as one plus higher.",
 	},

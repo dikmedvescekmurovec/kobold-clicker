@@ -340,7 +340,7 @@
 ## v0.9.4 (2026-11-06)
 
 ### Loadouts
-- Break the fifth wall to unlock **loadouts**: three gear sets for you and three for your heirlooms, switched with the 1 2 3 buttons over the doll or keys 1 to 3.
+- Break the fifth wall to unlock **loadouts**: three gear sets for you and three for your heirlooms, switched with the 1 2 3 buttons over your equipment or keys 1 to 3.
 
 ## v0.9.3 (2026-11-05)
 
@@ -626,7 +626,7 @@
 - Runes only change the modifiers runes gave. A tile's own modifiers stay as they are.
 
 ### Drag & Drop
-- Drag gear between the bag and the doll, and skill nodes from the bag onto the tree. The spots that can't take what you hold go dim, and a gold outline marks where it will land.
+- Drag gear between your bag and equipment, and skill nodes from the bag onto the tree. The spots that can't take what you hold go dim, and a gold outline marks where it will land.
 - The bag has a new tab for skill nodes.
 
 ### Heirlooms
@@ -665,7 +665,7 @@
 
 ### Towns
 - The blacksmith shows the whole piece you hold up to him.
-- Your doll stands at every town counter.
+- Your equipment is shown at every town counter.
 - Bounty cards always show the land level and the lands an enemy lives in.
 - A kill on land too shallow for your bounty tells you so, and Claim takes you to the town.
 

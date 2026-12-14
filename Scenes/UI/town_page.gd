@@ -1102,7 +1102,7 @@ func _fill_smith() -> void:
 func _fill_idle_smith() -> void:
 	var body := _scrolled(ROW_GAP)
 	body.add_child(_smith_bench())
-	body.add_child(_sign("Open an item in your bag or on your doll.", Palette.TEXT_SOFT))
+	body.add_child(_sign("Open an item from your bag or equipment.", Palette.TEXT_SOFT))
 	body.add_child(UITheme.rule(BODY_WIDTH))
 	var cap := _upgrade_cap()
 	var pieces := inventory.items + inventory.equipment.items()
@@ -1122,7 +1122,7 @@ func _smith_bench() -> HBoxContainer:
 	var bench := HBoxContainer.new()
 	bench.add_theme_constant_override("separation", ROW_GAP)
 	bench.alignment = BoxContainer.ALIGNMENT_CENTER
-	var square := ItemSlot.empty("Open an item in your bag or on your doll", tab_mark(TownServices.SMITH, false))
+	var square := ItemSlot.empty("Open an item from your bag or equipment", tab_mark(TownServices.SMITH, false))
 	square.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bench.add_child(square)
 	bench.add_child(_swing.portrait())

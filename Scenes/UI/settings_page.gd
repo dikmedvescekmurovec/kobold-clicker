@@ -553,7 +553,7 @@ func _open_dev() -> void:
 			"The fortuneteller offers Banish however few uniques are unlocked, from the next time her tab is opened",
 			func(on: bool) -> void: Settings.banish_now = on))
 	body.add_child(_tipped_tick("Unlock loadouts", Settings.loadouts_now,
-			"The loadout buttons stand over both dolls before the fifth wall, from the next time the bag is opened",
+			"The loadout buttons stand over your equipment before the fifth wall, from the next time the bag is opened",
 			func(on: bool) -> void: Settings.loadouts_now = on))
 	body.add_child(_button("Gold x10", "LightButton", "Multiply your gold by ten", cash_pressed.emit))
 	body.add_child(_button("Skill points +10", "LightButton", "Ten levels, and the ten skill points they earn",
