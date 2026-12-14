@@ -2,23 +2,19 @@
 
 ## v0.16.0 (2026-12-14)
 
-### Skill tree
-- Skill nodes wait beside the skill tree and no longer show in your bag. They can't be sold or taken to the blacksmith any more.
-- Past the seventh ice wall, a button at the tree's top right switches the **Auto-fill** off and on.
-- The buttons at the tree's top right are bigger, and green while they are on.
-- Deep trees keep more room for their text.
-- A placed node can be moved only while you transcend. You can still replace one during a run.
+### Less waiting
+- Big bags open up significantly faster, and fights no longer stutter when you carry a lot of loot.
+- Coming back from a long camp no longer freezes the game. Watch your loot roll in instead.
 
-### Camp
-- A long camp shows its loot coming in: a bar, the kills, items and orbs so far, and the newest finds.
+### Skill tree
+- You can now turn **Auto-fill** off and save your points. The switch is at the top right of the tree.
+- Skill nodes no longer clutter your bag. Find them next to the skill tree. This also means you can't sell them or take them to the blacksmith.
+- Removed the drag icon from placed nodes during a run. You can still replace them mid-run, and move them while transcending.
+- Text in deep skill trees is no longer squashed.
 
 ### Items
-- The green arrow on better gear shows only until your first ice wall falls.
-
-### Performance
-- The game starts much faster after a long camp.
-- Fights and the bag no longer slow down when you carry a lot of items.
-- On a phone, leaving the game in the middle of a fight saves what you found.
+- The green upgrade arrows now disappear after your first ice wall. Checking every item was slowing the game down.
+- Fixed roll ranges showing up in the middle of numbers over 999.
 
 ## v0.15.2 (2026-12-11)
 
