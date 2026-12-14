@@ -367,6 +367,16 @@ func _pages(hero: Inventory) -> Dictionary:
 			for i in page.presses() - 1:
 				page.advance()
 			return page,
+		"comic_revenge": func(scale: float) -> Control:
+			var page := Comic.new(scale, Comic.REVENGE)
+			root.add_child(page)
+			for i in page.presses() - 1:
+				page.advance()
+			return page,
+		"comic_chase": func(scale: float) -> Control:
+			var page := Comic.new(scale, Comic.CHASE)
+			root.add_child(page)
+			return page,
 		"black_curses": func(scale: float) -> Control:
 			var page: TranscendPage = black.call(scale)
 			page._show_curses()

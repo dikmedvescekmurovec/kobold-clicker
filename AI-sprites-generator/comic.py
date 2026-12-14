@@ -1,6 +1,6 @@
-"""The intro comic: one page of five panels the game shows on a first run, before the map -- drawn from
-the game's own backdrops and sprites at one fighter pixel a pixel, on the battle backdrops' 384x216
-grid, so the page is a fight's size and is shown at the same whole zoom.
+"""The game's comics (`STORIES`: `reborn` opens a first run, `revenge` the first descent to Gollux, `chase`
+follows his first beating), drawn from the game's own backdrops and sprites at one fighter pixel a pixel, on the
+battle backdrops' 384x216 grid, so the page is a fight's size and is shown at the same whole zoom.
 
 `python comic.py [tag]` writes qa/comic_<tag>.png (m1 without one) at 3x, the default window's size.
 """
@@ -15,6 +15,7 @@ import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
 import cover as cv  # noqa: E402
+import hollow  # noqa: E402
 import sideview as sv  # noqa: E402
 
 W, H = 384, 216
@@ -826,6 +827,234 @@ def the_wall(seed=7, layout=2):
     return a, (0, 0)
 
 
+# ---------------------------------------------------------------- "Revenge": before the first Gollux (2026-12-14)
+
+REDS = np.array([rgb(c) for c in ("0e071b", "1c121c", "571c27", "891e2b", "c42430")])
+
+
+def reds(c, stops, dither=0.6):
+    """Colours by their lightness onto `REDS`, dithered between them; `stops` is the lightness each begins at."""
+    light = c[..., :3].astype(float) @ (0.3, 0.59, 0.11)
+    step = np.interp(light, stops, range(len(REDS)))
+    by = cv.BY[: c.shape[0], : c.shape[1]]
+    return REDS[np.clip(np.floor(step + by * dither + (1 - dither) / 2), 0, len(REDS) - 1).astype(int)]
+
+
+def mist(a, top, full, seed=5, tones=("571c27", "891e2b", "c42430")):
+    """Red mist lying on the ground: banks of it, none over row `top` and whole by row `full`."""
+    for i, tone in enumerate(tones):
+        # Stretched sideways, so it lies in banks.
+        n = sv.noise2(seed + i, W, H, 14)[:, np.arange(W) // 3]
+        thick = np.clip((cv.YY - top - i * 12) / (full - top), 0, 1) * 1.3 - (1 - n) * 0.75
+        a[cv.BY < thick] = rgb(tone)
+
+
+def red_hall(stops=(12, 26, 48, 84, 140)):
+    """The cave with the light behind it red."""
+    a = cave()
+    a[:] = reds(a, stops, dither=0.15)
+    return a
+
+
+def rumble():
+    """The dark, the red mist, and something far under it."""
+    sx, sy = 14, 96
+    a = red_hall((20, 40, 76, 150, 255))
+    mist(a, sy + 40, sy + 112)
+    x, base = sx + 53, sy + 48
+    for i, c in enumerate("rrrumble..."):
+        m = cv.text_mask(c, cv.PIXELLARI)
+        ys, xs = np.nonzero(m)
+        g = np.zeros((H, W), bool)
+        g[base - m.shape[0] + (0, 1, 0, -1)[i % 4] + ys, x + xs] = True
+        a[sv.grow(g) & ~g] = rgb("0e071b")
+        a[g] = rgb("c42430")
+        x += m.shape[1] + 2
+    return a, (sx, sy)
+
+
+def gollux_stands():
+    """Him, out of the mist: more of him than the knight ever saw."""
+    sx, sy = 180, 96
+    a = red_hall()
+    cx, foot = sx + 104, sy + 124
+    glow = ((cv.XX - cx) / 104) ** 2 + ((cv.YY - sy - 40) / 70) ** 2
+    for r, tone in ((1, "891e2b"), (0.62, "c42430"), (0.3, "ea323c")):
+        a[(glow < r) & (cv.BY < (r - glow) * 4)] = rgb(tone)
+    g = cv.big(cv.enemy("Gollux", "idle", 0))
+    m, x0, y0 = mask_at(g, cx, foot)
+    shade = g.copy()
+    shade[..., :3] = reds(g, (22, 44, 78, 200, 255))
+    cv.paste(a, shade, cx, foot)
+    a[m & sv.grow(~m)] = rgb("f5555d")
+    eye = ("yyy.....", "yyyyyy..", "ywwwyyyy", ".yywwyyy", "...yyyy.")
+    for ex, ey, rows in ((34, 37, eye), (57, 37, [row[::-1] for row in eye])):  # the pack draws him no face
+        cv.pattern(a, rows, x0 + ex, y0 + ey, {"y": rgb("ffeb57"), "w": WHITE})
+    mist(a, sy + 62, sy + 122, seed=9)
+    return a, (sx, sy)
+
+
+def glimmer():
+    """His eye, close, and a light in it."""
+    a = black()
+    head = cv.big(cv.big(cv.head()))
+    ex, ey = 96, 50  # where the eye stands in the panel
+    cx, foot = ex - 129 + head.shape[1] / 2, ey - 68 + head.shape[0]
+    cv.paste(a, head, cx, foot)
+    # The light goes off him in steps of his own colours, the dark behind him whole.
+    d = np.hypot((cv.XX - ex) / 1.4, cv.YY - ey) + cv.BY * 10
+    ramp = [rgb(c) for c in ("0e071b", "0c2e44", "00396d", "0069aa", "0098dc", "00cdf9")]
+    skin = [rgb(c) for c in ("0e071b", "391f21", "5d2c28", "8a4836", "bf6f4a", "e69c69", "f6ca9f")]
+    for steps, edge in ((1, 24), (1, 46), (1, 66)):
+        was = a.copy()
+        for tones in (ramp, skin):
+            for lo, hi in zip(tones, tones[1:]):
+                a[(was == hi).all(-1) & (d > edge)] = lo
+        a[(was.min(-1) > 120) & (np.ptp(was, axis=-1) < 40) & (d > edge)] = rgb("424c6e")
+    gx, gy = ex + 5, ey - 3
+    for arm, tone in ((13, "0cf1ff"), (10, "94fdff"), (7, "ffffff")):
+        star = (np.abs(cv.XX - gx) ** 0.5 + np.abs(cv.YY - gy) ** 0.5) ** 2 <= arm
+        a[star] = rgb(tone)
+    return a, (0, 0)
+
+
+def poly(*points):
+    """A polygon's pixels, drawn at four times the size so its thin ends taper."""
+    img = Image.new("L", (W * 4, H * 4), 0)
+    ImageDraw.Draw(img).polygon([(x * 4 + 2, y * 4 + 2) for x, y in points], fill=255)
+    return np.array(img.resize((W, H), Image.BOX)) > 110
+
+
+FIRE = ("571c27", "891e2b", "c42430", "ea323c", "ed7614", "ffc825", "ffeb57")
+EYE4 = (134, 72)  # his eye on `close_head`
+
+
+def flat(tone):
+    a = np.zeros((H, W, 3), np.uint8)
+    a[:] = rgb(tone)
+    return a
+
+
+def close_head():
+    """His head at four times its size, the stray end of his dagger cut off it."""
+    return cv.big(cv.big(cv.head()))[:, :186]
+
+
+def blaze(a, e, rings=("ed7614", "ea323c", "c42430", "891e2b"), core="ffeb57"):
+    """An eye with nothing in it but light, spilling round it."""
+    spill = e
+    for tone, cut in zip(rings, (1, 1, 0.5, 0.4, 0.3)):
+        grown = sv.grow(spill)
+        a[grown & ~spill & (cv.BY < cut)] = rgb(tone)
+        spill = grown
+    a[e] = rgb(core)
+    a[e & ~sv.grow(~e)] = WHITE
+
+
+def eye_at(ex, ey, k):
+    """His blank, angry eye at `k` quarters of the four-times head's size, its middle on (ex, ey): the brow slants
+    down to his snout."""
+    return poly(*((ex + x * k, ey + y * k) for x, y in ((-18, -11), (-5, -8), (12, 3), (17, 9), (3, 10), (-9, 4))))
+
+
+def lid(a, ex, ey, k, tone):
+    """His own eye painted out, ready for `eye_at`."""
+    a[poly(*((ex + x * k, ey + y * k) for x, y in ((-16, -14), (4, -14), (16, -2), (14, 6), (0, 14), (-14, 2))))] = \
+        rgb(tone)
+
+
+def trail(a, x, y, length, bow=26):
+    """Light streaming back off his eye."""
+    for k in range(length):
+        yy = int(round(y - k * k / bow * 0.5))
+        if 0 <= yy < H and 0 <= x - k < W:
+            a[yy, x - k] = rgb(("ffffff", "ffeb57", "ffc825", "ed7614", "ea323c")[min(4, k * 5 // length)])
+            if k < length * 0.6:
+                a[yy + 1, x - k] = rgb("ed7614")
+
+
+def flames(a, m, length, way=(0, -1), seed=1, tones=FIRE, sway=5, wide=7, starts=(0, .14, .3, .46, .62, .78, .9)):
+    """Fire streaming off the shape `m` along `way`, in hard tongues: each strand `length` long or short of it."""
+    dx, dy = way
+    along = cv.XX * dx + cv.YY * dy
+    across = cv.XX * -dy + cv.YY * dx
+    heat = np.zeros((H, W))
+    grain = np.random.default_rng(seed).random(900)
+
+    def strand(v, w, off):
+        u = v / w + 300 + off
+        i = np.floor(u).astype(int)
+        f = u - i
+        f = f * f * (3 - 2 * f)
+        return grain[i] * (1 - f) + grain[i + 1] * f
+
+    for k in range(length, -1, -1):
+        t = k / length
+        bend = np.sin(along / 11 + seed) * sway * t + np.sin(along / 5 + seed * 2) * sway * 0.35 * t
+        sx = np.round(cv.XX - dx * k - dy * bend).astype(int)
+        sy = np.round(cv.YY - dy * k + dx * bend).astype(int)
+        ok = (sx >= 0) & (sx < W) & (sy >= 0) & (sy < H)
+        hit = np.zeros((H, W), bool)
+        hit[ok] = m[sy[ok], sx[ok]]
+        v = across + bend
+        far = 0.2 + 0.55 * strand(v, wide, 0) + 0.45 * strand(v, wide * 0.4, 170)
+        heat = np.maximum(heat, np.where(hit, 1 - t / far, 0))
+    for start, tone in zip(starts, tones):
+        a[heat > start] = rgb(tone)
+    return heat
+
+
+def revenge():
+    """The vow comes due: the blade drawn across a wall of fire, and in it his face, black, its eye alight (the user's
+    pick of sixteen, 2026-12-14)."""
+    a = flat("1c121c")
+    flames(a, cv.YY > 98, 96, seed=7, sway=7, wide=9, tones=FIRE[:6], starts=(0, .16, .34, .54, .74, .9))
+    t = np.clip((cv.XX + 10) / (196 + 8), 0, 1)
+    top, low = 17 + 5 * t ** 5, 88 - 64 * t ** 2.2
+    mid, half = (top + low) / 2, (low - top) / 2
+    blade = (np.abs(cv.YY - mid) < half) & (cv.XX < 194)
+    mirror = blade & (cv.XX + cv.YY * 0.5 < 146)
+    face = flat("571c27")
+    ang = np.arctan2(cv.YY - 50, cv.XX - 78)
+    face[np.sin(ang * 14) > 0.4] = rgb("891e2b")
+    head = close_head()
+    light = head[..., :3].astype(float) @ (0.3, 0.59, 0.11)
+    head[..., :3] = np.array([rgb(t) for t in ("0e071b", "1c121c", "391f21")])[np.searchsorted((70, 130), light)]
+    at = (76 - EYE4[0] + head.shape[1] / 2, 50 - EYE4[1] + head.shape[0])
+    cv.paste(face, head, *at)
+    m, _, _ = mask_at(head, *at)
+    edge = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 1))  # the light on his brow and snout
+    face[sv.grow(edge) & m & ~edge & (cv.BY < 0.5)] = rgb("891e2b")
+    face[edge] = rgb("ea323c")
+    lid(face, 76, 50, 1.1, "0e071b")
+    blaze(face, eye_at(76, 50, 1.15), rings=("ffc825", "ed7614", "ea323c", "c42430"))
+    trail(face, 57, 38, 50, 60)
+    out = sv.grow(sv.grow(blade)) & ~blade
+    a[sv.grow(sv.grow(out)) & ~blade & (cv.BY < 0.5)] = rgb("ffeb57")
+    a[out] = INK
+    a[blade] = rgb("c7cfdd")
+    a[blade & (cv.YY < mid)] = WHITE
+    a[mirror] = face[mirror]
+    a[blade & (cv.YY < mid - half + 4)] = WHITE
+    a[blade & (cv.YY > mid + half - 4)] = rgb("ed7614")
+    a[blade & (cv.YY > mid + half - 2)] = rgb("ffc825")
+    for x, w in ((141, 5), (131, 1), (127, 0.6)):
+        a[blade & (np.abs(cv.XX + cv.YY * 0.5 - x) < w)] = WHITE
+    for arm, tone in ((24, "ed7614"), (17, "ffeb57"), (10, "ffffff")):
+        a[(np.abs(cv.XX - 181) ** 0.5 + np.abs(cv.YY - 28) ** 0.5) ** 2 <= arm] = rgb(tone)
+    # Left of the middle: Skip stands over the page's bottom-right corner.
+    wide = cv.text_mask("TIME FOR REVENGE", cv.PIXELLARI).shape[1]
+    sfx(a, "TIME FOR REVENGE", 80 - wide // 2, 85, k=1, bands=(WHITE, WHITE, PAPER), extrude=rgb("891e2b"))
+    return a, (0, 0)
+
+
+# ---------------------------------------------------------------- "Chase": Gollux beaten, and gone (2026-12-14)
+
+def way_he_went():
+    """The cave he went off into, empty, and the red light at its far end; no words (the user's, 2026-12-14)."""
+    return hollow.vaults(), (4, 4)
+
+
 FULL = ((0, 0, W, H),)
 PAGES_B = (((4, 4, 112, 102), (120, 4, 132, 102), (256, 4, 124, 102),
             (4, 110, 108, 102), (116, 110, 132, 102), (252, 110, 128, 102)),
@@ -844,8 +1073,11 @@ SCENES_A = ((slash_kobolds, rude, notice, accept), (registered, quest, loot, hor
 PAGES_C = (PAGES_B[0], PAGES_B[1])
 SCENES_C = ((descend, smash, epic_loot, cocky, lambda: gollux(krak=False), you_died),
             (spawned, confused, weak, stronger))
+PAGES_R = (((4, 4, 176, 102), (184, 4, 196, 102), (4, 110, 176, 102), (184, 110, 196, 102)),)
+SCENES_R = ((rumble, gollux_stands, glimmer, revenge),)
 STORIES = {"hoard": ((PANELS,), (SCENES,)), "selected": (PAGES_A, SCENES_A), "reborn_old": (PAGES_B, SCENES_B),
-           "reborn": (PAGES_C, SCENES_C)}
+           "reborn": (PAGES_C, SCENES_C), "revenge": (PAGES_R, SCENES_R),
+           "chase": ((((4, 4, 376, 208),),), ((way_he_went,),))}
 
 
 def page(panels=PANELS, scenes=SCENES, upto=None):

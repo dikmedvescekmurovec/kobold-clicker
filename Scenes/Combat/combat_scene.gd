@@ -645,7 +645,13 @@ func _on_enemy_coming(_index: int, enemy_name: String, _hp: float) -> void:
 	_slide_enemy()
 
 
-## Runs the enemy in over the walk-in, then leaves it standing.
+## Whether the body at `index` runs off beaten rather than dying: Gollux (the user's, 2026-12-14), who is at
+## the foot of the next depth again.
+func _runs_off(index: int) -> bool:
+	return fight.dungeon and Encounter.tier_in(fight, index) == EnemyRoster.Tier.BOSS
+
+
+## Runs the enemy in over the walk-in, then leaves it standing; one that runs off is gone by its death's end.
 func _slide_enemy() -> void:
 	if fight.finished or fight.index >= fight.lineup.size():
 		return
@@ -655,6 +661,8 @@ func _slide_enemy() -> void:
 		# A walk-in of nothing (spawn speed at its cap) is over before the view sees it.
 		var left := fight.phase_left / fight.walk_in if fight.walk_in > 0.0 else 0.0
 		_enemy.position.x = lerpf(home, view.x * OFFSCREEN_X, left)
+	elif fight.phase == Encounter.Phase.DYING and _runs_off(fight.index):
+		_enemy.position.x = lerpf(view.x * OFFSCREEN_X, home, fight.phase_left / Encounter.DEATH)
 	else:
 		_enemy.position.x = home
 
@@ -768,7 +776,11 @@ func _float_text(text: String, colour: Color, font_size: int, across: float, pop
 
 
 func _on_enemy_died(index: int) -> void:
-	_enemy.play_once("death")
+	if _runs_off(index):
+		_enemy.turn()
+		_enemy.play("walk")
+	else:
+		_enemy.play_once("death")
 	_sounds.death.play()
 	if Settings.animations != Settings.Anim.NONE:
 		var burst := Juice.burst(self, _drop_origin(), _enemy.tint(), DEATH_PIXELS, 220.0,

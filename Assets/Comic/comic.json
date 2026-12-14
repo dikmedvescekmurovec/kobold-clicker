@@ -3,84 +3,134 @@
 		384,
 		216
 	],
-	"pages": [
-		{
-			"panels": [
-				{
-					"file": "page1_1.png",
-					"at": [
-						3,
-						3
-					]
-				},
-				{
-					"file": "page1_2.png",
-					"at": [
-						119,
-						3
-					]
-				},
-				{
-					"file": "page1_3.png",
-					"at": [
-						255,
-						3
-					]
-				},
-				{
-					"file": "page1_4.png",
-					"at": [
-						3,
-						109
-					]
-				},
-				{
-					"file": "page1_5.png",
-					"at": [
-						115,
-						109
-					]
-				},
-				{
-					"file": "page1_6.png",
-					"at": [
-						251,
-						109
-					]
-				}
-			]
-		},
-		{
-			"panels": [
-				{
-					"file": "page2_1.png",
-					"at": [
-						3,
-						3
-					]
-				},
-				{
-					"file": "page2_2.png",
-					"at": [
-						195,
-						3
-					]
-				},
-				{
-					"file": "page2_3.png",
-					"at": [
-						3,
-						109
-					]
-				},
-				{
-					"file": "page2_4.png",
-					"at": [
-						191,
-						109
-					]
-				}
-			]
-		}
-	]
+	"stories": {
+		"intro_comic": [
+			{
+				"panels": [
+					{
+						"file": "page1_1.png",
+						"at": [
+							3,
+							3
+						]
+					},
+					{
+						"file": "page1_2.png",
+						"at": [
+							119,
+							3
+						]
+					},
+					{
+						"file": "page1_3.png",
+						"at": [
+							255,
+							3
+						]
+					},
+					{
+						"file": "page1_4.png",
+						"at": [
+							3,
+							109
+						]
+					},
+					{
+						"file": "page1_5.png",
+						"at": [
+							115,
+							109
+						]
+					},
+					{
+						"file": "page1_6.png",
+						"at": [
+							251,
+							109
+						]
+					}
+				]
+			},
+			{
+				"panels": [
+					{
+						"file": "page2_1.png",
+						"at": [
+							3,
+							3
+						]
+					},
+					{
+						"file": "page2_2.png",
+						"at": [
+							195,
+							3
+						]
+					},
+					{
+						"file": "page2_3.png",
+						"at": [
+							3,
+							109
+						]
+					},
+					{
+						"file": "page2_4.png",
+						"at": [
+							191,
+							109
+						]
+					}
+				]
+			}
+		],
+		"revenge_comic": [
+			{
+				"panels": [
+					{
+						"file": "revenge1_1.png",
+						"at": [
+							3,
+							3
+						]
+					},
+					{
+						"file": "revenge1_2.png",
+						"at": [
+							183,
+							3
+						]
+					},
+					{
+						"file": "revenge1_3.png",
+						"at": [
+							3,
+							109
+						]
+					},
+					{
+						"file": "revenge1_4.png",
+						"at": [
+							183,
+							109
+						]
+					}
+				]
+			}
+		],
+		"chase_comic": [
+			{
+				"panels": [
+					{
+						"file": "chase1_1.png",
+						"at": [
+							3,
+							3
+						]
+					}
+				],
+				"tall": "chase1_tall.png"
+			}
+		]
+	}
 }

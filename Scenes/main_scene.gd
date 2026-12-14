@@ -1736,12 +1736,26 @@ func _on_dungeon_pressed() -> void:
 	_combat = load(COMBAT_SCENE).instantiate()
 	_combat.finished.connect(_on_dungeon_finished)
 	_combat.rune_gained.connect(_on_rune_gained)
+	# Deferred: it is said inside the fight's own step, which the comic stops.
+	fight.enemy_coming.connect(func(_index: int, _name: String, _hp: float) -> void: _show_chase(), CONNECT_DEFERRED)
 	_stage(fight, Vector2i.ZERO, DUNGEON_NAME)
+	# The first one waits under its comic; the player's own save only, as the intro is.
+	if inventory_path == Inventory.SAVE_PATH and Comic.owed(inventory, Comic.REVENGE):
+		_queue_comic(Comic.REVENGE)
+
+
+## Gollux beaten and out of sight, once: the comic of him getting away, over the next depth's first body,
+## or over the map where the clock ran out as he ran. The player's own save only, as the others are.
+func _show_chase() -> void:
+	if (_combat != null and _combat.fight.cleared() > 0 and inventory_path == Inventory.SAVE_PATH
+			and Comic.owed(inventory, Comic.CHASE)):
+		_queue_comic(Comic.CHASE)
 
 
 ## Back from the dungeon. The depths it won are the whole of what it earned.
 func _on_dungeon_finished(_won: bool) -> void:
 	_bank_depths()
+	_show_chase()
 	_combat.queue_free()
 	_combat = null
 	_show_damage()
@@ -2564,12 +2578,12 @@ func _show_changelog() -> void:
 		_show_next_tip()
 
 
-## The comic a first run opens on (`Comic`), as a tip: marked seen as it is queued, so a game shut
-## under it never shows it again, and let go by Escape like any tip.
-func _queue_comic() -> void:
-	inventory.tips.append(Comic.ID)
+## A comic (`Comic`), as a tip: marked seen as it is queued, so a game shut under it never shows it
+## again, and let go by Escape like any tip.
+func _queue_comic(story := Comic.ID) -> void:
+	inventory.tips.append(story)
 	_save_inventory()
-	_tip_queue.append([Comic.ID])
+	_tip_queue.append([story])
 	if _tip_panel == null:
 		_show_next_tip()
 
@@ -2586,7 +2600,7 @@ func _show_next_tip() -> void:
 	if _combat != null:
 		_combat.process_mode = Node.PROCESS_MODE_DISABLED
 	if tip.size() == 1:
-		var comic := Comic.new(ui_scale)
+		var comic := Comic.new(ui_scale, tip[0])
 		comic.finished.connect(_on_tip_closed)
 		_tip_panel = comic
 		_character.get_parent().add_child(comic)

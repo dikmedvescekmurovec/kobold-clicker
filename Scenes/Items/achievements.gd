@@ -110,7 +110,7 @@ const ACHIEVEMENTS := {
 			"tier": 4, "key": "wall_no_weapon", "need": [1, 3, 5, 10]},
 	"glass_edge": {"name": "Time to Spare", "text": "Break the {nth} ice wall with half its clock unused.",
 			"tier": 4, "key": "wall_half_clock", "need": [1, 3, 5, 10]},
-	"headsman": {"name": "Kingslayer", "text": ["Kill Gollux.", "Win depth {need} of the dungeon.",
+	"headsman": {"name": "Kingslayer", "text": ["Beat Gollux.", "Win depth {need} of the dungeon.",
 			"Win depth {need} of the dungeon.", "Win depth {need} of the dungeon."],
 			"tier": 4, "key": "depth", "need": [1, 3, 5, 10]},
 	"overflowing_chalice": {"name": "Sure Thing", "text": "Reach {need}% crit chance.",

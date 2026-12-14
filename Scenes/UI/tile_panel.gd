@@ -23,7 +23,7 @@ const FARM_TIP := "Fight here for as long as you like, for the loot"
 ## Chart's and Farm's tooltip while an overfull bag greys them, the cap (`Inventory.capacity`) written
 ## in, since the Packmule's Harness at IV moves it.
 const ENCUMBERED_TIP := "Your bag is too heavy to fight with. Sell or discard gear until it holds %d or fewer"
-const CAVE_TIP := "Go down to depth %d. Kill Gollux to go deeper: each depth won pays skulls"
+const CAVE_TIP := "Go down to depth %d. Beat Gollux to go deeper: each depth won pays skulls"
 ## Between the rune row's squares: six `OrbSlot.SIDE` and five of these fit `MOD_WIDTH`.
 const RUNE_GAP := int(MOD_WIDTH - 6 * OrbSlot.SIDE) / 5
 

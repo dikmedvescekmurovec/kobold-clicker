@@ -690,7 +690,7 @@ func terminate() -> void:
 
 
 ## The verdict's words and its way out. A run is told what it did rather than how it went, and only a
-## loss has a second line -- but for a descent, whose is whether it got any deeper, which only a dead
+## loss has a second line -- but for a descent, whose is whether it got any deeper, which only a beaten
 ## Gollux makes it.
 func _word_verdict(won: bool, lost: bool) -> void:
 	if fight.endless:
@@ -702,7 +702,7 @@ func _word_verdict(won: bool, lost: bool) -> void:
 	_result_detail.text = "Given up" if _gave_up else "Out of time"
 	if fight.dungeon:
 		_result_detail.text = "Gollux still stands" if fight.cleared() == 0 \
-				else "Gollux fell" if fight.cleared() == 1 else "Gollux fell %d times" % fight.cleared()
+				else "Gollux ran away" if fight.cleared() == 1 else "Gollux ran away %d times" % fight.cleared()
 		# There is nothing to collect: the dungeon pays nothing.
 		_result_drops.hide()
 		_collect.text = "Leave"

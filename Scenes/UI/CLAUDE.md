@@ -285,7 +285,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
 | `tile_panel.gd` (`TilePanel`) | The selected tile's panel on the right edge: name, kind, level and item level, lands, services, modifiers, runes and a row to pick one from, a wall's unlocks, and the buttons that can be pressed, Apply Rune among them (`fill`, `update_buttons`). |
 | `banner.gd` (`Banner`) | What is announced over the map and a fight: the banner (a new unique, a filled bounty, an achievement), the bounty toast and the level-up fanfare. |
 | `changelog.gd` (`Changelog`) | `CHANGELOG.md` read into versions (`versions`, `since`) and laid out as the web build's start-up page (`page`); `markdown`, the Markdown it and the guide are drawn from, bold and all (`rich`). |
-| `comic.gd` (`Comic`) | The comic a first run opens on, over the whole window: a page at a time across, a column of panels held upright. |
+| `comic.gd` (`Comic`) | The comics a first run (`ID`) and the first descent (`REVENGE`) open on, and the splash after Gollux first runs (`CHASE`), over the whole window: a page at a time across, a column of panels held upright. |
 | `dialogue_box.gd` (`DialogueBox`) | Someone speaking: a box along the window's foot (its top held upright), words coming in beside a portrait. |
 | `spotlight.gd` (`Spotlight`) | The window shaded but for the next thing a first step makes the player press; every other press and key eaten. |
 | `orb_slot.gd` (`OrbSlot`) | One orb or rune as a square: the bag's tray, a shelf, the tile panel's rune row. |

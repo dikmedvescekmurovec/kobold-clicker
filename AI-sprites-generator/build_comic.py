@@ -1,11 +1,12 @@
-"""Writes the intro comic (`comic.py`'s reborn story) into Assets/Comic/, then reads every file back and checks it.
+"""Writes the game's comics (`SHIPPED`, stories of `comic.py`) into Assets/Comic/, then reads every file back and
+checks it.
 
 Each panel of a page goes in as its own picture at one comic pixel a pixel, framed in its ink line; comic.json
-says, page by page, where on the 384x216 page each picture stands. `Scenes/UI/comic.gd` lays the comic out from
-that file alone.
+says, a story at a time and page by page, where on the 384x216 page each picture stands, and for a page drawn again for
+a window held upright (`TALL`) that picture. `Scenes/UI/comic.gd` lays the comics out from that file alone.
 
 Like build_slimes.py this does not go through Aseprite: the pictures ship as ordinary sprites under Assets/.
-Run `python comic.py <tag> --story reborn` (and `--phone`) first and look at the images; this overwrites the files.
+Run `python comic.py <tag> --story <story>` (and `--phone`) first and look at the images; this overwrites the files.
 """
 import argparse
 import json
@@ -15,7 +16,13 @@ import numpy as np
 from PIL import Image
 
 import comic
+import hollow
 
+# Each story under its id in the game (`Comic.ID`, `REVENGE`, `CHASE`), and what its pictures' names begin with.
+SHIPPED = {"intro_comic": ("reborn", "page"), "revenge_comic": ("revenge", "revenge"),
+           "chase_comic": ("chase", "chase")}
+# The stories of one page drawn a second time for a window held upright.
+TALL = {"chase_comic": lambda: hollow.vaults(tall=True)}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "Comic")
 
 
@@ -31,19 +38,26 @@ def framed(cut):
 def main():
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     os.makedirs(OUT, exist_ok=True)
-    pages, written = [], []
-    for p, (panels, scenes) in enumerate(zip(comic.PAGES_C, comic.SCENES_C), 1):
-        page = {"panels": []}
-        for i, ((x, y, w, h), scene) in enumerate(zip(panels, scenes), 1):
-            a, (sx, sy) = scene()
-            name = f"page{p}_{i}.png"
-            picture = framed(a[sy: sy + h, sx: sx + w])
-            Image.fromarray(picture).save(os.path.join(OUT, name))
-            written.append((name, picture))
-            page["panels"].append({"file": name, "at": [x - 1, y - 1]})
-        pages.append(page)
+    stories, written = {}, []
+    for story, (drawn, prefix) in SHIPPED.items():
+        pages = stories[story] = []
+        for p, (panels, scenes) in enumerate(zip(*comic.STORIES[drawn]), 1):
+            page = {"panels": []}
+            for i, ((x, y, w, h), scene) in enumerate(zip(panels, scenes), 1):
+                a, (sx, sy) = scene()
+                name = f"{prefix}{p}_{i}.png"
+                picture = framed(a[sy: sy + h, sx: sx + w])
+                Image.fromarray(picture).save(os.path.join(OUT, name))
+                written.append((name, picture))
+                page["panels"].append({"file": name, "at": [x - 1, y - 1]})
+            if story in TALL:
+                name, picture = f"{prefix}{p}_tall.png", TALL[story]()
+                Image.fromarray(picture).save(os.path.join(OUT, name))
+                written.append((name, picture))
+                page["tall"] = name
+            pages.append(page)
     with open(os.path.join(OUT, "comic.json"), "w", encoding="utf-8") as f:
-        json.dump({"size": [comic.W, comic.H], "pages": pages}, f, indent="\t")
+        json.dump({"size": [comic.W, comic.H], "stories": stories}, f, indent="\t")
         f.write("\n")
 
     wrong = [name for name, picture in written

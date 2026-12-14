@@ -648,10 +648,20 @@ func _test_the_way_down() -> bool:
 	main._on_cave_pressed()
 	fight = main._combat.fight
 	fight.damage = 1e9
+	var foe: CombatActor = main._combat._enemy
 	while fight.cleared() < 2:
+		fight._spilled = 0.0   # A floor at a blow, or the overkill would beat Gollux at his stand.
 		fight.advance(Encounter.WALK_IN)
+		var facing := foe.flip_h
 		fight.hit()
-		fight.advance(Encounter.DEATH)
+		# Gollux turns and runs; anything else goes down where it stood.
+		var runs: bool = fight.lineup[fight.index] == "Gollux"
+		fight.advance(Encounter.DEATH / 2.0)
+		main._combat._slide_enemy()
+		var home: float = main._combat._size().x * CombatScene.ENEMY_X
+		if (foe.flip_h != facing) != runs or (foe.position.x > home + 1.0) != runs:
+			_check(false, "%s leaves the fight the wrong way" % fight.lineup[fight.index])
+		fight.advance(Encounter.DEATH / 2.0)
 	fight.stop()
 	main._combat._on_back_pressed()
 	await process_frame

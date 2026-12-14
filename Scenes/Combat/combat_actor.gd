@@ -322,6 +322,13 @@ func play_once(anim: String, from_frame := 0) -> void:
 	play(anim)
 
 
+## Faces the other way, on the same feet, until it is next set up.
+func turn() -> void:
+	flip_h = not flip_h
+	offset.x = -offset.x
+	_shadow.position.x = -_shadow.position.x
+
+
 ## The standing fighter's size on screen.
 func drawn_size() -> Vector2:
 	return Vector2(standing.size) * scale.x

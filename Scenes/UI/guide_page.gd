@@ -427,7 +427,7 @@ const SECTIONS: Array[Dictionary] = [
 					+ "buttons finds the cave on the map.",
 			"### The descent",
 			"- The cave is made of **depths** of 15 enemies each. One 60-second clock runs for the whole descent.",
-			"- **Gollux** waits at the bottom of every depth. A depth only counts as won once he falls.",
+			"- **Gollux** waits at the bottom of every depth. Beat him and he runs deeper: only then is the depth won.",
 			"- When the clock runs out, the descent ends. You lose nothing.",
 			"- Your deepest depth is kept across worlds, and every descent starts at the next one.",
 			"- Depth 1 gives you a **skull**, depth 2 two more, depth 3 three more, and so on. You keep them all.",

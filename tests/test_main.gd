@@ -459,6 +459,40 @@ func _test_a_first_run_opens_on_the_comic() -> bool:
 	comic.advance()
 	_check(ended[0] == 1, "and the press after the last lets it go")
 	comic.free()
+	# The first descent's: owed until Gollux has fallen, and the fight holds still under it.
+	veteran.dungeon_depth = 1
+	_check(not Comic.owed(veteran, Comic.REVENGE), "Gollux fallen, there is nothing to avenge")
+	_check(Comic.owed(main.inventory, Comic.REVENGE), "a save that never beat him is owed the revenge")
+	main._on_dungeon_pressed()
+	_check(main._tip_panel == null, "which a scratch save's descent does not open on")
+	main._queue_comic(Comic.REVENGE)
+	_check(main._tip_panel is Comic and main._combat.process_mode == Node.PROCESS_MODE_DISABLED,
+			"queued, the descent holds still under it")
+	_check(main._tip_panel.presses() == 4, "and it is its own four panels, not the intro's")
+	main._unhandled_input(escape)
+	_check(main._tip_panel == null and main._combat.process_mode == Node.PROCESS_MODE_INHERIT,
+			"and goes on once it is let go")
+	_check(not Comic.owed(main.inventory, Comic.REVENGE), "never to be shown again")
+	# Gollux's running off is one panel, owed whoever beat him before, and only once he has run.
+	_check(Comic.owed(veteran, Comic.CHASE), "a save that beat him before still sees him run")
+	var down: Encounter = main._combat.fight
+	main.inventory_path = Inventory.SAVE_PATH
+	main._save_blocked = true
+	while down.cleared() == 0 and down.time_left > 0.0:
+		_check(main._tip_panel == null, "nothing comes up before Gollux")
+		# Every time round: a level gained arms the fight from the player's own numbers again.
+		down.damage = 1.0e15
+		down._spilled = 0.0
+		down.advance(Encounter.WALK_IN)
+		down.hit()
+		down.advance(Encounter.DEATH)
+		await process_frame
+	_check(main._tip_panel is Comic and main._tip_panel.presses() == 1, "he runs, and the one panel comes up")
+	main._unhandled_input(escape)
+	main._show_chase()
+	_check(main._tip_panel == null and not Comic.owed(main.inventory, Comic.CHASE), "once")
+	main.inventory_path = SCRATCH_INVENTORY
+	main._save_blocked = false
 	main.free()
 	await process_frame
 	return true

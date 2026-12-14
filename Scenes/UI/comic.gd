@@ -1,17 +1,21 @@
 class_name Comic
 extends Control
-## The comic a first run opens on (the user's story and art, 2026-10-29, rewritten 2026-12-11): a knight
-## dies to Gollux, comes back a kobold, and vows to get stronger. Its
+## A comic over the whole window: the one a first run opens on (`ID`; the user's story, 2026-10-29, rewritten
+## 2026-12-11: a knight dies to Gollux, comes back a kobold, and vows to get stronger), or the one the first
+## descent does (`REVENGE`), or the one panel after Gollux first runs off (`CHASE`; both the user's, 2026-12-14). Their
 ## pictures and where each stands are `Assets/Comic/` and its `comic.json`, written by
 ## `AI-sprites-generator/build_comic.py`. A press anywhere brings on the next panel, then the next page;
 ## past the last, `finished`. Across a window a page stands whole, as drawn; held upright
 ## (taller than wide) a page's panels go down a column as a webtoon's do, at one zoom, scrolled to the
-## newest. Skip and Escape (the main scene's) let it go whole.
+## newest; a page drawn again for that (`tall` in `comic.json`) covers the window instead. Skip and Escape
+## (the main scene's) let it go whole.
 
 signal finished
 
-## Marks the comic seen in `inventory.tips`, as it is queued (`owed`).
+## Each comic's name in `comic.json`, and its mark in `inventory.tips`, put there as it is queued (`owed`).
 const ID := "intro_comic"
+const REVENGE := "revenge_comic"
+const CHASE := "chase_comic"
 const FOLDER := "res://Assets/Comic/"
 const MANIFEST := FOLDER + "comic.json"
 ## Held upright, in comic pixels: the zoom is the largest whole one that fits `COLUMN` across; a panel
@@ -21,6 +25,8 @@ const COLUMN := 216
 const SIDE := 6
 const GAP := 6
 const TOP := 24
+## The least of a `tall` picture, in comic pixels down about its middle, that still holds what it is of.
+const TALL_NEEDS := 330
 const SCROLL_TIME := 0.3
 ## How long the comic takes to fade into the game (the user's, 2026-12-11).
 const FADE_TIME := 1.0
@@ -38,20 +44,28 @@ var _skip: Button
 var _scrolled := 0.0
 
 
-## Whether `inventory` is a first run still owed the comic: no body has ever fallen in it (a
-## transcension keeps the count, so never after one) and it was never queued.
-static func owed(inventory: Inventory) -> bool:
-	return ID not in inventory.tips and inventory.kills == 0
+## Whether `inventory` is still owed the comic `story`, never having been shown it: the first run's while no
+## body has ever fallen, the descent's while Gollux never has (a transcension keeps both counts), the chase
+## whatever he has lost before, since he only ran from 2026-12-14 on.
+static func owed(inventory: Inventory, story := ID) -> bool:
+	if story in inventory.tips:
+		return false
+	match story:
+		REVENGE:
+			return inventory.dungeon_depth == 0
+		CHASE:
+			return true
+	return inventory.kills == 0
 
 
-func _init(ui_scale: float) -> void:
+func _init(ui_scale: float, story := ID) -> void:
 	_ui_scale = ui_scale
 	theme = UITheme.theme()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
 	_size = Vector2(manifest["size"][0], manifest["size"][1])
-	_pages = manifest["pages"]
+	_pages = manifest["stories"][story]
 	# The transcension's nebula behind every page (the user's, 2026-12-11).
 	_ground = ColorRect.new()
 	var nebula := ShaderMaterial.new()
@@ -129,6 +143,16 @@ func _lay_out(pop: bool) -> void:
 	var zoom := maxf(1.0, floorf(minf(view.x / _size.x, view.y / _size.y)))
 	var origin := ((view - _size * zoom) / 2.0).round()
 	var scroll := 0.0
+	if upright and page.has("tall"):
+		var tall: Vector2 = load(FOLDER + page["tall"]).get_size()
+		var cover := ceilf(maxf(view.x / tall.x, view.y / tall.y))
+		# In a window near square the picture would be cut off: there the page stands whole, as across one.
+		if view.y / cover >= TALL_NEEDS:
+			_art.position = Vector2.ZERO
+			_scrolled = 0.0
+			_picture(page["tall"], ((view - tall * cover) / 2.0).round(), cover, pop)
+			return
+		upright = false
 	if upright:
 		zoom = column
 		origin = Vector2.ZERO
