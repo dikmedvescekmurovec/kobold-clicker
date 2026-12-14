@@ -15,7 +15,7 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 | `fight_ledger.gd` (`FightLedger`) | What one fight has turned up and the one rule for when it is written; no nodes |
 | `drops_view.gd` (`DropsView`) | A fight's finds as a grid of `ItemSlot`s with its orbs in a row under them; used by both the verdict panel and the loot popup |
 | `camp.gd` (`Camp`) | The camp made for the hours the game was shut, all rules and no nodes |
-| `camp_scene.gd` (`CampScene`) | The camp on screen, already paid: the tile's own backdrop under the night sky with nobody on it, and a centred panel |
+| `camp_scene.gd` (`CampScene`) | The camp on screen, already paid: the tile's own backdrop under the night sky with nobody on it, and a centred panel -- a long one's finds being counted in first |
 | `dark_run.gd` (`DarkRun`) | The Nightwalkers' Auto-chart on screen: the nebula over everything, what the run has won so far, Terminate or Collect |
 | `combat_actor.gd` (`CombatActor`) | An `AnimatedSprite2D` built from a sheet at runtime, for both sides |
 | `combat_scene.tscn` / `combat_scene.gd` (`CombatScene`) | The view, a `CanvasLayer` the main scene adds over the hidden map: the parallax backdrop, both fighters, the numbers, what a body throws; it makes the HUD (`hud`) and tells it what happened |
@@ -115,6 +115,8 @@ The bracket closing a rule names the heading in `DESIGN.md` that holds its full 
 - **Camp Earnings is more of everything, Restless of the gold and experience alone:** `make` puts the gear's line on the bodies too, and so on the finds. (DESIGN.md: "camp.gd")
 - **A Restless camp is still arithmetic:** `Camp.make` reads the curse off the fight's `effects` and writes its `MOST`, `RESTLESS_SHARE` of the hours, into the camp. (DESIGN.md: "A Restless camp is still arithmetic")
 - **`earned` is clamped to its `MOST` and never negative,** in whole coins as in whole experience and bodies. (DESIGN.md: "camp.gd")
+- **`Camp.Hunt` is `finds` a step at a time** and the one copy of it, `finds` being its loop to the end; the same seed finds the same however it is cut. (DESIGN.md: "camp.gd")
+- **A `DropsView` builds its rows as the scroll nears them** (`ROWS_AT_ONCE`), so `pieces()` and the grid hold what is built and `count()` everything. (DESIGN.md: "drops_view.gd")
 - **The camp's screen is already paid and has nobody on it,** under the night sky whatever the clock says. Its finds are a `DropsView` that is a record only, and it writes no sentence but the cap's, on one line. (DESIGN.md: "camp_scene.gd")
 
 ### The view: backdrop and fighters

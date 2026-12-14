@@ -29,7 +29,7 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 - **The dungeon** (`_on_cave_pressed`, `_on_dungeon_pressed`, `_on_dungeon_finished`, `_bank_depths`): the descent from the Gollux cave.
 - **The cloud** (`cloud`, `leaderboard_page`, `_cloud_question`, `_cloud_loading`): the account, the cloud save and the board; the server is `backend/leaderboard/README.md`.
 - **The cave felt** (`_cave_sense`, a `CaveSense`): the red light at the map's edge toward an unseen cave.
-- **Camps** (`_camp_while_away`, `_bank_camp_finds`, `_break_camp`): pay for the hours the game was shut, finds and all, under `CampScene`.
+- **Camps** (`_camp_while_away`, `_hunt_on`, `_bank_camp_finds`, `_break_camp`): pay for the hours the game was shut, finds and all, under `CampScene`.
 - **Farm runes** (`_on_farm_pressed`, `_on_kill_paid`): a tile's rune work (`inventory.rune_work`), counted down a body at a time.
 - **Walking to a fight** (`_walk_to_fight`, `_on_player_arrived`, `_retreat_cell`).
 - **Stop** (`_stop_button`, `_on_stop_pressed`): cuts a walk short.
@@ -133,6 +133,7 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 - **Ask `view.boss_at` before `has_chest`** as a tile's fight is built (`_on_chart_pressed`): a lair is its boss alone (`Encounter.for_lair`), and it is fought, lost and won as any tile is. (`Scenes/Combat/DESIGN.md`: "Boss lairs (2026-10-29)")
 - **Hand a fight its drops through `_hand_drops`** (nodes, orbs, uniques: `_open_fight` and the camp), and a camp none of a kind whose scripted first find is owed (`inventory.promised()`), nor gear while the sword is: its bodies are not counted, so a stray find would spend the script unseen. The promises themselves are `_open_fight`'s alone. (DESIGN.md: "Camps")
 - **Bank a camp's finds through the fight's own handlers** (`_bank_camp_finds`: `_on_loot_dropped`, `_on_loot_autodiscarded`, `_on_orb_gained`), under a ledger set `banking` so nothing is written before the camp's one save, and with no redraw of the shut bag. A camp's hours are `WallUnlocks.camp_hours(inventory.walls_ever())`. (DESIGN.md: "Camps")
+- **Write and upload nothing while a camp's finds come in** (`_hunting`: past `CAMP_AT_ONCE` (100) pieces `_hunt_on` fights for them a slice a frame under `CampScene`; the user's, 2026-12-14): the save on disk keeps the hour the player left, so a game killed there is owed the whole camp again. A unique's banner waits too. (DESIGN.md: "Camps")
 - **Forbid a camp under No Rest and Berserker's World** (`_cannot_camp()`); `_sight()` loses its own ring under the Thick Fog. (DESIGN.md: "Camps", "Tile modifiers")
 - **Carry no rune work into a camp,** which builds its own run; on a farm run what ran out leaves the fight there and then (`Encounter.forget_mod`, `deeper`, `ascended`, then `_rearm`). (DESIGN.md: "Farm runes")
 - **Pick runes in the tile panel and spend them by its Apply Rune** (`TilePanel.rune`, `rune_button` -> `_on_apply_rune_pressed`; the user's, 2026-12-09), never from the bag. (`Scenes/UI/DESIGN.md`: "Runes from the tile panel (2026-12-09)")

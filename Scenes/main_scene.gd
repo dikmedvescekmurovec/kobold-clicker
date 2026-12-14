@@ -39,6 +39,10 @@ const COMBAT_SCENE := "res://Scenes/Combat/combat_scene.tscn"
 const DUNGEON_NAME := "The Descent"
 ## How long the game has to have been shut before a camp pays at all, in seconds (the user's, 2026-11-08).
 const CAMP_LEAST := 300.0
+## The pieces a camp may turn up before its finds are fought for over frames, under a screen that counts
+## them (the user's, 2026-12-14), and the part of each frame that takes, in milliseconds.
+const CAMP_AT_ONCE := 100
+const CAMP_SLICE_MS := 28
 ## The marked boss's badge: Hunt's own symbol, bare (`tools/fortune_marks.py`, written by `ui_kit.py`).
 const HUNT_MARK := "res://Assets/Fortune/hunt_mark.png"
 
@@ -353,6 +357,11 @@ var _flashes := {}
 ## What the hero's camp paid for the hours the game was shut, while its screen is up; null otherwise.
 ## Like a fight, it stands over the hidden map on layer 2 and takes the corner buttons away.
 var _camp: CampScene
+## Whether that camp's finds are still being fought for: nothing is saved or uploaded until they are in
+## (`_hunt_on`), the hour on disk being what a game killed now is paid from again.
+var _hunting := false
+## The last unique that hunt found for the first time: its banner waits for the sums, off the counters.
+var _hunt_unique: Item
 ## The levels that pay brought, celebrated once its screen is gone.
 var _camp_levels := 0
 ## The weather and the day over the map.
@@ -382,7 +391,7 @@ var _aim_town := TownWorld.NO_SPOT
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_save_inventory()
-		if cloud != null and cloud.signed_in() and not _save_blocked and not _resetting:
+		if cloud != null and cloud.signed_in() and not _save_blocked and not _resetting and not _hunting:
 			cloud.leave.call_deferred(self)
 		else:
 			get_tree().quit()
@@ -406,10 +415,11 @@ func _notification(what: int) -> void:
 			Input.parse_input_event(back)
 
 
-## Whether the inventory may be written now: never over a refused save or a reset, and never while the
-## black screen is up, where a game closed has not transcended.
+## Whether the inventory may be written now: never over a refused save or a reset, never while the black
+## screen is up, where a game closed has not transcended, and never with a camp's finds half in.
 func _may_save() -> bool:
-	return inventory != null and not _resetting and not _save_blocked and _transcend_page == null
+	return (inventory != null and not _resetting and not _save_blocked and not _hunting
+			and _transcend_page == null)
 
 
 ## The one way this scene writes the inventory, and whether it was written (`_may_save`). The pages and
@@ -1386,7 +1396,8 @@ func _cannot_camp() -> String:
 ## The camp nobody sets up: the hours since the save was written at `left_at`, spent on the best ground
 ## taken so far (`MapBuilder.best_farm`), paid now and shown over the hidden map the way a fight stands
 ## there. Worked out from the gear the hero stands up in, which the shut hours cannot have changed. A
-## camp worth nothing (a first run, a minute away, a world under No Rest) is not shown at all.
+## camp worth nothing (a first run, a minute away, a world under No Rest) is not shown at all. One of
+## more than `CAMP_AT_ONCE` finds shows them being fought for first (`_hunt_on`).
 func _camp_while_away(left_at: float) -> void:
 	var cell := view.best_farm()
 	var now := Time.get_unix_time_from_system()
@@ -1403,21 +1414,68 @@ func _camp_while_away(left_at: float) -> void:
 	var earned := Camp.earned(camp, now)
 	if float(earned[Camp.GOLD]) <= 0.0 and int(earned[Camp.XP]) <= 0:
 		return
+	var hunt := Camp.Hunt.new(fight, int(earned[Camp.KILLS]) * Camp.FINDS_TIMES if drops else 0)
+	while not hunt.done() and hunt.waiting() <= CAMP_AT_ONCE:
+		hunt.step()
+	var long := not hunt.done()
+	if long:
+		_hunting = true
+		cloud.blocked = true
+		# Something of this start-up may have saved, and stamped the save with now: it goes back to the hour
+		# the player left, before any of the pay, so a game killed under the screen is owed the same camp.
+		if inventory.saved_at != left_at:
+			InventorySave.write(inventory, inventory_path, left_at)
 	inventory.gold += float(earned[Camp.GOLD])
 	_camp_levels = inventory.add_xp(int(earned[Camp.XP]))
-	var bodies := int(earned[Camp.KILLS]) * Camp.FINDS_TIMES if drops else 0
-	var found := _bank_camp_finds(Camp.finds(fight, bodies), fight.item_level())
+	var found := _bank_camp_finds(hunt.take(), fight.item_level())
+	_camp = CampScene.new()
+	_camp.broke_camp.connect(_break_camp)
+	add_child(_camp)
+	if long:
+		_camp.begin_hunt(camp, earned, env, view.area_variant(cell), ui_scale)
+		_cover_map()
+		await _hunt_on(hunt, found, fight.item_level())
+		_hunting = false
+		cloud.blocked = false
+		if _hunt_unique != null:
+			banner.unique(_hunt_unique)
+			_hunt_unique = null
 	_save_inventory()
 	print("Camped %s on %s, %s: %s gold, %d experience, %d driven off, %d find(s) kept and %d left"
 			% [Camp.spell_time(float(earned["seconds"])), view.name_of(cell), cell,
 				BigNumber.format(float(earned[Camp.GOLD])), int(earned[Camp.XP]), int(earned[Camp.KILLS]),
 				found[Camp.ITEMS].size(), int(found["left"])])
-	_camp = CampScene.new()
-	_camp.broke_camp.connect(_break_camp)
-	add_child(_camp)
+	if long:
+		_camp.finish(found[Camp.ITEMS], found[Camp.ORBS], int(found["left"]))
+		# The start-up's own sync was turned away while the finds came in.
+		cloud.sync(true)
+		return
 	_camp.begin(camp, earned, env, view.area_variant(cell), ui_scale, found[Camp.ITEMS], found[Camp.ORBS],
 			int(found["left"]))
 	_cover_map()
+
+
+## The rest of a long camp's finds, fought for `CAMP_SLICE_MS` a frame under its screen and banked as they
+## fall into `found`, `_bank_camp_finds`' answer for those already in.
+func _hunt_on(hunt: Camp.Hunt, found: Dictionary, land: int) -> void:
+	var fresh: Array[Item] = found[Camp.ITEMS]
+	while true:
+		var orbs := 0
+		for orb: String in found[Camp.ORBS]:
+			orbs += int(found[Camp.ORBS][orb])
+		_camp.progress(hunt.share(), found[Camp.ITEMS].size() + int(found["left"]), orbs, fresh)
+		await get_tree().process_frame
+		if hunt.done():
+			return
+		var until := Time.get_ticks_msec() + CAMP_SLICE_MS
+		while not hunt.done() and Time.get_ticks_msec() < until:
+			hunt.step()
+		var more := _bank_camp_finds(hunt.take(), land)
+		fresh = more[Camp.ITEMS]
+		found[Camp.ITEMS].append_array(fresh)
+		found["left"] += int(more["left"])
+		for orb: String in more[Camp.ORBS]:
+			found[Camp.ORBS][orb] = int(found[Camp.ORBS].get(orb, 0)) + int(more[Camp.ORBS][orb])
 
 
 ## A camp's bodies drop what a run's do (the user's, 2026-10-11) -- but no kind whose scripted first
@@ -2083,7 +2141,9 @@ func _on_loot_dropped(_index: int, item: Item) -> void:
 	# found by the time the banner went up.
 	var first := _is_new_unique(item)
 	ledger.add_loot(item)
-	if first:
+	if first and _hunting:
+		_hunt_unique = item
+	elif first:
 		banner.unique(item)
 	# Only an open bag: rebuilding a shut one cost every drop ~70 ms on a 20-piece bag, more as it fills
 	# (2026-12-09), and every way a bag page comes up (`open`, `shop`) rebuilds it anyway.
@@ -2967,7 +3027,7 @@ func _check_achievements() -> void:
 	# Every card from here on writes the uniques at their new ranks.
 	UniqueTable.ranks = Achievements.ranks(inventory)
 	_save_inventory()
-	_show_corner(_combat == null)
+	_show_corner(_combat == null and _camp == null)
 	banner.achievements(earned, inventory)
 
 

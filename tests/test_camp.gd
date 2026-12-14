@@ -19,8 +19,10 @@ func _run() -> void:
 	_check(_test_a_camp_pays_whole_coins() == true, "camp whole coin tests ran to the end")
 	_check(_test_camp_earnings() == true, "camp earnings line tests ran to the end")
 	_check(_test_a_camp_brings_finds() == true, "camp finds tests ran to the end")
+	_check(_test_a_hunt_cut_up_finds_the_same() == true, "cut up hunt tests ran to the end")
 	_check(_test_a_camp_survives_the_save() == true, "camp save tests ran to the end")
 	_check(await _test_the_map_camps_and_strikes_camp() == true, "the map camps and strikes camp tests ran to the end")
+	_check(await _test_a_long_camp_is_fought_for_on_screen() == true, "long camp tests ran to the end")
 	_report("camp")
 
 
@@ -143,6 +145,30 @@ func _test_a_camp_brings_finds() -> bool:
 	return true
 
 
+## The finds taken a few steps at a time are the ones a hunt straight through brings.
+func _test_a_hunt_cut_up_finds_the_same() -> bool:
+	var fights: Array[Encounter] = [_armed(4.0, 40.0), _armed(4.0, 40.0)]
+	for fight in fights:
+		fight.always_drop = true
+		for rng: String in ["loot", "orb", "unique", "stone", "elite", "crit", "gamble", "round"]:
+			fight.get(rng + "_rng").seed = WORLD_SEED
+	var whole: Array = Camp.finds(fights[0], 40)[Camp.ITEMS]
+	var hunt := Camp.Hunt.new(fights[1], 40)
+	var parts: Array = []
+	var share := 0.0
+	while not hunt.done():
+		for i in 7:
+			if not hunt.done():
+				hunt.step()
+		_check(hunt.share() >= share and hunt.share() <= 1.0, "the share fought only climbs")
+		share = hunt.share()
+		parts.append_array(hunt.take()[Camp.ITEMS])
+	_check(share == 1.0 and whole.size() == 40, "and ends whole (%s, %d)" % [share, whole.size()])
+	var said := func(item: Item) -> String: return str(item.to_dict())
+	_check(parts.map(said) == whole.map(said), "cut up, a hunt brings what it brings whole")
+	return true
+
+
 ## The hour the save was written goes into it and comes back, and a version 22 save camped by hand
 ## counts from that camp's hour.
 func _test_a_camp_survives_the_save() -> bool:
@@ -255,6 +281,70 @@ func _test_the_map_camps_and_strikes_camp() -> bool:
 			"and only the kept one is in the bag")
 	_check(main.inventory.orb_count(OrbTable.FIRST_ORB) == orbs + 2, "with its orbs")
 	_check(not main.ledger.banking, "and the ledger is left to save again")
+	main.free()
+	await process_frame
+	_clear_scene()
+	return true
+
+
+## A camp of more than `CAMP_AT_ONCE` pieces: a screen that counts them with no way out of it, nothing
+## saved or uploaded until they are in -- so a game killed under it is owed the whole camp again -- and
+## then the sums, paid and written once.
+func _test_a_long_camp_is_fought_for_on_screen() -> bool:
+	_clear_scene()
+	var main := await _launch()
+	main.inventory.first_sword_taken = true
+	# Every wall down, for a camp of days.
+	main.inventory.farthest_land = MapBuilder.START_LAND_RADIUS + 30 * MapBuilder.WALL_STEP
+	main.inventory.save(SCRATCH_SCENE_INVENTORY)
+	main.free()
+	await process_frame
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SCRATCH_SCENE_INVENTORY))
+	var left := Time.get_unix_time_from_system() - 200.0 * 3600.0
+	data["saved_at"] = left
+	_write(SCRATCH_SCENE_INVENTORY, data)
+
+	main = await _launch()
+	_check(main._hunting and main._camp != null and main._camp._drops == null, "a long camp opens on its hunt")
+	_check(main.cloud.blocked and not main._save_inventory(), "with the cloud and the save held")
+	_check(not main.map.visible, "over the covered map")
+	_check(main._camp._panel.find_children("*", "Button", true, false).is_empty(), "and no way out of it")
+	main.free()
+	await process_frame
+	_check(absf(Inventory.load_from(SCRATCH_SCENE_INVENTORY).saved_at - left) < 1.0,
+			"a game killed under it is still owed the camp")
+
+	main = await _launch()
+	var before: int = main._camp._counts["Items"].text.to_int()
+	var most := 0
+	while main._hunting:
+		await process_frame
+		if main._hunting:
+			most = maxi(most, main._camp._latest.get_child_count())
+			_check(main._camp._counts["Items"].text.to_int() >= before, "the count of them climbs")
+			before = main._camp._counts["Items"].text.to_int()
+	_check(most > 0 and most <= CampScene.LATEST, "with the newest in a row (%d)" % most)
+	_check(not main.cloud.blocked, "the cloud let go")
+	var drops: DropsView = main._camp._drops
+	_check(drops != null and drops.count() > main.CAMP_AT_ONCE, "and the sums show every find")
+	var saved := Inventory.load_from(SCRATCH_SCENE_INVENTORY)
+	_check(saved.saved_at > left + 1.0 and saved.total() == main.inventory.total()
+			and is_equal_approx(saved.gold, main.inventory.gold), "written with all of it")
+
+	# The list itself is built as it is scrolled.
+	_check(drops._grid.get_child_count() == DropsView.ROWS_AT_ONCE, "the first rows are built")
+	for i in 400:
+		if drops._built >= drops._rows():
+			break
+		drops._scroll.scroll_vertical = 1 << 20
+		await process_frame
+	var slots := 0
+	for row: Node in drops._grid.get_children():
+		slots += row.get_child_count()
+	_check(slots == drops.count(), "and the rest by the foot of it (%d of %d)" % [slots, drops.count()])
+	main._break_camp()
+	await process_frame
+	_check(main.map.visible and main._camp == null, "and it breaks like any other")
 	main.free()
 	await process_frame
 	_clear_scene()

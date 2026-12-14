@@ -15,6 +15,9 @@ const GAP := ItemSlot.SIDE / 7
 const MAX_ROWS := 3.5
 ## The fewest rows a short window cuts the box to (`fit_rows`).
 const FEWEST_ROWS := 1.5
+## The rows built at a time: the first as the view is filled, the rest as the scroll nears them (`_grow`).
+## A long camp's three thousand squares all at once held the window for most of a second.
+const ROWS_AT_ONCE := 12
 
 ## `MAX_ROWS`, or fewer in a short window.
 var most_rows := MAX_ROWS
@@ -30,6 +33,8 @@ signal discarded(item: Item)
 var discardable := false
 
 var _items: Array[Item] = []
+## The rows of them standing in the grid.
+var _built := 0
 var _ground: PanelContainer
 var _none: Label
 var _grid: VBoxContainer
@@ -65,6 +70,7 @@ func _init() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.get_v_scroll_bar().value_changed.connect(_grow.unbind(1))
 	found.add_child(_scroll)
 	# Room over the first row inside the scroll, which clips: a find's frame stands `FRAME_HEAD` above it.
 	var headroom := MarginContainer.new()
@@ -133,21 +139,27 @@ func fill(items: Array[Item], orbs := {}) -> void:
 		_orbs.add_child(held)
 	_orbs.visible = not orbs.is_empty()
 	_scroll.visible = not _items.is_empty()
-	if _items.is_empty():
-		_fit_scroll()
-		return
-	var row: HBoxContainer = null
-	for i in _items.size():
-		if i % PER_ROW == 0:
-			row = HBoxContainer.new()
-			row.add_theme_constant_override("separation", GAP)
-			row.alignment = BoxContainer.ALIGNMENT_CENTER
-			_grid.add_child(row)
-		var slot := ItemSlot.make(_items[i])
-		# Which drop this is, so a click on it can find its way back to the item.
-		slot.set_meta("drop_index", i)
-		row.add_child(slot)
+	_built = 0
 	_fit_scroll()
+	_grow()
+
+
+## The next rows, once the scroll is within `ROWS_AT_ONCE` of the foot of what is built.
+func _grow() -> void:
+	if _built >= _rows() or _scroll.scroll_vertical <= (_built - ROWS_AT_ONCE) * (ItemSlot.SIDE + GAP):
+		return
+	var to := mini(_built + ROWS_AT_ONCE, _rows())
+	for at in range(_built, to):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", GAP)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		_grid.add_child(row)
+		for i in range(at * PER_ROW, mini((at + 1) * PER_ROW, _items.size())):
+			var slot := ItemSlot.make(_items[i])
+			# Which drop this is, so a click on it can find its way back to the item.
+			slot.set_meta("drop_index", i)
+			row.add_child(slot)
+	_built = to
 
 
 func _rows() -> int:
@@ -219,7 +231,7 @@ func _place_orb_card(slot: OrbSlot) -> void:
 			get_viewport_rect().size, ItemCard.GAP * drawn.x)
 
 
-## Everything on show, orbs first and the finds after them in the order they fell: what a reward
+## Everything built, orbs first and the finds after them in the order they fell: what a reward
 ## panel pops in one at a time (`Juice.reveal`).
 func pieces() -> Array:
 	var shown: Array = _orbs.get_children()

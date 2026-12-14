@@ -11,8 +11,8 @@ extends RefCounted
 ##
 ## `ponytail:` gold and experience are sampled, not played out: an average night, at a flat cost. The
 ## finds cannot be averaged, so `finds` plays the run on for the camp's own bodies, about 225 s of run
-## an hour camped: some 35 ms of start-up an hour (measured 2026-10-11), so a second at thirty walls.
-## If that drags, count the sample's bodies towards them, or play the pass over the camp's first frames.
+## an hour camped. A long camp is a couple of seconds of it, which `main_scene` plays over the frames of
+## a screen that says so (`Hunt`).
 
 ## What the sample plays out: at least this long, and on past it until the hunt has this many bodies
 ## to average, because a deep tile against thin gear can take a minute a kill. `SAMPLE_MOST` is the
@@ -122,29 +122,63 @@ static func earned(camp: Dictionary, at: float) -> Dictionary:
 ## the main scene asks the player's rule of each. A fight that drops only what it was handed
 ## (`main_scene._hand_drops`) is how a camp is kept from a kind of find.
 static func finds(fight: Encounter, kills: int) -> Dictionary:
-	var items: Array[Item] = []
-	var orbs := {}
-	# A body going down as the sample ended dropped before anyone listened: it is none of the camp's.
-	var until := fight.kills() + kills + (1 if fight.phase == Encounter.Phase.DYING else 0)
+	var hunt := Hunt.new(fight, kills)
+	while not hunt.done():
+		hunt.step()
+	return hunt.take()
+
+
+## `finds` a step at a time, so a long one can be spread over frames: `step` until `done`, with `take`
+## handing over what has dropped since it was last asked. The same seed finds the same however it is cut.
+class Hunt extends RefCounted:
+	var _fight: Encounter
+	var _from: int
+	var _until: int
+	var _most: float
+	var _spent := 0.0
+	var _click := 0.0
+	var _items: Array[Item] = []
+	var _orbs := {}
+
+	func _init(fight: Encounter, kills: int) -> void:
+		_fight = fight
+		# A body going down as the sample ended dropped before anyone listened: it is none of the camp's.
+		_from = fight.kills() + (1 if fight.phase == Encounter.Phase.DYING else 0)
+		_until = _from + kills
+		# The slowest pace the sample takes for a hunt, so a run that has stopped killing cannot loop.
+		_most = float(kills) * SAMPLE_MOST / SAMPLE_KILLS
+		fight.loot_dropped.connect(_on_loot)
+		fight.orb_dropped.connect(_on_orb)
+
+	func step() -> void:
+		_click = Camp._play(_fight, _click, FINDS_STEP)
+		_spent += FINDS_STEP
+
+	func done() -> bool:
+		return _fight.kills() >= _until or _spent >= _most
+
+	## How much of it is played, 0 to 1.
+	func share() -> float:
+		return 1.0 if done() else maxf(float(_fight.kills() - _from) / (_until - _from), 0.0)
+
+	## How many pieces `take` would hand over.
+	func waiting() -> int:
+		return _items.size()
+
+	func take() -> Dictionary:
+		var found := {ITEMS: _items, ORBS: _orbs}
+		_items = []
+		_orbs = {}
+		return found
+
 	# By its place in the run: a body past the count can fall in the step the last of them leaves in.
-	var keep := func(index: int, item: Item) -> void:
-		if index < until:
-			items.append(item)
-	var count := func(index: int, orb: String) -> void:
-		if index < until:
-			orbs[orb] = int(orbs.get(orb, 0)) + 1
-	fight.loot_dropped.connect(keep)
-	fight.orb_dropped.connect(count)
-	# The slowest pace the sample takes for a hunt, so a run that has stopped killing cannot loop.
-	var most := float(kills) * SAMPLE_MOST / SAMPLE_KILLS
-	var spent := 0.0
-	var click := 0.0
-	while fight.kills() < until and spent < most:
-		click = _play(fight, click, FINDS_STEP)
-		spent += FINDS_STEP
-	fight.loot_dropped.disconnect(keep)
-	fight.orb_dropped.disconnect(count)
-	return {ITEMS: items, ORBS: orbs}
+	func _on_loot(index: int, item: Item) -> void:
+		if index < _until:
+			_items.append(item)
+
+	func _on_orb(index: int, orb: String) -> void:
+		if index < _until:
+			_orbs[orb] = int(_orbs.get(orb, 0)) + 1
 
 
 ## Where the camp stands. Saved as a pair of numbers because a Vector2i does not survive JSON.
