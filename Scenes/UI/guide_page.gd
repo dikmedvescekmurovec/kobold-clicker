@@ -207,7 +207,7 @@ const SECTIONS: Array[Dictionary] = [
 			"The **root** takes as many points as you like. Each point adds +1 damage and 1% increased damage.",
 			"The root starts with one **skill branch**, a slot for a node below it. Ice walls add more.",
 			"### Skill nodes",
-			"**Skill nodes** drop from enemies. They wait under the bag's **Skill nodes** tab and take no room in "
+			"**Skill nodes** drop from enemies. They wait beside the skill tree and take no room in "
 					+ "the bag. Place one in an open slot to grow the tree.",
 			"- Each node is a Strength, Dexterity or Intelligence node, and gives that attribute.",
 			"- Its **tier** (I to IX) is how far from the root it can stand. A tier III node fits up to three steps out.",
@@ -222,9 +222,9 @@ const SECTIONS: Array[Dictionary] = [
 			"### Placing nodes",
 			"Each free slot sits under the node it hangs from, one for each of that node's connectors. The button at "
 					+ "the tree's top right shows or hides them; hidden, they appear while you hold a node.",
-			"Drag a skill node from your bag onto the tree. Drop it on a free slot to place it, or on a node to "
+			"Drag a skill node onto the tree. Drop it on a free slot to place it, or on a node to "
 					+ "replace that node. Slots too far from the root for its tier are dimmed.",
-			"You can also open a node in your bag and press **Place**, then click or tap a free slot or a node.",
+			"You can also click or tap a node, then a free slot or a placed node.",
 			"To move a node, drag it by the grip on its right. Everything under it moves with it, points and all. "
 					+ "Or tap the grip, then tap a free slot.",
 			"A skill node you place during a run remains **inert** and can't accept skill points until you transcend. "

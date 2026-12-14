@@ -238,7 +238,7 @@ func count(type: String) -> int:
 	return items.filter(func(item: Item) -> bool: return item.type == type).size()
 
 
-## What takes room in the bag: every piece but a skill node, which keeps to the nodes' tab and takes none (the
+## What takes room in the bag: every piece but a skill node, which shows only beside the tree and takes none (the
 ## user's, 2026-12-10). `items.size()` is still what an index runs over.
 func total() -> int:
 	return items.reduce(func(held: int, item: Item) -> int: return held + int(not item.is_stone()), 0)
@@ -379,7 +379,7 @@ func set_autodiscard(level: int, on: bool) -> void:
 ## Throws away everything held at one level but what the player has locked or a loadout remembers (the user's,
 ## 2026-11-06), and hands back what went, oldest first. With `uniques` false a unique stays: the bag page asks
 ## about those on their own. Given a `slot` (`LootTable.slot_of`) only that slot's pieces go: a bin takes only
-## what the bag's filter shows, and no slot no skill node, which shows only under its own.
+## what the bag's filter shows, and no slot no skill node, which shows only beside the tree.
 func discard_level(level: int, uniques := true, slot := "") -> Array[Item]:
 	var gone: Array[Item] = []
 	for i in range(items.size() - 1, -1, -1):

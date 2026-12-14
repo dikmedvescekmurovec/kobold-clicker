@@ -1025,18 +1025,8 @@ func _test_tree_in_run() -> bool:
 	root.add_child(page)
 	await process_frame
 	_check(page._doll != null and page._tree == null, "the bag opens on its doll")
-	var asked: Array = []
-	page.place_asked.connect(func(item: Item) -> void: asked.append(item))
 	page._select_item(run.items.find(found))
 	_check(page._tree == null and page._doll != null, "a node opened keeps the doll")
-	var place := _deep_button(page._actions, "Place")
-	_check(place != null, "and wears Place")
-	if place != null:
-		place.pressed.emit()
-	_check(asked == [found], "which asks for the star's tree with that node")
-	page._filter = SkillTree.SLOT
-	page.refresh()
-	_check(page._tree == null, "the nodes' tab keeps the doll too")
 	page.tree_open = true
 	page.refresh()
 	_check(page._tree != null and page._open_piece() == found, "under the star the tree stands, the node still open")
@@ -1046,7 +1036,6 @@ func _test_tree_in_run() -> bool:
 	page._doll_hidden = true
 	page.refresh()
 	_check(page._tree != null and page._worn_panel.visible, "the star's tree stands even with the doll folded")
-	page._filter = ""
 	page._doll_hidden = false
 	page.refresh()
 	_check(page._squares().size() == 1 and page._squares()[0].get_meta("bag_index") == run.items.find(found)
@@ -1059,7 +1048,7 @@ func _test_tree_in_run() -> bool:
 			"the bin takes only the nodes shown")
 	page.tree_open = false
 	page.refresh()
-	_check(page._panel.get_child(0).visible and page._squares().size() == 1, "and back, every item under its bar but the node, kept to its tab")
+	_check(page._panel.get_child(0).visible and page._squares().size() == 1, "and back, every item under its bar but the node, kept beside the tree")
 	page.tree_open = true
 	page.shop(PackedStringArray([TownServices.GEAR]))
 	_check(page._tree == null and page._doll != null, "but a counter keeps its doll")
@@ -1119,6 +1108,27 @@ func _test_tree_in_run() -> bool:
 			"and it switches the auto-fill")
 	page._tree_auto.button_pressed = true
 	_check(Settings.tree_auto and page._tree_auto.theme_type_variation == "GreenIconButton", "green while on")
+	page._tree.grip_tapped.emit("0.0")
+	page._on_tree_pressed("0.1")
+	_check(run.skills.stones.get("0.1") == found and not run.skills.stones.has("0.0") and found.inert
+			and page._carried.is_empty(), "and one on a free slot moves it there, still inert")
+	_check(Inventory.load_from(TEST_PATH).skills.stones.get("0.1") != null, "written at once")
+	# Dragged by its grip: the drag's slots are the carried node's, so the one aimed for is found that way.
+	await process_frame
+	var shelf: Control = page._tree.shelves["0.1"]
+	var grip := shelf.get_global_transform_with_canvas() * Vector2(shelf.size.x - 4.0, shelf.size.y / 2.0)
+	page._tree.grip_tapped.emit("0.1")
+	await process_frame
+	await process_frame
+	# The slot over it: the one under it stands past the foot of the scroll here.
+	var aim := _middle(page._tree.shelves["0.0"])
+	page._tree.grip_tapped.emit("0.1")
+	await process_frame
+	await process_frame
+	await _mouse_drag(grip, aim)
+	await process_frame
+	_check(run.skills.stones.get("0.0") == found and not run.skills.stones.has("0.1"),
+			"a node dragged by its grip onto a free slot moves there (%s)" % [run.skills.stones.keys()])
 
 	# Spending on the star's tree: a point a press, the head and the Reset following, on the same squares.
 	run.level = 5

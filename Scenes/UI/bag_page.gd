@@ -19,8 +19,6 @@ signal laid_out
 ## The orb in hand changed, "" for none.
 signal held_changed(orb: String)
 signal heirloom_made(item: Item)
-## Place pressed on a node: the main scene opens the star's tree with it still selected (`select_piece`).
-signal place_asked(item: Item)
 
 ## Four to a row is the narrowest a level's heading fits beside its two marks; the gutter is the pack's
 ## own 7:1 square to gutter.
@@ -38,8 +36,7 @@ const SHOW_ICON := "res://Assets/UI/ui_icon_caret_right.png"
 ## The meta on the Equip button of `sockets_for(item)`'s first socket, which Shift-click presses.
 const EMPTIEST := "emptiest"
 ## Filter tab -> [mark, tooltip], in tab order: "" shows everything, the rest are `LootTable.slot_of`
-## values, the stones' last (the user's, 2026-10-09). Eight tabs `FILTER_TAB` wide and `FILTER_GAP`
-## apart fit `WIDTH`.
+## values. None for the skill nodes: they show only beside the skill tree (the user's, 2026-12-14).
 const FILTERS := {
 	"": ["slot_all", "All items"],
 	"weapon": ["sword", "Weapons"],
@@ -48,7 +45,6 @@ const FILTERS := {
 	"boots": ["slot_boots", "Boots"],
 	"ring": ["slot_ring", "Rings"],
 	"amulet": ["slot_amulet", "Amulets"],
-	SkillTree.SLOT: ["slot_stone", "Skill nodes"],
 }
 ## Filled with a tab's mark and "green" (the open tab) or "brown".
 const FILTER_MARK := "res://Assets/UI/ui_icon_%s_%s.png"
@@ -1335,10 +1331,6 @@ func _show_item(index: int) -> void:
 		return
 	var item := inventory.items[index]
 	_add_equip(item)
-	if item.is_stone() and not tree_first() and _services.is_empty() and not (_heirlooms or _transcending):
-		var place := UITheme.button("Place", "LightButton", "")
-		place.pressed.connect(place_asked.emit.bind(item))
-		_add_action(place)
 	# One button, Sell or Discard, never both. Neither asks (but an heirloom's Discard, every time):
 	# two clicks deep already, and asking twice teaches clicking through.
 	if _buys(TownServices.GEAR):
@@ -1556,15 +1548,12 @@ func _refresh_worn() -> void:
 
 
 ## Whether the tree stands in the doll's place: always on the stones page; on the ordinary bag once the star is
-## pressed, under the nodes' tab or with a node open or lifted, never at a counter, which keeps its doll (the
-## user's, 2026-11-05).
+## pressed, never at a counter, which keeps its doll (the user's, 2026-11-05).
 func _shows_tree() -> bool:
 	if _stones:
 		return true
 	if _heirlooms or _transcending or tabbed or not _services.is_empty():
 		return false
-	# Only under the star: a node selected, lifted or filtered for left the doll standing (the user's,
-	# 2026-11-08), and its Place is the way to the tree.
 	return tree_open
 
 

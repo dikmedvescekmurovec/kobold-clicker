@@ -181,7 +181,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 ### The bag
 - **Count a worn bag's `bag_slots` over both dolls in `capacity()`,** never for the heirlooms' stash, and state them a material: no level moves them. (DESIGN.md: "Bags and the new off-hands (2026-11-05)")
 - **Never destroy gear to fit the bag:** anything over `capacity()` stays whole and makes the player `encumbered()`. (DESIGN.md)
-- **Skill nodes take no room** (the user's, 2026-12-10): `total()` counts the rest, which every room check reads; `items.size()` is only for indices. The bag shows nodes under their own tab alone. (DESIGN.md: "inventory.gd")
+- **Skill nodes take no room** (the user's, 2026-12-10): `total()` counts the rest, which every room check reads; `items.size()` is only for indices. The bag shows nodes beside the tree alone. (DESIGN.md: "inventory.gd")
   - **Read the bag level-major** (`order()`, pinned by `_test_bag_order`).
 - **Hold a piece's place in the bag after an orb's lift** until the bag is shut or a town tab changes (`order(held)`). (DESIGN.md: "inventory.gd")
 - **Switch a loadout only through `Inventory.switch_loadout`:** a loadout not worn is tags on the pieces held (`Item.loadouts`), never the worn one's; Sell all and the bin spare a tagged piece, an heirloom made drops its tags. (DESIGN.md)
