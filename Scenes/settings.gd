@@ -40,6 +40,9 @@ static var item_details := true
 static var tree_slots := true
 ## Whether the skill tree's rows stand flush, no indents: the toggle beside `tree_slots`' (the user's, 2026-12-11).
 static var tree_flat := false
+## Whether a level's points go into the skill tree by themselves once the seventh wall has fallen
+## (`Inventory.add_xp`): the toggle left of those two (the user's, 2026-12-14).
+static var tree_auto := true
 ## What Sell all and the bin do with a unique among the handful: ask (the second question, whose tick
 ## writes the answer given here), sell it with the rest, or leave it in the bag.
 enum Uniques { ASK, SELL, KEEP }
@@ -103,6 +106,7 @@ static func load_settings() -> void:
 	item_details = bool(file.get_value(SECTION, "item_details", item_details))
 	tree_slots = bool(file.get_value(SECTION, "tree_slots", tree_slots))
 	tree_flat = bool(file.get_value(SECTION, "tree_flat", tree_flat))
+	tree_auto = bool(file.get_value(SECTION, "tree_auto", tree_auto))
 	uniques = clampi(int(file.get_value(SECTION, "uniques", uniques)), Uniques.ASK, Uniques.KEEP) as Uniques
 	filter_rarity = maxi(0, int(file.get_value(SECTION, "filter_rarity", filter_rarity)))
 	filter_material = maxi(0, int(file.get_value(SECTION, "filter_material", filter_material)))
@@ -135,6 +139,7 @@ static func save() -> void:
 	file.set_value(SECTION, "item_details", item_details)
 	file.set_value(SECTION, "tree_slots", tree_slots)
 	file.set_value(SECTION, "tree_flat", tree_flat)
+	file.set_value(SECTION, "tree_auto", tree_auto)
 	file.set_value(SECTION, "uniques", int(uniques))
 	file.set_value(SECTION, "filter_rarity", filter_rarity)
 	file.set_value(SECTION, "filter_material", filter_material)

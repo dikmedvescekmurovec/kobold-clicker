@@ -75,7 +75,8 @@ const FONT_STATES := ["font_color", "font_hover_color", "font_pressed_color", "f
 ## like the ones above, but padded equally on all four sides, so one wearing a square mark comes out
 ## square. Brown and not green: on the map a green face reads as an action to take, and the corner
 ## buttons are places to go.
-const ICON_FACES := {"BrownIconButton": "ui_btn_brown"}
+## The green one is a toggle that is on (the skill tree's; the user's, 2026-12-14), its mark in `GO_FONT_COLOR`.
+const ICON_FACES := {"BrownIconButton": "ui_btn_brown", "GreenIconButton": "ui_btn_light_go"}
 ## What such a face pads its mark by; tools/ui_kit.py draws its preview at the same number.
 const ICON_FACE_MARGIN := 4
 

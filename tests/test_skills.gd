@@ -189,6 +189,10 @@ func _test_fill() -> bool:
 	after.skills.stones["0"] = _stone("Strength Node", 1)
 	_check(after.add_xp(PlayerLevel.xp_to_next(1)) == 1 and after.skills.rank_of("0") == 1,
 			"once it has fallen the point goes in by itself")
+	Settings.tree_auto = false
+	_check(after.add_xp(PlayerLevel.xp_to_next(2)) == 1 and after.skills.rank_of("0") == 1
+			and after.skills.points(after.level) == 1, "and waits with the tree's auto-fill switched off")
+	Settings.tree_auto = true
 	return true
 
 

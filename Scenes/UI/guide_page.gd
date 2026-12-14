@@ -201,7 +201,8 @@ const SECTIONS: Array[Dictionary] = [
 					+ "points in it out of the most it takes.",
 			"Click or tap anywhere on a node's row, not just its icon, to put a point in it. Hold to keep spending.",
 			"**Spend all** puts every free point into the nodes, nearest the root first, each as full as it goes. "
-					+ "From the seventh ice wall, **Auto-fill** does this every time you level up.",
+					+ "From the seventh ice wall, **Auto-fill** does this every time you level up. "
+					+ "Switch it off at the tree's top right.",
 			"### The root",
 			"The **root** takes as many points as you like. Each point adds +1 damage and 1% increased damage.",
 			"The root starts with one **skill branch**, a slot for a node below it. Ice walls add more.",

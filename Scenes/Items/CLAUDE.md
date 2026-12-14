@@ -176,7 +176,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Never touch a tile's own modifiers with a rune:** its rune work is one Dictionary (`RuneTable.fresh()`), each entry lasting `KILLS` kills on its own count; `pool` deals only rows a farm run feels. (DESIGN.md: "rune_table.gd")
 - **Spend a rune only where it does something** (`Inventory.use_rune`; a refusal leaves no record); `rune_work(spot)` reads without keeping, `rune_state(spot)` keeps. (DESIGN.md: "inventory.gd")
 - **Read every wall unlock off `Inventory.walls_ever()`** through `WallUnlocks` (the user's ladder, 2026-10-09), a camp's hours too (`camp_hours`, 2026-10-11) and the x2 damage a wall past the ladder (`damage_times`, 2026-12-09); `walls_credited` is this world's walls alone (achievements, the curses' pay per wall). (DESIGN.md: "wall_unlocks.gd", "inventory.gd")
-- **Fill the tree only through `Inventory.fill_tree`** (Spend all, and auto-fill from wall 7 in `add_xp`): nearest the root first, each node to its most. (DESIGN.md: "Spend a skill point through the inventory, never `skills`")
+- **Fill the tree only through `Inventory.fill_tree`** (Spend all, and auto-fill from wall 7 in `add_xp`, unless `Settings.tree_auto` is off): nearest the root first, each node to its most. (DESIGN.md: "Spend a skill point through the inventory, never `skills`")
 
 ### The bag
 - **Count a worn bag's `bag_slots` over both dolls in `capacity()`,** never for the heirlooms' stash, and state them a material: no level moves them. (DESIGN.md: "Bags and the new off-hands (2026-11-05)")

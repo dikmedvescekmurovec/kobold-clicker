@@ -246,7 +246,10 @@ func _test_sheet() -> bool:
 					UITheme.BUTTONS[variation][1], state])
 	for variation: String in UITheme.ICON_FACES:
 		for state: String in UITheme.STATES:
-			expected.append("%s_%s" % [UITheme.ICON_FACES[variation], state])
+			var face := "%s_%s" % [UITheme.ICON_FACES[variation], state]
+			# The green face is the go button's own.
+			if face not in expected:
+				expected.append(face)
 	for variation: String in UITheme.ICON_BUTTONS:
 		for state: String in UITheme.STATES:
 			expected.append("%s_%s" % [UITheme.ICON_BUTTONS[variation], state])

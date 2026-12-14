@@ -69,28 +69,48 @@ const TICK_NAME := "Tick"
 ## off child 0.
 const CONFIRM_PANEL := "Panel"
 const SLOTS_MARK: Array[String] = [
-	"##...",
-	"##...",
-	".#...",
-	".#.##",
-	".####",
-	".#...",
-	".#.##",
-	".####",
+	"####......",
+	"####......",
+	".##.......",
+	".##..#####",
+	".#########",
+	".##..#####",
+	".##.......",
+	".##..#####",
+	".#########",
+	".....#####",
 ]
 const SLOTS_TIP := "Show empty slots"
 ## Rows flush left, the tree flattened (`Settings.tree_flat`).
 const FLAT_MARK: Array[String] = [
-	"########",
-	"........",
-	"########",
-	"........",
-	"########",
-	"........",
-	"########",
-	"........",
+	"##########",
+	"##########",
+	"..........",
+	"..........",
+	"##########",
+	"##########",
+	"..........",
+	"..........",
+	"##########",
+	"##########",
 ]
 const FLAT_TIP := "Flatten tree"
+## Points dropping into a slot by themselves (`Settings.tree_auto`).
+const AUTO_MARK: Array[String] = [
+	"....##....",
+	"....##....",
+	"....##....",
+	"..######..",
+	"...####...",
+	"....##....",
+	"##......##",
+	"##......##",
+	"##########",
+	"##########",
+]
+const AUTO_TIP := "Auto-fill"
+## The tree's toggles, in panel pixels: their marks are 10 px, an even margin round each.
+const TREE_TOGGLE := Vector2(20, 20)
 const TICK: Array[String] = [
 	"......#",
 	".....##",
@@ -261,6 +281,9 @@ var _tree_fill: Button
 var _tree_slots: Button
 ## Beside it: every row flush left (`Settings.tree_flat`; the user's, 2026-12-11), `FLAT_MARK`.
 var _tree_flat: Button
+## Left of both once the seventh wall has fallen: a level's points go into the nodes by themselves or wait
+## (`Settings.tree_auto`; the user's, 2026-12-14), `AUTO_MARK`.
+var _tree_auto: Button
 ## Items and Equipment (`SIDE_TABS`), shown only while `tabbed`.
 var _side_tabs: Array[Button] = []
 ## Held upright the filter's tabs, one a `FILTERS` key in its order, hang down the panel's left edge in the
@@ -1708,12 +1731,36 @@ func _on_tree_flat_toggled(on: bool) -> void:
 	_dress_tree()
 
 
+## Spends nothing itself: the points already waiting go in with the next level's, or by Spend all.
+func _on_tree_auto_toggled(on: bool) -> void:
+	Settings.tree_auto = on
+	Settings.save()
+
+
 func _on_tree_reset_pressed() -> void:
 	if _purse.respec():
 		_save()
 		refresh_gold()
 		_dress_tree()
 		points_moved.emit()
+
+
+## One of the toggles at the tree's top right, green while on (the user's, 2026-12-14).
+func _tree_toggle(mark: Array[String], tip: String, on: bool, toggled: Callable) -> Button:
+	var made := UITheme.button("", "BrownIconButton", tip)
+	var dress := func(lit: bool) -> void:
+		made.theme_type_variation = "GreenIconButton" if lit else "BrownIconButton"
+		made.icon = ImageTexture.create_from_image(UITheme.stamp(mark,
+				{"#": UITheme.GO_FONT_COLOR if lit else UITheme.FONT_COLOR}))
+	made.toggle_mode = true
+	made.button_pressed = on
+	dress.call(on)
+	made.toggled.connect(dress)
+	made.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	made.custom_minimum_size = TREE_TOGGLE
+	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	made.toggled.connect(toggled)
+	return made
 
 
 ## The skill tree in the doll's place: under a bar of its own on the stones page, during a run between the free
@@ -1740,18 +1787,10 @@ func _show_tree() -> void:
 		_tree_reset.pressed.connect(_on_tree_reset_pressed)
 		_tree_fill = UITheme.button("Spend all", "SmallButton", FILL_TIP)
 		_tree_fill.pressed.connect(_on_tree_fill_pressed)
-		_tree_slots = UITheme.button("", "BrownIconButton", SLOTS_TIP)
-		_tree_slots.toggle_mode = true
-		_tree_slots.button_pressed = Settings.tree_slots
-		_tree_slots.icon = ImageTexture.create_from_image(UITheme.stamp(SLOTS_MARK, {"#": UITheme.FONT_COLOR}))
-		_tree_slots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_tree_slots.toggled.connect(_on_tree_slots_toggled)
-		_tree_flat = UITheme.button("", "BrownIconButton", FLAT_TIP)
-		_tree_flat.toggle_mode = true
-		_tree_flat.button_pressed = Settings.tree_flat
-		_tree_flat.icon = ImageTexture.create_from_image(UITheme.stamp(FLAT_MARK, {"#": UITheme.FONT_COLOR}))
-		_tree_flat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_tree_flat.toggled.connect(_on_tree_flat_toggled)
+		_tree_slots = _tree_toggle(SLOTS_MARK, SLOTS_TIP, Settings.tree_slots, _on_tree_slots_toggled)
+		_tree_flat = _tree_toggle(FLAT_MARK, FLAT_TIP, Settings.tree_flat, _on_tree_flat_toggled)
+		_tree_auto = _tree_toggle(AUTO_MARK, AUTO_TIP, Settings.tree_auto, _on_tree_auto_toggled)
+		_tree_auto.visible = WallUnlocks.has(_purse.walls_ever(), WallUnlocks.AUTOFILL)
 	_dress_tree()
 	# On the black screen and as the star's main panel a titled panel of its own, the bag's twin.
 	var outer: Control = _worn_body
@@ -1773,6 +1812,7 @@ func _show_tree() -> void:
 		var top := HBoxContainer.new()
 		_tree_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(_tree_points)
+		top.add_child(_tree_auto)
 		top.add_child(_tree_flat)
 		top.add_child(_tree_slots)
 		body.add_child(top)

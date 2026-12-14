@@ -589,12 +589,13 @@ static func _spend(counts: Dictionary, which: String) -> bool:
 
 
 ## Banks `amount` experience and returns how many levels that paid for. Once the seventh wall has fallen
-## (`WallUnlocks.AUTOFILL`) the points those levels pay go straight into the tree (`fill_tree`).
+## (`WallUnlocks.AUTOFILL`) the points those levels pay go straight into the tree (`fill_tree`),
+## unless the tree's toggle is off (`Settings.tree_auto`).
 func add_xp(amount: int) -> int:
 	var after := PlayerLevel.add(level, xp, amount)
 	level = after["level"]
 	xp = after["xp"]
-	if after["gained"] > 0 and WallUnlocks.has(walls_ever(), WallUnlocks.AUTOFILL):
+	if after["gained"] > 0 and Settings.tree_auto and WallUnlocks.has(walls_ever(), WallUnlocks.AUTOFILL):
 		fill_tree()
 	return after["gained"]
 

@@ -258,6 +258,13 @@ the rows in the air the indents leave, redrawn on `sort_children`), and the togg
 into dim as on the black screen. Beside it a second toggle, `BagPage._tree_flat` (`FLAT_MARK`, `Settings.tree_flat`, off by
 default; the user's ask, 2026-12-11), flattens the tree: `SkillTreeView.flat` stands every row flush, no elbows. Not done: numerals on slots for their depth (proposed, not asked for).
 
+**The auto-fill's switch (the user's, 2026-12-14):** a third toggle left of the two, `BagPage._tree_auto` (`AUTO_MARK`,
+`Settings.tree_auto`, on by default), there once `WallUnlocks.AUTOFILL` is open. Off, a level's points wait to be spent by
+hand. Switching it on spends nothing itself: a Reset costs gold, so a stray press must not place points; what waits goes
+in with the next level, or by Spend all. The three were made bigger at the same ask (`TREE_TOGGLE`, 20 px with 10 px
+marks, from 16 and 8) and wear the go button's green, the mark in ink, while on (`GreenIconButton`): pressed brown beside
+raised brown was too little to tell on from off.
+
 ## The skill tree during a run (2026-11-05)
 
 The rules of it are `Scenes/Skills/DESIGN.md`, "Building the tree during a run". On the screen:
