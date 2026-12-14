@@ -463,7 +463,7 @@ great weapon from one build can meet a great tree from another. Its choices:
 - **`ui_kit.py` writes `Assets/` last:** `main` holds every write into `Assets/` (`writes`) until all that can refuse a sprite has run, so a refusal leaves the folders as they were; only the previews in `tools/qa/` are written as it goes.
 
 #### Take `--help` and refuse an unknown argument
-- **Every script here takes `--help`, and an argument it does not know is an error** (`argparse`, the module's docstring as the description): a typo must never start an export, a recording or a deploy. `tools/web.py` exports only; `--deploy` is what uploads and deploys.
+- **Every script here takes `--help`, and an argument it does not know is an error** (`argparse`, the module's docstring as the description): a typo must never start an export, a recording or a deploy. `tools/web.py` exports only; `--deploy` is what uploads and deploys. `release.py` asks before it starts.
 
 #### Share `recording.py` between the recorders
 - **The recorders (`trailer.py`, `reels.py`, `clip_video.py`) share `recording.py`:** `GODOT` (the environment's, else the 4.7.2 console build), `ready` (ffmpeg, Godot, the music and the clip's script asked for before anything is recorded) and `viewport` (the `override.cfg` a 360x640 recording leaves beside `project.godot`: made only if none is there, removed however the run ends, git-ignored;

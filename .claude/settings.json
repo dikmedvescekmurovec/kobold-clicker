@@ -5,10 +5,12 @@
       "Bash(*wrangler deploy*)",
       "Bash(*wrangler*--remote*)",
       "Bash(*web.py*--deploy*)",
+      "Bash(*python*release.py*)",
       "PowerShell(npm run deploy*)",
       "PowerShell(*wrangler deploy*)",
       "PowerShell(*wrangler*--remote*)",
-      "PowerShell(*web.py*--deploy*)"
+      "PowerShell(*web.py*--deploy*)",
+      "PowerShell(*python*release.py*)"
     ]
   },
   "hooks": {

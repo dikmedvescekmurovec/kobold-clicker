@@ -27,6 +27,7 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `pixel_flatten.py` | Flattens an AI-generated creature's frames to the bought packs' look (one palette across every frame). |
 | `web.py` | Exports the web build to `build/web/` with `backend/web/crash_report.js` (the phone's error report) beside it, stamped with `CHANGELOG.md`'s version; `--deploy` uploads it and deploys the Worker that serves it. |
 | `android.py` | Exports the signed Google Play bundle to `build/android/`, its version stamped from `CHANGELOG.md`, signed with the upload key kept outside the repo (`KEYS`). |
+| `release.py` | The whole release, after one question: the tests, `android.py`, the web export, the backend's `npm run deploy`, the web upload. |
 | `recording.py` | What the Movie Maker recorders share (`GODOT`, `ready`, `viewport`); not a tool of its own. |
 | `trailer.py` | Records the hype trailer (`tests/trailer.gd`) with Movie Maker and cuts `build/trailer.mp4`. |
 | `reels.py` | Records the upright reels (`tests/reels.gd`) and cuts each to `build/reels/`. |
@@ -42,7 +43,7 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 A rule's old text is in `DESIGN.md` under "Rules in full", headed by the rule's bold title, unless the rule ends in `(DESIGN.md: "<heading>")`, which names the heading that holds it.
 
 ### Running and writing
-- **Take `--help` and refuse an unknown argument** in every script (`argparse`): a typo must never start an export, a recording or a deploy. `web.py` exports only; `--deploy` is what uploads and deploys.
+- **Take `--help` and refuse an unknown argument** in every script (`argparse`): a typo must never start an export, a recording or a deploy. `web.py` exports only; `--deploy` is what uploads and deploys. `release.py` asks before it starts.
 - **Write only the preview without `--export`** in `item_frames.py`, `cave_dungeon.py`, `frozen_golem.py`, `boss_tracks.py`, `characters.py`, `pips.py`, `skill_stones.py`, `runes.py`, `seeing_stone.py`, `pixel_flatten.py`, `app_icon.py` and `landing_media.py` (its preview is `build/landing/`). (DESIGN.md: "Files in full")
 - **After cutting, run the Godot import** and commit the `.import` files.
 - **Write `Assets/` last:** `ui_kit.py`'s `main` holds every write (`writes`) until all that can refuse a sprite has run; only `tools/qa/` previews are written as it goes.
