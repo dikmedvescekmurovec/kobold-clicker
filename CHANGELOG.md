@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.17.0 (2026-12-15)
+
+### Capstones
+- Capstones now cost one skill point and fit in any slot at any depth. They are their effect alone now: the stats and lines they carried are gone, also on the ones you already have.
+- Three new capstones: **Warlord**, **Duelist** and **Archmage** make every Strength, Dexterity or Intelligence node 10% stronger.
+- **Assassin** now kills an enemy left under 20% health, was 10%.
+- **Undying** now has a 50% chance to give back half your time whenever it runs out, then a quarter, and so on. It used to give back 5 seconds once a fight.
+- **Collector** now makes uniques you haven't collected yet more likely to drop. It used to make every elite and boss drop an item.
+- **Midas** now gives an item a 20% chance to drop as five times its gold value. It used to make one gold drop in ten five times bigger.
+- **Alchemist** now rolls every orb drop twice and keeps the rarer one. It used to drop an orb twice one time in four.
+
+### Skill nodes and items
+- Every skill node line has new numbers, and some lines moved: crit now rolls on Dexterity nodes, spawn speed and the fight clock on Intelligence nodes. Nodes you already hold keep their tier and get new numbers.
+- **Monster Weakness** and **Tile Weakness** replace Enemy Health Reduction and Tile Modifier Reduction. They now come in points: 100 points halve a monster's health or a tile's modifiers, and every point after still helps a little.
+- **Item Drop Rate** (was Drop Rate) now only finds more items: gear, uniques and skill nodes. It no longer adds gold or orbs, which are **Gold Find** and **Orb Find** alone now.
+- The fight clock is no longer capped.
+
+### Also new
+- Beaten, Gollux now runs away instead of dying.
+- A short comic now opens your first trip into Gollux's cave, and another follows the first time you beat him.
+- New **Share play statistics** in the settings, under Cloud save. It sends your progress (level, gold, fights won and lost) to help balance the game during the beta, and is on until you turn it off.
+
 ## v0.16.0 (2026-12-14)
 
 ### Less waiting

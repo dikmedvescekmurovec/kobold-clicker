@@ -218,7 +218,8 @@ const SECTIONS: Array[Dictionary] = [
 			"Nodes are crafted with orbs, like gear. Rarer nodes have more modifiers, and the best modifiers only roll "
 					+ "on high tiers. High tiers drop on high-level tiles.",
 			"### Capstones",
-			"**Capstones** are rare nodes with a special effect. They have no connectors, and orbs can't change them.",
+			"**Capstones** are rare nodes with a special effect and nothing else. They take one skill point, fit at any "
+					+ "depth, have no connectors, and orbs can't change them.",
 			"### Placing nodes",
 			"Each free slot sits under the node it hangs from, one for each of that node's connectors. The button at "
 					+ "the tree's top right shows or hides them; hidden, they appear while you hold a node.",
