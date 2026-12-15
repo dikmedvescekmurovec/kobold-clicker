@@ -821,7 +821,7 @@ func _on_buy_item() -> void:
 	var price := TownPrices.buy_price(_offer) if _offer != null else 0.0
 	if _offer == null or not _why_not(price, true).is_empty():
 		return
-	inventory.gold -= price
+	inventory.spend(price, "vendor")
 	inventory.add(_offer)
 	VendorStock.take(_drawer, VendorStock.ITEMS, _offer_at)
 	print("Bought %s (%s, level %d) for %s gold"
@@ -834,7 +834,7 @@ func _on_buy_orb(orb: String, at: int) -> void:
 	var price := TownPrices.orb_value(orb, _cell)
 	if not _why_not(price, false).is_empty():
 		return
-	inventory.gold -= price
+	inventory.spend(price, "vendor")
 	inventory.add_orb(orb)
 	VendorStock.take(_drawer, VendorStock.ORBS, at)
 	print("Bought %s for %s gold" % [orb, BigNumber.format(price)])
@@ -860,7 +860,7 @@ func _on_reroll_pressed() -> void:
 	var price := _reroll_price()
 	if inventory.gold < price:
 		return
-	inventory.gold -= price
+	inventory.spend(price, "vendor")
 	VendorStock.reroll(_drawer, _shelf_key(), _tier, _cell, _stock_rng, inventory.walls_ever())
 	_pick = ""
 	_offer = null
@@ -990,7 +990,7 @@ func _on_claim_pressed(bounty: Dictionary) -> void:
 	var reward := float(bounty.get(BountyBoard.GOLD, 0))
 	var orbs := BountyBoard.orbs_of(bounty)
 	var xp := int(bounty.get(BountyBoard.XP, 0))
-	inventory.gold += reward
+	inventory.earn(reward, "bounties")
 	for orb: String in orbs:
 		inventory.add_orb(orb)
 	if xp > 0:
@@ -1041,7 +1041,7 @@ func take_choice(index: int) -> bool:
 		print("Took %s for clearing the board" % piece.display_name())
 	elif option.has(BountyBoard.CHOICE_GOLD):
 		var gold := float(option[BountyBoard.CHOICE_GOLD])
-		inventory.gold += gold
+		inventory.earn(gold, "boards")
 		print("Took %s gold for clearing the board" % BigNumber.format(gold))
 	elif option.has(BountyBoard.CHOICE_XP):
 		var xp := int(option[BountyBoard.CHOICE_XP])
@@ -1175,7 +1175,7 @@ func _on_upgrade_pressed() -> void:
 	var price := TownPrices.upgrade_price(_bag_piece)
 	if not _smith_why_not(Blacksmith.why_not_upgrade(_bag_piece, cap), price).is_empty():
 		return
-	inventory.gold -= price
+	inventory.spend(price, "smith")
 	var upgraded := Blacksmith.upgrade(_bag_piece, cap, _smith_rng)
 	_swing.strike(SmithSwing.ANVIL_SOUND if upgraded else SmithSwing.BREAK_SOUND, self)
 	_smith_note = "" if upgraded else "The hammer broke it."
@@ -1189,7 +1189,7 @@ func _on_refine_pressed() -> void:
 	var price := TownPrices.refine_price(_bag_piece)
 	if not _smith_why_not(Blacksmith.why_not_refine(_bag_piece), price).is_empty():
 		return
-	inventory.gold -= price
+	inventory.spend(price, "smith")
 	if not Blacksmith.refine(_bag_piece, _smith_rng):
 		return
 	_swing.strike(SmithSwing.ANVIL_SOUND, self)
@@ -1202,7 +1202,7 @@ func _on_lock_pressed() -> void:
 	var price := TownPrices.lock_price(_bag_piece)
 	if not _smith_why_not(Blacksmith.why_not_lock(_bag_piece), price).is_empty():
 		return
-	inventory.gold -= price
+	inventory.spend(price, "smith")
 	if not Blacksmith.lock(_bag_piece, _smith_rng):
 		return
 	_swing.strike(SmithSwing.ANVIL_SOUND, self)
@@ -1370,7 +1370,7 @@ func _on_reading_pressed(reading: String) -> void:
 		_dissolve_pick = ""
 		_refresh()
 		return
-	inventory.gold -= price
+	inventory.spend(price, "fortune")
 	match reading:
 		FortuneTeller.ROADS:
 			# The one drawer key a reading still writes: this town has sold the roads, and sells them no more.
@@ -1689,7 +1689,7 @@ func _on_banish_pressed() -> void:
 	var price := _fortune_price(FortuneTeller.BANISH)
 	if not _banish_why_not(price).is_empty():
 		return
-	inventory.gold -= price
+	inventory.spend(price, "fortune")
 	FortuneTeller.banish(inventory.fortunes, _banish_pick)
 	print("The fortuneteller banished %s for %s gold" % [_banish_pick, BigNumber.format(price)])
 	_after_banish()
@@ -1750,7 +1750,7 @@ func _on_dissolve_pressed() -> void:
 	var price := _fortune_price(FortuneTeller.DISSOLVE)
 	if _dissolve_pick.is_empty() or not _why_not(price, false).is_empty():
 		return
-	inventory.gold -= price
+	inventory.spend(price, "fortune")
 	FortuneTeller.dissolve(inventory.fortunes, _dissolve_pick)
 	print("The fortuneteller dissolved %s for %s gold" % [_dissolve_pick, BigNumber.format(price)])
 	_dissolve_pick = ""

@@ -14,6 +14,7 @@ func _run() -> void:
 	_check(_test_runes() == true, "rune tests ran to the end")
 	_check(_test_locks_and_breaks() == true, "lock and break tests ran to the end")
 	_check(_test_orb_saving() == true, "orb saving tests ran to the end")
+	_check(_test_balancing_counts() == true, "balancing count tests ran to the end")
 	_check(_test_player_level() == true, "player level tests ran to the end")
 	_check(await _test_crafting_from_the_bag() == true, "crafting tests ran to the end")
 	_check(await _test_a_finger_selects_first() == true, "finger crafting tests ran to the end")
@@ -1325,4 +1326,23 @@ func _test_rarity_frames() -> bool:
 	_check((plain.get_theme_stylebox("panel") as StyleBoxFlat).corner_radius_top_left == 0, "and a common's square")
 	square.free()
 	plain.free()
+	return true
+
+
+## The beta's balancing counts (the user's, 2026-12-15): gold in and out by name, whole and past an int's reach,
+## and an orb used.
+func _test_balancing_counts() -> bool:
+	var inventory := Inventory.new()
+	inventory.earn(10.6, "fights")
+	inventory.earn(5.0, "fights")
+	inventory.spend(4.0, "smith")
+	_check(inventory.gold == 11.6 and inventory.tally["gold_in:fights"] == 15
+			and inventory.tally["gold_out:smith"] == 4,
+			"earn and spend move the purse and count each by name (%s)" % [inventory.tally])
+	inventory.add_up("gold_in:camp", 1e20)
+	inventory.add_up("gold_in:camp", 1e20)
+	_check(inventory.tally["gold_in:camp"] == 2e20, "a sum past an int's reach is kept as a float")
+	inventory.add_orb(OrbTable.FIRST_ORB)
+	_check(inventory.spend_orb(OrbTable.FIRST_ORB) and not inventory.spend_orb(OrbTable.FIRST_ORB)
+			and inventory.tally["orb_out:" + OrbTable.FIRST_ORB] == 1, "an orb used is counted, one not had is not")
 	return true

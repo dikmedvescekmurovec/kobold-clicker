@@ -48,8 +48,9 @@ func add_loot(item: Item) -> void:
 	_write()
 
 
-func add_gold(amount: float) -> void:
-	_inventory.gold += amount
+## `source` names it in the balancing counts (`Inventory.earn`): a body's purse, or salvage.
+func add_gold(amount: float, source := "fights") -> void:
+	_inventory.earn(amount, source)
 	_write()
 
 
@@ -59,6 +60,7 @@ func add_orb(orb: String) -> void:
 	elif orb == OrbTable.SECOND_ORB:
 		_note(Inventory.FIRST_AUGMENT)
 	_inventory.add_orb(orb)
+	_inventory.tick("orb_in:" + orb)
 	_write()
 
 

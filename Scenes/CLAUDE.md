@@ -79,6 +79,7 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 - **Block the cloud on a refused save** (`cloud.blocked`; the next scene's `_find_cloud` clears it, which is why that runs before either save is loaded). (DESIGN.md: "The cloud")
 - **Hold a download or a question for `cloud.calm`, never an upload;** the load's check waits for calm whole, so a start-up camp syncs in `_break_camp`. (DESIGN.md: "The cloud")
 - **Send what a leaving game uploads through `Cloud.push`:** it goes at once (`_send_at_once`), where an `HTTPRequest` waits for a frame a paused phone or a hidden tab never draws. (DESIGN.md: "The prompt that came up all the time (2026-12-14)")
+- **Feed the balancing history through the cloud alone** (the user's, 2026-12-15): `Cloud.live` (`_live_stats`) beside every upload, `Cloud._report` for a player not signed in, neither with `Settings.share_stats` off; its counts are `Inventory.tally`'s, gold through `Inventory.earn` / `spend`. (DESIGN.md: "Balancing history (2026-12-15)")
 - **Reload on a download** (`_on_cloud_replaced` sets `_resetting`), so nothing of the old scene is written over the files; a download is read before it is written (`Cloud._fetch`), and `CloudLoading` stands over the window from its call to the reload (`_on_cloud_changed`). (DESIGN.md: "The cloud")
 
 ### Fights and loot

@@ -587,9 +587,30 @@ func _find_cloud() -> void:
 		return (is_inside_tree() and _combat == null and _transcend_page == null and _camp == null
 				and _dark == null and _cloud_question == null and not _save_blocked and not _resetting
 				and _fight_target == HexMap.NO_CELL and _dark_way.is_empty())
+	cloud.live = _live_stats
 	cloud.replaced.connect(_on_cloud_replaced)
 	cloud.asked.connect(_on_cloud_asked)
 	cloud.changed.connect(_on_cloud_changed)
+
+
+## What each upload tells the beta's balancing history beside the save (the user's, 2026-12-15): which build
+## and device played it, the damage the character panel shows, and the health it is up against -- the next
+## wall's, and a common body's on the farthest tile it can farm, where a camp is made. Nothing reads it back.
+func _live_stats() -> Dictionary:
+	var fight := CharacterPage.armed(inventory, inventory.stats())
+	var farm := view.best_farm()
+	var versions := Changelog.versions()
+	return {
+		"build": versions[0].version if not versions.is_empty() else "",
+		"platform": "Web Android" if OS.has_feature("web_android") else "Web iOS" if OS.has_feature("web_ios")
+				else OS.get_name(),
+		"touch": DisplayServer.is_touchscreen_available(),
+		"click_damage": fight.average_blow(false),
+		"per_second": fight.per_second(),
+		"next_wall_hp": Encounter.ice_wall_hp(inventory.walls_credited + 1),
+		"farm_hp": Encounter.base_hp(farm) if farm != HexMap.NO_CELL else 0.0,
+		"walls_ever": inventory.walls_ever(),
+	}
 
 
 ## The cloud's save is on disk now: nothing of this one may be written over it, and the scene loads it.
@@ -1172,6 +1193,7 @@ func _on_apply_rune_pressed() -> void:
 			or not inventory.use_rune(rune, view.origin + cell, TileMods.farmable(_mods_of(cell))):
 		return
 	print("Spent %s on %s" % [rune, view.origin + cell])
+	inventory.tick("rune_out:" + rune)
 	_save_inventory()
 	for layer: AudioStream in BagPage.ORB_APPLIED_SOUNDS:
 		Juice.sound(layer)
@@ -1421,7 +1443,9 @@ func _camp_while_away(left_at: float) -> void:
 		# the player left, before any of the pay, so a game killed under the screen is owed the same camp.
 		if inventory.saved_at != left_at:
 			InventorySave.write(inventory, inventory_path, left_at)
-	inventory.gold += float(earned[Camp.GOLD])
+	inventory.earn(float(earned[Camp.GOLD]), "camp")
+	inventory.add_up("camp_seconds", minf(now - left_at, float(camp[Camp.MOST])))
+	inventory.add_up("camp_xp", float(earned[Camp.XP]))
 	_camp_levels = inventory.add_xp(int(earned[Camp.XP]))
 	var found := _bank_camp_finds(hunt.take(), fight.item_level())
 	_camp = CampScene.new()
@@ -1755,7 +1779,8 @@ func _show_chase() -> void:
 
 
 ## Back from the dungeon. The depths it won are the whole of what it earned.
-func _on_dungeon_finished(_won: bool) -> void:
+func _on_dungeon_finished(won: bool) -> void:
+	_count_fight(_combat.fight, won)
 	_bank_depths()
 	_show_chase()
 	_combat.queue_free()
@@ -1764,6 +1789,25 @@ func _on_dungeon_finished(_won: bool) -> void:
 	sounds.play_music(Jukebox.IDLE)
 	_uncover_map()
 	_restore_panel()
+
+
+## A finished fight in the balancing counts (the user's, 2026-12-15): won or lost, and its seconds, by kind.
+func _count_fight(fight: Encounter, won: bool) -> void:
+	var kind := "tile"
+	if fight.dungeon:
+		kind = "dungeon"
+	elif fight.endless:
+		kind = "run"
+	elif fight.lair:
+		kind = "lair"
+	elif not fight.lineup.is_empty() and fight.lineup[0] == Encounter.WALL_NAME:
+		kind = "wall"
+	elif Encounter.MIMIC in fight.lineup:
+		kind = "chest"
+	elif fight.enraged_last:
+		kind = "settlement"
+	inventory.tick(("won:" if won else "lost:") + kind)
+	inventory.add_up("secs:" + kind, fight.elapsed)
 
 
 ## A rune off a body in the cave: the player's at once, written as the descent is left (`_bank_depths`).
@@ -1799,6 +1843,7 @@ func _on_combat_finished(won: bool, cell: Vector2i, retrying := false) -> void:
 	var earned: float = _combat.fight.gold
 	# Before the kills are banked, whose save is what the achievements are checked on.
 	Achievements.record(inventory, _combat.fight)
+	_count_fight(_combat.fight, won)
 	ledger.bank_kills(kills)
 	_combat.queue_free()
 	_combat = null
@@ -1957,6 +2002,7 @@ func _on_combat_retry(cell: Vector2i) -> void:
 ## Auto-chart (the Nightwalkers' button): as many fights as their rank reaches, each for the next node toward the
 ## deepest it can reach, with nobody pressing anything; won tiles collect their own loot (`auto_collect`).
 func _on_auto_chart_pressed() -> void:
+	inventory.tick("auto_charts")
 	_auto_left = inventory.dark_reach()
 	_dark = DarkRun.new(ui_scale)
 	_dark.left.connect(_on_dark_left)
@@ -2152,6 +2198,7 @@ func _on_loot_dropped(_index: int, item: Item) -> void:
 	# Asked before the ledger has it: a tile fight banks at once, and the log would already say it was
 	# found by the time the banner went up.
 	var first := _is_new_unique(item)
+	inventory.tick("drop:" + item.rarity_name())
 	ledger.add_loot(item)
 	if first and _hunting:
 		_hunt_unique = item
@@ -2186,6 +2233,7 @@ func _on_xp_absorbed(amount: int) -> void:
 
 func _on_loot_autodiscarded(_index: int, item: Item) -> void:
 	print("Autodiscarded %s (%s, level %d)" % [item.type, item.rarity_name(), item.level])
+	inventory.tick("drop:" + item.rarity_name())
 	ledger.autodiscarded()
 	_pay_salvage(item)
 
@@ -2204,7 +2252,7 @@ func _pay_salvage(item: Item) -> void:
 	inventory.tick("discarded")
 	var paid := inventory.salvage(item)
 	if paid > 0.0:
-		ledger.add_gold(paid)
+		ledger.add_gold(paid, "salvage")
 	var orb := inventory.salvage_orb()
 	if not orb.is_empty():
 		ledger.add_orb(orb)
@@ -3139,7 +3187,7 @@ func _on_cell_aimed(cell: Vector2i) -> void:
 		if Cursors.touched:
 			_end_aim()
 		return
-	inventory.gold -= _aim_price
+	inventory.spend(_aim_price, "fortune")
 	# A great spell is one a settlement, and it is this town that cast it.
 	inventory.towns.visit(_aim_town)[FortuneTeller.ASKED + _aiming] = true
 	_save_inventory()

@@ -318,6 +318,48 @@ test("a save goes up and comes back byte for byte, and the board keeps the deepe
   assert.deepEqual([me.save.revision, me.save.summary.dungeon_floors], [2, 40]);
 });
 
+test("every upload's progress goes into the history, and the whole save each hour of play and each wall", async () => {
+  const token = await signIn("google-historian");
+  const plays = [[1000, 0], [1300, 0], [1600, 1], [2000, 1], [5300, 1], [10, 1]]; // the last a reset game
+  const replies = [];
+  for (const [play, walls] of plays) replies.push(await upload(token, replies.length, save({ play, walls })));
+  assert.deepEqual(replies.map((reply) => [reply.status, reply.data.error]), plays.map(() => [200, undefined]));
+  const [rows] = await sql("SELECT stats, data IS NOT NULL AS kept FROM history WHERE player_id = "
+    + "(SELECT player_id FROM identities WHERE subject = 'google-historian') ORDER BY id");
+  assert.deepEqual(rows.map((row) => row.kept), [1, 0, 1, 0, 1, 1]);
+  const first = JSON.parse(rows[0].stats);
+  assert.deepEqual([first.play_seconds, first.level, first.tally.clicks, "items" in first], [1000, 20, 5, false]);
+});
+
+test("a player not signed in reports the save's numbers under the device, at most once a minute", async () => {
+  const device = "a".repeat(32);
+  const report = (body) => read("/stats", { method: "POST", body });
+  const first = await report({ device, inventory: save({ play: 60 }), live: { build: "v1", per_second: 5 } });
+  assert.deepEqual([first.status, first.data.kept], [200, true]);
+  assert.deepEqual((await report({ device, inventory: save({ play: 400 }) })).data.kept, false, "too soon after");
+  for (const bad of [{ device: "nope", inventory: save() }, { device, inventory: "not json" }, { inventory: save() }]) {
+    assert.equal((await report(bad)).status, 400, JSON.stringify(bad).slice(0, 40));
+  }
+  const [rows] = await sql(`SELECT player_id, stats, data FROM history WHERE device = '${device}'`);
+  const stats = JSON.parse(rows[0].stats);
+  assert.deepEqual([rows.length, rows[0].player_id, rows[0].data, stats.play_seconds, stats.live.build], [1, null, null, 60, "v1"]);
+});
+
+test("an upload carries its device and live numbers into the history, and none with sharing off", async () => {
+  const token = await signIn("google-sharer");
+  const device = "b".repeat(32);
+  await read("/stats", { method: "POST", body: { device, inventory: save({ play: 5 }) } }); // before signing in
+  await upload(token, 0, save({ play: 100 }), { device, live: { per_second: 9 } });
+  await upload(token, 1, save({ play: 200 }), { history: false });
+  const [rows] = await sql(`SELECT player_id IS NULL AS anonymous, stats FROM history WHERE device = '${device}' `
+    + "OR player_id = (SELECT player_id FROM identities WHERE subject = 'google-sharer') ORDER BY id");
+  assert.deepEqual(rows.map((row) => [row.anonymous, JSON.parse(row.stats).play_seconds]), [[1, 5], [0, 100]]);
+  assert.equal(JSON.parse(rows[1].stats).live.per_second, 9);
+  assert.equal((await read("/me", { method: "DELETE", token })).status, 200);
+  const [[left]] = await sql(`SELECT COUNT(*) AS n FROM history WHERE device = '${device}'`);
+  assert.equal(left.n, 0, "deleting the account takes what its device reported before signing in");
+});
+
 test("a stale save is a conflict until this device's is chosen", async () => {
   const token = await signIn("google-two-devices");
   await upload(token, 0, save({ kills: 10 }));
@@ -583,6 +625,7 @@ test("every route answers as contract.json says", async () => {
     "DELETE /save": () => ({ token: token() }),
     "GET /privacy": () => ({}),
     "POST /waitlist": () => ({ body: { email: "contract@example.com" } }),
+    "POST /stats": () => ({ body: { device: "c".repeat(32), inventory: save() } }),
     "DELETE /sessions/me": () => ({ token: other }),
     "DELETE /me": () => ({ token: token() }),
   };

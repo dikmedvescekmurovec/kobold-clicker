@@ -162,6 +162,18 @@ The save is the game's own two files, `inventory.json` and `map.json`: about 140
 gzipped. The server keeps each player's **last 10 revisions**, and each upload says which revision it
 grew from.
 
+**Every upload also leaves a row in `history`, never pruned** (balancing data for the beta, the user's,
+2026-12-15): the save's progress numbers (`STATS`: level, xp, gold, kills, play time, lands, the dungeon, orbs,
+runes, and `tally`, where the game counts gold by source and sink, orbs, finds by rarity, fights won and lost by
+kind and the camps), the game's own `live` numbers (build, platform, damage, the health it faces) and the
+device's random id (`device`), and the whole save too when the player's last kept one is an hour of play old
+(`SNAPSHOT_SECONDS`), or since it a wall fell, a transcension came, or the play time went down (a reset).
+**A player who is not signed in reports** the same numbers, no save, under the device's id and no account
+(`POST /stats`, at most once a minute a device; the game sends one every 5 minutes of play). An upload that says
+`history: false` (the game's Share play statistics off) leaves no row, and that game sends no report.
+Reset save leaves the history; Delete cloud account takes it, and its devices' reports from before signing in.
+`python tools/beta_history.py` pulls it into a CSV. The game's side: `Scenes/DESIGN.md`, "Balancing history".
+
 This device's side is kept in `cloud.cfg`:
 
 - **`revision`**: the cloud revision this device's files grew from, or 0 for none.
@@ -323,6 +335,7 @@ place a field is looked up or changed. What each route is for:
 | `GET /leaderboard?board=&limit=` | A board's top and, with a token, the player's own row: `gollux` (left out: what builds before the other boards ask), `walls` or `deepest`. A row keeps `floors` beside its `score`, as those builds read it |
 | `GET /privacy` | The privacy page (HTML) |
 | `POST /waitlist` | An email for the waiting list; one already on it is taken again without complaint |
+| `POST /stats` | A player not signed in: the save's numbers into `history` under the device's id (§3) |
 
 Rules:
 
@@ -344,6 +357,7 @@ erDiagram
     PLAYERS ||--o{ SESSIONS : "is signed in on"
     PLAYERS ||--o{ SAVES : "keeps the last 10"
     PLAYERS ||--o{ LOGINS : "may be linking"
+    PLAYERS ||--o{ HISTORY : "every upload, for balancing"
     PLAYERS {
         INTEGER id PK
         TEXT name UK "board name, NULL until chosen"
@@ -391,6 +405,14 @@ erDiagram
         INTEGER checked "unused, always 0"
         INTEGER vouched "unused, always 0"
     }
+    HISTORY {
+        INTEGER id PK
+        INTEGER player_id "NULL for a report not signed in"
+        TEXT device "the game's random id for the device"
+        INTEGER uploaded_at
+        TEXT stats "the save's progress numbers and live"
+        BLOB data "the whole save, hourly and at milestones, else NULL"
+    }
     WAITLIST {
         TEXT email PK "whatever its case"
         INTEGER joined_at
@@ -406,6 +428,7 @@ erDiagram
 - **`migrations/0004_waitlist.sql`**: the waiting list, apart from everything else.
 - **`migrations/0005_login_pages.sql`**: a login's page id and its `done`; empties `logins` (§12).
 - **`migrations/0006_revisions.sql`**: `players.last_revision`, filled from each player's newest save.
+- **`migrations/0009_history.sql`**: `history`, a row an upload kept for balancing (§3), 2026-12-15.
 
 **Schema changes are migrations.** Add the next numbered file (`migrations/0007_<what>.sql`), and never
 edit one that has been applied to the live database (`npx wrangler d1 migrations list DB --remote` shows which have been).
@@ -639,7 +662,7 @@ This is Cloudflare's free plan as published at the time of writing. Check
 | Worker requests | 100,000 / day | ~15: 12 uploads, and a `/me` at start-up and each focus |
 | D1 rows written | 100,000 / day | ~50: an upload writes its row, prunes the 11th, notes its revision, may move the board |
 | D1 rows read | 5 million / day | a few hundred |
-| D1 storage | 5 GB | 10 revisions × ~20 KB = ~200 KB a player, so ~25,000 players |
+| D1 storage | 5 GB (500 MB a database) | 10 revisions × ~20 KB = ~200 KB a player, plus `history`'s ~30 KB an hour played signed in (a whole save and 12 rows of stats) or ~6 KB not, never pruned |
 
 That's about **6,000 player-hours a day** free; the limit that bites first is requests, from the
 uploads. Past that, **Workers Paid is $5/month** for 10 million requests.

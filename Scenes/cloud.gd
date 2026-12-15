@@ -3,6 +3,10 @@ extends Node
 ## The player's account and cloud save, and the leaderboards, against the Worker in
 ## `backend/leaderboard/` (its README holds the API, the sign-in flow and what the server keeps).
 ##
+## Every upload also feeds the beta's balancing history (the user's, 2026-12-15) with `live`'s numbers and this
+## device's random id (`device`); a player not signed in sends only the save's progress numbers, as often
+## (`_report`). `Settings.share_stats` off sends neither, and asks the server to keep no history of an upload.
+##
 ## Signing in is optional. `sign_in` opens the browser at the server's sign-in page, where the player
 ## picks Google or Discord; the game polls until the server hands it a session token, and shows the
 ## same four letters the page shows (`signing_check`). This device's files are the cloud's `revision`, as
@@ -96,6 +100,11 @@ var open_url := func(address: String) -> void: OS.shell_open(address)
 ## How a request is sent, awaited: `(method, route, body, bearer) -> {status, data}`. Tests hand it a
 ## Callable that answers from a script.
 var transport: Callable = _send
+## What an upload tells the balancing history beside the save, `() -> Dictionary`: the main scene's
+## `_live_stats`. The last answer is kept (`_live_kept`) for the upload that leaves the game after the scene.
+var live := Callable()
+## This device's random id in the balancing history, made the first time one is sent; never an account's.
+var device := ""
 
 var _out := 0
 var _syncing := false
@@ -118,6 +127,9 @@ var _sent: Array[int] = []
 var _uploaded_ms := -1
 ## Requests go through `_send_at_once`: the game is being left (`push`).
 var _at_once := false
+var _live_kept := {}
+## The files' hash as last reported while not signed in (`_report`).
+var _reported := ""
 ## The clocks every write of the inventory moves, played or not.
 static var _clocks := RegEx.create_from_string("\"(saved_at|play_seconds)\":\\s*[-+.\\w]+")
 
@@ -136,6 +148,7 @@ func _init(account_path := "") -> void:
 		synced = str(saved.get_value("sync", "hash", ""))
 		synced_at = float(saved.get_value("sync", "at", 0.0))
 		_sent.assign(saved.get_value("sync", "sent", []))
+		device = str(saved.get_value("stats", "device", ""))
 
 
 func _ready() -> void:
@@ -359,7 +372,10 @@ func launched() -> void:
 ## The load's check while it is owed, and from then on an upload of what changed here, which waits for
 ## `UPLOAD_EVERY` unless `now`. Safe to call as often as wanted: the timer does.
 func sync(now := false) -> void:
-	if blocked or not signed_in() or _syncing or not question.is_empty():
+	if not signed_in():
+		await _report(now)
+		return
+	if blocked or _syncing or not question.is_empty():
 		return
 	if _owed:
 		# A start-up may stand a camp up, over which nothing may come down: the main scene syncs again as
@@ -434,6 +450,11 @@ func _check() -> void:
 ## Uploads now if this device has changed since it last agreed with the cloud, and nothing else: the
 ## way out of the game, where nothing may be asked or replaced. Quick to give up.
 func push() -> void:
+	if not signed_in() and not _syncing:
+		_at_once = true
+		await _report(true)
+		_at_once = false
+		return
 	if blocked or not signed_in() or _syncing or _behind or not question.is_empty():
 		return
 	var saved := files()
@@ -525,8 +546,11 @@ func _upload(saved: Dictionary) -> void:
 	if stamp > 0 and stamp not in _sent:
 		_sent.append(stamp)
 		_save()
-	var reply := await _call(HTTPClient.METHOD_PUT, "/save", {"base_revision": revision,
-			"inventory": saved.inventory, "map": saved.map})
+	var body := {"base_revision": revision, "inventory": saved.inventory, "map": saved.map,
+			"history": Settings.share_stats}
+	if Settings.share_stats:
+		body.merge({"live": _live(), "device": _device()})
+	var reply := await _call(HTTPClient.METHOD_PUT, "/save", body)
 	match reply.status:
 		200:
 			revision = int(reply.data.get("revision", revision))
@@ -548,6 +572,37 @@ func _upload(saved: Dictionary) -> void:
 			else:
 				_behind = true
 				_save()
+
+
+## Not signed in: the save's progress numbers for the balancing history, under this device's random id and
+## no account, at most as often as an upload. Never a `problem` on the pages: the player asked for no cloud.
+func _report(now: bool) -> void:
+	if blocked or not enabled() or not Settings.share_stats or _syncing:
+		return
+	var saved := files()
+	if saved.is_empty() or hash_of(saved) == _reported or (not now and _uploaded_ms >= 0
+			and Time.get_ticks_msec() - _uploaded_ms < UPLOAD_EVERY * 1000.0):
+		return
+	_syncing = true
+	var reply: Dictionary = await transport.call(HTTPClient.METHOD_POST, "/stats",
+			{"device": _device(), "inventory": saved.inventory, "live": _live()}, "")
+	_syncing = false
+	if reply.status == 200:
+		_reported = hash_of(saved)
+		_uploaded_ms = Time.get_ticks_msec()
+
+
+func _live() -> Dictionary:
+	if live.is_valid():
+		_live_kept = live.call()
+	return _live_kept
+
+
+func _device() -> String:
+	if device.is_empty():
+		device = Crypto.new().generate_random_bytes(16).hex_encode()
+		_save()
+	return device
 
 
 ## `_fetch` with `loading` up around it. Returns whether the cloud's save is now this device's.
@@ -733,4 +788,5 @@ func _save() -> void:
 	saved.set_value("sync", "hash", synced)
 	saved.set_value("sync", "at", synced_at)
 	saved.set_value("sync", "sent", _sent)
+	saved.set_value("stats", "device", device)
 	SafeFile.write(path, saved.encode_to_text())

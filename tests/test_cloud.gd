@@ -33,6 +33,7 @@ func _run() -> void:
 	_check(await _test_load_cloud() == true, "load cloud tests ran to the end")
 	_check(await _test_send_at_once() == true, "send at once tests ran to the end")
 	_check(await _test_a_held_download_is_the_ticks_to_finish() == true, "held download tests ran to the end")
+	_check(await _test_play_is_reported_for_balancing() == true, "balancing report tests ran to the end")
 	for path: String in [ACCOUNT, INVENTORY, MAP]:
 		SafeFile.remove(path)
 	_report("cloud")
@@ -176,6 +177,43 @@ func _test_a_session_gone_forgets_the_account() -> bool:
 			"a session the server no longer knows signs this device out")
 	_check(cloud.problem == "You were signed out. Sign in again", "and says so (%s)" % cloud.problem)
 	_check(_routes(sent) == ["GET /me"] and FileAccess.file_exists(INVENTORY), "with its files left alone")
+	cloud.free()
+	return true
+
+
+## The beta's balancing history: not signed in, a sync reports the save under this device's id, once for a save
+## that has not moved; signed in, the upload carries the id and `live`; with sharing off, neither (the user's,
+## 2026-12-15).
+func _test_play_is_reported_for_balancing() -> bool:
+	_write_saves(3)
+	var sent: Array = []
+	var cloud := _scripted({"POST /stats": {"status": 200, "data": {"kept": true}},
+			"PUT /save": {"status": 200, "data": {"revision": 1}}}, sent)
+	cloud.token = ""
+	cloud.live = func() -> Dictionary: return {"build": "v9"}
+	await cloud.sync(true)
+	await cloud.sync(true)
+	_check(_routes(sent) == ["POST /stats"], "a sync not signed in reports, once a save (%s)" % [_routes(sent)])
+	var report: Dictionary = sent[0][1]
+	_check(report.device.length() == 32 and report.device == cloud.device and report.live == {"build": "v9"}
+			and report.inventory == cloud.files().inventory, "with the save, the live numbers and the device's id")
+	_check(cloud.problem.is_empty(), "and never a problem on the pages")
+	sent.clear()
+	_write_saves(4)
+	Settings.share_stats = false
+	await cloud.sync(true)
+	_check(sent.is_empty(), "sharing off reports nothing")
+	cloud.token = "t"
+	cloud._owed = false
+	await cloud.sync(true)
+	_check(_routes(sent) == ["PUT /save"] and sent[0][1].history == false and not sent[0][1].has("device"),
+			"and an upload asks for no history (%s)" % [sent])
+	Settings.share_stats = true
+	sent.clear()
+	_write_saves(5)
+	await cloud.sync(true)
+	_check(sent[0][1].history == true and sent[0][1].device == cloud.device and sent[0][1].live == {"build": "v9"},
+			"with sharing on an upload carries the device and the live numbers")
 	cloud.free()
 	return true
 

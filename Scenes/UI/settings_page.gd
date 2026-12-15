@@ -228,6 +228,9 @@ func _draw_account() -> void:
 		_account.add_child(_button("Delete cloud account", "LightDangerButton",
 				"Delete your cloud save, your board name and your place on the board. This device keeps its save",
 				_ask_account.bind("delete")))
+	if cloud.signing_check.is_empty() and _asking.is_empty():
+		_account.add_child(_tick("Share play statistics", Settings.share_stats,
+				func(on: bool) -> void: Settings.share_stats = on))
 	if not cloud.problem.is_empty():
 		_account.add_child(BountyList.wrapped(cloud.problem, WIDTH, Palette.BRICK))
 

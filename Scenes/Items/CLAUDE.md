@@ -127,6 +127,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
   - **Hand every source the list less what a fortuneteller has banished** (`FortuneTeller.dropping`): banished is still unlocked, and ends with the world.
   - **Do not take found for unlocked** (the user's ruling): an old save's finds must be earned again to drop.
   - **Never reset `achievements`, `achievements_new` or `tally`:** the player's, carried by `transcended()`.
+  - **Move gold outside a fight only through `Inventory.earn` / `spend`,** each named for the balancing counts (`Scenes/DESIGN.md`: "Balancing history (2026-12-15)").
   - **Add a count outside a fight only through `Inventory.tick`,** and check the achievements where `save_written` is said (`main_scene._check_achievements`, deferred).
 - **Make every achievement one number reaching a need** (`Achievements.progress`: the larger of the tally and `state(inventory)`'s figure), `need` four numbers, one a rank. (DESIGN.md: "achievements.gd")
 - **Ask `Inventory.gear_attributes()` for an achievement's attributes:** the gear's over both dolls, before any unique counts them. (DESIGN.md: "achievements.gd")

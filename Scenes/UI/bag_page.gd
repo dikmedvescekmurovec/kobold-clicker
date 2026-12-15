@@ -1046,7 +1046,7 @@ func _take_level(level: int, selling: bool, uniques: bool) -> void:
 ## Gear thrown away pays `Inventory.salvage`, which is nothing unless the Rag and Bone Sack is worn.
 func _salvaged(gone: Array[Item]) -> void:
 	for item: Item in gone:
-		_purse.gold += _purse.salvage(item)
+		_purse.earn(_purse.salvage(item), "salvage")
 		_purse.add_orb(_purse.salvage_orb())
 	_purse.tick("discarded", gone.size())
 

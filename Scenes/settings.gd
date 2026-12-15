@@ -28,6 +28,9 @@ static var animations := Anim.DEFAULT
 ## Whether the screen shakes on a heavy blow, apart from the animations: shaking is what some players
 ## cannot watch while they still want the coins and the numbers. Shaking needs Default as well.
 static var shake := true
+## Whether the cloud's balancing history hears of this device's play (the user's, 2026-12-15): off, a signed-in
+## upload asks the server to keep none of it, and a player who is not signed in sends nothing (`Cloud`).
+static var share_stats := true
 ## Whether a desktop window fills the screen (`apply_window`). Nothing on a phone or the web asks it.
 static var fullscreen := false
 ## Whether body text is set a size up (`UITheme.small_size`); the names and headings stay as they are.
@@ -100,6 +103,7 @@ static func load_settings() -> void:
 	music_volume = _volume(file, "music_volume", "music", music_volume)
 	sfx_volume = _volume(file, "sfx_volume", "sfx", sfx_volume)
 	shake = bool(file.get_value(SECTION, "shake", shake))
+	share_stats = bool(file.get_value(SECTION, "share_stats", share_stats))
 	fullscreen = bool(file.get_value(SECTION, "fullscreen", fullscreen))
 	animations = clampi(int(file.get_value(SECTION, "animations", animations)), Anim.NONE, Anim.DEFAULT) as Anim
 	large_text = bool(file.get_value(SECTION, "large_text", large_text))
@@ -133,6 +137,7 @@ static func save() -> void:
 	file.set_value(SECTION, "music_volume", music_volume)
 	file.set_value(SECTION, "sfx_volume", sfx_volume)
 	file.set_value(SECTION, "shake", shake)
+	file.set_value(SECTION, "share_stats", share_stats)
 	file.set_value(SECTION, "fullscreen", fullscreen)
 	file.set_value(SECTION, "animations", int(animations))
 	file.set_value(SECTION, "large_text", large_text)

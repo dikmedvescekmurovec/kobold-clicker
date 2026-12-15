@@ -159,7 +159,10 @@ var achievements := {}
 ## The earned ones the achievements page has not been opened on since: what makes its button shine.
 var achievements_new: Array[String] = []
 ## What the achievements count, key -> number (`Achievements` names the keys): lifetime sums, and the
-## longest of each streak.
+## longest of each streak. Also the beta's balancing counts (the user's, 2026-12-15), which the cloud's
+## `history` keeps and nothing in the game reads: `gold_in:` / `gold_out:` by source and sink (`earn`,
+## `spend`), `orb_in:` / `orb_out:` by orb, `drop:` by rarity, `won:` / `lost:` / `secs:` by fight kind,
+## and the camp's.
 var tally := {}
 
 ## What the fortuneteller has sold that is the player's rather than a town's. A plain Dictionary whose
@@ -572,7 +575,10 @@ func orb_count(orb: String) -> int:
 
 ## One orb spent. False, and nothing moved, when there was none to spend.
 func spend_orb(orb: String) -> bool:
-	return _spend(orbs, orb)
+	if not _spend(orbs, orb):
+		return false
+	tick("orb_out:" + orb)
+	return true
 
 
 ## One of `which` out of a name -> count Dictionary. Erased rather than left at zero, so the save holds
@@ -1149,8 +1155,27 @@ func note_unique(id: String) -> bool:
 ## A sale's takings into the purse. Gold that comes any other way (a fight, a camp, a bounty) is
 ## added straight on and says nothing.
 func sell_for(price: float) -> void:
-	gold += price
+	earn(price, "selling")
 	traded.emit()
+
+
+## Gold into the purse from `source`, counted under `gold_in:<source>`.
+func earn(amount: float, source: String) -> void:
+	gold += amount
+	add_up("gold_in:" + source, amount)
+
+
+## Gold out of the purse on `sink`, counted under `gold_out:<sink>`. The caller has checked the price.
+func spend(price: float, sink: String) -> void:
+	gold -= price
+	add_up("gold_out:" + sink, price)
+
+
+## `amount` more of `key` in the `tally`, whole: an int while it fits one and a float past it, as
+## `keep_best` keeps gold.
+func add_up(key: String, amount: float) -> void:
+	var sum := floorf(float(tally.get(key, 0)) + maxf(amount, 0.0))
+	tally[key] = int(sum) if sum < 9e18 else sum
 
 
 ## What giving back every point in the tree would cost now.
@@ -1164,7 +1189,7 @@ func respec() -> bool:
 	var cost := respec_cost()
 	if skills.spent() <= 0 or gold < cost:
 		return false
-	gold -= cost
+	spend(cost, "respec")
 	skills.reset()
 	return true
 

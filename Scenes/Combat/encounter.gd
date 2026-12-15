@@ -214,6 +214,7 @@ var phase := Phase.WALKING_IN
 var phase_left := WALK_IN ## seconds left of the walking-in or dying under way
 var time_left := SECONDS  ## seconds on the clock; untouched while `endless`
 var finished := false     ## for a loss as well as a win
+var elapsed := 0.0        ## seconds of it played, run or not: the balancing counts' (`main_scene._count_fight`)
 var victory := false
 
 ## What this fight has earned: sums, and orb name -> how many.
@@ -1655,6 +1656,7 @@ static func _better(a: Item, b: Item) -> Item:
 func advance(delta: float) -> void:
 	if finished:
 		return
+	elapsed += delta
 	if not endless:
 		# The Glass Edge's price, and the Glass World's: each is a third faster, and both are both.
 		var spent := delta * pow(GLASS_CLOCK, _glass())

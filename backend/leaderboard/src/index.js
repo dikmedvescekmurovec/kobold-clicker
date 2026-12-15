@@ -9,6 +9,15 @@ const TOP = 100;
 const LOGIN_MS = 10 * 60 * 1000;
 // Revisions kept a player, for putting an older one back by hand.
 const KEEP_REVISIONS = 10;
+// What `history` keeps of every upload, for balancing (the user's, 2026-12-15): these fields as the save has them.
+const STATS = ["version", "character", "level", "xp", "gold", "kills", "play_seconds", "farthest_land",
+  "deepest_level", "dungeon_floors", "walls_credited", "orbs", "runes", "tally"];
+// Play between two whole saves `history` keeps, besides one at every wall and transcension.
+const SNAPSHOT_SECONDS = 3600;
+// The game's random id for a device (`Cloud.device`): 16 bytes in hex.
+const DEVICE = /^[0-9a-f]{32}$/;
+// A device not signed in reports at most this often; the game's own pace is every 5 min of play.
+const REPORT_GAP_MS = 60_000;
 // A save is ~140 KB of JSON; a body past this is not one.
 const MOST_BODY = 4_000_000;
 // The boards: each a column of `players` it ranks by, the column of when that last rose, and how a save
@@ -60,6 +69,7 @@ const ROUTES = {
   "GET /leaderboard": board,
   "GET /privacy": privacy,
   "POST /waitlist": joinWaitlist,
+  "POST /stats": postStats,
 };
 
 // The web build is served from another origin (../web). Sessions are bearer tokens, never cookies,
@@ -298,10 +308,13 @@ async function setName(request, env, url, player) {
   return json(await standing(env, player.id));
 }
 
-// Everything the server holds about the player, gone: the account, its sign-ins, sessions and saves.
+// Everything the server holds about the player, gone: the account, its sign-ins, sessions and saves, and its
+// history with what its devices reported before signing in.
 async function deleteMe(request, env, url, player) {
-  await env.DB.batch(["sessions", "identities", "saves", "logins"]
-    .map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE player_id = ?`).bind(player.id))
+  await env.DB.batch([env.DB.prepare(
+    "DELETE FROM history WHERE player_id IS NULL AND device IN (SELECT device FROM history WHERE player_id = ?)",
+  ).bind(player.id)].concat(["sessions", "identities", "saves", "logins", "history"]
+    .map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE player_id = ?`).bind(player.id)))
     .concat(env.DB.prepare("DELETE FROM players WHERE id = ?").bind(player.id)));
   return json({ deleted: true });
 }
@@ -345,16 +358,27 @@ async function putSave(request, env, url, player) {
   // Past every revision there has been, even after `DELETE /save`: a number used twice would let a
   // device still at the old one take the new save for the save it grew from.
   const revision = Math.max(current, latest?.last_revision ?? 0) + 1;
+  const data = await gzip(JSON.stringify({ inventory: body.inventory, map: body.map }));
+  const stats = statsOf(save, body.live);
+  // A player who turned sharing off is kept out of the history (`history: false`).
+  const history = body.history !== false;
+  const kept = history && await env.DB.prepare(
+    "SELECT stats FROM history WHERE player_id = ? AND data IS NOT NULL ORDER BY id DESC LIMIT 1",
+  ).bind(player.id).first();
   // `checked` and `vouched` are left from when uploads were checked, and no longer read.
   const writes = [
     env.DB.prepare(
       "INSERT INTO saves (player_id, revision, data, summary, uploaded_at, checked) VALUES (?, ?, ?, ?, ?, 0)",
-    ).bind(player.id, revision, await gzip(JSON.stringify({ inventory: body.inventory, map: body.map })),
-      JSON.stringify(summary(save)), now),
+    ).bind(player.id, revision, data, JSON.stringify(summary(save)), now),
     env.DB.prepare("DELETE FROM saves WHERE player_id = ? AND revision <= ?")
       .bind(player.id, revision - KEEP_REVISIONS),
     env.DB.prepare("UPDATE players SET last_revision = ? WHERE id = ?").bind(revision, player.id),
   ];
+  if (history) {
+    writes.push(env.DB.prepare("INSERT INTO history (player_id, device, uploaded_at, stats, data) VALUES (?, ?, ?, ?, ?)")
+      .bind(player.id, deviceOf(body), now, JSON.stringify(stats),
+        snapshotDue(kept && JSON.parse(kept.stats), stats) ? data : null));
+  }
   // A board moves only upwards, and only a rise moves its `_at`.
   for (const { score, at, of } of Object.values(BOARDS)) {
     writes.push(env.DB.prepare(`UPDATE players SET ${score} = ?, ${at} = ? WHERE id = ? AND ${score} < ?`)
@@ -391,6 +415,42 @@ function summary(save) {
     saved_at: number(save, "saved_at"),
     dungeon_floors: number(save, "dungeon_floors"),
   };
+}
+
+// The history's numbers of an upload: the save's `STATS`, and what the game worked out (`live`) as it sent it.
+function statsOf(save, live) {
+  const stats = Object.fromEntries(STATS.filter((key) => key in save).map((key) => [key, save[key]]));
+  return objectOf(JSON.stringify(live ?? null)) ? { ...stats, live } : stats;
+}
+
+function deviceOf(body) {
+  return typeof body.device === "string" && DEVICE.test(body.device) ? body.device : null;
+}
+
+// A player who is not signed in: the save's numbers into the history under the device's id and no account, at
+// most every `REPORT_GAP_MS` a device. One too soon is answered as kept, so the game does not send it again.
+async function postStats(request, env) {
+  const body = await bodyOf(request);
+  const save = objectOf(body.inventory);
+  const device = deviceOf(body);
+  if (!save || !device) return json({ error: "That is not a report" }, 400);
+  const now = Date.now();
+  const last = await env.DB.prepare("SELECT MAX(uploaded_at) AS at FROM history WHERE device = ?").bind(device).first();
+  if (last?.at > now - REPORT_GAP_MS) return json({ kept: false });
+  await env.DB.prepare("INSERT INTO history (player_id, device, uploaded_at, stats) VALUES (NULL, ?, ?, ?)")
+    .bind(device, now, JSON.stringify(statsOf(save, body.live))).run();
+  return json({ kept: true });
+}
+
+// Whether this upload's whole save goes into `history` beside its stats: the first, an hour of play on from the
+// last kept (or less play than it: a reset), and every wall and transcension, so the time each came is exact.
+function snapshotDue(last, stats) {
+  if (!last) return true;
+  const play = number(stats, "play_seconds");
+  const before = number(last, "play_seconds");
+  const [tally, was] = [Object(stats.tally), Object(last.tally)];
+  return play < before || play >= before + SNAPSHOT_SECONDS
+    || number(tally, "walls") > number(was, "walls") || number(tally, "transcended") > number(was, "transcended");
 }
 
 // Reset save, or Start over from this device: the cloud's saves go and the next upload is a first one,
@@ -511,11 +571,16 @@ function privacy() {
   return page("Privacy", `<p>Kobold Clicker keeps, for each player who signs in:</p>
     <ul><li>the id Google or Discord gives your account (not your email, name or picture),</li>
     <li>the leaderboard name you choose,</li><li>your save, and when it was uploaded.</li></ul>
-    <p>They are used for cloud saves and the leaderboards, and nothing else. Nothing is sold or
+    <p>They are used for cloud saves and the leaderboards, and nothing else, except that a history of
+    your save's progress (your level, gold, walls, fights won and lost and the like, as you play), the
+    game's version and the kind of device are kept to balance the game. A player who does not sign in
+    sends only that history, under a random number the game made for the device and no account.
+    <b>Share play statistics</b> in the game's settings turns it off. Nothing is sold or
     shared. An email given to the waiting list is kept only to tell you when the game comes out.
     IP addresses are seen only to limit how often anyone may call, and are not kept. The sign-in page
     leaves one cookie in your browser for ten minutes, so that only that browser can finish signing in.</p>
-    <p>To delete all of it, choose <b>Delete cloud account</b> in the game's settings.</p>`);
+    <p>To delete all of it, choose <b>Delete cloud account</b> in the game's settings: it takes the history of
+    every device you signed in on with it.</p>`);
 }
 
 function expired() {
