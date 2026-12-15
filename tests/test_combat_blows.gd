@@ -358,12 +358,15 @@ func _test_elite_chance() -> bool:
 
 
 ## The base lines and the offhands' (2026-10-07) that a fight still reads: each does what its sentence says,
-## on the fights it says, and the "less" ones stop at `WARD_MOST`.
+## on the fights it says, and the two weaknesses are points on the armour curve (`Encounter.weakened`), uncapped.
 func _test_defence_lines() -> bool:
 	var top := 1.0e9
 	var most := Encounter.new()
 	most.arm({"tile_ward": 500.0, "less_health": 500.0})
-	_check(most.tile_ward == Encounter.WARD_MOST and most.less_health == Encounter.WARD_MOST, "each stops at its most")
+	_check(most.tile_ward == 500.0 and most.less_health == 500.0, "no weakness is capped")
+	_check(Encounter.weakened(0.0) == 0.0 and is_equal_approx(Encounter.weakened(100.0), 0.5)
+			and is_equal_approx(Encounter.weakened(300.0), 0.75) and Encounter.weakened(1.0e9) < 1.0,
+			"100 points take half, 300 three quarters, and none the whole")
 
 	# Weaker tile modifiers: half of a Stillness tile's swing back, half a Dusk's seconds and half a
 	# Thick-skinned tile's health; what the tile pays is untouched.
@@ -372,7 +375,7 @@ func _test_defence_lines() -> bool:
 	var bitten := Encounter.for_tile(here, "grass", "plain", false, mods)
 	bitten.arm({"attack_speed": 1.0})
 	var softer := Encounter.for_tile(here, "grass", "plain", false, mods)
-	softer.arm({"attack_speed": 1.0, "tile_ward": 50.0})
+	softer.arm({"attack_speed": 1.0, "tile_ward": 100.0})
 	var rows := TileMods.MODS
 	var still := float(rows["stillness"]["swing"])
 	_check(is_equal_approx(bitten.attack_speed, still)
@@ -389,21 +392,21 @@ func _test_defence_lines() -> bool:
 				"%s has half of Thick-skinned's more health" % bitten.lineup[at])
 	_check(softer.gold_find == bitten.gold_find and softer.drop_rate == bitten.drop_rate, "and the tile pays as much")
 
-	# Less health: on every body of a tile, on the wall, and on the dungeon's floors as they come.
+	# Monster Weakness (25 points is a fifth): on every body of a tile, on the wall, and on the dungeon's floors as they come.
 	var cell := Vector2i(12 * TILES, 0)
 	var full := Encounter.for_tile(cell, "grass")
 	var thin := Encounter.for_tile(cell, "grass")
-	thin.arm({"less_health": 20.0})
+	thin.arm({"less_health": 25.0})
 	for at in full.lineup.size():
 		_check(thin.health[at] == maxf(1.0, roundf(full.health[at] * 0.8)), "%s has a fifth less health" % full.lineup[at])
 	_check(thin.hp == thin.health[0], "the first body out is the thinner one")
 	var wall := Encounter.for_wall(cell)
 	var thin_wall := Encounter.for_wall(cell)
-	thin_wall.arm({"less_health": 20.0})
+	thin_wall.arm({"less_health": 25.0})
 	_check(thin_wall.hp == roundf(wall.hp * 0.8), "the wall too (%s of %s)" % [thin_wall.hp, wall.hp])
 	var deep := Encounter.for_dungeon()
 	var thin_deep := Encounter.for_dungeon()
-	thin_deep.arm({"less_health": 20.0, "damage": 1.0e12})
+	thin_deep.arm({"less_health": 25.0, "damage": 1.0e12})
 	thin_deep.start()
 	thin_deep.advance(Encounter.WALK_IN)
 	thin_deep.hit()
@@ -455,6 +458,22 @@ func _test_defence_lines() -> bool:
 	stacked.advance(5.0)
 	_check(is_equal_approx(stacked.hp, top - 26.0) and stacked._burns.is_empty(),
 			"and each burns its own three out (%s)" % (top - stacked.hp))
+	# A faster burn is the same three in less time (the user's, 2026-12-15), and one lit before it is not cut short.
+	var quick := _standing([], {"damage": 9.0, "burn": 30.0, "burn_faster": 200.0})
+	top = quick.hp
+	quick.hit()
+	quick.advance(0.5)
+	_check(is_equal_approx(quick.hp, top - 10.0 - 1.5), "three times the speed is three a second (%s)" % (top - quick.hp))
+	quick.advance(2.0)
+	_check(is_equal_approx(quick.hp, top - 13.0), "and three in all (%s)" % (top - quick.hp))
+	quick.burn_faster = 0.0
+	quick.hit()
+	quick.burn_faster = 200.0
+	quick.hit()
+	quick.advance(2.0)
+	quick.advance(2.0)
+	_check(is_equal_approx(quick.hp, top - 39.0) and quick._burns.is_empty(),
+			"a slow burn beside a quick one burns its own three out (%s)" % (top - quick.hp))
 
 	return true
 
@@ -481,6 +500,20 @@ func _test_bleed() -> bool:
 			"every blow keeps it open a second more (%s)" % (975.0 - mace.hp))
 	mace.advance(1.0)
 	_check(mace._bleed_left == 0.0, "and then it closes")
+
+	# A faster wound is the same five in half the time, so it pays more only where a swing opens it again.
+	var quick := _standing([], {"damage": 19.0, "bleed": 25.0, "bleed_faster": 100.0}, 1000.0)
+	quick.hit()
+	quick.advance(0.25)
+	_check(is_equal_approx(quick.hp, 977.5), "twice the speed is ten a second (%s)" % (980.0 - quick.hp))
+	quick.advance(2.0)
+	_check(is_equal_approx(quick.hp, 975.0), "and five in all (%s)" % (980.0 - quick.hp))
+	for speed: Array in [[0.5, 1.0], [4.0, 2.0]]:
+		var slow := _standing([], {"damage": 19.0, "bleed": 25.0, "attack_speed": speed[0]})
+		var fast := _standing([], {"damage": 19.0, "bleed": 25.0, "attack_speed": speed[0], "bleed_faster": 100.0})
+		var swings: float = slow.average_blow(true) * float(speed[0])
+		_check(is_equal_approx(fast.per_second() - swings, (slow.per_second() - swings) * float(speed[1])),
+				"at %s swings a second its bleed is worth x%s" % speed)
 
 	# A wound is deepened, never stacked: only a bigger blow than the one that opened it counts.
 	mace.hit()
@@ -585,9 +618,9 @@ func _test_capstone_effects() -> bool:
 	exe.effects = ["execute"]
 	exe.start()
 	exe.advance(Encounter.WALK_IN)
-	exe.arm({"damage": float(exe.hp - int(exe.enemy_max_hp() * 0.05) - Encounter.BARE_DAMAGE)})
+	exe.arm({"damage": float(exe.hp - int(exe.enemy_max_hp() * 0.15) - Encounter.BARE_DAMAGE)})
 	exe.hit()
-	_check(exe.phase == Encounter.Phase.DYING, "Execute kills under a tenth (%d left)" % exe.hp)
+	_check(exe.phase == Encounter.Phase.DYING, "Execute kills under a fifth (%d left)" % exe.hp)
 
 	# Cleave: what a kill does past the body comes off the next one.
 	var cleave := Encounter.for_tile(cell, "grass")
@@ -615,42 +648,46 @@ func _test_capstone_effects() -> bool:
 	slayer.hit()
 	_check(slayer.on_elite() and slayer.hp == before - 2, "the elite takes two")
 
-	# Trophy: the elite always leaves something, with no drop rate at all.
-	var drops := [0]
-	for i in 20:
-		var trophy := Encounter.for_tile(cell, "grass")
-		trophy.effects = ["trophy"]
-		trophy.loot_rng.seed = WORLD_SEED + i
-		trophy.index = trophy.enemies - 1
-		trophy.hp = 1
-		trophy.phase = Encounter.Phase.WAITING
-		trophy.loot_dropped.connect(func(_i: int, _item: Item) -> void: drops[0] += 1)
-		trophy.hit()
-	_check(drops[0] == 20, "Trophy makes every elite drop (%d of 20)" % drops[0])
+	# The Collector: a unique never found is COLLECTOR_FAVOUR times as likely as one that was; without it, even.
+	var pair := UniqueTable.pool_for(UniqueTable.UNIQUES.keys()).slice(0, 2)
+	for worn: Array in [[], ["collector"]]:
+		var picky := Encounter.for_tile(cell, "grass")
+		picky.effects = worn
+		picky.collected = [pair[1]]
+		picky.unique_rng.seed = WORLD_SEED
+		var fresh := 0
+		for i in 400:
+			fresh += 1 if picky._roll_unique(pair, true).unique == pair[0] else 0
+		_check(fresh > 250 if worn.size() > 0 else fresh < 250, "%s: the one never found falls %d of 400" % [worn, fresh])
 
-	# Jackpot and Transmute: over many kills, some purses are fivefold and some orbs come in pairs.
-	var gold := {"plain": 0, "lucky": 0}
+	# Midas and the Alchemist: over many kills, some gear falls as gold, and the orbs lean rare without doubling.
+	var gold := {"plain": 0.0, "lucky": 0.0}
+	var finds := {"plain": 0, "lucky": 0}
 	var orbs := {"plain": 0, "lucky": 0}
+	var weight := {"plain": 0, "lucky": 0}
 	for kind: String in gold:
 		var run := Encounter.farm(cell, "grass")
 		run.always_orb = true
+		run.always_drop = true
 		run.arm({"damage": 100000.0})
 		if kind == "lucky":
-			run.effects = ["jackpot", "transmute"]
+			run.effects = ["midas", "alchemist"]
 		run.loot_rng.seed = WORLD_SEED
 		run.orb_rng.seed = WORLD_SEED
+		run.loot_dropped.connect(func(_i: int, _item: Item) -> void: finds[kind] += 1)
 		run.start()
 		for i in 400:
 			run.advance(Encounter.WALK_IN)
 			run.hit()
 			run.advance(Encounter.DEATH)
 		gold[kind] = run.gold
-		var total := 0
 		for orb: String in run.orbs:
-			total += int(run.orbs[orb])
-		orbs[kind] = total
-	_check(gold["lucky"] > gold["plain"] * 1.2, "Jackpot fills purses (%s)" % [gold])
-	_check(orbs["plain"] == 400 and orbs["lucky"] > 450, "Transmute doubles some orbs (%s)" % [orbs])
+			orbs[kind] += int(run.orbs[orb])
+			weight[kind] += int(run.orbs[orb]) * int(OrbTable.ORBS[orb]["weight"])
+	_check(finds["lucky"] < finds["plain"] * 0.9 and gold["lucky"] > gold["plain"] * 1.2,
+			"Midas turns some finds into gold (%s, %s)" % [finds, gold])
+	_check(orbs["plain"] == 400 and orbs["lucky"] == 400 and weight["lucky"] < weight["plain"],
+			"the Alchemist keeps the rarer of two, one orb a body (%s, %s)" % [orbs, weight])
 	return true
 
 

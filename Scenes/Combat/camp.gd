@@ -86,17 +86,16 @@ static func make(cell: Vector2i, place: String, fight: Encounter, at: float,
 		hours := float(WallUnlocks.camp_hours(0))) -> Dictionary:
 	var earns := rates(fight)
 	var restless := Curses.effect(Curses.RESTLESS) in fight.effects
-	# The body armour's Camp Earnings on top of the sample, which played the run and not the camp: more
-	# of everything, the bodies and so the finds too. Restless pays the gold and the experience alone.
-	var more := 1.0 + fight.camp_more / 100.0
-	var pay := (RESTLESS_PAY if restless else 1.0) * more
+	# Camp Earnings and Restless on top of the sample, which played the run and not the camp: on the gold and
+	# the experience alone (the user's, 2026-12-15, of the first; the bodies and so the finds too until then).
+	var pay := (RESTLESS_PAY if restless else 1.0) * (1.0 + fight.camp_more / 100.0)
 	return {
 		SINCE: int(at),
 		CELL: [cell.x, cell.y],
 		PLACE: place,
 		GOLD: float(earns[GOLD]) * pay,
 		XP: float(earns[XP]) * pay,
-		KILLS: float(earns[KILLS]) * more,
+		KILLS: float(earns[KILLS]),
 		MOST: hours * 3600.0 * (RESTLESS_SHARE if restless else 1.0),
 	}
 

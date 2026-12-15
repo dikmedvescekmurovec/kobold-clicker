@@ -365,7 +365,7 @@ func _shoot_skills() -> void:
 		var base: String = "Dexterity Node" if i == 0 else "Intelligence Node"
 		skills.stones["0.%d" % i] = Item.rolled(base, ItemRarity.Rarity.RARE, rng, 20, 2, 1)
 		skills.stones["0.%d.0" % i] = Item.rolled(base, ItemRarity.Rarity.UNCOMMON, rng, 20, 3)
-	skills.stones["0.1"] = Item.rolled_capstone("titan", 2, rng, 20)
+	skills.stones["0.1"] = Item.rolled_capstone("titan", 20)
 	skills.ranks = {}
 	for path: String in ["", "", "", "0", "0.0", "0.2", "0.0.0", "0.1"]:
 		skills.rank_up(path, main.inventory.level)
@@ -906,7 +906,7 @@ func _shoot_town() -> void:
 					["Dexterity Node", 1, 3, ItemRarity.Rarity.UNCOMMON],
 					["Intelligence Node", 3, 1, ItemRarity.Rarity.ELITE]]:
 				main.inventory.add(Item.rolled(shape[0], shape[3], stones, 12, shape[1], shape[2]))
-			main.inventory.add(Item.rolled_capstone("undying", 2, stones, 12))
+			main.inventory.add(Item.rolled_capstone("undying", 12))
 			black._show_choice()
 			black._open(black._stones_page)
 			black._stones_page._select_item(main.inventory.items.size() - 4), "ui_transcend_tree"],
@@ -1193,7 +1193,7 @@ func _late_hero() -> Inventory:
 	hero.uniques_found.assign(UniqueTable.ids().slice(0, 22))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED
-	hero.skills.stones["0"] = Item.rolled_capstone("assassin", 1, rng, 50)
+	hero.skills.stones["0"] = Item.rolled_capstone("assassin", 50)
 	hero.skills.ranks["0"] = 1
 	for id: String in ["worry_stone", "couriers_boots"]:
 		var unique := Item.rolled_unique(id, rng, 50)

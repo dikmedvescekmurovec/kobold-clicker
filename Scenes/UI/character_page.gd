@@ -25,8 +25,8 @@ const ATTRIBUTES := {
 ## (`test_inventory` holds that, so a new stat is never left off), and under Misc the counts of how far
 ## they have come.
 const GROUPS := {
-	"Offence": ["damage", "crit_chance", "crit_damage", "attack_speed", "bleed", "burn", "click_damage",
-		"swing_damage", "elite_damage", "first_blow", "after_click"] + LootTable.BLOW_INCREASES
+	"Offence": ["damage", "crit_chance", "crit_damage", "attack_speed", "bleed", "bleed_faster", "burn", "burn_faster",
+		"click_damage", "swing_damage", "elite_damage", "first_blow", "after_click"] + LootTable.BLOW_INCREASES
 		+ LootTable.BLOW_TIMES + ["double_strike", "weapon_mods", "less_health"],
 	"Defence": ["tile_ward", "fight_clock"],
 	"Rewards": ["drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more", "elite_chance", "camp_earnings",
@@ -47,9 +47,11 @@ const SIGNED := ["crit_damage", "move_speed", "drop_rate", "item_rarity", "gold_
 	"extra_enemies"] + LootTable.BLOW_INCREASES + LootTable.BLOW_TIMES + [
 	"strength_stones", "intelligence_stones", "dexterity_stones", "bag_slots",
 	"strength_power", "dexterity_power", "intelligence_power"]
-## The rows the fight holds to a most (`Encounter.WARD_MOST`), read off the fight (its fields of the same
-## names) rather than the gear.
-const HELD := ["tile_ward", "less_health"]
+## The two weaknesses' rows: points, written with the share they take off (`Encounter.weakened`), and an info mark
+## beside the name saying what they do (the user's words, 2026-12-15).
+const WEAKNESSES := {"less_health": "Decreases monster health", "tile_ward": "Weakens tile modifiers"}
+const INFO_ICON := preload("res://Assets/UI/ui_icon_info.png")
+const INFO_NAME := "Info"
 ## The two headline numbers' keys in `_now`, and the names of their values' Labels.
 const PER_SECOND := "per_second"
 const PER_CLICK := "per_click"
@@ -156,8 +158,6 @@ func _numbers(totals: Dictionary, fight: Encounter) -> Dictionary:
 	out["double_strike"] = fight.double_strike
 	out["elite_chance"] = fight.elite_chance
 	out["xp_more"] = fight.xp_more
-	for stat: String in HELD:
-		out[stat] = float(fight.get(stat))
 	out["fight_clock"] = fight.seconds * 10.0
 	out["sight"] = float(inventory.sight())
 	out["kills"] = float(inventory.kills)
@@ -373,13 +373,21 @@ func _table(heading: String, totals: Dictionary, fight: Encounter) -> void:
 				_text(stat, _now[stat]), body.get_child_count() % 2 == 1, 0.0, Palette.SLOT_TAN_DK, Palette.TEXT)
 		row.name = stat
 		row.tooltip_text = _sources(stat, totals, fight)
+		if stat in WEAKNESSES:
+			var info := TextureRect.new()
+			info.name = INFO_NAME
+			info.texture = INFO_ICON
+			info.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			info.tooltip_text = WEAKNESSES[stat]
+			row.get_child(0).add_child(info)
+			row.get_child(0).move_child(info, 1)
 		if stat == "time":
 			_played = row.find_child(UITheme.TABLE_VALUE, true, false)
 		var change := _change(stat)
 		if change != null:
 			var cells := row.get_child(0)
 			cells.add_child(change)
-			cells.move_child(change, 1)
+			cells.move_child(change, cells.get_child_count() - 2)
 		body.add_child(row)
 
 
@@ -391,6 +399,8 @@ static func _text(stat: String, value: float) -> String:
 	if stat == "time":
 		return CloudQuestion.played(int(value))
 	var text := LootTable.stat_value(stat, value)
+	if stat in WEAKNESSES:
+		return "%s (%s%%)" % [text, BigNumber.format(roundf(Encounter.weakened(value) * 100.0))]
 	return "+" + text if stat in SIGNED and value > 0.0 else text
 
 
@@ -409,6 +419,8 @@ func _change(stat: String) -> Label:
 		text = "%+.1f/s" % moved
 	elif stat in LootTable.SECONDS_STATS:
 		text = LootTable.seconds_text(moved, true)
+	elif stat in LootTable.FINE_STATS:
+		text = ("+" if moved > 0.0 else "") + LootTable.stat_value(stat, moved)
 	elif stat in LootTable.PERCENT_STATS:
 		text += "%"
 	var label := UITheme.label(text, Palette.LEAF if moved > 0.0 else Palette.BRICK, true)
@@ -439,15 +451,10 @@ func _sources(stat: String, totals: Dictionary, fight: Encounter) -> String:
 		"spawn_speed", "elite_chance":
 			if raw > 100.0:
 				lines.append("At most 100%")
-		"tile_ward", "less_health":
-			if raw > Encounter.WARD_MOST:
-				lines.append("At most %s%%" % BigNumber.format(Encounter.WARD_MOST))
 		"fight_clock":
 			lines.append("Base %s" % LootTable.seconds_text(Encounter.SECONDS * 10.0))
 			if fight.seconds > Encounter.SECONDS:
 				lines.append("Gear %s" % LootTable.seconds_text((fight.seconds - Encounter.SECONDS) * 10.0, true))
-			if LootTable.seconds_of(stat, raw) > Encounter.CLOCK_MOST:
-				lines.append("Gear at most %s" % LootTable.seconds_text(Encounter.CLOCK_MOST * 10.0, true))
 		"sight":
 			lines.append("Base %d" % (0 if Curses.THICK_FOG in inventory.curses else Inventory.BASE_SIGHT))
 			if raw > 0.0:

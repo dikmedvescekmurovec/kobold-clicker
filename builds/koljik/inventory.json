@@ -1,0 +1,8719 @@
+{
+	"achievements": {
+		"ascetics_cord": 1,
+		"berserkers_band": 1,
+		"brawlers_wraps": 1,
+		"butchers_cleaver": 1,
+		"dominoes": 3,
+		"dreadmask": 1,
+		"duelists_buckler": 2,
+		"gamblers_die": 1,
+		"glass_edge": 3,
+		"gravediggers_charm": 1,
+		"headsman": 4,
+		"heirlooms_echo": 2,
+		"hourglass_amulet": 2,
+		"hunters_lantern": 1,
+		"knucklebone_ring": 2,
+		"lucky_wound": 1,
+		"meadowstriders": 1,
+		"metronome": 3,
+		"nightwalkers": 2,
+		"ogres_knuckle": 2,
+		"overflowing_chalice": 4,
+		"packmule": 4,
+		"patchwork_coat": 2,
+		"purists_seal": 1,
+		"quickdraw_boots": 4,
+		"rag_and_bone_sack": 1,
+		"rimeplate": 1,
+		"riposte": 2,
+		"sages_abacus": 4,
+		"scholars_circlet": 4,
+		"serpents_eye": 4,
+		"sunscorched_cowl": 1,
+		"the_tithe": 2,
+		"treasure_hunters_spade": 1
+	},
+	"achievements_new": [
+		"hunters_lantern",
+		"packmule",
+		"headsman"
+	],
+	"autodiscard": [],
+	"character": "karasu_tengu",
+	"characters": [
+		"huge_mushroom",
+		"kitsune",
+		"satyr_2",
+		"vampire_bat",
+		"karasu_tengu"
+	],
+	"curses": [
+		"pauper",
+		"hard_lessons"
+	],
+	"deepest_level": 100,
+	"dungeon_depth": 13,
+	"dungeon_floors": 207,
+	"equipped": {
+		"amulet": {
+			"broken": false,
+			"level": 19,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 4,
+					"value": 53
+				},
+				{
+					"id": "added_crit",
+					"value": 29
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"drop_rate": 23.0
+			},
+			"type": "Gold Amulet",
+			"unique": "sages_abacus"
+		},
+		"bag": {
+			"broken": false,
+			"level": 19,
+			"mods": [
+				{
+					"id": "added_less_health",
+					"under": 4,
+					"value": 26
+				},
+				{
+					"id": "added_tile_ward",
+					"under": 1,
+					"value": 42
+				},
+				{
+					"id": "added_unburdened",
+					"value": 1
+				},
+				{
+					"id": "added_orb_find",
+					"under": 2,
+					"value": 43
+				},
+				{
+					"id": "added_bag_slots",
+					"under": 14,
+					"value": 3
+				},
+				{
+					"id": "added_enemies",
+					"under": 2,
+					"value": -2
+				}
+			],
+			"rarity": "elite",
+			"refines": 3,
+			"stats": {
+				"bag_slots": 40.0
+			},
+			"type": "Masterwork Rucksack"
+		},
+		"boots": {
+			"broken": false,
+			"level": 19,
+			"locked": true,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 6,
+					"value": 11
+				},
+				{
+					"id": "increased_move_speed",
+					"value": 100
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 56.0
+			},
+			"type": "Leather Boots",
+			"unique": "dominoes"
+		},
+		"offhand": {
+			"broken": false,
+			"level": 22,
+			"locked": true,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 10,
+					"value": 18
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 11,
+					"value": 109
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"sight": 1.0
+			},
+			"type": "Wooden Torch",
+			"unique": "overflowing_chalice"
+		},
+		"ring_left": {
+			"broken": false,
+			"level": 19,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 1,
+					"value": 68
+				},
+				{
+					"id": "global_increased_crit_damage",
+					"under": 1,
+					"value": 106
+				},
+				{
+					"id": "global_increased_attack_speed",
+					"under": 4,
+					"value": 94
+				},
+				{
+					"id": "added_elite_chance",
+					"value": 8
+				},
+				{
+					"id": "added_dexterity",
+					"under": 3,
+					"value": 85
+				},
+				{
+					"id": "more_crit_damage",
+					"under": 4,
+					"value": 21
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"crit_damage": 167.0
+			},
+			"type": "Jade Ring"
+		},
+		"ring_right": {
+			"broken": false,
+			"level": 17,
+			"mods": [
+				{
+					"id": "added_strength",
+					"under": 3,
+					"value": 39
+				},
+				{
+					"id": "added_dexterity",
+					"under": 4,
+					"value": 32
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"item_rarity": 31.0
+			},
+			"type": "Opal Ring",
+			"unique": "brawlers_wraps"
+		},
+		"weapon": {
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "more_attack_speed",
+					"under": 3,
+					"value": 26
+				},
+				{
+					"id": "added_crit",
+					"under": 13,
+					"value": 17
+				},
+				{
+					"id": "added_crit_damage",
+					"value": 357
+				},
+				{
+					"id": "more_crit_damage",
+					"under": 7,
+					"value": 23
+				},
+				{
+					"id": "added_swing_damage",
+					"value": 336
+				},
+				{
+					"id": "added_strength",
+					"under": 2,
+					"value": 72
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"attack_speed": 13.2,
+				"crit_chance": 27.0,
+				"crit_damage": 1788.0,
+				"damage": 52.0
+			},
+			"type": "Golden Sword"
+		}
+	},
+	"farthest_land": 107,
+	"first_orb_taken": true,
+	"first_sword_taken": true,
+	"fortunes": {},
+	"gold": 54161238431.0,
+	"heirlooms": {
+		"equipped": {
+			"amulet": {
+				"broken": false,
+				"level": 11,
+				"mods": [
+					{
+						"id": "added_crit_damage",
+						"peak": 10,
+						"under": 1,
+						"value": 112
+					},
+					{
+						"id": "global_increased_attack_speed",
+						"peak": 5,
+						"under": 6,
+						"value": 25
+					}
+				],
+				"nickname": "My Eye",
+				"rarity": "unique",
+				"safe_level": 11,
+				"stats": {
+					"crit_chance": 13.0
+				},
+				"type": "Emerald Amulet",
+				"unique": "serpents_eye"
+			},
+			"bag": {
+				"broken": false,
+				"level": 5,
+				"mods": [
+					{
+						"id": "increased_bag_slots",
+						"peak": 5,
+						"under": 3,
+						"value": 17
+					},
+					{
+						"id": "added_drop_rate",
+						"peak": 5,
+						"under": 3,
+						"value": 17
+					}
+				],
+				"nickname": "Mageblood",
+				"plus": 1,
+				"rarity": "unique",
+				"safe_level": 5,
+				"stats": {
+					"bag_slots": 10.0
+				},
+				"type": "Belt Pouch",
+				"unique": "packmule"
+			},
+			"offhand": {
+				"broken": false,
+				"level": 23,
+				"mods": [
+					{
+						"id": "increased_intelligence",
+						"peak": 23,
+						"value": 381
+					},
+					{
+						"id": "added_fight_clock",
+						"value": 17
+					},
+					{
+						"id": "added_spawn_speed",
+						"value": 11
+					},
+					{
+						"id": "added_tile_ward",
+						"peak": 23,
+						"value": 41
+					},
+					{
+						"id": "added_intelligence",
+						"peak": 23,
+						"value": 211
+					},
+					{
+						"id": "added_intelligence_power",
+						"peak": 23,
+						"value": 36
+					}
+				],
+				"rarity": "elite",
+				"refines": 4,
+				"safe_level": 23,
+				"stats": {
+					"intelligence": 175.0
+				},
+				"type": "Masterwork Book of Magic"
+			},
+			"ring_left": {
+				"broken": false,
+				"level": 16,
+				"mods": [
+					{
+						"id": "added_strength",
+						"peak": 16,
+						"value": 80
+					},
+					{
+						"id": "added_damage",
+						"peak": 8,
+						"under": 8,
+						"value": 8
+					}
+				],
+				"nickname": "My Left Fist",
+				"rarity": "unique",
+				"safe_level": 16,
+				"stats": {
+					"crit_chance": 17.0
+				},
+				"type": "Iron Band",
+				"unique": "ogres_knuckle"
+			},
+			"ring_right": {
+				"broken": false,
+				"level": 8,
+				"mods": [
+					{
+						"id": "added_damage",
+						"peak": 8,
+						"under": 3,
+						"value": 4
+					},
+					{
+						"id": "added_crit",
+						"peak": 11,
+						"value": 17
+					}
+				],
+				"nickname": "Right hook",
+				"plus": 1,
+				"rarity": "unique",
+				"safe_level": 8,
+				"stats": {
+					"crit_damage": 57.0
+				},
+				"type": "Jade Ring",
+				"unique": "knucklebone_ring"
+			},
+			"weapon": {
+				"broken": false,
+				"level": 16,
+				"locked": true,
+				"mods": [
+					{
+						"id": "added_swing_damage",
+						"peak": 16,
+						"value": 242
+					},
+					{
+						"id": "added_elite_damage",
+						"peak": 16,
+						"value": 307
+					},
+					{
+						"id": "increased_crit_damage",
+						"peak": 16,
+						"value": 193
+					},
+					{
+						"id": "increased_damage",
+						"peak": 16,
+						"value": 144
+					},
+					{
+						"id": "added_crit",
+						"peak": 16,
+						"value": 25
+					}
+				],
+				"nickname": "By this Dirk",
+				"rarity": "elite",
+				"safe_level": 16,
+				"stats": {
+					"attack_speed": 6.2,
+					"crit_chance": 20.0,
+					"crit_damage": 697.0,
+					"damage": 23.0
+				},
+				"type": "Steel Sword"
+			}
+		},
+		"items": [
+			{
+				"broken": false,
+				"level": 5,
+				"mods": [
+					{
+						"id": "added_crit_damage",
+						"peak": 8,
+						"value": 83
+					},
+					{
+						"id": "added_damage",
+						"peak": 6,
+						"under": 2,
+						"value": 3
+					}
+				],
+				"nickname": "My Luck",
+				"plus": 1,
+				"rarity": "unique",
+				"safe_level": 5,
+				"stats": {
+					"crit_damage": 36.0
+				},
+				"type": "Jade Ring",
+				"unique": "beginners_luck"
+			}
+		],
+		"loadout": 0
+	},
+	"homeland": [],
+	"items": [
+		{
+			"broken": false,
+			"level": 1,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 5.0
+			},
+			"stone_tier": 1,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 1,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 5.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 4,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 10.0
+			},
+			"stone_tier": 1,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"capstone": "collector",
+			"level": 6,
+			"mods": [
+				{
+					"id": "added_drop_rate",
+					"under": 3,
+					"value": 11
+				},
+				{
+					"id": "added_item_rarity",
+					"under": 1,
+					"value": 26
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 14.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 6,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 14.0
+			},
+			"stone_tier": 1,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 4,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 10.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 6,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 2,
+					"value": 3
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 14.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 1,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 5.0
+			},
+			"stone_tier": 2,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 4,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 10.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 2,
+			"mods": [
+				{
+					"id": "added_move_speed",
+					"value": 7
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 7.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_fight_clock",
+					"value": 21
+				},
+				{
+					"id": "added_first_blow",
+					"under": 1,
+					"value": 119
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"dexterity": 23.0
+			},
+			"stone_tier": 2,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 11,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 26.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 4,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 10.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 5,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 12.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 7,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 16.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 11,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 26.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 4,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 10.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 7,
+			"mods": [
+				{
+					"id": "added_move_speed",
+					"under": 4,
+					"value": 10
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 16.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"level": 8,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 18.0
+			},
+			"stone_tier": 2,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_node_depth",
+					"value": 1
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 31.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 12,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 28.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_first_blow_increase",
+					"under": 6,
+					"value": 116
+				},
+				{
+					"id": "added_swing_increase",
+					"value": 74
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 5,
+					"value": 10
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 28.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"capstone": "midas",
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_gold_find",
+					"under": 4,
+					"value": 35
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 8,
+					"value": 10
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 28.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 11,
+			"mods": [
+				{
+					"id": "added_intelligence_power",
+					"under": 5,
+					"value": 18
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 26.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 8,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 18.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_double_strike",
+					"under": 7,
+					"value": 12
+				},
+				{
+					"id": "global_increased_attack_speed",
+					"value": 39
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"dexterity": 35.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 4,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 10.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 3,
+					"value": 14
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 42.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 17,
+			"locked": true,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 5,
+					"value": 47
+				},
+				{
+					"id": "added_strength",
+					"under": 14,
+					"value": 11
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 34.0
+			},
+			"type": "Tattered Book of Magic",
+			"unique": "dreadmask"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 4,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 10.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 11,
+			"mods": [
+				{
+					"id": "global_increased_crit_damage",
+					"under": 1,
+					"value": 41
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 26.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 8,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"value": 15
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 18.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_less_health",
+					"under": 1,
+					"value": 23
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 6,
+					"value": 19
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 28.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 1,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 5.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 6,
+			"mods": [
+				{
+					"id": "added_after_click_increase",
+					"under": 1,
+					"value": 23
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 14.0
+			},
+			"stone_tier": 1,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 9,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 20.0
+			},
+			"stone_tier": 2,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 17,
+			"mods": [
+				{
+					"id": "more_bleed",
+					"under": 12,
+					"value": 11
+				},
+				{
+					"id": "added_click_increase",
+					"under": 1,
+					"value": 124
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 47.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 15,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 38.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 8,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 18.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 9,
+			"mods": [
+				{
+					"id": "added_linked_damage",
+					"under": 5,
+					"value": 7
+				},
+				{
+					"id": "added_first_blow",
+					"under": 1,
+					"value": 136
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"dexterity": 20.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 8,
+			"mods": [
+				{
+					"id": "added_dexterity",
+					"value": 34
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 18.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 7,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 4,
+					"value": 9
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 16.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 19,
+			"mods": [
+				{
+					"id": "added_linked_damage",
+					"under": 1,
+					"value": 13
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 56.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 15,
+			"mods": [
+				{
+					"id": "added_burn",
+					"under": 14,
+					"value": 26
+				},
+				{
+					"id": "added_orb_find",
+					"value": 37
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 38.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 14,
+			"mods": [
+				{
+					"id": "more_after_click",
+					"value": 21
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 35.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 19,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 56.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 13,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 18,
+			"locked": true,
+			"mods": [
+				{
+					"id": "added_strength",
+					"value": 68
+				},
+				{
+					"id": "increased_damage",
+					"under": 1,
+					"value": 132
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"attack_speed": 7.7,
+				"crit_chance": 22.0,
+				"crit_damage": 428.0,
+				"damage": 14.0
+			},
+			"type": "Wooden Sword",
+			"unique": "butchers_cleaver"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_elite_chance",
+					"value": 8
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 42.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 4,
+			"mods": [
+				{
+					"id": "added_burn",
+					"value": 15
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 10.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 9,
+			"mods": [
+				{
+					"id": "added_camp_earnings",
+					"under": 6,
+					"value": 21
+				},
+				{
+					"id": "added_node_depth",
+					"value": 1
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 20.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 17,
+			"mods": [
+				{
+					"id": "more_after_click",
+					"under": 16,
+					"value": 6
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 47.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_burn",
+					"value": 47
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 51.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 6,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 14.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "global_increased_crit",
+					"under": 1,
+					"value": 59
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 1,
+					"value": 35
+				},
+				{
+					"id": "added_item_rarity",
+					"under": 2,
+					"value": 29
+				},
+				{
+					"id": "added_intelligence_power",
+					"under": 1,
+					"value": 21
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 28.0
+			},
+			"stone_tier": 2,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 9,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 20.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_bleed",
+					"value": 45
+				},
+				{
+					"id": "added_elite_increase",
+					"value": 176
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 31.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 16,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 42.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 2,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 7.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 6,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 14.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 9,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 20.0
+			},
+			"stone_tier": 2,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 17,
+			"mods": [
+				{
+					"id": "more_crit",
+					"under": 2,
+					"value": 23
+				},
+				{
+					"id": "added_linked_damage",
+					"under": 10,
+					"value": 6
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 47.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 5,
+			"mods": [
+				{
+					"id": "added_swing_increase",
+					"under": 3,
+					"value": 13
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 12.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 7,
+					"value": 20
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 3,
+					"value": 8
+				},
+				{
+					"id": "global_increased_crit",
+					"under": 7,
+					"value": 75
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 51.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 14,
+			"mods": [
+				{
+					"id": "more_click_damage",
+					"under": 2,
+					"value": 18
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 35.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 11,
+			"mods": [
+				{
+					"id": "added_intelligence_power",
+					"under": 5,
+					"value": 14
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 4,
+					"value": 5
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 26.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 10,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 23.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_item_rarity",
+					"under": 1,
+					"value": 26
+				},
+				{
+					"id": "added_salvage_share",
+					"under": 3,
+					"value": 22
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 28.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_experience",
+					"under": 4,
+					"value": 18
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 28.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 15,
+			"mods": [
+				{
+					"id": "added_strength",
+					"under": 3,
+					"value": 34
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 38.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_crit",
+					"value": 21
+				},
+				{
+					"id": "added_tile_ward",
+					"under": 10,
+					"value": 17
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 28.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"capstone": "titan",
+			"level": 19,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 1,
+					"value": 17
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 7,
+					"value": 58
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"strength": 56.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 2,
+					"value": 32
+				},
+				{
+					"id": "added_orb_find",
+					"value": 33
+				},
+				{
+					"id": "added_crit",
+					"under": 4,
+					"value": 16
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 35.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 20,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 62.0
+			},
+			"stone_tier": 1,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 7,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 16.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 3,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 8.0
+			},
+			"stone_tier": 2,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_move_speed",
+					"under": 13,
+					"value": 14
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 11
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"dexterity": 51.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 22,
+			"mods": [
+				{
+					"id": "global_increased_attack_speed",
+					"under": 1,
+					"value": 163
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 75.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 21,
+			"mods": [
+				{
+					"id": "added_dexterity",
+					"under": 2,
+					"value": 128
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 68.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_first_blow_increase",
+					"under": 7,
+					"value": 129
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 42.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_strength_power",
+					"value": 34
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 51.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "global_increased_crit",
+					"under": 4,
+					"value": 32
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 5,
+					"value": 3
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 23.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_drop_rate",
+					"value": 27
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_crit_damage",
+					"under": 7,
+					"value": 65
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 3,
+					"value": 35
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 35.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_click_increase",
+					"under": 6,
+					"value": 26
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 28.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 18,
+			"locked": true,
+			"mods": [
+				{
+					"id": "added_strength",
+					"under": 12,
+					"value": 17
+				},
+				{
+					"id": "added_dexterity",
+					"under": 6,
+					"value": 35
+				},
+				{
+					"id": "added_intelligence",
+					"under": 6,
+					"value": 61
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"bag_slots": 10.0
+			},
+			"type": "Belt Pouch",
+			"unique": "patchwork_coat"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_linked_damage",
+					"under": 7,
+					"value": 2
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 23.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_strength_power",
+					"under": 1,
+					"value": 34
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 83.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_burn",
+					"under": 11,
+					"value": 28
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 5,
+					"value": 29
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 83.0
+			},
+			"stone_tier": 2,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_fight_clock",
+					"value": 14
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 75.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "more_crit",
+					"under": 4,
+					"value": 16
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 8,
+			"mods": [
+				{
+					"id": "global_increased_crit",
+					"value": 35
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 18.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 21,
+			"locked": true,
+			"mods": [
+				{
+					"id": "added_dexterity",
+					"under": 4,
+					"value": 51
+				},
+				{
+					"id": "increased_move_speed",
+					"under": 15,
+					"value": 37
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 68.0
+			},
+			"type": "Leather Boots",
+			"unique": "quickdraw_boots"
+		},
+		{
+			"broken": false,
+			"capstone": "titan",
+			"level": 20,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 14,
+					"value": 5
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 5,
+					"value": 56
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"strength": 62.0
+			},
+			"stone_tier": 1,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 21,
+			"mods": [
+				{
+					"id": "added_click_damage",
+					"under": 9,
+					"value": 87
+				},
+				{
+					"id": "more_elite_damage",
+					"under": 6,
+					"value": 24
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 68.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 23,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 83.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 5,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 12.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_swing_damage",
+					"under": 6,
+					"value": 199
+				},
+				{
+					"id": "added_first_blow_increase",
+					"value": 596
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"dexterity": 91.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 19,
+			"mods": [
+				{
+					"id": "added_elite_increase",
+					"under": 1,
+					"value": 188
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 56.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 14,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 35.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"locked": true,
+			"mods": [
+				{
+					"id": "increased_move_speed",
+					"under": 18,
+					"value": 33
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 9
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 91.0
+			},
+			"type": "Leather Boots",
+			"unique": "nightwalkers"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_strength",
+					"under": 20,
+					"value": 16
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 83.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_click_increase",
+					"under": 7,
+					"value": 64
+				},
+				{
+					"id": "added_strength",
+					"under": 2,
+					"value": 87
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 51.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_move_speed",
+					"under": 4,
+					"value": 23
+				},
+				{
+					"id": "added_swing_damage",
+					"under": 1,
+					"value": 71
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"dexterity": 31.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 16,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 42.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 9,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 20.0
+			},
+			"stone_tier": 7,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 9,
+			"mods": [
+				{
+					"id": "added_after_click",
+					"under": 6,
+					"value": 22
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 20.0
+			},
+			"stone_tier": 7,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 9,
+			"mods": [
+				{
+					"id": "added_salvage_share",
+					"under": 4,
+					"value": 22
+				},
+				{
+					"id": "added_camp_earnings",
+					"under": 1,
+					"value": 24
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 20.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_crit_damage",
+					"under": 3,
+					"value": 93
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 28.0
+			},
+			"stone_tier": 1,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 6,
+			"mods": [
+				{
+					"id": "added_experience",
+					"under": 2,
+					"value": 19
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 14.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 16,
+			"locked": true,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 3,
+					"value": 62
+				},
+				{
+					"id": "increased_intelligence",
+					"under": 10,
+					"value": 42
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"type": "Tattered Book of Magic",
+			"unique": "scholars_circlet"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 3,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 8.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 9,
+					"value": 2
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 23.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_dexterity",
+					"under": 6,
+					"value": 90
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 75.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_dexterity",
+					"under": 3,
+					"value": 29
+				},
+				{
+					"id": "global_increased_attack_speed",
+					"value": 61
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"dexterity": 28.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 21,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 4,
+					"value": 26
+				},
+				{
+					"id": "added_gold_find",
+					"value": 68
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 68.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 1,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 5.0
+			},
+			"stone_tier": 7,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_burn",
+					"value": 35
+				},
+				{
+					"id": "more_crit",
+					"under": 2,
+					"value": 12
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 23.0
+			},
+			"stone_tier": 2,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 6,
+			"mods": [
+				{
+					"id": "added_crit_damage",
+					"under": 4,
+					"value": 19
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 14.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 20,
+			"mods": [
+				{
+					"id": "added_node_chest_chance",
+					"value": 1
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 62.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_orb_find",
+					"under": 3,
+					"value": 30
+				},
+				{
+					"id": "global_increased_crit",
+					"under": 3,
+					"value": 36
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 28.0
+			},
+			"stone_tier": 7,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 15,
+			"mods": [
+				{
+					"id": "added_crit_damage",
+					"value": 204
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 38.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 21,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 13,
+					"value": 4
+				},
+				{
+					"id": "added_after_click",
+					"under": 1,
+					"value": 370
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 68.0
+			},
+			"stone_tier": 1,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_linked_damage",
+					"under": 14,
+					"value": 4
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 51.0
+			},
+			"stone_tier": 2,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 15,
+			"locked": true,
+			"mods": [
+				{
+					"id": "added_fight_clock",
+					"value": 32
+				},
+				{
+					"id": "added_intelligence",
+					"under": 4,
+					"value": 43
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 7,
+					"value": 76
+				},
+				{
+					"id": "added_burn",
+					"under": 1,
+					"value": 43
+				},
+				{
+					"id": "added_move_speed",
+					"under": 1,
+					"value": 55
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"sight": 2.0
+			},
+			"type": "Blazing Torch"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_strength_power",
+					"under": 4,
+					"value": 20
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 31.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 11,
+			"mods": [
+				{
+					"id": "added_burn",
+					"value": 26
+				},
+				{
+					"id": "added_intelligence",
+					"under": 3,
+					"value": 32
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 26.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 5,
+			"mods": [
+				{
+					"id": "added_move_speed",
+					"under": 3,
+					"value": 4
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 12.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 15,
+			"mods": [
+				{
+					"id": "added_tile_ward",
+					"value": 32
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 38.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_node_chest_chance",
+					"value": 2
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 2,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 9,
+			"mods": [
+				{
+					"id": "added_elite_chance",
+					"value": 5
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 20.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 15,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"dexterity": 38.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 19,
+			"mods": [
+				{
+					"id": "added_drop_rate",
+					"under": 6,
+					"value": 22
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 56.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 14,
+					"value": 6
+				},
+				{
+					"id": "more_crit",
+					"under": 7,
+					"value": 13
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 42.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 26,
+			"mods": [
+				{
+					"id": "added_elite_damage",
+					"under": 2,
+					"value": 559
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 4,
+					"value": 195
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 2,
+					"value": 27
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 110.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 17,
+			"mods": [
+				{
+					"id": "more_bleed",
+					"under": 3,
+					"value": 22
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 47.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 2,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"strength": 7.0
+			},
+			"stone_tier": 7,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_click_damage",
+					"under": 4,
+					"value": 238
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 75.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 8,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"value": 6
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 18.0
+			},
+			"stone_tier": 7,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 26,
+			"mods": [
+				{
+					"id": "more_click_damage",
+					"under": 1,
+					"value": 29
+				},
+				{
+					"id": "added_linked_damage",
+					"value": 17
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 110.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 4,
+			"mods": [],
+			"rarity": "common",
+			"stats": {
+				"intelligence": 10.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_damage",
+					"value": 7
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 23.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"capstone": "midas",
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_gold_find",
+					"under": 7,
+					"value": 53
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 3,
+					"value": 35
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 75.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_node_depth",
+					"value": 1
+				},
+				{
+					"id": "added_salvage_share",
+					"under": 12,
+					"value": 15
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 7,
+					"value": 21
+				},
+				{
+					"id": "added_damage",
+					"value": 22
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 4,
+					"value": 141
+				},
+				{
+					"id": "added_experience",
+					"under": 4,
+					"value": 22
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"crit_damage": 130.0
+			},
+			"type": "Jade Ring"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 4,
+					"value": 37
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 3,
+					"value": 236
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"orb_find": 41.0
+			},
+			"type": "Pearl Ring",
+			"unique": "purists_seal"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_less_health",
+					"under": 11,
+					"value": 12
+				},
+				{
+					"id": "added_intelligence",
+					"under": 10,
+					"value": 8
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_first_blow",
+					"under": 2,
+					"value": 1253
+				},
+				{
+					"id": "increased_damage",
+					"under": 13,
+					"value": 104
+				},
+				{
+					"id": "added_damage",
+					"under": 14,
+					"value": 15
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 3,
+					"value": 286
+				},
+				{
+					"id": "more_crit",
+					"under": 4,
+					"value": 27
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"attack_speed": 35.6,
+				"crit_chance": 34.0,
+				"crit_damage": 3246.0,
+				"damage": 53.0
+			},
+			"type": "Masterwork Dagger"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 2,
+					"value": 137
+				},
+				{
+					"id": "added_crit",
+					"under": 8,
+					"value": 26
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 26.0
+			},
+			"type": "Emerald Amulet",
+			"unique": "heirlooms_echo"
+		},
+		{
+			"broken": false,
+			"capstone": "midas",
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_gold_find",
+					"under": 3,
+					"value": 60
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 18,
+					"value": 19
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 91.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "more_intelligence",
+					"value": 28
+				},
+				{
+					"id": "added_crit",
+					"value": 33
+				},
+				{
+					"id": "added_orb_find",
+					"under": 4,
+					"value": 37
+				},
+				{
+					"id": "added_intelligence",
+					"under": 19,
+					"value": 17
+				},
+				{
+					"id": "added_strength",
+					"value": 137
+				},
+				{
+					"id": "added_fight_clock",
+					"value": 15
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"item_rarity": 37.0
+			},
+			"type": "Opal Ring"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 1,
+					"value": 35
+				},
+				{
+					"id": "added_crit",
+					"value": 33
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_damage": 231.0
+			},
+			"type": "Jade Ring",
+			"unique": "knucklebone_ring"
+		},
+		{
+			"broken": false,
+			"level": 11,
+			"mods": [
+				{
+					"id": "more_crit",
+					"under": 8,
+					"value": 11
+				},
+				{
+					"id": "added_crit",
+					"under": 4,
+					"value": 13
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 26.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 26,
+			"mods": [
+				{
+					"id": "increased_damage",
+					"under": 5,
+					"value": 258
+				},
+				{
+					"id": "increased_crit",
+					"under": 15,
+					"value": 71
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"attack_speed": 18.3,
+				"crit_chance": 30.0,
+				"crit_damage": 975.0,
+				"damage": 27.0
+			},
+			"type": "Wooden Sword",
+			"unique": "glass_edge"
+		},
+		{
+			"broken": false,
+			"level": 26,
+			"mods": [
+				{
+					"id": "increased_bag_slots",
+					"under": 9,
+					"value": 31
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 3,
+					"value": 34
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"bag_slots": 10.0
+			},
+			"type": "Belt Pouch",
+			"unique": "packmule"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 1,
+					"value": 10
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 75.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"level": 21,
+			"mods": [
+				{
+					"id": "added_first_blow",
+					"under": 19,
+					"value": 35
+				},
+				{
+					"id": "added_damage",
+					"under": 9,
+					"value": 7
+				},
+				{
+					"id": "added_swing_damage",
+					"under": 3,
+					"value": 177
+				},
+				{
+					"id": "more_attack_speed",
+					"value": 29
+				},
+				{
+					"id": "more_crit_damage",
+					"under": 3,
+					"value": 24
+				},
+				{
+					"id": "added_bleed",
+					"under": 20,
+					"value": 14
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"attack_speed": 8.2,
+				"bleed": 80.0,
+				"crit_chance": 25.0,
+				"crit_damage": 1697.0,
+				"damage": 57.0
+			},
+			"type": "Golden Sceptre"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 6,
+					"value": 27
+				},
+				{
+					"id": "increased_move_speed",
+					"under": 4,
+					"value": 170
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 83.0
+			},
+			"type": "Leather Boots",
+			"unique": "sunscorched_cowl"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 21,
+			"mods": [
+				{
+					"id": "global_increased_crit",
+					"under": 1,
+					"value": 109
+				},
+				{
+					"id": "added_elite_chance",
+					"value": 3
+				},
+				{
+					"id": "added_orb_find",
+					"under": 6,
+					"value": 40
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 68.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 15,
+					"value": 51
+				},
+				{
+					"id": "added_experience",
+					"under": 10,
+					"value": 37
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 83.0
+			},
+			"type": "Tattered Book of Magic",
+			"unique": "novices_cap"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 17,
+					"value": 12
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 22,
+					"value": 9
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"sight": 1.0
+			},
+			"type": "Wooden Torch",
+			"unique": "lucky_wound"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_orb_find",
+					"under": 14,
+					"value": 35
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"chest_chance": 3.0
+			},
+			"type": "Masterwork Shovel"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 6,
+					"value": 27
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 2,
+					"value": 33
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 27.0
+			},
+			"type": "Emerald Amulet",
+			"unique": "gamblers_die"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_bleed",
+					"under": 2,
+					"value": 67
+				},
+				{
+					"id": "added_damage",
+					"under": 7,
+					"value": 21
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 100.0
+			},
+			"stone_tier": 1,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 14,
+			"mods": [
+				{
+					"id": "more_intelligence",
+					"value": 22
+				},
+				{
+					"id": "added_intelligence",
+					"under": 2,
+					"value": 33
+				},
+				{
+					"id": "added_burn",
+					"under": 8,
+					"value": 20
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"sight": 2.0
+			},
+			"type": "Blazing Torch"
+		},
+		{
+			"broken": false,
+			"level": 26,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 1,
+					"value": 42
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 11,
+					"value": 44
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"orb_find": 40.0
+			},
+			"type": "Pearl Ring",
+			"unique": "purists_seal"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "global_increased_damage",
+					"under": 4,
+					"value": 37
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 28.0
+			},
+			"stone_tier": 7,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_first_blow",
+					"under": 2,
+					"value": 171
+				},
+				{
+					"id": "added_crit_damage",
+					"value": 176
+				},
+				{
+					"id": "increased_damage",
+					"under": 9,
+					"value": 41
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"attack_speed": 6.2,
+				"crit_chance": 20.0,
+				"crit_damage": 1046.0,
+				"damage": 34.0
+			},
+			"type": "Masterwork Sword"
+		},
+		{
+			"broken": false,
+			"level": 26,
+			"mods": [
+				{
+					"id": "increased_damage",
+					"under": 1,
+					"value": 446
+				},
+				{
+					"id": "increased_attack_speed",
+					"under": 5,
+					"value": 132
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"attack_speed": 18.3,
+				"crit_chance": 30.0,
+				"crit_damage": 975.0,
+				"damage": 27.0
+			},
+			"type": "Wooden Sword",
+			"unique": "squires_blade"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 7,
+					"value": 24
+				},
+				{
+					"id": "more_intelligence",
+					"under": 5,
+					"value": 28
+				},
+				{
+					"id": "added_burn",
+					"under": 11,
+					"value": 42
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 8
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"sight": 3.0
+			},
+			"type": "Masterwork Torch"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_crit_damage",
+					"under": 8,
+					"value": 173
+				},
+				{
+					"id": "added_crit",
+					"under": 6,
+					"value": 26
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"sight": 1.0
+			},
+			"type": "Wooden Torch",
+			"unique": "hunters_lantern"
+		},
+		{
+			"broken": false,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_spawn_speed",
+					"value": 12
+				},
+				{
+					"id": "added_less_health",
+					"under": 2,
+					"value": 32
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"chest_chance": 3.0
+			},
+			"type": "Masterwork Shovel"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 1,
+					"value": 34
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 2,
+					"value": 258
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 25.0
+			},
+			"type": "Iron Band",
+			"unique": "berserkers_band"
+		},
+		{
+			"broken": false,
+			"level": 19,
+			"mods": [
+				{
+					"id": "added_move_speed",
+					"under": 5,
+					"value": 35
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 6,
+					"value": 171
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"move_speed": 122.0
+			},
+			"type": "Golden Greaves"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_strength",
+					"under": 20,
+					"value": 15
+				},
+				{
+					"id": "added_dexterity",
+					"under": 2,
+					"value": 145
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"item_rarity": 37.0
+			},
+			"type": "Opal Ring",
+			"unique": "brawlers_wraps"
+		},
+		{
+			"broken": false,
+			"level": 16,
+			"mods": [
+				{
+					"id": "more_bag_slots",
+					"under": 14,
+					"value": 7
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"bag_slots": 20.0
+			},
+			"type": "Travel Satchel"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 1,
+					"value": 33
+				},
+				{
+					"id": "increased_move_speed",
+					"under": 8,
+					"value": 125
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 106.0
+			},
+			"type": "Iron Greaves",
+			"unique": "rimeplate"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_first_blow",
+					"under": 7,
+					"value": 376
+				},
+				{
+					"id": "added_elite_damage",
+					"under": 16,
+					"value": 119
+				},
+				{
+					"id": "added_weapon_mods",
+					"under": 13,
+					"value": 28
+				},
+				{
+					"id": "added_swing_damage",
+					"under": 10,
+					"value": 161
+				},
+				{
+					"id": "added_double_strike",
+					"under": 25,
+					"value": 5
+				},
+				{
+					"id": "added_click_damage",
+					"under": 1,
+					"value": 551
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"swing_damage": 381.0
+			},
+			"type": "Steel Main-Gauche"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "increased_move_speed",
+					"under": 1,
+					"value": 356
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 6
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 121.0
+			},
+			"type": "Leather Boots",
+			"unique": "nightwalkers"
+		},
+		{
+			"broken": false,
+			"level": 15,
+			"mods": [
+				{
+					"id": "added_burn",
+					"under": 8,
+					"value": 39
+				},
+				{
+					"id": "added_orb_find",
+					"under": 1,
+					"value": 33
+				},
+				{
+					"id": "added_crit",
+					"under": 7,
+					"value": 15
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"sight": 2.0
+			},
+			"type": "Blazing Torch"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_strength",
+					"value": 101
+				},
+				{
+					"id": "increased_damage",
+					"under": 8,
+					"value": 219
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"attack_speed": 16.4,
+				"crit_chance": 29.0,
+				"crit_damage": 879.0,
+				"damage": 25.0
+			},
+			"type": "Wooden Sword",
+			"unique": "butchers_cleaver"
+		},
+		{
+			"broken": false,
+			"level": 14,
+			"mods": [
+				{
+					"id": "global_increased_attack_speed",
+					"under": 11,
+					"value": 10
+				},
+				{
+					"id": "added_elite_chance",
+					"value": 4
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"crit_chance": 15.0
+			},
+			"type": "Iron Band"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 20,
+					"value": 13
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 3,
+					"value": 34
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 29.0
+			},
+			"type": "Emerald Amulet",
+			"unique": "gamblers_die"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 13,
+			"mods": [
+				{
+					"id": "more_click_damage",
+					"under": 4,
+					"value": 14
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 31.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_move_speed",
+					"under": 8,
+					"value": 20
+				},
+				{
+					"id": "added_strength",
+					"under": 2,
+					"value": 46
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"move_speed": 76.0
+			},
+			"type": "Golden Greaves"
+		},
+		{
+			"broken": false,
+			"level": 26,
+			"mods": [
+				{
+					"id": "added_gold_find",
+					"under": 4,
+					"value": 52
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 5,
+					"value": 127
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"gold_find": 45.0
+			},
+			"type": "Gold Ring",
+			"unique": "the_tithe"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_crit_damage",
+					"under": 4,
+					"value": 271
+				},
+				{
+					"id": "added_click_increase",
+					"under": 7,
+					"value": 152
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 83.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_enemies",
+					"under": 13,
+					"value": 2
+				},
+				{
+					"id": "added_less_health",
+					"under": 3,
+					"value": 36
+				},
+				{
+					"id": "added_intelligence_stones",
+					"value": 1
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 139.0
+			},
+			"type": "Bound Book of Magic"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "increased_move_speed",
+					"under": 18,
+					"value": 24
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 9
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 75.0
+			},
+			"type": "Leather Boots",
+			"unique": "couriers_boots"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_drop_rate",
+					"value": 35
+				},
+				{
+					"id": "added_gold_find",
+					"under": 16,
+					"value": 36
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"item_rarity": 36.0
+			},
+			"type": "Opal Ring",
+			"unique": "magpies_band"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 5,
+					"value": 18
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 8,
+					"value": 190
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 23.0
+			},
+			"type": "Iron Band",
+			"unique": "berserkers_band"
+		},
+		{
+			"broken": false,
+			"level": 20,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 2,
+					"value": 31
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"strength": 62.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 26,
+			"mods": [
+				{
+					"id": "global_increased_damage",
+					"under": 12,
+					"value": 39
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 9,
+					"value": 220
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_damage": 295.0
+			},
+			"type": "Ruby Amulet",
+			"unique": "gravediggers_charm"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 11,
+					"value": 56
+				},
+				{
+					"id": "increased_intelligence",
+					"under": 7,
+					"value": 123
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 53.0
+			},
+			"type": "Tattered Book of Magic",
+			"unique": "scholars_circlet"
+		},
+		{
+			"broken": false,
+			"level": 18,
+			"mods": [
+				{
+					"id": "increased_intelligence",
+					"under": 1,
+					"value": 129
+				},
+				{
+					"id": "added_less_health",
+					"under": 3,
+					"value": 33
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 8
+				},
+				{
+					"id": "added_intelligence_stones",
+					"value": 1
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 113.0
+			},
+			"type": "Masterwork Book of Magic"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 8,
+					"value": 50
+				},
+				{
+					"id": "added_crit",
+					"value": 32
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"drop_rate": 26.0
+			},
+			"type": "Gold Amulet",
+			"unique": "sages_abacus"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 27,
+			"mods": [
+				{
+					"id": "global_increased_attack_speed",
+					"under": 9,
+					"value": 77
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 121.0
+			},
+			"stone_tier": 7,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 5,
+					"value": 21
+				},
+				{
+					"id": "increased_move_speed",
+					"under": 1,
+					"value": 257
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 127.0
+			},
+			"type": "Iron Greaves",
+			"unique": "rimeplate"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 15,
+			"mods": [
+				{
+					"id": "more_crit",
+					"under": 12,
+					"value": 11
+				},
+				{
+					"id": "added_tile_ward",
+					"under": 5,
+					"value": 30
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 38.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_gold_find",
+					"under": 3,
+					"value": 51
+				},
+				{
+					"id": "increased_bag_slots",
+					"under": 9,
+					"value": 19
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"bag_slots": 10.0
+			},
+			"type": "Belt Pouch",
+			"unique": "rag_and_bone_sack"
+		},
+		{
+			"broken": false,
+			"level": 28,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 7,
+					"value": 141
+				},
+				{
+					"id": "added_experience",
+					"under": 22,
+					"value": 19
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 91.0
+			},
+			"type": "Tattered Book of Magic",
+			"unique": "novices_cap"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_damage",
+					"value": 53
+				},
+				{
+					"id": "added_crit",
+					"under": 6,
+					"value": 32
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_damage": 320.0
+			},
+			"type": "Jade Ring",
+			"unique": "knucklebone_ring"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 6,
+					"value": 23
+				},
+				{
+					"id": "added_double_strike",
+					"under": 8,
+					"value": 25
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 7
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"attack_speed": 20.5,
+				"crit_chance": 29.0,
+				"crit_damage": 1290.0,
+				"damage": 23.0
+			},
+			"type": "Steel Stiletto"
+		},
+		{
+			"broken": false,
+			"level": 28,
+			"mods": [
+				{
+					"id": "added_dexterity",
+					"under": 2,
+					"value": 180
+				},
+				{
+					"id": "increased_move_speed",
+					"under": 4,
+					"value": 311
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 134.0
+			},
+			"type": "Leather Boots",
+			"unique": "quickdraw_boots"
+		},
+		{
+			"broken": false,
+			"level": 17,
+			"mods": [
+				{
+					"id": "added_less_health",
+					"under": 13,
+					"value": 17
+				},
+				{
+					"id": "increased_intelligence",
+					"under": 10,
+					"value": 43
+				},
+				{
+					"id": "added_strength_power",
+					"under": 3,
+					"value": 28
+				},
+				{
+					"id": "added_dexterity_power",
+					"under": 2,
+					"value": 27
+				},
+				{
+					"id": "added_fight_clock",
+					"value": 40
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 69.0
+			},
+			"type": "Bound Book of Magic"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 5,
+					"value": 27
+				},
+				{
+					"id": "increased_move_speed",
+					"value": 254
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 83.0
+			},
+			"type": "Leather Boots",
+			"unique": "dominoes"
+		},
+		{
+			"broken": false,
+			"level": 19,
+			"mods": [
+				{
+					"id": "added_swing_damage",
+					"under": 6,
+					"value": 79
+				},
+				{
+					"id": "added_crit",
+					"under": 6,
+					"value": 20
+				},
+				{
+					"id": "added_first_blow",
+					"under": 11,
+					"value": 136
+				},
+				{
+					"id": "added_after_click",
+					"under": 2,
+					"value": 143
+				},
+				{
+					"id": "added_elite_damage",
+					"under": 18,
+					"value": 20
+				},
+				{
+					"id": "added_strength",
+					"under": 11,
+					"value": 27
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"attack_speed": 4.7,
+				"crit_chance": 23.0,
+				"crit_damage": 2000.0,
+				"damage": 98.0
+			},
+			"type": "Masterwork Greatsword"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_dexterity",
+					"value": 147
+				},
+				{
+					"id": "increased_move_speed",
+					"under": 3,
+					"value": 165
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 100.0
+			},
+			"type": "Leather Boots",
+			"unique": "quickdraw_boots"
+		},
+		{
+			"broken": false,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_orb_find",
+					"under": 9,
+					"value": 29
+				},
+				{
+					"id": "added_tile_ward",
+					"under": 3,
+					"value": 35
+				},
+				{
+					"id": "added_enemies",
+					"value": 2
+				},
+				{
+					"id": "increased_bag_slots",
+					"value": 37
+				},
+				{
+					"id": "added_salvage_share",
+					"value": 29
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"bag_slots": 40.0
+			},
+			"type": "Masterwork Rucksack"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 17,
+					"value": 16
+				},
+				{
+					"id": "increased_move_speed",
+					"under": 16,
+					"value": 41
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 100.0
+			},
+			"type": "Leather Boots",
+			"unique": "sunscorched_cowl"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "more_intelligence",
+					"under": 2,
+					"value": 31
+				},
+				{
+					"id": "added_crit",
+					"value": 33
+				},
+				{
+					"id": "added_orb_find",
+					"under": 2,
+					"value": 40
+				},
+				{
+					"id": "more_attack_speed",
+					"under": 8,
+					"value": 26
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"item_rarity": 39.0
+			},
+			"type": "Opal Ring"
+		},
+		{
+			"broken": false,
+			"level": 28,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 13,
+					"value": 57
+				},
+				{
+					"id": "added_crit",
+					"under": 10,
+					"value": 28
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"drop_rate": 32.0
+			},
+			"type": "Gold Amulet",
+			"unique": "sages_abacus"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 1,
+					"value": 186
+				},
+				{
+					"id": "added_crit",
+					"under": 14,
+					"value": 22
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 29.0
+			},
+			"type": "Emerald Amulet",
+			"unique": "heirlooms_echo"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_dexterity",
+					"under": 7,
+					"value": 120
+				},
+				{
+					"id": "added_first_blow",
+					"value": 1031
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"dexterity": 121.0
+			},
+			"stone_tier": 7,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_strength",
+					"under": 1,
+					"value": 178
+				},
+				{
+					"id": "added_dexterity",
+					"value": 90
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"item_rarity": 39.0
+			},
+			"type": "Opal Ring",
+			"unique": "brawlers_wraps"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 28,
+			"mods": [
+				{
+					"id": "more_after_click",
+					"under": 20,
+					"value": 14
+				},
+				{
+					"id": "added_root_points",
+					"value": 1
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 134.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 28,
+			"mods": [
+				{
+					"id": "added_swing_damage",
+					"under": 1,
+					"value": 524
+				},
+				{
+					"id": "added_damage",
+					"under": 7,
+					"value": 22
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"swing_damage": 213.0
+			},
+			"type": "Bone Parrier",
+			"unique": "snowball"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_crit_damage",
+					"under": 1,
+					"value": 355
+				},
+				{
+					"id": "global_increased_attack_speed",
+					"under": 1,
+					"value": 114
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 26.0
+			},
+			"type": "Emerald Amulet",
+			"unique": "serpents_eye"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_strength",
+					"under": 4,
+					"value": 23
+				},
+				{
+					"id": "added_click_damage",
+					"under": 1,
+					"value": 107
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 35.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_crit_damage",
+					"under": 14,
+					"value": 97
+				},
+				{
+					"id": "added_damage",
+					"under": 3,
+					"value": 32
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_damage": 251.0
+			},
+			"type": "Jade Ring",
+			"unique": "beginners_luck"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 8,
+			"mods": [
+				{
+					"id": "added_burn",
+					"under": 5,
+					"value": 25
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 18.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 28,
+			"mods": [
+				{
+					"id": "added_gold_find",
+					"under": 2,
+					"value": 65
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 13,
+					"value": 50
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"gold_find": 47.0
+			},
+			"type": "Gold Ring",
+			"unique": "the_tithe"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "increased_move_speed",
+					"under": 5,
+					"value": 126
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 15
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 121.0
+			},
+			"type": "Leather Boots",
+			"unique": "nightwalkers"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "increased_damage",
+					"under": 4,
+					"value": 122
+				},
+				{
+					"id": "increased_crit_damage",
+					"under": 6,
+					"value": 106
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 2,
+					"value": 380
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"attack_speed": 13.2,
+				"crit_chance": 27.0,
+				"crit_damage": 715.0,
+				"damage": 21.0
+			},
+			"type": "Wooden Sword",
+			"unique": "headsman"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 7,
+			"mods": [
+				{
+					"id": "added_dexterity_power",
+					"under": 2,
+					"value": 15
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 16.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"level": 28,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 5,
+					"value": 43
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 2,
+					"value": 404
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 29.0
+			},
+			"type": "Iron Band",
+			"unique": "berserkers_band"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "global_increased_damage",
+					"under": 8,
+					"value": 156
+				},
+				{
+					"id": "added_crit_damage",
+					"value": 515
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_damage": 320.0
+			},
+			"type": "Ruby Amulet",
+			"unique": "gravediggers_charm"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 7,
+					"value": 65
+				},
+				{
+					"id": "added_strength",
+					"under": 4,
+					"value": 163
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 70.0
+			},
+			"type": "Tattered Book of Magic",
+			"unique": "dreadmask"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 2,
+					"value": 36
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 19,
+					"value": 82
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"sight": 1.0
+			},
+			"type": "Wooden Torch",
+			"unique": "overflowing_chalice"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 5,
+					"value": 25
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 1,
+					"value": 337
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 28.0
+			},
+			"type": "Iron Band",
+			"unique": "berserkers_band"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "increased_attack_speed",
+					"under": 2,
+					"value": 129
+				},
+				{
+					"id": "increased_damage",
+					"value": 401
+				},
+				{
+					"id": "added_damage",
+					"under": 9,
+					"value": 22
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"attack_speed": 16.4,
+				"crit_chance": 29.0,
+				"crit_damage": 879.0,
+				"damage": 25.0
+			},
+			"type": "Wooden Sword",
+			"unique": "metronome"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 26,
+			"mods": [
+				{
+					"id": "added_click_damage",
+					"value": 381
+				},
+				{
+					"id": "added_elite_increase",
+					"under": 4,
+					"value": 641
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 110.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "global_increased_damage",
+					"value": 208
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_damage": 320.0
+			},
+			"type": "Ruby Amulet",
+			"unique": "ascetics_cord"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 4,
+					"value": 30
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 1,
+					"value": 256
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"orb_find": 41.0
+			},
+			"type": "Pearl Ring",
+			"unique": "purists_seal"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"mods": [
+				{
+					"id": "added_strength",
+					"value": 197
+				},
+				{
+					"id": "added_dexterity",
+					"value": 172
+				},
+				{
+					"id": "added_intelligence",
+					"under": 8,
+					"value": 84
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"sight": 1.0
+			},
+			"type": "Wooden Torch",
+			"unique": "wayfarers_torch"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 9,
+			"mods": [
+				{
+					"id": "added_salvage_share",
+					"under": 5,
+					"value": 15
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"intelligence": 20.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_strength",
+					"under": 2,
+					"value": 137
+				},
+				{
+					"id": "added_dexterity",
+					"under": 2,
+					"value": 168
+				},
+				{
+					"id": "added_intelligence",
+					"under": 2,
+					"value": 220
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"sight": 1.0
+			},
+			"type": "Wooden Torch",
+			"unique": "wayfarers_torch"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 21,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 6,
+					"value": 24
+				},
+				{
+					"id": "added_elite_chance",
+					"value": 7
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 68.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "global_increased_damage",
+					"under": 15,
+					"value": 33
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_damage": 320.0
+			},
+			"type": "Ruby Amulet",
+			"unique": "ascetics_cord"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_orb_find",
+					"under": 1,
+					"value": 32
+				},
+				{
+					"id": "added_intelligence",
+					"value": 34
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 28.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 7,
+					"value": 99
+				},
+				{
+					"id": "added_experience",
+					"under": 6,
+					"value": 42
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 83.0
+			},
+			"type": "Tattered Book of Magic",
+			"unique": "novices_cap"
+		},
+		{
+			"broken": false,
+			"level": 7,
+			"mods": [
+				{
+					"id": "added_move_speed",
+					"under": 6,
+					"value": 3
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 16.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 12,
+					"value": 8
+				},
+				{
+					"id": "added_crit",
+					"under": 3,
+					"value": 33
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_damage": 272.0
+			},
+			"type": "Jade Ring",
+			"unique": "knucklebone_ring"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_dexterity",
+					"under": 12,
+					"value": 58
+				},
+				{
+					"id": "increased_move_speed",
+					"under": 8,
+					"value": 202
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 121.0
+			},
+			"type": "Leather Boots",
+			"unique": "quickdraw_boots"
+		},
+		{
+			"broken": false,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_strength",
+					"under": 17,
+					"value": 34
+				},
+				{
+					"id": "added_damage",
+					"under": 1,
+					"value": 41
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_chance": 28.0
+			},
+			"type": "Iron Band",
+			"unique": "ogres_knuckle"
+		},
+		{
+			"broken": false,
+			"level": 26,
+			"mods": [
+				{
+					"id": "increased_bag_slots",
+					"under": 1,
+					"value": 35
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 14,
+					"value": 20
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"bag_slots": 10.0
+			},
+			"type": "Belt Pouch",
+			"unique": "packmule"
+		},
+		{
+			"broken": false,
+			"level": 25,
+			"mods": [
+				{
+					"id": "added_swing_damage",
+					"under": 1,
+					"value": 512
+				},
+				{
+					"id": "added_damage",
+					"under": 9,
+					"value": 16
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"swing_damage": 152.0
+			},
+			"type": "Bone Parrier",
+			"unique": "snowball"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "increased_move_speed",
+					"under": 16,
+					"value": 26
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 8
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 75.0
+			},
+			"type": "Leather Boots",
+			"unique": "nightwalkers"
+		},
+		{
+			"broken": false,
+			"level": 23,
+			"mods": [
+				{
+					"id": "added_crit",
+					"under": 3,
+					"value": 28
+				},
+				{
+					"id": "increased_move_speed",
+					"value": 211
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 83.0
+			},
+			"type": "Leather Boots",
+			"unique": "sunscorched_cowl"
+		},
+		{
+			"broken": false,
+			"connectors": 3,
+			"level": 27,
+			"mods": [
+				{
+					"id": "added_after_click_increase",
+					"under": 8,
+					"value": 225
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 9,
+					"value": 5
+				},
+				{
+					"id": "added_linked_damage",
+					"under": 6,
+					"value": 15
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 121.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 26,
+			"mods": [
+				{
+					"id": "increased_bag_slots",
+					"under": 1,
+					"value": 55
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 2,
+					"value": 34
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"bag_slots": 10.0
+			},
+			"type": "Belt Pouch",
+			"unique": "packmule"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_crit",
+					"value": 24
+				},
+				{
+					"id": "added_node_chest_chance",
+					"value": 2
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"intelligence": 42.0
+			},
+			"stone_tier": 7,
+			"type": "Intelligence Node"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "global_increased_damage",
+					"under": 5,
+					"value": 111
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 3,
+					"value": 313
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"crit_damage": 213.0
+			},
+			"type": "Ruby Amulet",
+			"unique": "gravediggers_charm"
+		},
+		{
+			"broken": false,
+			"level": 22,
+			"mods": [
+				{
+					"id": "added_swing_damage",
+					"value": 226
+				},
+				{
+					"id": "added_damage",
+					"under": 7,
+					"value": 14
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"swing_damage": 108.0
+			},
+			"type": "Bone Parrier",
+			"unique": "snowball"
+		},
+		{
+			"broken": false,
+			"connectors": 1,
+			"level": 15,
+			"mods": [
+				{
+					"id": "global_increased_crit_damage",
+					"under": 10,
+					"value": 18
+				},
+				{
+					"id": "added_click_increase",
+					"under": 12,
+					"value": 16
+				}
+			],
+			"rarity": "rare",
+			"stats": {
+				"strength": 38.0
+			},
+			"stone_tier": 7,
+			"type": "Strength Node"
+		},
+		{
+			"broken": false,
+			"level": 24,
+			"mods": [
+				{
+					"id": "increased_bag_slots",
+					"under": 3,
+					"value": 42
+				},
+				{
+					"id": "added_drop_rate",
+					"under": 13,
+					"value": 20
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"bag_slots": 10.0
+			},
+			"type": "Belt Pouch",
+			"unique": "packmule"
+		},
+		{
+			"broken": false,
+			"connectors": 2,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 2,
+					"value": 12
+				}
+			],
+			"rarity": "uncommon",
+			"stats": {
+				"dexterity": 35.0
+			},
+			"stone_tier": 1,
+			"type": "Dexterity Node"
+		},
+		{
+			"broken": false,
+			"level": 15,
+			"locked": true,
+			"mods": [
+				{
+					"id": "increased_move_speed",
+					"under": 5,
+					"value": 62
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 10
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"move_speed": 38.0
+			},
+			"type": "Leather Boots",
+			"unique": "nightwalkers"
+		}
+	],
+	"kills": 8049,
+	"level": 231,
+	"loadout": 0,
+	"name": "Koljik",
+	"orbs": {
+		"Orb of Alchemy": 78,
+		"Orb of Augmentation": 114,
+		"Orb of Chaos": 52,
+		"Orb of Divinity": 95,
+		"Orb of Exaltation": 38,
+		"Orb of Transmutation": 271
+	},
+	"play_seconds": 36068.562649086,
+	"runed": {},
+	"runes": {
+		"Rune of Ascent": 1,
+		"Rune of Depth": 3,
+		"Rune of Shifting": 1,
+		"Rune of Stillness": 2,
+		"Rune of Unrest": 8,
+		"Rune of Upheaval": 3
+	},
+	"saved_at": 1797089976.20615,
+	"skill_ranks": {
+		"0": 3,
+		"0.0": 10,
+		"0.0.0": 19,
+		"0.0.0.0": 6,
+		"0.0.0.0.0": 7,
+		"0.0.0.1": 16,
+		"0.0.0.2": 6,
+		"0.0.1": 6,
+		"0.0.1.0": 21,
+		"0.0.1.1": 16,
+		"0.0.2": 6,
+		"0.0.2.0": 6,
+		"0.0.2.0.0": 1,
+		"0.1": 5,
+		"0.1.0": 5,
+		"0.1.0.0": 6,
+		"0.1.0.1": 6,
+		"0.1.1": 5,
+		"0.1.1.0": 6,
+		"0.1.2": 5,
+		"0.1.2.0": 6,
+		"0.1.2.1": 6,
+		"0.1.2.2": 6,
+		"0.2": 5,
+		"0.2.0": 8,
+		"0.2.0.0": 6,
+		"0.2.0.1": 7,
+		"0.2.1": 7,
+		"0.2.1.0": 6,
+		"0.2.1.1": 6,
+		"0.2.1.2": 6
+	},
+	"skill_tree": {
+		"0": {
+			"broken": false,
+			"connectors": 3,
+			"level": 19,
+			"locked": true,
+			"mods": [
+				{
+					"id": "more_crit",
+					"value": 28
+				},
+				{
+					"id": "added_experience",
+					"value": 34
+				},
+				{
+					"id": "added_salvage_share",
+					"value": 25
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 56.0
+			},
+			"stone_tier": 1,
+			"type": "Intelligence Node"
+		},
+		"0.0": {
+			"broken": false,
+			"connectors": 3,
+			"level": 8,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 2,
+					"value": 5
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 7,
+					"value": 10
+				},
+				{
+					"id": "added_linked_damage",
+					"under": 5,
+					"value": 6
+				}
+			],
+			"rarity": "elite",
+			"refines": 1,
+			"stats": {
+				"strength": 18.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		"0.0.0": {
+			"broken": false,
+			"connectors": 3,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_linked_damage",
+					"value": 6
+				},
+				{
+					"id": "global_increased_crit_damage",
+					"value": 42
+				},
+				{
+					"id": "added_stone_ranks",
+					"value": 13
+				}
+			],
+			"rarity": "elite",
+			"refines": 6,
+			"stats": {
+				"strength": 23.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		"0.0.0.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 8,
+			"mods": [
+				{
+					"id": "global_increased_crit_damage",
+					"under": 2,
+					"value": 18
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 2,
+					"value": 20
+				},
+				{
+					"id": "global_increased_bleed",
+					"under": 1,
+					"value": 20
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 18.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		"0.0.0.0.0": {
+			"broken": false,
+			"capstone": "alchemist",
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_orb_find",
+					"under": 2,
+					"value": 37
+				},
+				{
+					"id": "added_item_rarity",
+					"under": 13,
+					"value": 27
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 42.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		"0.0.0.0.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 15,
+			"mods": [
+				{
+					"id": "added_double_strike",
+					"value": 23
+				},
+				{
+					"id": "added_first_blow",
+					"value": 345
+				},
+				{
+					"id": "added_spawn_speed",
+					"value": 15
+				}
+			],
+			"rarity": "elite",
+			"refines": 3,
+			"stats": {
+				"dexterity": 38.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		"0.0.0.0.1.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 8,
+			"mods": [
+				{
+					"id": "added_less_health",
+					"under": 3,
+					"value": 19
+				},
+				{
+					"id": "added_node_chest_chance",
+					"value": 2
+				},
+				{
+					"id": "added_node_depth",
+					"value": 1
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 18.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		"0.0.0.0.1.0.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 16,
+			"mods": [
+				{
+					"id": "more_swing_damage",
+					"value": 22
+				},
+				{
+					"id": "added_node_depth",
+					"value": 1
+				},
+				{
+					"id": "added_first_blow_increase",
+					"under": 2,
+					"value": 209
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 42.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		"0.0.0.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "global_increased_damage",
+					"under": 3,
+					"value": 31
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 5,
+					"value": 10
+				},
+				{
+					"id": "added_strength",
+					"under": 4,
+					"value": 15
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 23.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		"0.0.0.1.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 5,
+					"value": 26
+				},
+				{
+					"id": "added_node_chest_chance",
+					"value": 2
+				},
+				{
+					"id": "added_orb_find",
+					"under": 6,
+					"value": 36
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 51.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		"0.0.0.1.0.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 17,
+			"mods": [
+				{
+					"id": "added_swing_damage",
+					"under": 5,
+					"value": 76
+				},
+				{
+					"id": "added_first_blow",
+					"under": 10,
+					"value": 58
+				},
+				{
+					"id": "more_swing_damage",
+					"under": 2,
+					"value": 23
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 47.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		"0.0.0.1.0.1": {
+			"broken": false,
+			"connectors": 2,
+			"level": 17,
+			"mods": [
+				{
+					"id": "added_strength_power",
+					"value": 31
+				},
+				{
+					"id": "added_strength",
+					"under": 5,
+					"value": 40
+				},
+				{
+					"id": "added_crit_damage",
+					"value": 276
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 47.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		"0.0.0.2": {
+			"broken": false,
+			"capstone": "titan",
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_damage",
+					"value": 10
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 3,
+					"value": 28
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"strength": 23.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		"0.0.1": {
+			"broken": false,
+			"connectors": 2,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_click_damage",
+					"under": 3,
+					"value": 92
+				},
+				{
+					"id": "added_elite_damage",
+					"under": 3,
+					"value": 100
+				},
+				{
+					"id": "added_elite_increase",
+					"under": 2,
+					"value": 95
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 28.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		"0.0.1.0": {
+			"broken": false,
+			"connectors": 3,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_spawn_speed",
+					"value": 14
+				},
+				{
+					"id": "added_dexterity",
+					"under": 4,
+					"value": 36
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 7,
+					"value": 15
+				}
+			],
+			"rarity": "elite",
+			"refines": 5,
+			"stats": {
+				"dexterity": 42.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		"0.0.1.0.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 15,
+			"mods": [
+				{
+					"id": "added_move_speed",
+					"under": 1,
+					"value": 42
+				},
+				{
+					"id": "added_dexterity",
+					"under": 2,
+					"value": 52
+				},
+				{
+					"id": "added_swing_increase",
+					"under": 2,
+					"value": 113
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 38.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.0.1.0.0.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 16,
+			"mods": [
+				{
+					"id": "global_increased_attack_speed",
+					"value": 105
+				},
+				{
+					"id": "added_swing_damage",
+					"under": 2,
+					"value": 97
+				},
+				{
+					"id": "added_swing_increase",
+					"under": 1,
+					"value": 160
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 42.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		"0.0.1.0.1": {
+			"broken": true,
+			"connectors": 2,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_double_strike",
+					"under": 5,
+					"value": 18
+				},
+				{
+					"id": "added_swing_increase",
+					"under": 8,
+					"value": 47
+				},
+				{
+					"id": "added_dexterity_power",
+					"under": 6,
+					"value": 17
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 35.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.0.1.0.1.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_intelligence_power",
+					"value": 29
+				},
+				{
+					"id": "added_root_points",
+					"value": 1
+				},
+				{
+					"id": "added_elite_chance",
+					"value": 6
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 42.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		"0.0.1.0.1.1": {
+			"broken": false,
+			"connectors": 2,
+			"level": 15,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 1,
+					"value": 13
+				},
+				{
+					"id": "added_linked_damage",
+					"value": 12
+				},
+				{
+					"id": "added_bleed",
+					"under": 3,
+					"value": 44
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 38.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		"0.0.1.0.2": {
+			"broken": false,
+			"capstone": "whirlwind",
+			"level": 18,
+			"mods": [
+				{
+					"id": "global_increased_attack_speed",
+					"under": 4,
+					"value": 68
+				},
+				{
+					"id": "global_increased_damage",
+					"value": 134
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"strength": 51.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		"0.0.1.1": {
+			"broken": false,
+			"connectors": 2,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 6,
+					"value": 39
+				},
+				{
+					"id": "added_crit",
+					"value": 23
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 3,
+					"value": 10
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 42.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		"0.0.1.1.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 17,
+			"mods": [
+				{
+					"id": "added_crit_damage",
+					"under": 3,
+					"value": 172
+				},
+				{
+					"id": "more_crit_damage",
+					"under": 2,
+					"value": 23
+				},
+				{
+					"id": "added_bleed",
+					"value": 59
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 47.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		"0.0.1.1.0.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_elite_damage",
+					"under": 2,
+					"value": 88
+				},
+				{
+					"id": "added_elite_increase",
+					"value": 168
+				},
+				{
+					"id": "global_increased_crit_damage",
+					"under": 1,
+					"value": 54
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 31.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		"0.0.1.1.0.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_drop_rate",
+					"under": 2,
+					"value": 26
+				},
+				{
+					"id": "added_crit",
+					"under": 2,
+					"value": 18
+				},
+				{
+					"id": "added_intelligence_power",
+					"under": 2,
+					"value": 22
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 6,
+			"type": "Intelligence Node"
+		},
+		"0.0.1.1.1": {
+			"broken": false,
+			"connectors": 3,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_item_rarity",
+					"under": 5,
+					"value": 29
+				},
+				{
+					"id": "added_orb_find",
+					"under": 2,
+					"value": 34
+				},
+				{
+					"id": "added_experience",
+					"under": 1,
+					"value": 30
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 35.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		"0.0.1.1.1.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "more_swing_damage",
+					"under": 1,
+					"value": 18
+				},
+				{
+					"id": "global_increased_attack_speed",
+					"value": 64
+				},
+				{
+					"id": "added_linked_damage",
+					"under": 7,
+					"value": 8
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 28.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		"0.0.1.1.1.1": {
+			"broken": false,
+			"connectors": 3,
+			"level": 12,
+			"mods": [
+				{
+					"id": "more_click_damage",
+					"value": 16
+				},
+				{
+					"id": "added_strength",
+					"value": 40
+				},
+				{
+					"id": "global_increased_crit_damage",
+					"value": 33
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 28.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		"0.0.1.1.1.2": {
+			"broken": false,
+			"connectors": 2,
+			"level": 11,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 3,
+					"value": 5
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 1,
+					"value": 97
+				},
+				{
+					"id": "added_click_increase",
+					"value": 111
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 26.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		"0.0.2": {
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_damage",
+					"under": 2,
+					"value": 7
+				},
+				{
+					"id": "added_bleed",
+					"under": 1,
+					"value": 35
+				},
+				{
+					"id": "added_node_depth",
+					"value": 1
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 23.0
+			},
+			"stone_tier": 3,
+			"type": "Strength Node"
+		},
+		"0.0.2.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 18,
+			"mods": [
+				{
+					"id": "more_crit",
+					"under": 9,
+					"value": 13
+				},
+				{
+					"id": "added_camp_earnings",
+					"under": 14,
+					"value": 16
+				},
+				{
+					"id": "added_salvage_share",
+					"under": 2,
+					"value": 26
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 51.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		"0.0.2.0.0": {
+			"broken": false,
+			"capstone": "collector",
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_drop_rate",
+					"under": 2,
+					"value": 31
+				},
+				{
+					"id": "added_item_rarity",
+					"under": 9,
+					"value": 32
+				}
+			],
+			"rarity": "unique",
+			"stats": {
+				"intelligence": 51.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		"0.1": {
+			"broken": false,
+			"connectors": 3,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_click_increase",
+					"value": 88
+				},
+				{
+					"id": "added_elite_increase",
+					"value": 94
+				},
+				{
+					"id": "added_damage",
+					"value": 9
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 28.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		"0.1.0": {
+			"broken": true,
+			"connectors": 2,
+			"level": 5,
+			"mods": [
+				{
+					"id": "added_linked_damage",
+					"under": 3,
+					"value": 4
+				},
+				{
+					"id": "global_increased_crit",
+					"under": 2,
+					"value": 14
+				},
+				{
+					"id": "added_orb_find",
+					"under": 4,
+					"value": 15
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 12.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		"0.1.0.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_intelligence_power",
+					"under": 3,
+					"value": 20
+				},
+				{
+					"id": "added_experience",
+					"under": 1,
+					"value": 28
+				},
+				{
+					"id": "added_linked_damage",
+					"under": 5,
+					"value": 2
+				}
+			],
+			"rarity": "elite",
+			"refines": 2,
+			"stats": {
+				"intelligence": 23.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		"0.1.0.0.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_item_rarity",
+					"under": 7,
+					"value": 32
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 10,
+					"value": 2
+				},
+				{
+					"id": "added_node_chest_chance",
+					"value": 2
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 28.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		"0.1.0.0.0.0": {
+			"broken": false,
+			"connectors": 3,
+			"level": 11,
+			"mods": [
+				{
+					"id": "global_increased_attack_speed",
+					"value": 47
+				},
+				{
+					"id": "added_dexterity_power",
+					"under": 3,
+					"value": 17
+				},
+				{
+					"id": "added_swing_damage",
+					"under": 1,
+					"value": 69
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 26.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		"0.1.0.0.0.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_double_strike",
+					"value": 19
+				},
+				{
+					"id": "global_increased_attack_speed",
+					"value": 52
+				},
+				{
+					"id": "added_root_points",
+					"value": 1
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 23.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		"0.1.0.0.1": {
+			"broken": false,
+			"connectors": 2,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"under": 2,
+					"value": 22
+				},
+				{
+					"id": "added_less_health",
+					"under": 9,
+					"value": 13
+				},
+				{
+					"id": "added_node_chest_chance",
+					"value": 1
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 35.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		"0.1.0.0.1.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 9,
+			"mods": [
+				{
+					"id": "added_bleed",
+					"under": 5,
+					"value": 19
+				},
+				{
+					"id": "added_strength",
+					"value": 21
+				},
+				{
+					"id": "global_increased_crit_damage",
+					"under": 8,
+					"value": 10
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 20.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		"0.1.0.0.1.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 9,
+			"mods": [
+				{
+					"id": "more_damage",
+					"value": 18
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 4,
+					"value": 58
+				},
+				{
+					"id": "added_stone_ranks",
+					"value": 15
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 20.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		"0.1.0.1": {
+			"broken": false,
+			"connectors": 2,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_burn",
+					"under": 6,
+					"value": 33
+				},
+				{
+					"id": "added_camp_earnings",
+					"under": 3,
+					"value": 24
+				},
+				{
+					"id": "global_increased_crit",
+					"value": 55
+				}
+			],
+			"rarity": "elite",
+			"refines": 2,
+			"stats": {
+				"intelligence": 23.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		"0.1.0.1.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 14,
+			"mods": [
+				{
+					"id": "added_swing_damage",
+					"under": 4,
+					"value": 71
+				},
+				{
+					"id": "added_fight_clock",
+					"value": 39
+				},
+				{
+					"id": "more_move_speed",
+					"under": 1,
+					"value": 22
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 35.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.1.0.1.0.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 7,
+			"mods": [
+				{
+					"id": "added_strength_power",
+					"under": 1,
+					"value": 16
+				},
+				{
+					"id": "added_root_points",
+					"value": 1
+				},
+				{
+					"id": "added_elite_increase",
+					"under": 3,
+					"value": 32
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 16.0
+			},
+			"stone_tier": 6,
+			"type": "Strength Node"
+		},
+		"0.1.0.1.1": {
+			"broken": false,
+			"connectors": 3,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_double_strike",
+					"value": 20
+				},
+				{
+					"id": "more_move_speed",
+					"under": 11,
+					"value": 11
+				},
+				{
+					"id": "added_first_blow_increase",
+					"under": 6,
+					"value": 74
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 31.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.1.0.1.1.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_spawn_speed",
+					"value": 15
+				},
+				{
+					"id": "more_move_speed",
+					"value": 18
+				},
+				{
+					"id": "added_first_blow",
+					"under": 3,
+					"value": 167
+				}
+			],
+			"rarity": "elite",
+			"refines": 4,
+			"stats": {
+				"dexterity": 28.0
+			},
+			"stone_tier": 6,
+			"type": "Dexterity Node"
+		},
+		"0.1.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_intelligence",
+					"under": 5,
+					"value": 23
+				},
+				{
+					"id": "added_less_health",
+					"under": 1,
+					"value": 24
+				},
+				{
+					"id": "added_crit",
+					"under": 3,
+					"value": 11
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 23.0
+			},
+			"stone_tier": 3,
+			"type": "Intelligence Node"
+		},
+		"0.1.1.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_intelligence_power",
+					"under": 2,
+					"value": 21
+				},
+				{
+					"id": "added_crit",
+					"value": 19
+				},
+				{
+					"id": "added_tile_ward",
+					"under": 5,
+					"value": 32
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 23.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		"0.1.1.0.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_drop_rate",
+					"under": 9,
+					"value": 10
+				},
+				{
+					"id": "added_intelligence_power",
+					"under": 2,
+					"value": 24
+				},
+				{
+					"id": "added_crit",
+					"under": 5,
+					"value": 13
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		"0.1.2": {
+			"broken": true,
+			"connectors": 3,
+			"level": 6,
+			"mods": [
+				{
+					"id": "added_swing_increase",
+					"under": 1,
+					"value": 35
+				},
+				{
+					"id": "added_dexterity",
+					"value": 25
+				},
+				{
+					"id": "global_increased_attack_speed",
+					"under": 2,
+					"value": 13
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 14.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		"0.1.2.0": {
+			"broken": false,
+			"connectors": 3,
+			"level": 16,
+			"mods": [
+				{
+					"id": "more_crit_damage",
+					"under": 2,
+					"value": 23
+				},
+				{
+					"id": "global_increased_damage",
+					"under": 3,
+					"value": 69
+				},
+				{
+					"id": "added_linked_damage",
+					"under": 3,
+					"value": 4
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 42.0
+			},
+			"stone_tier": 4,
+			"type": "Strength Node"
+		},
+		"0.1.2.0.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 12,
+			"mods": [
+				{
+					"id": "more_crit_damage",
+					"value": 21
+				},
+				{
+					"id": "added_linked_damage",
+					"under": 9,
+					"value": 5
+				},
+				{
+					"id": "global_increased_crit_damage",
+					"value": 48
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 28.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		"0.1.2.0.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 11,
+			"mods": [
+				{
+					"id": "global_increased_attack_speed",
+					"value": 35
+				},
+				{
+					"id": "added_dexterity_power",
+					"under": 1,
+					"value": 23
+				},
+				{
+					"id": "added_first_blow",
+					"under": 7,
+					"value": 59
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 26.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.1.2.0.2": {
+			"broken": false,
+			"connectors": 1,
+			"level": 11,
+			"mods": [
+				{
+					"id": "added_stone_ranks",
+					"value": 10
+				},
+				{
+					"id": "added_swing_damage",
+					"value": 76
+				},
+				{
+					"id": "added_swing_increase",
+					"value": 82
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 26.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.1.2.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 13,
+			"mods": [
+				{
+					"id": "added_experience",
+					"under": 1,
+					"value": 27
+				},
+				{
+					"id": "added_intelligence",
+					"under": 10,
+					"value": 8
+				},
+				{
+					"id": "added_less_health",
+					"under": 3,
+					"value": 21
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 31.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		"0.1.2.1.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_intelligence_power",
+					"under": 1,
+					"value": 22
+				},
+				{
+					"id": "added_crit",
+					"under": 2,
+					"value": 13
+				},
+				{
+					"id": "global_increased_crit",
+					"under": 6,
+					"value": 18
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 23.0
+			},
+			"stone_tier": 5,
+			"type": "Intelligence Node"
+		},
+		"0.1.2.2": {
+			"broken": false,
+			"connectors": 2,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_dexterity_power",
+					"value": 26
+				},
+				{
+					"id": "added_dexterity",
+					"value": 48
+				},
+				{
+					"id": "added_root_points",
+					"value": 1
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 28.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		"0.1.2.2.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_bleed",
+					"under": 1,
+					"value": 40
+				},
+				{
+					"id": "added_strength",
+					"under": 6,
+					"value": 12
+				},
+				{
+					"id": "added_click_damage",
+					"value": 109
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 23.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		"0.1.2.2.1": {
+			"broken": false,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_swing_damage",
+					"under": 5,
+					"value": 115
+				},
+				{
+					"id": "added_first_blow",
+					"under": 11,
+					"value": 59
+				},
+				{
+					"id": "added_move_speed",
+					"under": 1,
+					"value": 45
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 51.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.2": {
+			"broken": false,
+			"connectors": 2,
+			"level": 12,
+			"mods": [
+				{
+					"id": "added_elite_damage",
+					"under": 2,
+					"value": 104
+				},
+				{
+					"id": "added_damage",
+					"under": 2,
+					"value": 9
+				},
+				{
+					"id": "added_bleed",
+					"under": 2,
+					"value": 38
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 28.0
+			},
+			"stone_tier": 2,
+			"type": "Strength Node"
+		},
+		"0.2.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_linked_damage",
+					"under": 4,
+					"value": 8
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 4,
+					"value": 3
+				},
+				{
+					"id": "added_swing_increase",
+					"under": 4,
+					"value": 55
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 23.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		"0.2.0.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 10,
+			"mods": [
+				{
+					"id": "global_increased_attack_speed",
+					"under": 1,
+					"value": 35
+				},
+				{
+					"id": "added_first_blow_increase",
+					"under": 2,
+					"value": 86
+				},
+				{
+					"id": "added_move_speed",
+					"value": 29
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 23.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		"0.2.0.0.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 9,
+			"mods": [
+				{
+					"id": "added_root_points",
+					"value": 1
+				},
+				{
+					"id": "global_increased_bleed",
+					"value": 32
+				},
+				{
+					"id": "added_crit_damage",
+					"under": 5,
+					"value": 41
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"strength": 20.0
+			},
+			"stone_tier": 5,
+			"type": "Strength Node"
+		},
+		"0.2.0.0.1": {
+			"broken": false,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_swing_increase",
+					"value": 211
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 1,
+					"value": 24
+				},
+				{
+					"id": "added_move_speed",
+					"under": 2,
+					"value": 46
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 51.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.2.0.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 10,
+			"mods": [
+				{
+					"id": "added_dexterity_power",
+					"under": 3,
+					"value": 19
+				},
+				{
+					"id": "added_dexterity",
+					"under": 1,
+					"value": 32
+				},
+				{
+					"id": "added_first_blow_increase",
+					"under": 3,
+					"value": 140
+				}
+			],
+			"rarity": "elite",
+			"refines": 1,
+			"stats": {
+				"dexterity": 23.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.2.0.1.0": {
+			"broken": false,
+			"connectors": 1,
+			"level": 16,
+			"mods": [
+				{
+					"id": "added_spawn_speed",
+					"value": 14
+				},
+				{
+					"id": "added_swing_damage",
+					"value": 199
+				},
+				{
+					"id": "added_dexterity_power",
+					"value": 30
+				}
+			],
+			"rarity": "elite",
+			"refines": 2,
+			"stats": {
+				"dexterity": 42.0
+			},
+			"stone_tier": 5,
+			"type": "Dexterity Node"
+		},
+		"0.2.1": {
+			"broken": true,
+			"connectors": 3,
+			"level": 5,
+			"mods": [
+				{
+					"id": "added_swing_increase",
+					"value": 46
+				},
+				{
+					"id": "added_first_blow_increase",
+					"under": 3,
+					"value": 46
+				},
+				{
+					"id": "added_stone_ranks",
+					"under": 3,
+					"value": 2
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 12.0
+			},
+			"stone_tier": 3,
+			"type": "Dexterity Node"
+		},
+		"0.2.1.0": {
+			"broken": false,
+			"connectors": 2,
+			"level": 11,
+			"mods": [
+				{
+					"id": "added_elite_chance",
+					"value": 7
+				},
+				{
+					"id": "added_intelligence_power",
+					"under": 1,
+					"value": 21
+				},
+				{
+					"id": "added_crit",
+					"under": 3,
+					"value": 14
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 26.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		},
+		"0.2.1.1": {
+			"broken": false,
+			"connectors": 1,
+			"level": 9,
+			"mods": [
+				{
+					"id": "more_attack_speed",
+					"under": 1,
+					"value": 17
+				},
+				{
+					"id": "added_fight_clock",
+					"value": 32
+				},
+				{
+					"id": "added_root_points",
+					"value": 1
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"dexterity": 20.0
+			},
+			"stone_tier": 4,
+			"type": "Dexterity Node"
+		},
+		"0.2.1.2": {
+			"broken": false,
+			"connectors": 2,
+			"level": 18,
+			"mods": [
+				{
+					"id": "added_drop_rate",
+					"under": 2,
+					"value": 26
+				},
+				{
+					"id": "added_elite_chance",
+					"value": 5
+				},
+				{
+					"id": "global_increased_crit",
+					"under": 4,
+					"value": 83
+				}
+			],
+			"rarity": "elite",
+			"stats": {
+				"intelligence": 51.0
+			},
+			"stone_tier": 4,
+			"type": "Intelligence Node"
+		}
+	},
+	"tally": {
+		"accord": 0,
+		"attribute_lines": 11,
+		"bleed_kills": 863,
+		"carried": 260,
+		"chaos": 81,
+		"chests": 22,
+		"clicks": 39748,
+		"crit_chance": 107763518,
+		"crit_damage": 2177618,
+		"crit_kills": 3333,
+		"crits": 12127,
+		"depth": 13,
+		"dexterity": 277,
+		"discarded": 212,
+		"domino_wall": 8,
+		"furthest_wall": 8,
+		"gold": 54788676831,
+		"intelligence": 2298,
+		"kills": 8049,
+		"kills:desert": 1597,
+		"kills:dirt": 1244,
+		"kills:forest": 1187,
+		"kills:grass": 1632,
+		"kills:ice": 1681,
+		"kills:mountains": 708,
+		"mastery": 70,
+		"spawn_speed": 4513,
+		"strength": 191,
+		"strength_and_dexterity": 117,
+		"swings": 14126,
+		"transcended": 7,
+		"wall_bare": 1,
+		"wall_half_clock": 8,
+		"wall_no_clicks": 8,
+		"wall_no_weapon": 1,
+		"wall_pure": 1,
+		"walls": 30,
+		"zealot": 56
+	},
+	"tips": [
+		"intro_comic",
+		"first_chart",
+		"first_item",
+		"opened_bag",
+		"seen_first_item",
+		"first_orb",
+		"seen_first_orb",
+		"had_augment",
+		"first_town",
+		"step_tabs",
+		"tab:bounties",
+		"tab:gear",
+		"tab:fortune",
+		"first_fortune",
+		"first_accept",
+		"level_up",
+		"first_skill_point",
+		"guide_lair",
+		"tab:orbs",
+		"tab:smith",
+		"first_smith",
+		"first_unique",
+		"seen_first_unique",
+		"first_farm",
+		"had_node",
+		"first_stone",
+		"seen_first_stone",
+		"guide_seen_bosses",
+		"opened_collection",
+		"first_board_cleared",
+		"skip_confirm_sell",
+		"guide_walls",
+		"first_heirloom",
+		"way_out_asked",
+		"opened_heirlooms",
+		"guide_seen_transcend",
+		"guide_seen_walls",
+		"first_death",
+		"first_cave",
+		"first_rune",
+		"guide_seen_gollux",
+		"guide_seen_curses",
+		"first_sense",
+		"switched_loadout",
+		"opened_filter"
+	],
+	"towns": {
+		"383,99": {
+			"board_seen": true,
+			"bounties": [
+				{
+					"done": false,
+					"enemy": "Goblin",
+					"gold": 1346500.0,
+					"have": 0,
+					"item": {},
+					"need": 5,
+					"node_level": 51,
+					"orb": [
+						"Orb of Augmentation"
+					],
+					"xp": 500
+				},
+				{
+					"done": false,
+					"enemy": "Imp",
+					"gold": 1346500.0,
+					"have": 0,
+					"item": {
+						"kind": "emerald_amulet",
+						"plus": 0,
+						"rarity": "elite"
+					},
+					"need": 5,
+					"node_level": 51,
+					"orb": [
+						"Orb of Divinity"
+					],
+					"xp": 500
+				},
+				{
+					"done": false,
+					"enemy": "Wizard",
+					"gold": 1009860.0,
+					"have": 0,
+					"item": {
+						"kind": "parrier",
+						"plus": 0,
+						"rarity": "uncommon"
+					},
+					"need": 1,
+					"node_level": 51,
+					"orb": [
+						"Orb of Augmentation",
+						"Orb of Transmutation",
+						"Orb of Augmentation"
+					],
+					"xp": 390
+				}
+			],
+			"items": [
+				{
+					"broken": false,
+					"level": 7,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"attack_speed": 3.9,
+						"crit_chance": 14.0,
+						"crit_damage": 193.0,
+						"damage": 4.0
+					},
+					"type": "Iron Dagger"
+				},
+				{
+					"broken": false,
+					"level": 15,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"attack_speed": 5.6,
+						"crit_chance": 19.0,
+						"crit_damage": 943.0,
+						"damage": 31.0
+					},
+					"type": "Masterwork Sword"
+				},
+				{
+					"broken": false,
+					"level": 11,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"bag_slots": 20.0
+					},
+					"type": "Travel Satchel"
+				},
+				{
+					"broken": false,
+					"level": 8,
+					"mods": [
+						{
+							"id": "added_chest_chance",
+							"value": 2
+						},
+						{
+							"id": "increased_chest_chance",
+							"value": 13
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"chest_chance": 3.0
+					},
+					"type": "Masterwork Shovel"
+				},
+				{
+					"broken": false,
+					"level": 14,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"move_speed": 35.0
+					},
+					"type": "Leather Boots"
+				},
+				{
+					"broken": false,
+					"level": 5,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"attack_speed": 1.4,
+						"bleed": 48.0,
+						"crit_chance": 9.0,
+						"crit_damage": 229.0,
+						"damage": 8.0
+					},
+					"type": "Steel Morningstar"
+				}
+			],
+			"orbs": [
+				"Orb of Alchemy",
+				"Orb of Alchemy",
+				"Orb of Divinity",
+				"Orb of Transmutation",
+				"Orb of Augmentation",
+				"Orb of Transmutation"
+			]
+		},
+		"454,87": {
+			"board_seen": true,
+			"bounties": [
+				{
+					"done": false,
+					"enemy": "Poison Skull",
+					"gold": 10440400.0,
+					"have": 0,
+					"item": {
+						"kind": "sword",
+						"plus": 0,
+						"rarity": "rare"
+					},
+					"need": 5,
+					"node_level": 65,
+					"orb": [
+						"Orb of Transmutation"
+					],
+					"xp": 850
+				},
+				{
+					"done": false,
+					"enemy": "Ice Slime",
+					"gold": 5220200.0,
+					"have": 0,
+					"item": {
+						"kind": "greaves",
+						"plus": 0,
+						"rarity": "uncommon"
+					},
+					"need": 5,
+					"node_level": 65,
+					"orb": [
+						"Orb of Alchemy"
+					],
+					"xp": 450
+				},
+				{
+					"done": false,
+					"enemy": "Werewolf",
+					"gold": 8769940.0,
+					"have": 0,
+					"item": {
+						"kind": "opal_ring",
+						"plus": 0,
+						"rarity": "rare"
+					},
+					"need": 1,
+					"node_level": 65,
+					"orb": [
+						"Orb of Exaltation",
+						"Orb of Alchemy",
+						"Orb of Alchemy"
+					],
+					"xp": 710
+				}
+			],
+			"items": [
+				{
+					"broken": false,
+					"level": 19,
+					"mods": [
+						{
+							"id": "added_experience",
+							"under": 4,
+							"value": 33
+						},
+						{
+							"id": "added_crit",
+							"under": 2,
+							"value": 27
+						},
+						{
+							"id": "added_burn",
+							"under": 9,
+							"value": 35
+						},
+						{
+							"id": "added_spawn_speed",
+							"value": 15
+						}
+					],
+					"rarity": "rare",
+					"stats": {
+						"sight": 2.0
+					},
+					"type": "Blazing Torch"
+				},
+				{
+					"broken": false,
+					"level": 10,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"crit_damage": 73.0
+					},
+					"type": "Jade Ring"
+				},
+				{
+					"broken": false,
+					"level": 18,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"sight": 3.0
+					},
+					"type": "Masterwork Torch"
+				},
+				{
+					"broken": false,
+					"level": 16,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"attack_speed": 4.9,
+						"bleed": 70.0,
+						"crit_chance": 20.0,
+						"crit_damage": 1009.0,
+						"damage": 37.0
+					},
+					"type": "Golden Sceptre"
+				},
+				{
+					"broken": false,
+					"level": 20,
+					"mods": [
+						{
+							"id": "added_crit_damage",
+							"under": 2,
+							"value": 271
+						},
+						{
+							"id": "added_click_damage",
+							"under": 5,
+							"value": 179
+						},
+						{
+							"id": "added_dexterity",
+							"under": 2,
+							"value": 95
+						}
+					],
+					"rarity": "rare",
+					"stats": {
+						"attack_speed": 16.5,
+						"crit_chance": 27.0,
+						"crit_damage": 788.0,
+						"damage": 15.0
+					},
+					"type": "Iron Dagger"
+				},
+				{
+					"broken": false,
+					"level": 18,
+					"mods": [
+						{
+							"id": "increased_move_speed",
+							"under": 15,
+							"value": 9
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"move_speed": 67.0
+					},
+					"type": "Iron Greaves"
+				}
+			],
+			"orbs": [
+				"",
+				"Orb of Transmutation",
+				"Orb of Transmutation",
+				"",
+				"",
+				""
+			]
+		},
+		"492,119": {
+			"bounties": [
+				{
+					"done": false,
+					"enemy": "Mountain Slime",
+					"gold": 14491700.0,
+					"have": 0,
+					"item": {
+						"kind": "mace",
+						"plus": 0,
+						"rarity": "rare"
+					},
+					"need": 5,
+					"node_level": 73,
+					"orb": [
+						"Orb of Chaos"
+					],
+					"xp": 500
+				},
+				{
+					"done": false,
+					"enemy": "Skeleton Warrior",
+					"gold": 28983300.0,
+					"have": 0,
+					"item": {},
+					"need": 5,
+					"node_level": 73,
+					"orb": [
+						"Orb of Augmentation"
+					],
+					"xp": 950
+				},
+				{
+					"done": false,
+					"enemy": "Pyromancer",
+					"gold": 13911980.0,
+					"have": 0,
+					"item": {
+						"kind": "shovel",
+						"plus": 0,
+						"rarity": "rare"
+					},
+					"need": 1,
+					"node_level": 73,
+					"orb": [
+						"Orb of Alchemy",
+						"Orb of Alchemy",
+						"Orb of Transmutation"
+					],
+					"xp": 460
+				}
+			],
+			"items": [
+				{
+					"broken": false,
+					"level": 13,
+					"mods": [
+						{
+							"id": "added_crit_damage",
+							"under": 7,
+							"value": 61
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"item_rarity": 27.0
+					},
+					"type": "Opal Ring"
+				},
+				{
+					"broken": false,
+					"level": 20,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"bag_slots": 20.0
+					},
+					"type": "Travel Satchel"
+				},
+				{
+					"broken": false,
+					"level": 6,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"move_speed": 36.0
+					},
+					"type": "Masterwork Greaves"
+				},
+				{
+					"broken": false,
+					"level": 22,
+					"mods": [
+						{
+							"id": "added_crit_damage",
+							"value": 413
+						},
+						{
+							"id": "added_swing_damage",
+							"under": 1,
+							"value": 376
+						},
+						{
+							"id": "more_crit_damage",
+							"under": 14,
+							"value": 13
+						},
+						{
+							"id": "increased_crit",
+							"under": 1,
+							"value": 437
+						},
+						{
+							"id": "added_damage",
+							"under": 9,
+							"value": 12
+						}
+					],
+					"rarity": "elite",
+					"stats": {
+						"attack_speed": 20.5,
+						"crit_chance": 29.0,
+						"crit_damage": 1290.0,
+						"damage": 23.0
+					},
+					"type": "Steel Stiletto"
+				},
+				{
+					"broken": false,
+					"level": 5,
+					"mods": [],
+					"rarity": "common",
+					"stats": {
+						"chest_chance": 3.0
+					},
+					"type": "Masterwork Shovel"
+				},
+				{
+					"broken": false,
+					"level": 20,
+					"mods": [
+						{
+							"id": "more_bleed",
+							"under": 2,
+							"value": 25
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"crit_damage": 181.0
+					},
+					"type": "Ruby Amulet"
+				}
+			],
+			"orbs": [
+				"",
+				"",
+				"",
+				"Orb of Transmutation",
+				"Orb of Transmutation",
+				""
+			]
+		},
+		"558,113": {
+			"bounties": [
+				{
+					"done": false,
+					"enemy": "Goblin",
+					"gold": 118948600.0,
+					"have": 0,
+					"item": {},
+					"need": 5,
+					"node_level": 86,
+					"orb": [
+						"Orb of Exaltation"
+					],
+					"xp": 900
+				},
+				{
+					"done": false,
+					"enemy": "Poison Skull",
+					"gold": 148685700.0,
+					"have": 0,
+					"item": {},
+					"need": 5,
+					"node_level": 86,
+					"orb": [
+						"Orb of Exaltation"
+					],
+					"xp": 1100
+				},
+				{
+					"done": false,
+					"enemy": "Skeleton Mage",
+					"gold": 124895980.0,
+					"have": 0,
+					"item": {
+						"kind": "torch",
+						"plus": 0,
+						"rarity": "rare"
+					},
+					"need": 1,
+					"node_level": 86,
+					"orb": [
+						"Orb of Transmutation",
+						"Orb of Transmutation",
+						"Orb of Transmutation"
+					],
+					"xp": 920
+				}
+			],
+			"items": [
+				{
+					"broken": false,
+					"level": 24,
+					"mods": [
+						{
+							"id": "added_crit_damage",
+							"under": 20,
+							"value": 43
+						},
+						{
+							"id": "increased_attack_speed",
+							"value": 277
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"attack_speed": 14.7,
+						"crit_chance": 28.0,
+						"crit_damage": 1585.0,
+						"damage": 46.0
+					},
+					"type": "Steel Sword"
+				},
+				{
+					"broken": false,
+					"level": 21,
+					"mods": [
+						{
+							"id": "added_strength",
+							"value": 150
+						},
+						{
+							"id": "increased_crit_damage",
+							"under": 6,
+							"value": 90
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"attack_speed": 8.2,
+						"bleed": 80.0,
+						"crit_chance": 25.0,
+						"crit_damage": 2036.0,
+						"damage": 69.0
+					},
+					"type": "Masterwork Mace"
+				},
+				{
+					"broken": false,
+					"level": 16,
+					"mods": [
+						{
+							"id": "increased_crit",
+							"under": 1,
+							"value": 241
+						},
+						{
+							"id": "added_damage",
+							"under": 1,
+							"value": 15
+						},
+						{
+							"id": "added_intelligence",
+							"under": 5,
+							"value": 29
+						}
+					],
+					"rarity": "rare",
+					"stats": {
+						"crit_chance": 18.0
+					},
+					"type": "Emerald Amulet"
+				},
+				{
+					"broken": false,
+					"level": 21,
+					"mods": [
+						{
+							"id": "more_crit_damage",
+							"under": 1,
+							"value": 29
+						},
+						{
+							"id": "added_damage",
+							"under": 4,
+							"value": 19
+						},
+						{
+							"id": "added_elite_damage",
+							"under": 14,
+							"value": 47
+						}
+					],
+					"rarity": "rare",
+					"stats": {
+						"attack_speed": 5.8,
+						"crit_chance": 25.0,
+						"crit_damage": 1647.0,
+						"damage": 78.0
+					},
+					"type": "Steel Zweihander"
+				},
+				{
+					"broken": false,
+					"level": 9,
+					"mods": [
+						{
+							"id": "added_unburdened",
+							"value": 1
+						},
+						{
+							"id": "added_tile_ward",
+							"value": 30
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"bag_slots": 20.0
+					},
+					"type": "Travel Satchel"
+				},
+				{
+					"broken": false,
+					"level": 20,
+					"mods": [
+						{
+							"id": "more_crit",
+							"under": 9,
+							"value": 18
+						},
+						{
+							"id": "added_crit",
+							"under": 8,
+							"value": 21
+						},
+						{
+							"id": "increased_bleed",
+							"under": 2,
+							"value": 146
+						}
+					],
+					"rarity": "rare",
+					"stats": {
+						"attack_speed": 7.4,
+						"bleed": 78.0,
+						"crit_chance": 24.0,
+						"crit_damage": 1529.0,
+						"damage": 53.0
+					},
+					"type": "Golden Sceptre"
+				}
+			],
+			"orbs": [
+				"Orb of Augmentation",
+				"Orb of Alchemy",
+				"Orb of Alchemy",
+				"Orb of Alchemy",
+				"Orb of Alchemy",
+				"Orb of Divinity"
+			]
+		},
+		"599,109": {
+			"bounties": [
+				{
+					"done": false,
+					"enemy": "Satyr Archer",
+					"gold": 321593800.0,
+					"have": 0,
+					"item": {},
+					"need": 5,
+					"node_level": 94,
+					"orb": [
+						"Orb of Divinity"
+					],
+					"xp": 950
+				},
+				{
+					"done": false,
+					"enemy": "Ice Slime",
+					"gold": 200996200.0,
+					"have": 0,
+					"item": {},
+					"need": 5,
+					"node_level": 94,
+					"orb": [
+						"Orb of Transmutation"
+					],
+					"xp": 600
+				},
+				{
+					"done": false,
+					"enemy": "Gargoyle",
+					"gold": 337673540.0,
+					"have": 0,
+					"item": {
+						"kind": "mace",
+						"plus": 0,
+						"rarity": "elite"
+					},
+					"need": 1,
+					"node_level": 94,
+					"orb": [
+						"Orb of Transmutation",
+						"Orb of Alchemy",
+						"Orb of Alchemy"
+					],
+					"xp": 1010
+				}
+			],
+			"fortune_homecoming": true,
+			"items": [
+				{
+					"broken": false,
+					"level": 26,
+					"mods": [
+						{
+							"id": "added_double_strike",
+							"value": 36
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"attack_speed": 31.9,
+						"crit_chance": 33.0,
+						"crit_damage": 2925.0,
+						"damage": 49.0
+					},
+					"type": "Masterwork Dagger"
+				},
+				{
+					"broken": false,
+					"level": 21,
+					"mods": [
+						{
+							"id": "more_crit",
+							"under": 7,
+							"value": 19
+						},
+						{
+							"id": "added_dexterity",
+							"under": 1,
+							"value": 141
+						},
+						{
+							"id": "added_damage",
+							"under": 20,
+							"value": 1
+						}
+					],
+					"rarity": "rare",
+					"stats": {
+						"crit_chance": 23.0
+					},
+					"type": "Emerald Amulet"
+				},
+				{
+					"broken": false,
+					"level": 25,
+					"mods": [
+						{
+							"id": "added_click_damage",
+							"under": 17,
+							"value": 65
+						},
+						{
+							"id": "added_crit_damage",
+							"under": 1,
+							"value": 409
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"attack_speed": 28.5,
+						"crit_chance": 32.0,
+						"crit_damage": 879.0,
+						"damage": 15.0
+					},
+					"type": "Bone Knife"
+				},
+				{
+					"broken": false,
+					"level": 25,
+					"mods": [
+						{
+							"id": "more_attack_speed",
+							"value": 34
+						},
+						{
+							"id": "added_crit",
+							"under": 19,
+							"value": 10
+						},
+						{
+							"id": "added_fight_clock",
+							"value": 38
+						},
+						{
+							"id": "added_elite_chance",
+							"value": 4
+						},
+						{
+							"id": "added_orb_find",
+							"under": 14,
+							"value": 35
+						}
+					],
+					"rarity": "elite",
+					"stats": {
+						"orb_find": 39.0
+					},
+					"type": "Pearl Ring"
+				},
+				{
+					"broken": false,
+					"level": 11,
+					"mods": [
+						{
+							"id": "added_intelligence",
+							"under": 3,
+							"value": 30
+						},
+						{
+							"id": "more_crit",
+							"under": 8,
+							"value": 8
+						}
+					],
+					"rarity": "uncommon",
+					"stats": {
+						"sight": 2.0
+					},
+					"type": "Blazing Torch"
+				},
+				{
+					"broken": false,
+					"level": 23,
+					"mods": [
+						{
+							"id": "added_fight_clock",
+							"value": 30
+						},
+						{
+							"id": "added_intelligence",
+							"under": 12,
+							"value": 44
+						},
+						{
+							"id": "more_crit_damage",
+							"under": 8,
+							"value": 23
+						},
+						{
+							"id": "more_crit",
+							"value": 32
+						}
+					],
+					"rarity": "rare",
+					"stats": {
+						"sight": 3.0
+					},
+					"type": "Masterwork Torch"
+				}
+			],
+			"orbs": [
+				"Orb of Transmutation",
+				"Orb of Divinity",
+				"Orb of Transmutation",
+				"Orb of Transmutation",
+				"Orb of Exaltation",
+				"Orb of Divinity"
+			]
+		}
+	},
+	"uniques_found": [
+		"squires_blade",
+		"labrys",
+		"knucklebone_ring",
+		"beginners_luck",
+		"magpies_band",
+		"worry_stone",
+		"novices_cap",
+		"wayfarers_torch",
+		"snowball",
+		"duelists_buckler",
+		"serpents_eye",
+		"couriers_boots",
+		"banner_of_challenge",
+		"packmule",
+		"sages_abacus",
+		"heirlooms_echo",
+		"lucky_wound",
+		"treasure_hunters_spade",
+		"masons_chisel",
+		"glass_edge",
+		"giants_leafwrap",
+		"berserkers_band",
+		"ogres_knuckle",
+		"overflowing_chalice",
+		"the_tithe",
+		"purists_seal",
+		"dreadmask",
+		"three_headed_torc",
+		"ascetics_cord",
+		"metronome",
+		"sunscorched_cowl",
+		"quickdraw_boots",
+		"brawlers_wraps",
+		"gravediggers_charm",
+		"scholars_circlet",
+		"rag_and_bone_sack",
+		"dominoes",
+		"butchers_cleaver",
+		"gamblers_die",
+		"nightwalkers",
+		"riposte",
+		"headsman",
+		"patchwork_coat",
+		"meadowstriders",
+		"rimeplate",
+		"hourglass_amulet",
+		"hunters_lantern"
+	],
+	"uniques_new": [
+		"butchers_cleaver",
+		"gamblers_die",
+		"nightwalkers",
+		"riposte",
+		"headsman",
+		"patchwork_coat",
+		"meadowstriders",
+		"rimeplate",
+		"hourglass_amulet",
+		"hunters_lantern"
+	],
+	"version": 38,
+	"walls_credited": 8,
+	"xp": 13527
+}

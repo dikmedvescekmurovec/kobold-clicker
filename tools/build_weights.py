@@ -1,5 +1,5 @@
 """Each line's weight in the build search's store: how much a modifier, unique, capstone or weapon kind
-multiplies a metric, the rest of the build held alike. Fitted over every build in one folder's builds.csv
+multiplies a metric, the rest of the build held alike. Fitted over every build in one folder's swing.csv
 (`tools/build_search.gd`, which appends to it each run) by ridge regression on the log of the metric, so a weight
 reads as "x1.30: builds with it score 30% more". R^2 says how much of the spread the lines explain; the rest is
 rarity, rolled values and where the points went. Prints the table and writes it to weights.txt beside the store.
@@ -14,8 +14,8 @@ from pathlib import Path
 
 import numpy as np
 
-# The user's two (2026-12-09). An older store's gold, xp and loot columns are read past, and its rows still count.
-METRICS = ["idle", "click"]
+# The user's one (2026-12-14): the weapon's damage a second. A builds.csv beside the store is the old idle and click.
+METRICS = ["swing"]
 # How hard the fit pulls a weight towards x1.00: enough that a line seen in few builds cannot run away.
 RIDGE = 1.0
 # The fewest builds a feature must be in, whatever --least says.
@@ -42,7 +42,7 @@ def main():
     parser.add_argument("--top", type=int, default=15, help="strongest features shown a metric")
     parser.add_argument("--least", type=float, default=1.0, help="percent of builds a feature must be in")
     args = parser.parse_args()
-    with open(args.folder / "builds.csv", encoding="utf-8", newline="") as file:
+    with open(args.folder / "swing.csv", encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     found = [row["features"].split(";") if row["features"] else [] for row in rows]
     counts = Counter(feature for features in found for feature in features)

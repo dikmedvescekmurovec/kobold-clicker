@@ -52,7 +52,7 @@ const ORBS := {
 		"does": "Rerolls every modifier, keeping the item's rarity.",
 	},
 	"Orb of Exaltation": {
-		"icon": "Orb of Exaltation.png", "weight": 3, "beam": ItemRarity.Rarity.ELITE, "glow": Color("ffc825"),
+		"icon": "Orb of Exaltation.png", "weight": 1, "beam": ItemRarity.Rarity.ELITE, "glow": Color("ffc825"),
 		"does": "Raises a random modifier one tier.",
 	},
 }
@@ -137,9 +137,9 @@ static func why_not(orb: String, item: Item) -> String:
 		return ""
 	if item.broken:
 		return "A broken item cannot be changed"
-	# The user's, 2026-10-08; Divinity and Exaltation let in 2026-12-11 (the user's), as on a unique.
-	if not item.capstone.is_empty() and orb not in ON_UNIQUES:
-		return "Only an Orb of Divinity or Exaltation can change a capstone"
+	# The user's, 2026-10-08: a capstone is its effect alone, with no line an orb could move (2026-12-15).
+	if not item.capstone.is_empty():
+		return "A capstone cannot be changed"
 	# A unique's modifiers are its row's: only their tiers and numbers may move.
 	if item.rarity == ItemRarity.Rarity.UNIQUE and orb not in ON_UNIQUES:
 		return "Only an Orb of Divinity or Exaltation can change a unique"
@@ -208,7 +208,7 @@ static func swings(mod: Dictionary) -> bool:
 ## a unique takes it.
 static func reroll_tiers(item: Item, rng: RandomNumberGenerator) -> void:
 	for mod: Dictionary in rerollable(item):
-		var fresh := ModifierTable.rolled_mod(str(mod["id"]), rng, item.band_level(mod))
+		var fresh := ModifierTable.rolled_mod(str(mod["id"]), rng, item.band_level(mod), item.is_stone())
 		mod["value"] = fresh["value"]
 		mod.erase("under")
 		if fresh.has("under"):
@@ -225,7 +225,7 @@ static func rerollable(item: Item) -> Array:
 ## The lines an Exaltation may lift: rerollable, tiered, and under the top tier their band allows.
 static func _raisable(item: Item) -> Array:
 	return rerollable(item).filter(func(mod: Dictionary) -> bool:
-		return ModifierTable.tiered(str(mod["id"])) and item.tier_of(mod) < item.band_level(mod))
+		return ModifierTable.tiered(str(mod["id"]), item.is_stone()) and item.tier_of(mod) < item.band_level(mod))
 
 
 ## Alchemy's act: one rarity step up, every line kept, and fresh ones added up to the new step's
@@ -291,18 +291,25 @@ static func chance_for(enemy_name: String, orb_find := 0.0) -> float:
 
 ## One kill's orb, or "". The chance is drawn first and alone, as `LootTable.roll`'s is; `kept_back`
 ## (Dissolve) leaves the draw, so its share goes to the rest and the chance of an orb never moves.
+## `twice` (the Alchemist's) draws the orb twice and keeps the rarer.
 static func roll(enemy_name: String, rng: RandomNumberGenerator, guaranteed := false,
-		orb_find := 0.0, walls := EVERY_WALL, kept_back: Array = []) -> String:
+		orb_find := 0.0, walls := EVERY_WALL, kept_back: Array = [], twice := false) -> String:
 	if not guaranteed and rng.randf() >= chance_for(enemy_name, orb_find):
 		return ""
-	return _weighted(rng, walls, kept_back)
+	var orb := _weighted(rng, walls, kept_back)
+	return _rarer(orb, _weighted(rng, walls, kept_back)) if twice else orb
 
 
 ## An orb for a vendor's shelf: two draws and the rarer kept, so the shops lean on the drop weights
 ## and have no table of their own.
 static func roll_favoured(rng: RandomNumberGenerator, walls := EVERY_WALL) -> String:
-	var first := _weighted(rng, walls)
-	var second := _weighted(rng, walls)
+	return _rarer(_weighted(rng, walls), _weighted(rng, walls))
+
+
+## Of two drawn orbs the one of lower weight, the first on a tie; "" (none left to draw) loses.
+static func _rarer(first: String, second: String) -> String:
+	if first.is_empty() or second.is_empty():
+		return second if first.is_empty() else first
 	return first if int(ORBS[first]["weight"]) <= int(ORBS[second]["weight"]) else second
 
 

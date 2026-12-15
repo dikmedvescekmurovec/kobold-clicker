@@ -261,7 +261,8 @@ static func _any_unique(unlocked: Array, rng: RandomNumberGenerator, level: int)
 static func _lucky(piece: Item, rolls: int, rng: RandomNumberGenerator) -> void:
 	for i in piece.mods.size():
 		for n in rolls - 1:
-			var again := ModifierTable.rolled_mod(str(piece.mods[i]["id"]), rng, piece.mod_level())
+			var again := ModifierTable.rolled_mod(str(piece.mods[i]["id"]), rng, piece.band_level(piece.mods[i]),
+					piece.is_stone())
 			if int(again["value"]) > int(piece.mods[i]["value"]):
 				piece.mods[i] = again
 

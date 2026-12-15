@@ -101,6 +101,6 @@ static func refine(item: Item, rng: RandomNumberGenerator) -> bool:
 	if not can_refine(item):
 		return false
 	for mod: Dictionary in OrbTable.rerollable(item):
-		mod["value"] = ModifierTable.reroll_value(str(mod["id"]), rng, item.tier_of(mod))
+		mod["value"] = ModifierTable.reroll_value(str(mod["id"]), rng, item.tier_of(mod), item.is_stone())
 	item.refines += 1
 	return true

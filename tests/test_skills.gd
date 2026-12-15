@@ -22,6 +22,7 @@ func _run() -> void:
 	_check(_test_moving() == true, "moving tests ran to the end")
 	_check(_test_save() == true, "save tests ran to the end")
 	_check(_test_effects() == true, "effect tests ran to the end")
+	_check(_test_unique_nodes() == true, "unique node tests ran to the end")
 	_check(await _test_page() == true, "page tests ran to the end")
 	_check(await _test_inert_on_page() == true, "inert node page tests ran to the end")
 	_check(await _test_all_slots() == true, "every empty slot tests ran to the end")
@@ -237,22 +238,25 @@ func _test_stacking() -> bool:
 
 
 ## The lines about the tree itself (the user's, 2026-12-08), and the gear lines a node may carry since:
-## linked damage counts each linked node of its base holding a point, a rank each; a deeper line lets a node
-## sit a tier past its own; a root-points line counts its points in the root; MORE and power lines on a node
-## reach the hero as a worn piece's do.
+## linked damage counts each sibling of its base holding a point, a rank each; a deeper line lets a node
+## sit as many tiers past its own as it says; a root-points line counts its points in the root as often; MORE
+## and power lines on a node reach the hero as a worn piece's do.
 func _test_tree_lines() -> bool:
 	var skills := Skills.new()
 	SkillTree.root_slots = 1
-	skills.stones["0"] = _stone("Strength Node", 3, 3, [["added_linked_damage", 4]])
-	skills.stones["0.0"] = _stone("Strength Node", 3, 1)
+	skills.stones["0"] = _stone("Strength Node", 3, 3)
+	skills.stones["0.0"] = _stone("Strength Node", 3, 1, [["added_linked_damage", 4]])
 	skills.stones["0.1"] = _stone("Strength Node", 3)
 	skills.stones["0.2"] = _stone("Dexterity Node", 3)
 	skills.stones["0.0.0"] = _stone("Strength Node", 3)
-	skills.ranks = {"0": 2, "0.0": 1, "0.2": 1, "0.0.0": 1}
-	# "0.1" holds no point, "0.2" is another base and "0.0.0" is not linked to "0": one counts.
-	_check(skills.linked("0") == 1, "one linked node of its base holds a point (%d)" % skills.linked("0"))
+	skills.ranks = {"0": 1, "0.0": 2, "0.2": 1, "0.0.0": 1}
+	# "0.1" holds no point, "0.2" is another base, and "0" and "0.0.0" are over and under it.
+	_check(skills.siblings("0.0") == 0, "none counts but a sibling of its base (%d)" % skills.siblings("0.0"))
+	skills.ranks["0.1"] = 1
+	_check(skills.siblings("0.0") == 1, "nor one before it holds a point (%d)" % skills.siblings("0.0"))
+	_check(skills.siblings("0") == 0, "and one alone under the root has none")
 	_check(is_equal_approx(skills.percent().get("damage", 0.0), 4.0 * 1 * 2),
-			"linked damage is its value a linked node a rank (%s)" % skills.percent())
+			"the line is its value a sibling a rank (%s)" % skills.percent())
 	_check(not skills.flat().has(SkillTree.LINKED_STAT), "and none of it is a flat stat")
 
 	# A tier 1 node reaches depth 2 with the deeper line, and the line counts once whatever its ranks.
@@ -263,6 +267,8 @@ func _test_tree_lines() -> bool:
 			"one with the deeper line goes a tier deeper")
 	_check(not SkillTree.can_place(deep, "0.0.0", {"0": tree["0"], "0.0": _stone("Strength Node", 2, 1)}),
 			"and no further")
+	deep.mods[0]["value"] = 3
+	_check(SkillTree.reach_of(deep) == 4, "and a line of 3 goes three deeper (%d)" % SkillTree.reach_of(deep))
 	var placed := Skills.new()
 	placed.stones = tree.duplicate()
 	placed.stones["0.0"] = deep
@@ -279,6 +285,8 @@ func _test_tree_lines() -> bool:
 			and is_equal_approx(rooted.percent()["damage"], SkillTree.ROOT_PERCENT * 5),
 			"and adds what five points in the root would (%s, %s)" % [rooted.flat(), rooted.percent()])
 	_check(not rooted.flat().has(SkillTree.ROOT_STAT), "and the line is no flat stat")
+	rooted.stones["0"].mods[0]["value"] = 4
+	_check(rooted.root_points() == 14, "a line of 4 counts each point four times (%d)" % rooted.root_points())
 
 	# A node's MORE line joins at its own level in `SkillTree.LINES`, not gear's `MORE_FROM`.
 	var at: int = SkillTree.LINES["Strength Node"]["more_damage"]
@@ -404,7 +412,7 @@ func _test_placing_in_run() -> bool:
 	inventory.rank_up_skill("0")
 	var before := inventory.stats().duplicate()
 
-	var capstone := Item.rolled_capstone("titan", 2, RandomNumberGenerator.new())
+	var capstone := Item.rolled_capstone("titan")
 	var wide := _stone("Dexterity Node", 2, 2, [["added_damage", 50]])
 	var over := _stone("Intelligence Node", 1, 1)
 	inventory.add(capstone)
@@ -560,14 +568,42 @@ func _test_save() -> bool:
 	return true
 
 
+## A unique node (a capstone) takes one point, has no tier and sits at any depth (the user's, 2026-12-15); the
+## user's three make their base's nodes CAPSTONE_POWER% stronger, once however many, and a save's old points past one
+## come back.
+func _test_unique_nodes() -> bool:
+	for id: String in ["warlord", "duelist", "archmage"]:
+		var node := Item.rolled_capstone(id, 30)
+		var base := SkillTree.base_of(node)
+		_check(node.is_stone() and node.connectors == 0 and SkillTree.most_ranks(node, {base: 3}) == 1
+				and SkillTree.base_ranks(node) == 1 and SkillTree.shape_text(node) == "Leaf", "%s is a 1 SP leaf" % id)
+		_check(node.mods.is_empty() and node.icon() != null and node.effect_text().contains("10%"),
+				"%s is its effect alone" % id)
+		var skills := Skills.new()
+		skills.stones["0"] = _stone(SkillTree.BASES[0], 1, 2)
+		skills.stones["0.0"] = _stone(SkillTree.BASES[0], 2, 1)
+		_check(SkillTree.can_place(node, "0.0.0", skills.stones), "%s sits deeper than tier 1 reaches" % id)
+		skills.stones["0.0.0"] = node
+		skills.stones["0.1"] = Item.rolled_capstone(id)
+		skills.ranks = {"0": 1, "0.0": 1, "0.0.0": 1}
+		_check(is_equal_approx(skills.power()[base], SkillTree.CAPSTONE_POWER),
+				"%s's point is %s node power (%s)" % [id, base, skills.power()])
+		skills.ranks["0.1"] = 1
+		_check(is_equal_approx(skills.power()[base], SkillTree.CAPSTONE_POWER), "and two are no more than one")
+	var titan := Item.rolled_capstone("titan")
+	var back := Skills.from_dict({"0": titan.to_dict()}, {"0": 4}, 10)
+	_check(back.rank_of("0") == 1 and back.points(10) == 8, "an old capstone's points past one come back")
+	return true
+
+
 ## A capstone holding a point is its effect, once however many are placed; one with none is nothing.
 func _test_effects() -> bool:
 	var rng := RandomNumberGenerator.new()
 	var inventory := Inventory.new()
 	inventory.level = 10
 	inventory.skills.stones["0"] = _stone("Strength Node", 1, 2)
-	inventory.skills.stones["0.0"] = Item.rolled_capstone("titan", 2, rng)
-	inventory.skills.stones["0.1"] = Item.rolled_capstone("titan", 2, rng)
+	inventory.skills.stones["0.0"] = Item.rolled_capstone("titan")
+	inventory.skills.stones["0.1"] = Item.rolled_capstone("titan")
 	# Full, so the ones under it take points (the user's, 2026-12-10).
 	for i in 3:
 		inventory.rank_up_skill("0")
@@ -884,7 +920,7 @@ func _test_layout() -> bool:
 			and view.shelves["0.0.0"].modulate == OrbSlot.DIM, "only what waits on a node above it is dimmed")
 	skills.ranks = {}
 	# Long lines wrap, and the shelf grows round them.
-	skills.stones["0.1"] = Item.rolled_capstone("midas", 3, RandomNumberGenerator.new())
+	skills.stones["0.1"] = Item.rolled_capstone("midas")
 	view.fill(skills)
 	var scroll := UITheme.scroll()
 	scroll.theme = UITheme.theme()
@@ -995,8 +1031,7 @@ func _test_stone_drops() -> bool:
 			continue
 		capstones += 1
 		_check(stone.rarity == ItemRarity.Rarity.UNIQUE and stone.connectors == 0
-				and stone.mods.size() == (SkillTree.CAPSTONES[stone.capstone]["mods"] as Array).size(),
-				"a capstone is a unique-rarity leaf with its row's lines")
+				and stone.mods.is_empty() and stone.stats.is_empty(), "a capstone is a unique-rarity leaf, its effect alone")
 	_check(tiers.size() == SkillTree.deepest(level), "every tier the ground allows turns up (%s)" % [tiers.keys()])
 	_check(stones > 0 and stones < SHAPE_ROLLS, "a stone is a chance, not a certainty (%d)" % stones)
 	_check(capstones > 0 and capstones * 4 < stones, "and a capstone a rare one (%d of %d)" % [capstones, stones])

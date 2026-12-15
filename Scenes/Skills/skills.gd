@@ -74,7 +74,7 @@ func flat(extra := 0, bases := {}, power := {}) -> Dictionary:
 
 
 ## Every stat they increase, in percent: their GLOBAL lines, a rank each, the linked-damage line, a rank
-## and a `linked` node each, and the root's increased damage (`SkillTree.ROOT_PERCENT`). Summed, not
+## and a node of `siblings` each, and the root's increased damage (`SkillTree.ROOT_PERCENT`). Summed, not
 ## compounded: two of 10% increased damage are 20%.
 func percent(extra := 0, bases := {}, power := {}) -> Dictionary:
 	var out := _root_line(SkillTree.ROOT_PERCENT, extra, bases)
@@ -83,7 +83,7 @@ func percent(extra := 0, bases := {}, power := {}) -> Dictionary:
 		var lines := stone.global_percents()
 		var each := float(stone.effective_stats().get(SkillTree.LINKED_STAT, 0.0))
 		if each > 0.0:
-			lines["damage"] = float(lines.get("damage", 0.0)) + each * linked(path)
+			lines["damage"] = float(lines.get("damage", 0.0)) + each * siblings(path)
 		for stat: String in lines:
 			out[stat] = float(out.get(stat, 0.0)) + float(lines[stat]) * _worth(path, extra, bases, power)
 	return out
@@ -100,7 +100,8 @@ func more(extra := 0, bases := {}, power := {}) -> Dictionary:
 
 
 ## Attribute -> how much more that base's nodes are worth, in percent: the stones' own power lines
-## (`<attribute>_power`), a rank each, which `Inventory._tree` adds to the gear's.
+## (`<attribute>_power`), a rank each, and the Warlord's, the Duelist's or the Archmage's `CAPSTONE_POWER` once
+## (their effect is the stat's name), which `Inventory._tree` adds to the gear's.
 func power(extra := 0, bases := {}) -> Dictionary:
 	var out := {}
 	for attribute: String in SkillTree.ATTRIBUTES:
@@ -109,28 +110,31 @@ func power(extra := 0, bases := {}) -> Dictionary:
 		var stats := (stones[path] as Item).effective_stats()
 		for attribute: String in out:
 			out[attribute] += float(stats.get(attribute + Inventory.SKILL_POWER, 0.0)) * _times(path, extra, bases)
+	for attribute: String in out:
+		if attribute + Inventory.SKILL_POWER in effects():
+			out[attribute] += SkillTree.CAPSTONE_POWER
 	return out
 
 
-## How many nodes linked to `path` -- the one above it and the ones under it, never the root -- hold a
-## point and are of its base: what the linked-damage line counts (the user's, 2026-12-08).
-func linked(path: String) -> int:
+## How many of the other nodes under the node `path` hangs from hold a point and are of its base: what the
+## `LINKED_STAT` line counts (the user's, 2026-12-15; the nodes linked to it until then).
+func siblings(path: String) -> int:
 	var base := SkillTree.base_of(stones[path])
 	var count := 0
 	for other: String in _stones_held():
-		var near := SkillTree.parent_of(other) == path or SkillTree.parent_of(path) == other
-		if near and other != path and SkillTree.base_of(stones[other]) == base:
+		if other != path and SkillTree.parent_of(other) == SkillTree.parent_of(path) \
+				and SkillTree.base_of(stones[other]) == base:
 			count += 1
 	return count
 
 
-## The points the root counts: its own, and every point in a node with the root-points line, its
-## `_times` (the user's, 2026-12-08).
+## The points the root counts: its own, and for every point in a node with the root-points line (its
+## `_times`) as many as the line says (the user's, 2026-12-08, 2026-12-15).
 func root_points(extra := 0, bases := {}) -> int:
 	var total := rank_of("")
 	for path: String in _stones_held():
-		if float((stones[path] as Item).effective_stats().get(SkillTree.ROOT_STAT, 0.0)) > 0.0:
-			total += _times(path, extra, bases)
+		total += roundi(float((stones[path] as Item).effective_stats().get(SkillTree.ROOT_STAT, 0.0))) \
+				* _times(path, extra, bases)
 	return total
 
 
@@ -154,7 +158,7 @@ func effects() -> Array:
 		var stone: Item = stones[path]
 		if not stone.capstone.is_empty():
 			var effect: String = SkillTree.CAPSTONES[stone.capstone]["effect"]
-			if not effect in out:
+			if not effect.is_empty() and not effect in out:
 				out.append(effect)
 	return out
 
@@ -277,7 +281,8 @@ static func from_dict(tree: Variant, saved_ranks: Variant, level: int, lost: Arr
 		if path.is_empty():
 			skills.ranks[path] = int(value)
 		elif skills.stones.has(path) and not (skills.stones[path] as Item).inert:
-			skills.ranks[path] = int(value)
+			# A capstone took more than one point until 2026-12-15: the rest come back.
+			skills.ranks[path] = int(value) if (skills.stones[path] as Item).capstone.is_empty() else 1
 	if skills.spent() > earned(level) or skills.ranks.keys().any(
 			func(path: String) -> bool: return not SkillTree.is_open(path, skills.ranks)):
 		skills.ranks = {}

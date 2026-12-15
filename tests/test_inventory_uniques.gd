@@ -1135,7 +1135,7 @@ func _test_character_sheet() -> bool:
 	rng.seed = 7
 	var luck := Item.rolled_unique("beginners_luck", rng, 1)
 	hero.equipment.equip(hero.equipment.sockets_for(luck)[0], luck)
-	var assassin := Item.rolled_capstone("assassin", 1, rng)
+	var assassin := Item.rolled_capstone("assassin")
 	hero.skills.stones["1"] = assassin
 	hero.skills.ranks["1"] = 1
 	page.open()

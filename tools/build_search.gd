@@ -3,18 +3,22 @@ extends "res://tests/harness.gd"
 ## Rolls random builds -- a piece a socket, uniques among them, a skill tree and its points spent at random --
 ## for a hero of `--level` on land `--depth` deep, scores each on the game's own code, breeds the best (`_evolve`)
 ## and writes which lines, uniques and capstones crowd the top. How to run it: COMMANDS.md.
-## Every run appends its random builds (never the bred ones, which are picked) to its folder's builds.csv, a
+## Every run appends its random builds (never the bred ones, which are picked) to its folder's swing.csv, a
 ## store `tools/build_weights.py` fits each line's weight over; the seed is new each run unless given.
 ##
-## Scores idle (`Encounter.per_second`) and click (`average_blow(false)`) alone, the user's (2026-12-09: gold,
-## experience and finds an hour went, and the fight that played for them). Both are read off the armed fight with
-## no dice, so a build scores the same every time. They leave out what `average_blow` does: elite and first-blow
-## damage, after-click damage, streaks. No heirloom doll, curses, collection log or tile modifiers.
+## Scores the weapon's own damage a second alone (the user's, 2026-12-14; a click's went, and the pairs with it):
+## `Encounter.per_second` -- swings, bleed and burn -- with elite, first-blow and after-click damage counted half
+## the time (`_swing`). Read off the armed fight with no dice, so a build scores the same every time. Left out:
+## streaks, kills and the clock. No heirloom doll, curses, collection log or tile modifiers.
+## `tools/build_bench.gd` extends this: the kept builds a balance change is judged on.
 ##
 ## A genome is {gear: socket -> Item, tree: path -> Item, ranks: path -> points}; the root's points are not in
 ## it, the root takes whatever the nodes leave (`_hero`).
 
-const METRICS := ["idle", "click"]
+const METRICS := ["swing"]
+## How often a blow is at an elite, is a body's first, and lands within `Encounter.AFTER_CLICK` of a click, each on
+## its own: the user's "conditional damage is worth about half" (2026-12-14), not a measured share.
+const CONDITION_SHARE := 0.5
 ## A socket's chance of a unique in a random build: this tool's dial, not the game's.
 const UNIQUE_SHARE := 0.25
 ## The share of builds a metric's "top" is, for the lift tables.
@@ -33,17 +37,12 @@ const FLAGS := {
 	"depth": "how deep the land is: item level, walls down",
 	"rank": "every unique's achievement rank, 1 to 4 (the Sage's Abacus is worth far more at 4)",
 	"env": "the land: grass, forest, desert, ice, mountains or dirt (each has a home unique)",
-	"builds": "random builds scored and added to builds.csv",
+	"builds": "random builds scored and added to swing.csv",
 	"population": "builds bred a generation",
 	"generations": "generations bred a metric",
-	"swaps": "random builds each unique is swapped into; 0 skips the swap and pair tables",
-	"pairs": "of those, builds every two uniques are worn together in; 0 skips the pairs",
+	"swaps": "random builds each unique is swapped into; 0 skips the swap table",
 	"seed": "the run's seed",
 }
-## The pairs the report shows a metric, and the fewest builds a pair must have been worn together in to be among
-## them (the file holds every pair).
-const PAIRS_SHOWN := 25
-const PAIRS_LEAST := 5
 
 var level := 30
 var depth := 20
@@ -55,9 +54,6 @@ var env := "grass"
 var seed_of := 0
 ## How many of the random builds each unique is swapped into (`_swap_table`); 0 leaves the table out.
 var swaps := 200
-## How many of those each two uniques are worn together in (`_pair_tables`); 0 leaves the pairs out. ponytail:
-## every pair in every build, ~1,100 pairs a build at 52 uniques; past a few minutes, try only the best singles' pairs.
-var pairs := 30
 
 var cell: Vector2i
 var item_level: int
@@ -93,27 +89,15 @@ func _run() -> void:
 		"%d random builds; bred %d a generation for %d generations a metric; seed %d"
 				% [builds, population, generations, seed_of],
 	])
-	# Minutes of silence on big trees otherwise (`_pair_counts`' ceiling); build/build_search/watch.ps1 reads it.
-	print("Counting feature pairs over %d builds" % rows.size())
-	var pairs_all := _pair_counts(rows, rows.size())
 	for metric: String in METRICS:
-		report.append_array(_section(metric, rows, pairs_all, rng))
-	var every_pair := PackedStringArray()
+		report.append_array(_section(metric, rows, rng))
 	if swaps > 0:
-		var bases := rows.slice(0, swaps)
-		var singles := _singles(bases, rng)
-		report.append_array(_swap_table(singles))
-		if pairs > 0:
-			var tables := _pair_tables(bases, singles)
-			report.append_array(tables[0])
-			every_pair = tables[1]
+		report.append_array(_swap_table(_singles(rows.slice(0, swaps), rng)))
 	report.append("Took %d s" % ((Time.get_ticks_msec() - started) / 1000))
 	var folder := OUT + "L%d_D%d_R%d/" % [level, depth, rank]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	_write(folder + "report_%d.txt" % seed_of, "\n".join(report))
-	if not every_pair.is_empty():
-		_write(folder + "pairs_%d.txt" % seed_of, "\n".join(every_pair))
-	_append(folder + "builds.csv", rows)
+	_append(folder + "swing.csv", rows)
 	print("\n".join(report))
 	print("Written to %s" % ProjectSettings.globalize_path(folder))
 	quit()
@@ -157,15 +141,23 @@ func _read_args() -> bool:
 	env = str(given.get("env", env))
 	seed_of = int(given.get("seed", randi()))
 	swaps = int(given.get("swaps", swaps))
-	pairs = int(given.get("pairs", pairs))
 	if builds < 1 or population <= ELITES or generations < 1:
 		printerr("Needs --builds= of 1 or more, --population= over %d and --generations= of 1 or more" % ELITES)
 		return false
+	_stand()
+	return true
+
+
+## Reads what a hero `level` on land `depth` deep has to choose from: the item level, the walls, the points, the
+## uniques at `rank` and the kinds that drop.
+func _stand() -> void:
 	cell = Vector2i(depth * Chart.CELL_TILES, 0)
 	item_level = MapBuilder.item_level_of(cell)
 	walls = Encounter.walls_inside(cell)
 	points = Skills.earned(level)
 	SkillTree.root_slots = WallUnlocks.root_branches(walls)
+	_kinds.clear()
+	_uniques.clear()
 	for id: String in UniqueTable.ids():
 		_ranks[id] = rank
 		var slot := LootTable.slot_of(UniqueTable.UNIQUES[id]["base"])
@@ -174,7 +166,6 @@ func _read_args() -> bool:
 		var row: Dictionary = LootTable.KINDS[kind]
 		if int(row["weight"]) > 0:
 			_kinds[row["slot"]] = _kinds.get(row["slot"], []) + [kind]
-	return true
 
 
 ## A piece a socket, a tree of random size and its points spent one at a time on any slot that may take one, the
@@ -301,7 +292,7 @@ func _node(at: int, rng: RandomNumberGenerator) -> Item:
 	var tier := rng.randi_range(at, deepest)
 	if rng.randf() < SkillTree.CAPSTONE_SHARE:
 		var ids := SkillTree.CAPSTONES.keys()
-		return Item.rolled_capstone(ids[rng.randi_range(0, ids.size() - 1)], tier, rng, item_level)
+		return Item.rolled_capstone(ids[rng.randi_range(0, ids.size() - 1)], item_level)
 	return Item.rolled(SkillTree.BASES[rng.randi_range(0, SkillTree.BASES.size() - 1)], _rarity(rng), rng,
 			item_level, tier, LootTable.weighted_index(SkillTree.CONNECTOR_WEIGHTS, rng))
 
@@ -355,10 +346,27 @@ func _equip(hero: Inventory, waiting: Dictionary) -> void:
 ## The metrics and the build's features.
 func _scored(genome: Dictionary) -> Dictionary:
 	var hero := _hero(genome)
+	return {"swing": _swing(hero), "features": _features(hero)}
+
+
+## The weapon's damage a second on a farm run, with what `per_second` leaves out counted `CONDITION_SHARE` of the
+## time: `Encounter._strike`'s own sums over every mix of an elite or not, a first blow or not, after a click or not.
+func _swing(hero: Inventory) -> float:
 	var fight := Encounter.farm(cell, env)
 	fight.wear(hero.effects(), Achievements.ranks(hero))
 	fight.arm(hero.stats())
-	return {"idle": fight.per_second(), "click": fight.average_blow(false), "features": _features(hero)}
+	var mean := 0.0
+	for mix in 8:
+		var big := mix & 1 > 0
+		var first := mix & 2 > 0
+		var clicked := mix & 4 > 0
+		var share := 1.0
+		for on: bool in [big, first, clicked]:
+			share *= CONDITION_SHARE if on else 1.0 - CONDITION_SHARE
+		mean += share * (1.0 + fight.gear_more(true, big, first, clicked)) * fight.tree_more(true, big, first, clicked) \
+				* (Encounter.GIANT_SLAYER_TIMES if big and "giant_slayer" in fight.effects else 1.0)
+	var plain := (1.0 + fight.gear_more(true, false, false)) * fight.tree_more(true, false, false)
+	return fight.per_second() * mean / plain
 
 
 ## What the lift tables count: each worn unique, the weapon's kind, each gear line, each line of a node holding
@@ -387,9 +395,8 @@ func _features(hero: Inventory) -> PackedStringArray:
 	return keys
 
 
-## A metric's part of the report: the spread, the features and pairs that crowd its top, and the bred build.
-func _section(metric: String, rows: Array[Dictionary], pairs_all: Dictionary, rng: RandomNumberGenerator
-		) -> PackedStringArray:
+## A metric's part of the report: the spread, the features that crowd its top, and the bred build.
+func _section(metric: String, rows: Array[Dictionary], rng: RandomNumberGenerator) -> PackedStringArray:
 	var sorted := rows.duplicate()
 	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a[metric] > b[metric])
 	var median := float(sorted[sorted.size() / 2][metric])
@@ -404,16 +411,6 @@ func _section(metric: String, rows: Array[Dictionary], pairs_all: Dictionary, rn
 	var singles := _lifts(_counts(top), _counts(rows), top.size(), rows.size())
 	for feature: String in _best(singles, 15):
 		out.append("  %5.1fx  %s" % [singles[feature], feature])
-	out.append("Pairs at the top more than either alone (pair lift, then each alone):")
-	var pairs := _lifts(_pair_counts(top, top.size()), pairs_all, top.size(), rows.size())
-	var synergy := {}
-	for pair: String in pairs:
-		var halves := pair.split(" + ")
-		synergy[pair] = pairs[pair] / maxf(singles.get(halves[0], 1.0), singles.get(halves[1], 1.0))
-	for pair: String in _best(synergy, 10).filter(func(pair: String) -> bool: return synergy[pair] > 1.0):
-		var halves := pair.split(" + ")
-		out.append("  %5.1fx  (%.1fx, %.1fx)  %s" % [pairs[pair], singles.get(halves[0], 0.0),
-				singles.get(halves[1], 0.0), pair])
 	out.append("The bred build:")
 	out.append_array(_described(bred["genome"]))
 	return out
@@ -496,73 +493,6 @@ func _swap_table(singles: Array) -> PackedStringArray:
 		"%-24s %5s  %s" % ["unique", "worn", head]] + lines.map(func(line: Array) -> String: return line[1]))
 
 
-## Every two uniques worn together, the same rolls as alone (`singles`), in the first `pairs` of `bases`: both
-## on, after / before, and the synergy, that over each alone multiplied (over 1: more together than apart). Two
-## of one slot only as two rings. Returns [the report's part: the `PAIRS_SHOWN` best by each metric's synergy,
-## of pairs worn together in `PAIRS_LEAST` builds or more; every pair, by the first metric's synergy, for its own
-## file].
-func _pair_tables(bases: Array, singles: Array) -> Array:
-	var ids := UniqueTable.ids()
-	var found := {}  ## "a + b" -> metric -> [[both, synergy], ...]
-	var started := Time.get_ticks_msec()
-	var tried := mini(pairs, bases.size())
-	for at in tried:
-		var alone: Dictionary = singles[at]
-		for i in ids.size():
-			for j in range(i + 1, ids.size()):
-				var a: String = ids[i]
-				var b: String = ids[j]
-				if not alone.has(a) or not alone.has(b):
-					continue
-				var socket_b: Equipment.Socket = alone[b]["socket"]
-				if alone[a]["socket"] == socket_b:
-					if socket_b != Equipment.Socket.RING_LEFT:
-						continue
-					socket_b = Equipment.Socket.RING_RIGHT
-				var both := _worn_with(bases[at], {alone[a]["socket"]: alone[a]["item"], socket_b: alone[b]["item"]},
-						[a, b])
-				var pair := "%s + %s" % [a, b]
-				for metric: String in both:
-					var apart := float(alone[a]["ratios"][metric]) * float(alone[b]["ratios"][metric])
-					if apart > 0.0:
-						found[pair] = found.get(pair, {})
-						found[pair][metric] = found[pair].get(metric, []) + [[both[metric], both[metric] / apart]]
-		print("pairs: build %d / %d, %d s" % [at + 1, tried, (Time.get_ticks_msec() - started) / 1000])
-	var rows := []  ## [pair, worn, metric -> [both median, synergy median]]
-	for pair: String in found:
-		var medians := {}
-		var worn := 0
-		for metric: String in found[pair]:
-			var list: Array = found[pair][metric]
-			worn = maxi(worn, list.size())
-			var boths := list.map(func(got: Array) -> float: return got[0])
-			var synergies := list.map(func(got: Array) -> float: return got[1])
-			boths.sort()
-			synergies.sort()
-			medians[metric] = [boths[boths.size() / 2], synergies[synergies.size() / 2]]
-		rows.append([pair, worn, medians])
-	var head := "%-48s %5s  %s" % ["pair", "worn", "   ".join(METRICS.map(func(metric: String) -> String:
-			return "%10s %9s" % [metric + " both", "synergy"]))]
-	var line := func(row: Array) -> String:
-		return "%-48s %5d  %s" % [row[0], row[1], "   ".join(METRICS.map(func(metric: String) -> String:
-				var got: Array = row[2].get(metric, [])
-				return "%10s %9s" % ([_x(got[0]), _x(got[1])] if not got.is_empty() else ["-", "-"])))]
-	var report := PackedStringArray(["", "== Wearing two uniques together ==",
-		"Medians over the first %d random builds, where both were worn (worn): damage after / before with both on,"
-				% tried,
-		"and synergy = that / (each alone, multiplied). Over x1.00 they do more together than apart."])
-	for metric: String in METRICS:
-		var ranked := rows.filter(func(row: Array) -> bool:
-				return row[2].has(metric) and row[1] >= PAIRS_LEAST)
-		ranked.sort_custom(func(x: Array, y: Array) -> bool: return x[2][metric][1] > y[2][metric][1])
-		report.append_array(["", "Best %d by %s synergy, worn together in %d builds or more:"
-				% [PAIRS_SHOWN, metric, PAIRS_LEAST], head])
-		report.append_array(ranked.slice(0, PAIRS_SHOWN).map(line))
-	rows.sort_custom(func(x: Array, y: Array) -> bool:
-		return x[2].get(METRICS[0], [0.0, 0.0])[1] > y[2].get(METRICS[0], [0.0, 0.0])[1])
-	return [report, PackedStringArray([report[1], report[2], report[3], head]) + PackedStringArray(rows.map(line))]
-
-
 ## `row`'s build with `pieces` (socket -> Item) put on: metric -> after / before (`row`: its scores), for each
 ## metric above 0 before; or nothing where one of `ids` does not end up worn.
 func _worn_with(row: Dictionary, pieces: Dictionary, ids: Array) -> Dictionary:
@@ -605,19 +535,6 @@ func _counts(rows: Array) -> Dictionary:
 	return out
 
 
-## "a + b" -> how many of `rows` have both. ponytail: every pair of every build, O(features^2) a build; fine to
-## a few thousand builds, sample the pairs if it drags.
-func _pair_counts(rows: Array, _size: int) -> Dictionary:
-	var out := {}
-	for row: Dictionary in rows:
-		var features: PackedStringArray = row["features"]
-		for i in features.size():
-			for j in range(i + 1, features.size()):
-				var pair := features[i] + " + " + features[j]
-				out[pair] = int(out.get(pair, 0)) + 1
-	return out
-
-
 ## Feature -> (share in the top) / (share in all), for features in at least 1% of all and 3 of the top.
 func _lifts(top: Dictionary, all: Dictionary, top_size: int, all_size: int) -> Dictionary:
 	var out := {}
@@ -638,7 +555,7 @@ func _times(value: float, median: float) -> String:
 	return "%.1f" % (value / median) if median > 0.0 else "inf"
 
 
-## The build written out: both metrics, each worn piece and its lines, the root's points and each node.
+## The build written out: its score, each worn piece and its lines, the root's points and each node.
 func _described(genome: Dictionary) -> PackedStringArray:
 	var row := _scored(genome)
 	var out := PackedStringArray(["  " + ", ".join(METRICS.map(func(metric: String) -> String:
@@ -660,19 +577,14 @@ func _described(genome: Dictionary) -> PackedStringArray:
 	return out
 
 
-## Adds `rows` to the store at `path`, the header first in a new one. A store begun before the idle-and-click cut
-## (2026-12-09) keeps its header, gold, experience and finds among it, and a new row leaves those empty, so its
-## old rows still count. Lines are joined, never ended, as the first runs wrote them, so an append starts with the
-## newline.
+## Adds `rows` to the store at `path`, the header first in a new one. Lines are joined, never ended, so an append
+## starts with the newline. (`builds.csv` beside it is the store from before 2026-12-14: idle and click damage.)
 func _append(path: String, rows: Array[Dictionary]) -> void:
 	var fresh := not FileAccess.file_exists(path)
-	var columns: Array = METRICS + ["features"]
-	if not fresh:
-		columns = Array(FileAccess.open(path, FileAccess.READ).get_line().strip_edges().split(","))
-	var lines := PackedStringArray([",".join(columns)] if fresh else [""])
+	var lines := PackedStringArray([",".join(METRICS + ["features"])] if fresh else [""])
 	for row: Dictionary in rows:
-		lines.append(",".join(columns.map(func(column: String) -> String:
-				return ";".join(row["features"]) if column == "features" else str(row.get(column, "")))))
+		lines.append(",".join(METRICS.map(func(metric: String) -> String: return str(row[metric]))
+				+ [";".join(row["features"])]))
 	var file := FileAccess.open(path, FileAccess.WRITE if fresh else FileAccess.READ_WRITE)
 	file.seek_end()
 	file.store_string("\n".join(lines))

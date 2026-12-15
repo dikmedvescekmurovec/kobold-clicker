@@ -538,8 +538,9 @@ func _test_rarity_rolls() -> bool:
 func _test_modifier_tables() -> bool:
 	for id: String in ModifierTable.MODS:
 		var mod: Dictionary = ModifierTable.MODS[id]
-		_check(int(mod["weight"]) > 0, id + " can be drawn at all")
-		var band: Array = mod["range"]
+		var numbers := ModifierTable.numbers(id)
+		_check(int(numbers["weight"]) > 0, id + " can be drawn at all")
+		var band: Array = numbers["range"]
 		_check(int(band[0]) <= int(band[1]), id + " rolls in a real range")
 		# A signed one is worth something either side of nothing (`_test_defence_pools`).
 		_check(int(band[0]) > 0 or mod.get("signed", false), id + " is worth something")
@@ -705,10 +706,10 @@ func _test_defence_pools() -> bool:
 
 	# Each says what it does, its number in its place, and none opens on a name and a colon.
 	var lines := {
-		"added_tile_ward": [25, "Tile modifiers are 25% weaker"],
-		"added_less_health": [8, "Enemies have 8% less health"],
+		"added_tile_ward": [25, "+25 Tile Weakness"],
+		"added_less_health": [8, "+8 Monster Weakness"],
 		"added_strength_stones": [1, "Strength Nodes can take +1 skill point"],
-		"added_camp_earnings": [20, "+20% increased Camp Earnings"],
+		"added_camp_earnings": [20, "+20% increased Gold and Experience from camps"],
 		"added_enemies": [1, "+1 enemy in each fight"],
 		"added_burn": [20, "Blows burn for 20% of their damage over 3 seconds"],
 	}
@@ -727,7 +728,7 @@ func _test_defence_pools() -> bool:
 	_check(ModifierTable.band_line("added_enemies", 1) == reach_line.call(near)
 			and ModifierTable.band_line("added_enemies", wide) == reach_line.call(far),
 			"the fortuneteller reads a count as its reach (%s)" % ModifierTable.band_line("added_enemies", wide))
-	_check(ModifierTable.band_line("added_tile_ward", 1) == "Tile modifiers are %d-%d%% weaker"
+	_check(ModifierTable.band_line("added_tile_ward", 1) == "+%d-%d Tile Weakness"
 			% ModifierTable.MODS["added_tile_ward"]["range"], "and a sentence with its band in the number's place")
 
 	# The count: its band either way, the wide one from its wide tier, never none, held to a band as a world ends.
@@ -822,12 +823,45 @@ func _test_bag_room() -> bool:
 			"and no level moves its band")
 	# A node's is tenths of a point (the user's, 2026-12-11), and an old node's whole line reads as one.
 	var old_node := Item.from_dict({"type": "Intelligence Node", "rarity": "uncommon", "level": 5,
-			"stats": {}, "mods": [{"id": "added_chest_chance", "value": 2}]})
+			"stats": {}, "mods": [{"id": "added_chest_chance", "value": 2}], "numbers": Item.NODE_NUMBERS})
 	_check(old_node.mods[0]["id"] == "added_node_chest_chance"
-			and ModifierTable.line(old_node.mods[0]) == "+0.2% to Chest Chance"
-			and is_equal_approx(float(old_node.effective_stats()["chest_chance"]), 0.2),
-			"a node's chest line is 0.2%% (%s)" % [old_node.mods])
+			and ModifierTable.line(old_node.mods[0]) == "+0.02% to Chest Chance"
+			and is_equal_approx(float(old_node.effective_stats()["chest_chance"]), 0.02),
+			"a node's chest line is 0.02%% (%s)" % [old_node.mods])
 	_check(not "added_node_chest_chance" in ModifierTable.pool_for("Iron Shovel"), "and no shovel rolls it")
+	# So is a node's elite chance (the user's, 2026-12-15), where an old node's is whole still; its Monster Weakness is
+	# whole points, as gear's.
+	var tenths := Item.from_dict({"type": "Intelligence Node", "rarity": "uncommon", "level": 9, "stats": {},
+			"mods": [{"id": "added_node_less_health", "value": 7}, {"id": "added_elite_chance", "value": 5}],
+			"numbers": Item.NODE_NUMBERS})
+	_check(ModifierTable.line(tenths.mods[0]) == "+7 Monster Weakness"
+			and is_equal_approx(float(tenths.effective_stats()["less_health"]), 7.0)
+			and is_equal_approx(float(tenths.effective_stats()["elite_chance"]), 5.0),
+			"a node's Monster Weakness is 7 points and an old elite chance still 5%% (%s)" % [tenths.mods])
+	# A node saved under the old numbers is drawn again once (the user's, 2026-12-15): each line at its tier in that
+	# tier's band, gear's elite chance the node's own, a line its base no longer rolls drawn afresh and its lock kept.
+	var saved := {"type": "Strength Node", "rarity": "rare", "level": 20, "stone_tier": 3, "stats": {},
+			"mods": [{"id": "global_increased_damage", "value": 900, "under": 4},
+			{"id": "added_strength_power", "value": 40, "locked": true}, {"id": "more_damage", "value": 30}]}
+	var renewed := Item.from_dict(saved)
+	_check(renewed.mods.size() == 3 and renewed.mods[0]["id"] == "global_increased_damage"
+			and renewed.tier_of(renewed.mods[0]) == 16 and renewed.mods[2]["id"] == "more_damage"
+			and renewed.tier_of(renewed.mods[2]) == 20 - SkillTree.first_level("more_damage") + 1,
+			"a line keeps its tier, a top one the top (%s)" % [renewed.mods])
+	for mod: Dictionary in renewed.mods:
+		var band := ModifierTable.band_for(mod["id"], renewed.tier_of(mod), true)
+		_check(mod["id"] in SkillTree.LINES["Strength Node"] and int(mod["value"]) >= band[0]
+				and int(mod["value"]) <= band[1], "%s is a Strength line in its band %s" % [mod, band])
+	_check(renewed.mods[1]["id"] != "added_strength_power" and renewed.mods[1].get("locked", false),
+			"the power line is drawn afresh, still locked (%s)" % [renewed.mods[1]])
+	var again := Item.from_dict(renewed.to_dict())
+	_check(again.mods == renewed.mods, "and it is drawn once: saved again it loads as it is")
+	var sage := Item.from_dict({"type": "Intelligence Node", "rarity": "uncommon", "level": 9, "stats": {},
+			"mods": [{"id": "added_elite_chance", "value": 5}]})
+	_check(sage.mods[0]["id"] == "added_node_elite_chance", "gear's elite chance is the node's own (%s)" % [sage.mods])
+	for id: String in ModifierTable.MODS:
+		if ModifierTable.MODS[id].has("scale"):
+			_check(ModifierTable.MODS[id]["stat"] in LootTable.FINE_STATS, "%s's stat is written to a hundredth" % id)
 	pouch.mods = []
 	var sack := Item.new()
 	sack.type = "Masterwork Rucksack"
@@ -1003,8 +1037,8 @@ func _test_modifier_rolls() -> bool:
 					_check(not seen.has(id), "%s carries %s twice" % [item_type, id])
 					seen[id] = true
 					var entry: Dictionary = ModifierTable.MODS[id]
-					var range_band: Array = ModifierTable.band_for(id, item.tier_of(mod)) if item.is_stone() \
-							else entry["range"]
+					var range_band: Array = ModifierTable.band_for(id, item.tier_of(mod), true) \
+							if item.is_stone() else entry["range"]
 					_check(typeof(mod["value"]) == TYPE_INT, id + " rolled a whole number")
 					_check(mod["value"] >= int(range_band[0]) and mod["value"] <= int(range_band[1]),
 							"%s rolled %d, outside %s" % [id, mod["value"], range_band])

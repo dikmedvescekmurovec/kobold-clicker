@@ -66,6 +66,10 @@ var loadouts := {}
 
 ## What one `plus` is worth to a piece's modifiers, in item levels. A dial, unplayed.
 const PLUS_LEVELS := 3
+## The table of node numbers a skill node was rolled under, saved on every node as `numbers`. One saved under an
+## older one is drawn again as it loads (`_renumber`): the user's, 2026-12-15, when their own table replaced
+## gear's copies. Raise it with the next table that should do the same.
+const NODE_NUMBERS := 7
 
 
 ## A fresh drop with its rarity's handful of modifiers. A skill stone's `tier` (1 at the least) and
@@ -93,11 +97,15 @@ static func rolled_unique(id: String, rng: RandomNumberGenerator, item_level := 
 	return item
 
 
-## A fresh capstone: a leaf of its base at `tier`, its lines its row's, as a unique's are.
-static func rolled_capstone(id: String, tier: int, rng: RandomNumberGenerator, item_level := 1) -> Item:
-	var item := _rolled_row(SkillTree.CAPSTONES[id], rng, item_level)
+## A fresh capstone: a unique leaf of its base, its effect and nothing else (the user's, 2026-12-15: no stat, no
+## line, no tier). `stone_tier` 1 only marks it a stone (`is_stone`), and no rule reads it.
+static func rolled_capstone(id: String, item_level := 1) -> Item:
+	var item := Item.new()
+	item.type = SkillTree.CAPSTONES[id]["base"]
+	item.rarity = ItemRarity.Rarity.UNIQUE
+	item.level = maxi(1, item_level)
 	item.capstone = id
-	item.stone_tier = maxi(1, tier)
+	item.stone_tier = 1
 	return item
 
 
@@ -110,7 +118,8 @@ static func _rolled_row(row: Dictionary, rng: RandomNumberGenerator, item_level:
 	item.level = maxi(1, item_level)
 	item.stats = scaled_stats(item.type, item.level)
 	for mod_id: String in row["mods"]:
-		item.mods.append(ModifierTable.rolled_mod(mod_id, rng, item.level))
+		var node := SkillTree.LINES.has(item.type)
+		item.mods.append(ModifierTable.rolled_mod(mod_id, rng, ModifierTable.tiers_at(mod_id, item.level, node), node))
 	return item
 
 
@@ -141,7 +150,7 @@ func transcend() -> void:
 		var mod := mods[i]
 		if mod.has("at"):
 			mod["at"] = mod_level()
-		if ModifierTable.tiered(str(mod["id"])):
+		if ModifierTable.tiered(str(mod["id"]), is_stone()):
 			mod["peak"] = maxi(int(mod.get("peak", 0)), int(was[i]))
 			_set_tier(mod, int(was[i]), mini(int(mod["peak"]), band_level(mod)))
 	refresh_perfect()
@@ -157,7 +166,8 @@ func level_up() -> void:
 	level += 1
 	for i in mods.size():
 		var mod := mods[i]
-		if held_fast(mod) or bool(mod.get("perfect", false)) or not ModifierTable.tiered(str(mod["id"])):
+		if held_fast(mod) or bool(mod.get("perfect", false)) \
+				or not ModifierTable.tiered(str(mod["id"]), is_stone()):
 			continue
 		_set_tier(mod, int(was[i]), maxi(int(was[i]), mini(int(mod.get("peak", 0)), mod_level())))
 	stats = scaled_stats(type, level)
@@ -171,7 +181,7 @@ func _set_tier(mod: Dictionary, from: int, tier: int) -> void:
 	mod.erase("under")
 	if band_level(mod) > tier:
 		mod["under"] = band_level(mod) - tier
-	mod["value"] = ModifierTable.rescaled(str(mod["id"]), int(mod["value"]), from, tier)
+	mod["value"] = ModifierTable.rescaled(str(mod["id"]), int(mod["value"]), from, tier, is_stone())
 
 
 ## The level its modifiers' bands are read at. Everything that rolls, rerolls or writes a band for a
@@ -195,7 +205,8 @@ func ascend() -> void:
 		var mod := mods[i]
 		if held_fast(mod):
 			continue
-		mod["value"] = ModifierTable.rescaled(str(mod["id"]), int(mod["value"]), int(was[i]), tier_of(mod))
+		mod["value"] = ModifierTable.rescaled(str(mod["id"]), int(mod["value"]), int(was[i]), tier_of(mod),
+				is_stone())
 	refresh_perfect()
 
 
@@ -205,7 +216,7 @@ func refresh_perfect() -> void:
 	for mod in mods:
 		if bool(mod.get("perfect", false)):
 			mod.erase("under")
-			mod["value"] = int(ModifierTable.band_for(str(mod["id"]), tier_of(mod))[1])
+			mod["value"] = int(ModifierTable.band_for(str(mod["id"]), tier_of(mod), is_stone())[1])
 
 
 ## Whether an orb must leave this modifier as it is: the smith's lock, or a binding.
@@ -223,7 +234,7 @@ func hold(index: int, flag: String) -> void:
 
 ## The level this modifier's band is read at: where it was held fast, else the piece's own.
 func band_level(mod: Dictionary) -> int:
-	return int(mod.get("at", mod_level()))
+	return ModifierTable.tiers_at(str(mod["id"]), int(mod.get("at", mod_level())), is_stone())
 
 
 ## The tier this modifier's band is read at (`ModifierTable.band_for`): `"under"` below its band
@@ -286,8 +297,8 @@ func effective_stats(lift := 0.0) -> Dictionary:
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == ModifierTable.Kind.FLAT:
-			var tenth := 0.1 if entry.get("tenths", false) else 1.0
-			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + float(mod["value"]) * worth * tenth
+			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) \
+					+ float(mod["value"]) * worth / float(entry.get("scale", 1))
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == ModifierTable.Kind.PERCENT:
@@ -412,13 +423,13 @@ func _mod_line(mod: Dictionary, detailed: bool) -> String:
 		# and a band of one number not at all.
 		var number := RegEx.create_from_string("[+-]?[0-9][0-9.]*(,[0-9]{3})*(e[0-9]+|[A-Z][a-z]?)?").search(line)
 		var id := str(mod["id"])
-		var band := ModifierTable.band_for(id, tier_of(mod))
+		var band := ModifierTable.band_for(id, tier_of(mod), is_stone())
 		if number != null and band[0] != band[1]:
 			var written := "±%d" % int(band[1]) if ModifierTable.MODS[id].get("signed", false) else "%s-%s" % [
 					ModifierTable.amount(id, int(band[0])).trim_suffix("s"), ModifierTable.amount(id, int(band[1])).trim_suffix("s")]
 			line = "%s(%s)%s" % [line.substr(0, number.get_end()), written, line.substr(number.get_end())]
 			# The tier last, where the row's name ends; a modifier with one band at every tier has none.
-			if ModifierTable.tiered(id):
+			if ModifierTable.tiered(id, is_stone()):
 				line += " T%d" % tier_of(mod)
 	return line
 
@@ -450,6 +461,7 @@ func to_dict() -> Dictionary:
 		out["nickname"] = nickname
 	if is_stone():
 		out["stone_tier"] = stone_tier
+		out["numbers"] = NODE_NUMBERS
 	if connectors > 0:
 		out["connectors"] = connectors
 	if not capstone.is_empty():
@@ -523,6 +535,9 @@ static func _read(data: Variant, lost: Array) -> Item:
 	if saved.get("nickname") is String:
 		item.nickname = saved["nickname"]
 	item._read_loadouts(saved.get("loadouts"))
+	# A capstone is its effect alone (2026-12-15): what stats and lines an older save gave it are dropped.
+	if not capstone_id.is_empty():
+		return item
 	# A save from before pieces carried their own numbers has none: such a piece was worth the table's,
 	# unscaled.
 	if moved:
@@ -538,6 +553,7 @@ static func _read(data: Variant, lost: Array) -> Item:
 	else:
 		item.stats = LootTable.stats_of(item_type).duplicate()
 	var saved_mods: Variant = saved.get("mods", [])
+	var renumber := item.is_stone() and Inventory._whole(saved.get("numbers")) < NODE_NUMBERS
 	if typeof(saved_mods) == TYPE_ARRAY:
 		# The level and the plus are read by here: a line saved before tiers is fitted at `band_level`.
 		for entry: Variant in saved_mods:
@@ -570,12 +586,42 @@ static func _read(data: Variant, lost: Array) -> Item:
 			# A line saved before there were tiers is given the highest tier that holds its number; asked on
 			# every load, which is safe, since a top-tier line fits the top again. A perfect line is the top.
 			var under := Inventory._whole(entry.get("under"))
-			if not entry.has("under") and not mod.has("perfect"):
-				under = ModifierTable.fit_under(id, int(mod["value"]), item.band_level(mod))
+			if not entry.has("under") and not mod.has("perfect") and not renumber:
+				under = ModifierTable.fit_under(id, int(mod["value"]), item.band_level(mod), item.is_stone())
 			if under > 0:
 				mod["under"] = under
 			item.mods.append(mod)
+	if renumber:
+		item._renumber()
 	return item
+
+
+## A node saved under an older table of numbers (`NODE_NUMBERS`), new on this one: each line at the tier it stood
+## at, its number drawn again in that tier's band. A line its base no longer rolls is
+## drawn again from the pool, keeping only its lock; gear's elite chance and less health are the node's own lines.
+func _renumber() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var own: Array = SkillTree.lines_for(type, mod_level())
+	for i in mods.size():
+		var mod := mods[i]
+		var id: String = ModifierTable.NODE_LINES.get(mod["id"], mod["id"])
+		var others: Array[Dictionary] = []
+		others.assign(mods.filter(func(other: Dictionary) -> bool: return other != mod))
+		if id in own and not others.any(func(other: Dictionary) -> bool: return other["id"] == id):
+			mod["id"] = id
+			mod["value"] = ModifierTable.reroll_value(id, rng, tier_of(mod), true)
+			continue
+		var fresh := ModifierTable.add_one(type, others, rng, mod_level(), stone_tier)
+		if fresh.is_empty():
+			mod["id"] = ""
+			continue
+		for flag: String in ["locked", "bound"]:
+			if mod.has(flag):
+				fresh[flag] = true
+		mods[i] = fresh
+	mods.assign(mods.filter(func(mod: Dictionary) -> bool: return mod["id"] != ""))
+	refresh_perfect()
 
 
 ## A loadout no build has, or a socket this piece does not fit, is forgotten, never guessed at.

@@ -25,8 +25,6 @@ signal lost()
 const ENEMIES := 10
 const ELITE_EVERY := 10
 const SECONDS := 30.0
-## The most seconds the gear's Fight Clock adds.
-const CLOCK_MOST := 8.0
 
 ## A fight's shape, by what the world put on the tile (`PROFILES`, keyed by `MapBuilder.area_variant`).
 const ORDINARY := {"enemies": ENEMIES, "seconds": SECONDS, "elite_every": ELITE_EVERY, "boss_last": false}
@@ -111,9 +109,10 @@ const BARE_DAMAGE := 1
 ## Seconds an enemy spends running in, before it can be hit.
 const WALK_IN := 0.6
 
-## The most `tile_ward` and `less_health` each come to: a "less" that reached the whole would be no
-## modifier and no body.
-const WARD_MOST := 75.0
+## Tile Weakness (`tile_ward`) and Monster Weakness (`less_health`) are points on an armour curve (the user's,
+## 2026-12-15, "like armor in Warcraft"): `weakened`, so they never reach the whole and need no cap. A body's health
+## is divided by 1 + points * K, so each point of Monster Weakness is K more damage, however many there are.
+const WEAKNESS_K := 0.01
 ## Seconds a burn takes to burn out, written in its line's text (`ModifierTable.MODS`): change both together.
 const BURN_SECONDS := 3.0
 ## Seconds a wound bleeds after the last blow that opened or kept it (the user's, 2026-12-10).
@@ -129,12 +128,17 @@ const GAMBLE_LEAST := 0.01       ## the Gambler's Die's worst blow; its best is 
 const LAST_GASP_MORE := 2.0
 const MOMENTUM_MORE := 0.02      ## per kill
 const MOMENTUM_MOST := 1.0
-const SECOND_WIND_SECONDS := 5.0 ## given back once a fight, as the clock runs out
-const EXECUTE_SHARE := 0.1       ## of its health a blow must leave a body under, Execute; the Headsman's adds
+const SECOND_WIND_SECONDS := 5.0 ## the Worry Stone's, given back once a fight as the clock runs out
+const EXECUTE_SHARE := 0.2       ## of its health a blow must leave a body under, Execute; the Headsman's adds
 const GIANT_SLAYER_TIMES := 2.0  ## a blow at an elite or a boss, Giant Slayer
-const JACKPOT_CHANCE := 0.1      ## of purses that are JACKPOT_TIMES as full, Jackpot
-const JACKPOT_TIMES := 5.0
-const TWO_ORBS_CHANCE := 0.25    ## of orbs that fall as two, the Alchemist's `transmute`
+## The capstones' numbers as the user set them (2026-12-15): Midas turns a gear find into MIDAS_TIMES its sale
+## price one time in five; Undying gives back half the clock, then a quarter, and on, each time a coin toss.
+const MIDAS_CHANCE := 0.2
+const MIDAS_TIMES := 5.0
+const UNDYING_CHANCE := 0.5
+const UNDYING_SHARE := 0.5
+## How many times as likely the Collector makes a unique the player has never found. A dial, my guess.
+const COLLECTOR_FAVOUR := 3
 const MAGPIE_CHANCE := 0.05
 ## The lines a unique gains at rank IV (`UniqueTable`'s `peak` says each in words).
 const SERPENT_KEPT := 0.5        ## of the built chance a crit leaves, Serpent's Eye
@@ -227,6 +231,7 @@ var stone_rng := RandomNumberGenerator.new()
 var roster_rng := RandomNumberGenerator.new()
 var elite_rng := RandomNumberGenerator.new()
 var crit_rng := RandomNumberGenerator.new()
+var undying_rng := RandomNumberGenerator.new()
 var gamble_rng := RandomNumberGenerator.new()
 var round_rng := RandomNumberGenerator.new()
 
@@ -277,11 +282,14 @@ var first_blow_times := 0.0
 var after_click_times := 0.0
 var elite_chance := 0.0   ## how often a common comes on as an elite instead (`_promote`)
 ## The base lines and the offhands'.
-var tile_ward := 0.0      ## less of a tile modifier's bite
-var less_health := 0.0    ## less health on every body
+var tile_ward := 0.0      ## Tile Weakness points: less of a tile modifier's bite (`weakened`)
+var less_health := 0.0    ## Monster Weakness points: less health on every body (`weakened`)
 var camp_more := 0.0      ## what a camp pays more (`Camp.make`)
 var extra_enemies := 0    ## a count: bodies more or fewer in a tile fight
 var burn := 0.0           ## of each blow, burning on over BURN_SECONDS, every blow its own (`_burns`)
+## Percent faster a wound and a burn are through: the same damage in less time.
+var bleed_faster := 0.0
+var burn_faster := 0.0
 var xp_more := 0.0        ## the gear's, the tile's and the world's, added
 var spawn_speed := 0.0    ## the share of the walk-in the gear takes off, 0-100
 var walk_in := WALK_IN    ## seconds an enemy of this fight spends running in
@@ -336,6 +344,7 @@ var walls_down := OrbTable.EVERY_WALL
 const NO_UNIQUES := -1
 var uniques_after := NO_UNIQUES  ## kills this fight makes before a unique can fall; NO_UNIQUES: never
 var unlocked: Array = []  ## the only uniques a body can carry (`Achievements.unlocked`)
+var collected: Array = []  ## the uniques ever found (`Inventory.uniques_found`), which the Collector favours less
 ## Whether a body can leave a skill node. On once the first sword has dropped: a stone before it would
 ## spend that promise (`FightLedger.add_loot`).
 var stone_drops := false
@@ -387,7 +396,8 @@ var _base_elite_every := 0  ## the elite pace before any modifier set it, which 
 ## tile under Iron Foes is +110% and not +140%.
 var _hp_more := 0.0
 var _clock_more := 0.0    ## the seconds `arm` last added to the clock for the gear
-var _saves_used := 0      ## Second Winds and Worry Stones spent
+var _saves_used := 0      ## Worry Stones spent
+var _undying := 0         ## times Undying has given time back this fight
 var _swing := 0.0         ## how much of the next automatic swing has been earned
 var _serpent := 0.0       ## the Serpent's Eye's built crit chance; kept across bodies
 var _hand_blows := 0      ## clicks that have landed, for the Berserker's Band at IV
@@ -397,9 +407,9 @@ var _blows := 0           ## how many blows it has taken
 var _crit_kill := false   ## whether the last blow was a crit: once it is down, whether a crit felled it
 var _bled_out := false    ## it died of its wound (Butcher's Cleaver at IV)
 var _bleed := 0.0         ## damage a second from the deepest wound it has taken, never a sum of them
-var _bleed_left := 0.0    ## seconds it bleeds on, BLEED_SECONDS again at every blow it survives
-## A burn a blow, each its own damage a second for BURN_SECONDS (the user's, 2026-12-10); all last as long,
-## so the oldest is always first out.
+var _bleed_left := 0.0    ## seconds it bleeds on, `_bleed_seconds` again at every blow it survives
+## A burn a blow, each its own damage a second for BURN_SECONDS, less `burn_faster` (the user's, 2026-12-10). One lit
+## after the gear changed may last less than one before it, so it can stand here spent until that one is out.
 var _burns := PackedFloat64Array()
 var _burns_left := PackedFloat64Array()
 ## What its death hands the next body (`_kill`).
@@ -567,7 +577,12 @@ func _take_mods(carried: Array) -> void:
 ## is on every body, the wall's and the dungeon's too. `position` is its place in the lineup; with
 ## none, as a body joins, it is the end.
 func _health_of(enemy: String, position := -1) -> float:
-	return maxf(1.0, roundf(_raw_health_of(enemy, position) * (1.0 - less_health / 100.0)))
+	return maxf(1.0, roundf(_raw_health_of(enemy, position) * (1.0 - weakened(less_health))))
+
+
+## The share (0 to 1) `points` of a weakness take off: points * K / (1 + points * K), 1/K points for half.
+static func weakened(points: float) -> float:
+	return points * WEAKNESS_K / (1.0 + points * WEAKNESS_K)
 
 
 ## Before the gear has a say: `hp_of`, more for whatever the tile and the world add. The dungeon
@@ -934,12 +949,12 @@ func click() -> bool:
 const ARM_STATS := {
 	"attack_speed": INF, "bleed": INF, "drop_rate": INF, "item_rarity": INF,
 	"gold_find": INF, "orb_find": INF, "click_damage": INF, "swing_damage": INF, "elite_damage": INF,
-	"first_blow": INF, "burn": INF, "xp_more": INF,
+	"first_blow": INF, "burn": INF, "bleed_faster": INF, "burn_faster": INF, "xp_more": INF,
 	"after_click": INF, "double_strike": INF,
 	"click_increase": INF, "swing_increase": INF, "elite_increase": INF, "first_blow_increase": INF,
 	"after_click_increase": INF, "tree_increase": INF,
 	"click_times": INF, "swing_times": INF, "elite_times": INF, "first_blow_times": INF, "after_click_times": INF,
-	"tile_ward": WARD_MOST, "less_health": WARD_MOST,
+	"tile_ward": INF, "less_health": INF,
 	"elite_chance": 100.0, "spawn_speed": 100.0,
 }
 
@@ -972,8 +987,8 @@ func arm(stats: Dictionary) -> void:
 	# back of a Dusk. Moved by the difference, so arming again never refills the clock.
 	var more := 0.0
 	if not endless:
-		more += clampf(LootTable.seconds_of("fight_clock", float(stats.get("fight_clock", 0.0))), 0.0, CLOCK_MOST)
-		more -= TileMods.total(mods, "seconds", wild) * tile_ward / 100.0
+		more += maxf(0.0, LootTable.seconds_of("fight_clock", float(stats.get("fight_clock", 0.0))))
+		more -= TileMods.total(mods, "seconds", wild) * weakened(tile_ward)
 	seconds += more - _clock_more
 	time_left += more - _clock_more
 	_clock_more = more
@@ -1033,15 +1048,15 @@ func _take_extra() -> void:
 
 
 ## A tile modifier's factor on one of the player's numbers, less the share of its bite `tile_ward`
-## takes back: half the swings under a Stillness tile at 70% is 85%.
+## takes back: half the swings under a Stillness tile at 100 points (half) is 75%.
 func _tile_factor(key: String) -> float:
-	return 1.0 + (TileMods.factor(mods, key, wild) - 1.0) * (1.0 - tile_ward / 100.0)
+	return 1.0 + (TileMods.factor(mods, key, wild) - 1.0) * (1.0 - weakened(tile_ward))
 
 
 ## What `tile_ward` takes back of an added lift the tile put on (`hp`). Asked where
 ## the lift is used, so a modifier that leaves the fight (`forget_mod`) takes its share of this with it.
 func _softened(key: String) -> float:
-	return TileMods.total(mods, key, wild) * tile_ward / 100.0
+	return TileMods.total(mods, key, wild) * weakened(tile_ward)
 
 
 func _cursed_with(curse: String) -> bool:
@@ -1112,9 +1127,12 @@ func _roll_gear(certain: bool) -> Item:
 	return LootTable.roll(lineup[index], loot_rng, certain, _level(), _gear_rate(), item_rarity)
 
 
-## A unique out of `pool`. A `certain` one draws no chance, so `rate` is nothing to it.
+## A unique out of `pool`. A `certain` one draws no chance, so `rate` is nothing to it. Under the Collector one
+## never found is COLLECTOR_FAVOUR times as likely as one that was.
 func _roll_unique(pool: Array, certain: bool, rate := 0.0) -> Item:
-	return UniqueTable.roll(lineup[index], pool, unique_rng, _level(), rate, certain, item_rarity)
+	var favoured := pool.filter(func(id: String) -> bool: return id not in collected) if "collector" in effects else []
+	return UniqueTable.roll(lineup[index], pool, unique_rng, _level(), rate, certain, item_rarity, favoured,
+			COLLECTOR_FAVOUR)
 
 
 ## Lean Pickings' other half, and the Ascent rune's whole: a find that falls may fall already ascended,
@@ -1230,12 +1248,13 @@ func _strike(automatic: bool) -> bool:
 		# open; the Labrys adds them up instead. Burns stack, one a blow (the user's, 2026-12-10).
 		for bite in bites:
 			if bleed > 0.0:
-				var wound := dealt * bleed / 100.0
+				var wound := dealt * bleed / 100.0 * (1.0 + bleed_faster / 100.0)
 				_bleed = _bleed + wound if "labrys" in effects else maxf(_bleed, wound)
-				_bleed_left = BLEED_SECONDS
+				_bleed_left = _bleed_seconds()
 			if burn > 0.0:
-				_burns.append(dealt * burn / 100.0 / BURN_SECONDS)
-				_burns_left.append(BURN_SECONDS)
+				var burns_for := BURN_SECONDS / (1.0 + burn_faster / 100.0)
+				_burns.append(dealt * burn / 100.0 / burns_for)
+				_burns_left.append(burns_for)
 	return true
 
 
@@ -1259,12 +1278,17 @@ func average_blow(automatic: bool) -> float:
 
 
 ## A second of the weapon on its own, hands off: its average swing as often as it swings, and the
-## bleed and the burn that leaves. Nothing where it does not swing at all. A wound bleeds only the second
-## after a swing, so under a swing a second it is open that share of the time; a blow's whole burn is
-## `burn` of it, whatever the swings.
+## bleed and the burn that leaves. Nothing where it does not swing at all. A wound bleeds only
+## `_bleed_seconds` after a swing, so under slower swings it is open that share of the time, and a faster one pays
+## only where the next swing opens it again; a blow's whole burn is `burn` of it, whatever the swings and its speed.
 func per_second() -> float:
 	return average_blow(true) * (attack_speed * (1.0 + burn / 100.0)
-			+ bleed / 100.0 * minf(attack_speed * BLEED_SECONDS, 1.0)) if swings() else 0.0
+			+ bleed / 100.0 * minf(attack_speed * BLEED_SECONDS, 1.0 + bleed_faster / 100.0)) if swings() else 0.0
+
+
+## How long a wound stays open after a blow: BLEED_SECONDS, less what `bleed_faster` takes off.
+func _bleed_seconds() -> float:
+	return BLEED_SECONDS / (1.0 + bleed_faster / 100.0)
 
 
 ## What the weapon's lines add to a blow, as a share. `big`: at an elite or a boss. `first`: the first
@@ -1467,10 +1491,9 @@ func _drop_gear(mimic: bool, big: bool, none: bool, more := 0) -> void:
 		if loot_rng.randf() < EVEN_LOOT_CHANCE:
 			loot_dropped.emit(index, _even_find())
 	for roll in rolls:
-		# Certain: Trophy Hunter's big bodies, a forest elite under the Hunter's Lantern at IV.
+		# Certain: a forest elite under the Hunter's Lantern at IV.
 		var certain: bool = always_drop or mimic or (roll == 0
-				and ((guarantee_elite and on_elite()) or (big and "trophy" in effects)
-				or (on_elite() and env == "forest" and _home_peak())))
+				and ((guarantee_elite and on_elite()) or (on_elite() and env == "forest" and _home_peak())))
 		var dropped := _roll_gear(certain)
 		# Lucky Wound: a body felled by a crit rolls its rank's number of times and leaves the best.
 		if _crit_kill and "lucky_wound" in effects:
@@ -1479,26 +1502,28 @@ func _drop_gear(mimic: bool, big: bool, none: bool, more := 0) -> void:
 		var found := 0
 		while dropped != null:
 			dropped = _lean(_raw(dropped))
-			loot_dropped.emit(index, dropped)
+			# Midas: now and then the piece falls as gold instead, MIDAS_TIMES what a trader would pay for it.
+			if "midas" in effects and loot_rng.randf() < MIDAS_CHANCE:
+				var worth := TownPrices.sell_price(dropped) * MIDAS_TIMES
+				gold += worth
+				gold_dropped.emit(index, worth)
+			else:
+				loot_dropped.emit(index, dropped)
 			found += 1
 			# A find that beat the chance rolls again, never certain, up to MOST_DROPS. A certain roll
 			# does not, because it beat nothing.
 			dropped = null if certain or found >= MOST_DROPS else _roll_gear(false)
 
 
-## The purse every body carries. Drop rate is **added** to gold find, the way two global percents add:
-## 20 and 30 are half again as much gold, not 56% more.
+## The purse every body carries, lifted by gold find alone: drop rate is items' (the user's, 2026-12-15).
 func _drop_purse(no_gear: bool) -> void:
 	var purse := gold_of(lineup[index], cell) * _rage(index) \
-			* (1.0 + (gold_find + drop_rate) / 100.0) * pow(GOLD_GROWTH, MapBuilder.LEVEL_TILES * deeper)
+			* (1.0 + gold_find / 100.0) * pow(GOLD_GROWTH, MapBuilder.LEVEL_TILES * deeper)
 	# Two Tithes add (at rank I five times, not nine), the way two global modifiers do.
 	purse *= 1.0 + (_dial("the_tithe", "times") - 1.0) * effects.count("tithe")
 	# The Sunscorched Sandals at IV.
 	if env == "desert" and _home_peak():
 		purse *= HOME_PURSE
-	# Drawn only while Jackpot is learned, so a player without it rolls loot exactly as before.
-	if "jackpot" in effects and loot_rng.randf() < JACKPOT_CHANCE:
-		purse *= JACKPOT_TIMES
 	# The Magpie's Band: now and then the purse is a piece of gear instead -- but never where no
 	# ordinary gear falls, and there the purse stays a purse.
 	if "magpie" in effects and not no_gear and loot_rng.randf() < MAGPIE_CHANCE:
@@ -1546,7 +1571,7 @@ func _drop_unique(mimic: bool, big: bool, chest_unique: Item) -> void:
 
 
 ## An orb, beside the gear rather than instead of it: the scripted ones while owed, and nothing else; then, past
-## `orbs_after`, the chance. Drop rate is added to orb find, and `OrbTable.chance_for` handed the sum.
+## `orbs_after`, the chance, lifted by orb find alone (drop rate is items', the user's, 2026-12-15).
 func _drop_orb() -> void:
 	if _scripted():
 		var dealt := OrbTable.FIRST_ORB if _dealt(TRANSMUTE, orb_rng) \
@@ -1561,16 +1586,15 @@ func _drop_orb() -> void:
 		# Raw Finds, and the Gravedigger's Charm at IV on dirt: factors on the finished chance.
 		var lucky := (RAW_ORBS if _cursed_with(Curses.RAW_FINDS) else 1.0) \
 				* (HOME_ORBS if env == "dirt" and _home_peak() else 1.0)
-		orb = OrbTable.roll(lineup[index], orb_rng, always_orb, _lifted(orb_find + drop_rate, lucky),
-				walls_down, orbs_kept_back)
+		# The Alchemist: two draws, and the rarer kept.
+		orb = OrbTable.roll(lineup[index], orb_rng, always_orb, _lifted(orb_find, lucky),
+				walls_down, orbs_kept_back, "alchemist" in effects)
 	if orb.is_empty():
 		return
 	# Either promise is spent by its orb, however that came.
 	promised.erase(ORB_PROMISES.get(orb))
-	var count := 2 if "transmute" in effects and orb_rng.randf() < TWO_ORBS_CHANCE else 1
-	for i in count:
-		orbs[orb] = int(orbs.get(orb, 0)) + 1
-		orb_dropped.emit(index, orb)
+	orbs[orb] = int(orbs.get(orb, 0)) + 1
+	orb_dropped.emit(index, orb)
 
 
 ## A skill node. Not gear, so nothing that keeps gear from falling keeps it. None falls before the
@@ -1658,7 +1682,7 @@ func advance(delta: float) -> void:
 		_wear_down(_bleed * bleeding, true)
 		var burnt := 0.0
 		for i in _burns.size():
-			burnt += _burns[i] * minf(delta, _burns_left[i])
+			burnt += _burns[i] * clampf(_burns_left[i], 0.0, delta)
 			_burns_left[i] -= delta
 		while not _burns_left.is_empty() and _burns_left[0] <= 0.0:
 			_burns.remove_at(0)
@@ -1667,12 +1691,15 @@ func advance(delta: float) -> void:
 	if endless or finished or time_left > 0.0:
 		return
 	time_left = 0.0
-	# Second Wind and the Worry Stone: once a fight each, the two adding up, the clock gets back
-	# SECOND_WIND_SECONDS rather than running out -- but none is spent where the last body is already
-	# going down, which wins the fight (`_end`).
-	if not _winning() and _saves_used < effects.count("second_wind") + effects.count("worry_stone"):
+	# None is spent where the last body is already going down, which wins the fight (`_end`). The Worry Stone first:
+	# once a fight each, the clock gets back SECOND_WIND_SECONDS. Then Undying: a coin toss each time the clock runs
+	# out, half the whole clock back, then a quarter, an eighth (the user's, 2026-12-15), so it never banks time.
+	if not _winning() and _saves_used < effects.count("worry_stone"):
 		_saves_used += 1
 		time_left = SECOND_WIND_SECONDS
+	elif not _winning() and "second_wind" in effects and undying_rng.randf() < UNDYING_CHANCE:
+		_undying += 1
+		time_left = seconds * pow(UNDYING_SHARE, _undying)
 	else:
 		# A descent is not lost, only over: the floor it reached is the whole of it.
 		_end(dungeon)
@@ -1746,7 +1773,7 @@ func _advance_phase() -> void:
 	_crit_kill = false
 	# The Butcher's Cleaver at IV: a body that died of its wound hands it to the next.
 	if _bled_out and "butcher" in effects and _peak("butchers_cleaver"):
-		_bleed_left = BLEED_SECONDS
+		_bleed_left = _bleed_seconds()
 	else:
 		_bleed = 0.0
 		_bleed_left = 0.0

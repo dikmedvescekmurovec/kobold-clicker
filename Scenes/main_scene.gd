@@ -1552,6 +1552,8 @@ func _hand_drops(fight: Encounter) -> void:
 	fight.uniques_after = maxi(0, UniqueTable.FIRST_UNIQUE_KILLS - inventory.kills)
 	# Less whatever a fortuneteller has banished from this world's drops.
 	fight.unlocked = FortuneTeller.dropping(Achievements.unlocked(inventory), inventory.fortunes)
+	# The very list, so a unique found mid-fight is collected for the Collector at once.
+	fight.collected = inventory.uniques_found
 	# Less the orbs she has dissolved; a scripted orb is no roll and still comes.
 	fight.orbs_kept_back = FortuneTeller.dissolved(inventory.fortunes)
 

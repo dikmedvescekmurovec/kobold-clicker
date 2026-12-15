@@ -68,7 +68,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
   - **Apply a MORE mod last in `Equipment.totals`,** summed over both dolls. (DESIGN.md: "modifier_table.gd")
 - **Keep defence out of the game:** armour, dodge, block, time on hit and every line that answered an enemy's blow went with the strikes (2026-11-05); a save's are dropped and named in `lost`. (DESIGN.md: "Spend all four defence stats on the fight clock")
 - **Keep `gold_find`, `item_rarity`, `bleed` and `sight` in `CHANCE_STATS`:** a level adds a point and never multiplies; only the material moves `sight`. (DESIGN.md)
-- **Give the narrow finders the bigger numbers:** `drop_rate` is the broad one, `item_rarity`, `gold_find` and `orb_find` the narrow; all four are `CHANCE_STATS`. (DESIGN.md)
+- **Give the narrow finders the bigger numbers:** `drop_rate` is items' (gear, uniques, nodes; 2026-12-15), `item_rarity`, `gold_find` and `orb_find` the narrow; all four are `CHANCE_STATS`. (DESIGN.md)
 - **Roll `spawn_speed` on every piece** (`LootTable.ANY_AFFIXES`, read by `can_roll`): no flat step and one band at every level, so the cap is a set's worth of top rolls, not a level's. (DESIGN.md)
 
 ### Kinds, materials and drops
@@ -94,6 +94,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Build only legal candidates in `ModifierTable.pool_for`:** PERCENT needs `has_stat` and not `can_globalize` of that stat, FLAT `can_roll`, GLOBAL `can_globalize`, MORE either from `MORE_FROM`; pass the piece's `mod_level()`. (DESIGN.md: "modifier_table.gd")
 - **Pass a stone's `stone_tier` to every draw on it** (`Item.rolled`, the orbs, the fortuneteller's odds), which weighs its ranks line; its lines unlock by `mod_level()` alone (2026-12-08). A new line on a made piece is `Item.extra_mod`, which does. (DESIGN.md: "modifier_table.gd", "item.gd")
 - **Make a line only with `ModifierTable.rolled_mod`:** it has a tier, 1 to the level its bands are read at, and `Item._set_tier` is the one place a line is put at a tier by hand. (DESIGN.md: "modifier_table.gd", "item.gd")
+- **Keep a node's numbers apart from gear's** (the user's, 2026-12-14): `ModifierTable.NODES` holds the band, growth and weight of every line a node rolls (each grows by its kind's rule, its tiers counted from the level it first rolls at, `tiers_at`; 2026-12-15), `MODS` gear's, and the stat and the words are shared. Pass `item.is_stone()` to every band or weight asked for a piece, or a node reads gear's. (DESIGN.md)
 - **Write `line` and `band_line` through the same `_written`.** (DESIGN.md: "modifier_table.gd")
 - **Read a made piece's bands at `Item.mod_level()`, never `item.level`,** and a line's tier with `item.tier_of(mod)`. (DESIGN.md: "item.gd", "Honour what a super orb left on a piece")
 - **Call `Item.refresh_perfect()` from whatever moves `mod_level`.** (DESIGN.md: "item.gd")
@@ -167,7 +168,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 - **Treat skill nodes as items you cannot wear** (the user's, 2026-10-08): `LootTable.KINDS` rows of slot `stone` and weight 0, which the gear's draw, shelves and bounties pass by; their pools are `SkillTree.LINES`. (DESIGN.md)
   - **Read a node's bands at its item level, as gear's** (the user's, 2026-10-09); `stone_tier` is how deep it sits, never which lines it may roll (those are its item level's, 2026-12-08).
   - **Ask `ItemRarity.band(rarity, type)` how many lines a piece holds;** a stone has one a rarity step (`STONE_MOD_COUNT`).
-  - **Let only a unique's orbs on a capstone** (`ON_UNIQUES`, beside `broken` in `why_not`; the user's, 2026-12-11); orbs work on a stone as on gear.
+  - **Let no orb on a capstone** (beside `broken` in `why_not`): it is its effect alone, no stat and no line, and an older save's are dropped as it loads (the user's, 2026-12-15); orbs work on a stone as on gear.
   - **Never an heirloom** (`can_make_heirloom`).
   - **Spare a capstone wherever a unique is spared:** the bin, Sell all's question and autodiscard ask the rarity, not `unique`.
   - **Never add the tree's attributes at `skill_worth`,** and copy the tree but not its ranks in `transcended()`.

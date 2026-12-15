@@ -99,7 +99,7 @@ func _test_a_camp_pays_whole_coins() -> bool:
 
 
 ## The body armour's Camp Earnings: the same run sampled, and half as much again of its gold, its
-## experience and its bodies, whose finds are the camp's too.
+## experience, and no more bodies, so no more finds (the user's, 2026-12-15).
 func _test_camp_earnings() -> bool:
 	var plain := _armed(4.0, 40.0)
 	var paid := Encounter.farm(TILE, ENV)
@@ -114,7 +114,7 @@ func _test_camp_earnings() -> bool:
 	_check(float(bare[Camp.GOLD]) > 0.0 and is_equal_approx(float(more[Camp.GOLD]), float(bare[Camp.GOLD]) * 1.5),
 			"half as much gold again (%s, %s)" % [bare[Camp.GOLD], more[Camp.GOLD]])
 	_check(is_equal_approx(float(more[Camp.XP]), float(bare[Camp.XP]) * 1.5), "and experience")
-	_check(is_equal_approx(float(more[Camp.KILLS]), float(bare[Camp.KILLS]) * 1.5), "and bodies")
+	_check(is_equal_approx(float(more[Camp.KILLS]), float(bare[Camp.KILLS])), "and no more bodies")
 	return true
 
 

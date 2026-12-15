@@ -377,7 +377,7 @@ func _node(type: String, line: String) -> Item:
 	stone.stats = Item.scaled_stats(type, 1)
 	# Its tier read off its number the way a save reads one (`Item.from_dict`), so it saves as it is.
 	var mod := {"id": line, "value": 1}
-	var under := ModifierTable.fit_under(line, 1, stone.mod_level())
+	var under := ModifierTable.fit_under(line, 1, stone.mod_level(), true)
 	if under > 0:
 		mod["under"] = under
 	stone.mods = [mod]
@@ -431,7 +431,7 @@ func _walk(weights: Array, rng: RandomNumberGenerator) -> int:
 func _orb_took(orb: String, item: Item) -> bool:
 	if item == null or not OrbTable.ORBS.has(orb):
 		return false
-	if item.broken or (not item.capstone.is_empty() and orb not in ["Orb of Divinity", "Orb of Exaltation"]):
+	if item.broken or not item.capstone.is_empty():
 		return false
 	if item.rarity == ItemRarity.Rarity.UNIQUE and orb not in ["Orb of Divinity", "Orb of Exaltation"]:
 		return false
@@ -447,7 +447,7 @@ func _orb_took(orb: String, item: Item) -> bool:
 		"Orb of Exaltation":
 			for mod: Dictionary in item.mods:
 				if not Item.held_fast(mod) and not bool(mod.get("perfect", false)) \
-						and ModifierTable.tiered(str(mod["id"])) and item.tier_of(mod) < item.band_level(mod):
+						and ModifierTable.tiered(str(mod["id"]), item.is_stone()) and item.tier_of(mod) < item.band_level(mod):
 					return true
 	return false
 

@@ -40,9 +40,9 @@ const ATTRIBUTES := ["strength", "dexterity", "intelligence"]
 ## What a stone's own count of ranks is read off (`most_ranks`): the `added_stone_ranks` line.
 const RANKS_STAT := "stone_ranks"
 ## The lines about the tree itself (the user's, 2026-12-08), which the fight never reads: `LINKED_STAT` is
-## percent increased damage for each linked node of the same base, a rank each (`Skills.percent`);
-## `DEEPER_STAT` tiers deeper the node may sit (`reach_of`) and `ROOT_STAT` its points also counting in the
-## root (`Skills.root_points`), each once, never a rank each.
+## percent increased damage for each sibling node of the same base, a rank each (`Skills.percent`; linked nodes
+## until 2026-12-15, hence the name a save holds); `DEEPER_STAT` tiers deeper the node may sit (`reach_of`), once and
+## never a rank each; `ROOT_STAT` how many points in the root each of its own counts as (`Skills.root_points`).
 const LINKED_STAT := "linked_damage"
 const DEEPER_STAT := "node_depth"
 const ROOT_STAT := "root_points"
@@ -56,32 +56,38 @@ const INERT := "Currently inert. Activates when you transcend."
 const ABOVE := "Fill every node above it first"
 ## What a press or a drop of a node on a slot deeper than it reaches says (`too_deep`; the user's ask, 2026-12-11).
 const TOO_DEEP := "Needs a Tier %d node or higher"
-## The capstones (the user's, 2026-10-08): stones that drop as themselves, a leaf each, carrying the
-## effect a fight reads (`Encounter.effects`) and the lines their row names, rolled by tier. Keyed by
-## the skill each once was, whose badge they wear (`icon`). `base` is the stone kind's item.
+## A capstone's reach (`reach_of`): deeper than any tree grows.
+const ANY_DEPTH := 1 << 30
+## The capstones (the user's, 2026-10-08), the unique nodes: stones that drop as themselves, a leaf each, carrying
+## the effect a fight reads (`Encounter.effects`; the three powers `Skills.power`) and nothing else: no stat and no
+## line since 2026-12-15 (the user's), when each also came to take a single point and to have no tier, so it may sit
+## at any depth (`reach_of`, `most_ranks`). Keyed by the skill each once was, whose badge they wear (`icon`). `base`
+## is the stone kind's item. The numbers are `Encounter`'s (`EXECUTE_SHARE`, `MIDAS_*`, `UNDYING_*`) and
+## `CAPSTONE_POWER`: change a sentence with its number.
 const CAPSTONES := {
-	"assassin": {"name": "Assassin", "base": "Strength Node",
-		"mods": ["global_increased_crit_damage", "global_increased_crit"], "effect": "execute",
-		"effect_text": "A blow that leaves an enemy under 10% health kills it."},
-	"whirlwind": {"name": "Whirlwind", "base": "Strength Node",
-		"mods": ["global_increased_attack_speed", "global_increased_damage"], "effect": "cleave",
+	"assassin": {"name": "Assassin", "base": "Strength Node", "effect": "execute",
+		"effect_text": "A blow that leaves an enemy under 20% health kills it."},
+	"whirlwind": {"name": "Whirlwind", "base": "Strength Node", "effect": "cleave",
 		"effect_text": "Damage past a kill carries into the next enemy."},
-	"titan": {"name": "Titan", "base": "Strength Node",
-		"mods": ["added_damage", "global_increased_damage"], "effect": "giant_slayer",
+	"titan": {"name": "Titan", "base": "Strength Node", "effect": "giant_slayer",
 		"effect_text": "Double damage against elites and bosses."},
-	"collector": {"name": "Collector", "base": "Intelligence Node",
-		"mods": ["added_drop_rate", "added_item_rarity"], "effect": "trophy",
-		"effect_text": "Every elite and boss drops an item."},
-	"midas": {"name": "Midas", "base": "Intelligence Node",
-		"mods": ["added_gold_find", "added_drop_rate"], "effect": "jackpot",
-		"effect_text": "One gold drop in ten is five times bigger."},
-	"alchemist": {"name": "Alchemist", "base": "Intelligence Node",
-		"mods": ["added_orb_find", "added_item_rarity"], "effect": "transmute",
-		"effect_text": "An orb that falls has a one in four chance to fall twice."},
-	"undying": {"name": "Undying", "base": "Dexterity Node",
-		"mods": ["added_fight_clock"], "effect": "second_wind",
-		"effect_text": "Once a fight, running out of time gives back 5s."},
+	"collector": {"name": "Collector", "base": "Intelligence Node", "effect": "collector",
+		"effect_text": "Uniques you haven't collected yet are more likely to drop."},
+	"midas": {"name": "Midas", "base": "Intelligence Node", "effect": "midas",
+		"effect_text": "An item has a 20% chance to drop as 500% of its gold value instead."},
+	"alchemist": {"name": "Alchemist", "base": "Intelligence Node", "effect": "alchemist",
+		"effect_text": "Orb drops are rolled twice, keeping the rarest one."},
+	"undying": {"name": "Undying", "base": "Dexterity Node", "effect": "second_wind",
+		"effect_text": "You have a 50% chance to get half of the time back on death."},
+	"warlord": {"name": "Warlord", "base": "Strength Node", "effect": "strength_power",
+		"effect_text": "10% increased effect of Strength Nodes."},
+	"duelist": {"name": "Duelist", "base": "Dexterity Node", "effect": "dexterity_power",
+		"effect_text": "10% increased effect of Dexterity Nodes."},
+	"archmage": {"name": "Archmage", "base": "Intelligence Node", "effect": "intelligence_power",
+		"effect_text": "10% increased effect of Intelligence Nodes."},
 }
+## What each of the Warlord, the Duelist and the Archmage adds to its base's power, in percent (`Skills.power`).
+const CAPSTONE_POWER := 10.0
 
 ## The three stones' items, one a base.
 const BASES := ["Strength Node", "Dexterity Node", "Intelligence Node"]
@@ -94,43 +100,44 @@ const BASES := ["Strength Node", "Dexterity Node", "Intelligence Node"]
 const LINES := {
 	"Strength Node": {
 		"added_strength": 1, "global_increased_damage": 1, "added_stone_ranks": 1,
-		"global_increased_crit_damage": 2,
-		"global_increased_bleed": 3, "added_linked_damage": 3,
+		"global_increased_bleed": 3, "added_bleed_faster": 3, "added_linked_damage": 3,
 		"added_after_click_increase": 4, "added_click_increase": 4, "added_elite_increase": 4,
 		"added_damage": 5,
-		"added_crit_damage": 6, "added_node_depth": 6, "added_strength_power": 6,
+		"added_node_depth": 6,
 		"added_bleed": 7, "added_root_points": 7,
 		"added_after_click": 8, "added_click_damage": 8, "added_elite_damage": 8,
 		"more_damage": 9,
-		"more_crit_damage": 10,
 		"more_bleed": 11,
 		"more_after_click": 12, "more_click_damage": 12, "more_elite_damage": 12,
 	},
 	"Dexterity Node": {
-		"added_dexterity": 1, "global_increased_attack_speed": 1, "added_move_speed": 1, "added_stone_ranks": 1,
-		"added_spawn_speed": 2,
-		"added_fight_clock": 3, "added_linked_damage": 3,
+		"added_dexterity": 1, "global_increased_attack_speed": 1, "added_move_speed": 1,
+		"global_increased_crit": 1, "added_stone_ranks": 1,
+		"global_increased_crit_damage": 2,
+		"added_linked_damage": 3,
 		"added_swing_increase": 4, "added_first_blow_increase": 4,
-		"added_node_depth": 6, "added_dexterity_power": 6,
+		"added_crit": 5,
+		"added_crit_damage": 6, "added_node_depth": 6,
 		"added_root_points": 7,
 		"added_swing_damage": 8, "added_first_blow": 8,
-		"more_attack_speed": 9, "more_move_speed": 9, "added_double_strike": 9,
+		"more_attack_speed": 9, "more_move_speed": 9, "added_double_strike": 9, "more_crit": 9,
+		"more_crit_damage": 10,
 		"more_swing_damage": 12, "more_first_blow": 12,
 	},
 	"Intelligence Node": {
-		"added_intelligence": 1, "global_increased_crit": 1, "added_orb_find": 1, "added_item_rarity": 1,
-		"added_experience": 1, "added_stone_ranks": 1,
+		"added_intelligence": 1, "added_orb_find": 1, "added_item_rarity": 1, "added_experience": 1,
+		"added_stone_ranks": 1,
 		"added_node_chest_chance": 2, "added_gold_find": 2, "added_camp_earnings": 2, "added_salvage_share": 2,
-		"added_burn": 3, "added_elite_chance": 3, "added_drop_rate": 3, "added_linked_damage": 3,
+		"added_node_spawn_speed": 2,
+		"added_burn": 3, "added_burn_faster": 3, "added_node_elite_chance": 3, "added_drop_rate": 3,
+		"added_fight_clock": 3, "added_linked_damage": 3,
 		"added_tile_ward": 4,
-		"added_crit": 5,
-		"added_less_health": 6, "added_node_depth": 6, "added_intelligence_power": 6,
+		"added_node_less_health": 6, "added_node_depth": 6,
 		"added_root_points": 7,
-		"more_crit": 9,
 	},
 }
 ## How often the ranks line is drawn on a stone of each tier, from I to IX, in place of its weight in
-## `ModifierTable.MODS`. A dial.
+## `ModifierTable.NODES`. A dial.
 const RANKS_WEIGHTS := [12, 10, 8, 7, 6, 5, 4, 3, 2]
 ## What a body's chance of gear is worth as a chance of a stone, on a roll of its own. A dial.
 const STONE_SHARE := 0.5
@@ -196,8 +203,10 @@ static func too_deep(stone: Item, path: String, stones: Dictionary) -> String:
 	return TOO_DEEP % depth_of(path)
 
 
-## The deepest a stone may sit: its tier, and a tier more for its `DEEPER_STAT` line.
+## The deepest a stone may sit: its tier, and what its `DEEPER_STAT` line says past it; a capstone anywhere.
 static func reach_of(stone: Item) -> int:
+	if not stone.capstone.is_empty():
+		return ANY_DEPTH
 	return stone.stone_tier + roundi(float(stone.effective_stats().get(DEEPER_STAT, 0.0)))
 
 
@@ -236,14 +245,16 @@ static func filled_above(path: String, stones: Dictionary, ranks: Dictionary, mo
 ## How many points a stone takes: its `base_ranks`, its "Takes +N skill points" line, and `more`, attribute ->
 ## points more on every node of that base (a book's line, `Inventory._tree`).
 static func most_ranks(stone: Item, more := {}) -> int:
+	if not stone.capstone.is_empty():
+		return 1
 	return base_ranks(stone) + roundi(float(stone.effective_stats().get(RANKS_STAT, 0.0))) \
 			+ int(more.get(base_of(stone), 0))
 
 
-## The points a stone takes before its line: its tier and two (the user's, 2026-10-30; one until then).
-## The card writes it apart from the line (the user's, 2026-10-30).
+## The points a stone takes before its line: its tier and two (the user's, 2026-10-30; one until then), a
+## capstone one. The card writes it apart from the line (the user's, 2026-10-30).
 static func base_ranks(stone: Item) -> int:
-	return stone.stone_tier + 2
+	return 1 if not stone.capstone.is_empty() else stone.stone_tier + 2
 
 
 static func can_rank(path: String, stones: Dictionary, ranks: Dictionary, free_points: int, more := {}) -> bool:
@@ -293,7 +304,7 @@ static func roll(enemy_name: String, rng: RandomNumberGenerator, tile_level := 1
 	var tier := rng.randi_range(1, deepest(tile_level))
 	if rng.randf() < CAPSTONE_SHARE:
 		var ids := CAPSTONES.keys()
-		return Item.rolled_capstone(ids[rng.randi_range(0, ids.size() - 1)], tier, rng,
+		return Item.rolled_capstone(ids[rng.randi_range(0, ids.size() - 1)],
 				LootTable.drop_level(body, tile_level, ItemRarity.Rarity.UNIQUE, rng))
 	var rarity := ItemRarity.roll(body, rng, item_rarity)
 	var level := LootTable.drop_level(body, tile_level, rarity, rng)
@@ -311,6 +322,15 @@ static func first(enemy_name: String, rng: RandomNumberGenerator, tile_level := 
 
 
 ## The lines a node of `item_type` at item `level` may roll: its base's, as far as the level unlocks.
+## The item level `id` first rolls at on any base, or 1 for a line no base lists (a capstone's alone).
+static func first_level(id: String) -> int:
+	var first := 0
+	for base: String in LINES:
+		if LINES[base].has(id):
+			first = int(LINES[base][id]) if first == 0 else mini(first, int(LINES[base][id]))
+	return maxi(first, 1)
+
+
 static func lines_for(item_type: String, level: int) -> PackedStringArray:
 	var out := PackedStringArray()
 	var lines: Dictionary = LINES[item_type]
@@ -328,8 +348,10 @@ static func _connectors(rng: RandomNumberGenerator) -> int:
 	return LootTable.weighted_index(CONNECTOR_WEIGHTS, rng)
 
 
-## A stone's shape as its card writes it: "Tier 3 · 2 connectors", "Tier 2 · Leaf".
+## A stone's shape as its card writes it: "Tier 3 · 2 connectors", "Tier 2 · Leaf", a tierless capstone "Leaf".
 static func shape_text(stone: Item) -> String:
+	if not stone.capstone.is_empty():
+		return "Leaf"
 	var children := "Leaf" if stone.connectors == 0 else "%d connector%s" % [
 			stone.connectors, "" if stone.connectors == 1 else "s"]
 	return "Tier %d · %s" % [stone.stone_tier, children]

@@ -1177,6 +1177,8 @@ SKILLS = {
     "assassin": "strength", "whirlwind": "strength", "titan": "strength",
     "collector": "intelligence", "midas": "intelligence", "alchemist": "intelligence",
     "phantom": "dexterity", "bastion": "dexterity", "undying": "dexterity",
+    # The user's three unique nodes (2026-12-15), drawn from `CAPSTONE_SYMBOLS` in pixellab_prompts.py.
+    "warlord": "strength", "duelist": "dexterity", "archmage": "intelligence",
 }
 SKILL_PIXELLAB = "Skills/"
 SKILL_FRAME = SKILL_PIXELLAB + "frame"
@@ -2095,7 +2097,7 @@ def orb_preview(cut):
 
 
 def skills():
-    """The nine capstones' badges, round like the tree's other stones. The tree's root is the user's grey stone
+    """The capstones' badges, round like the tree's other stones. The tree's root is the user's grey stone
     (`tools/skill_stones.py`)."""
     out = {}
     frame = _corners_cut(_cut((SKILL_FRAME, 0, 0, SKILL_BADGE, SKILL_BADGE, 1), trim=False))

@@ -331,7 +331,7 @@ const STAT_LABELS := {
 	"fight_clock": "Fight Clock",
 	# Utility.
 	"move_speed": "Move Speed",
-	"drop_rate": "Drop Rate",
+	"drop_rate": "Item Drop Rate",
 	# A count of tiles, never a percentage.
 	"sight": "Sight",
 	"strength": "Strength",
@@ -347,8 +347,9 @@ const STAT_LABELS := {
 	# How often a common comes on as an elite instead (`Encounter.arm`).
 	"elite_chance": "Elite Chance",
 	# The base lines (`Encounter.arm`) and the book's (the stone ranks and power, `Inventory._tree`).
-	"tile_ward": "Tile Modifier Reduction",
-	"less_health": "Enemy Health Reduction",
+	# Points, not percents (`Encounter.weakened`).
+	"tile_ward": "Tile Weakness",
+	"less_health": "Monster Weakness",
 	"strength_stones": "Strength Node Skill Points",
 	"intelligence_stones": "Intelligence Node Skill Points",
 	"dexterity_stones": "Dexterity Node Skill Points",
@@ -357,12 +358,13 @@ const STAT_LABELS := {
 	"dexterity_power": "Dexterity Node Power",
 	# A skill stone's own: the points it takes past its tier's base (`SkillTree.most_ranks`).
 	"stone_ranks": "Skill Points",
-	"linked_damage": "Damage per Linked Node", "node_depth": "Depth", "root_points": "Root Points",
+	"linked_damage": "Damage per Sibling Node", "node_depth": "Depth", "root_points": "Root Points",
 	# More base lines, and the bag's camp earnings (`Camp.make`, the fight).
 	"camp_earnings": "Camp Earnings",
 	"extra_enemies": "Enemies per Fight",
 	# The offhand's: the buckler's, the torch's, and the shield's (in tenths).
 	"burn": "Burn",
+	"bleed_faster": "Bleed Speed", "burn_faster": "Burn Speed",
 	# The bag's and the shovel's: squares (`Inventory.capacity`), a share of a trader's price
 	# (`Inventory.salvage`) and the chance a Chart fight is a chest (`MapBuilder.dug_chest`).
 	"bag_slots": "Bag Slots",
@@ -378,9 +380,10 @@ const BLOW_INCREASES := ["click_increase", "swing_increase", "elite_increase", "
 const BLOW_TIMES := ["click_times", "swing_times", "elite_times", "first_blow_times", "after_click_times"]
 const PERCENT_STATS := ["crit_chance", "crit_damage", "move_speed", "drop_rate", "bleed",
 	"item_rarity", "gold_find", "orb_find", "spawn_speed", "click_damage", "swing_damage",
-	"elite_damage", "first_blow", "double_strike", "xp_more", "elite_chance", "tile_ward", "less_health", "camp_earnings", "burn",
+	"elite_damage", "first_blow", "double_strike", "xp_more", "elite_chance", "camp_earnings", "burn",
 	"salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power",
-	"after_click", "weapon_mods", "linked_damage"] + BLOW_INCREASES + BLOW_TIMES
+	"after_click", "weapon_mods", "linked_damage",
+	"bleed_faster", "burn_faster"] + BLOW_INCREASES + BLOW_TIMES
 ## The stats a level adds a step to and never multiplies (`scale`): chances, shares, finders and whole
 ## counts, each of which a compounding level would walk through a ceiling. Crit damage is not one. The
 ## material's share of `power_of` skips them too. Why each is here: DESIGN.md, "Let only
@@ -390,7 +393,7 @@ const CHANCE_STATS := ["crit_chance", "drop_rate", "gold_find", "item_rarity", "
 	"sight", "spawn_speed", "fight_clock", "double_strike", "xp_more", "elite_chance", "tile_ward", "less_health", "strength_stones", "intelligence_stones", "dexterity_stones",
 	"stone_ranks", "linked_damage", "node_depth", "root_points", "camp_earnings", "extra_enemies", "burn",
 	"bag_slots", "salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power",
-	"weapon_mods"]
+	"weapon_mods", "bleed_faster", "burn_faster"]
 ## The stats every piece may roll a FLAT modifier for (`can_roll`).
 const ANY_AFFIXES := ["spawn_speed", "fight_clock"]
 ## Per second, and kept to one decimal: the one stat neither whole nor a percentage.
@@ -400,8 +403,9 @@ const RATE_STATS := ["attack_speed"]
 ## Read and written only through `seconds_of` / `seconds_text` (`stat_value`, `stat_delta`,
 ## `ModifierTable.amount`, `Encounter.arm`).
 const SECONDS_STATS := ["fight_clock"]
-## Percentages written to a tenth under 100 (`stat_value`, `stat_delta`): a node's chest line is 0.1-0.2%.
-const TENTH_STATS := ["chest_chance"]
+## Percentages written to a hundredth under 100 (`stat_value`, `stat_delta`): the stats of the nodes' lines kept in
+## tenths or hundredths (`ModifierTable.MODS`' `scale`).
+const FINE_STATS := ["chest_chance", "elite_chance", "bleed_faster", "burn_faster"]
 
 ## What one level multiplies a scaled number by (`scale`). `Encounter.HP_GROWTH` is the enemies' side.
 const LEVEL_GROWTH := 1.12
@@ -423,6 +427,7 @@ const LEVEL_FLAT := {
 	"xp_more": 1.0, "elite_chance": 0.0,
 	"tile_ward": 1.0, "less_health": 1.0,
 	"camp_earnings": 1.0, "burn": 1.0, "extra_enemies": 0.0, "strength_stones": 0.0, "intelligence_stones": 0.0, "dexterity_stones": 0.0,
+	"bleed_faster": 0.0, "burn_faster": 0.0,
 	"stone_ranks": 0.0, "linked_damage": 0.0, "node_depth": 0.0, "root_points": 0.0,
 	"bag_slots": 0.0, "salvage_share": 0.0, "chest_chance": 0.0,
 	"strength_power": 1.0, "intelligence_power": 1.0, "dexterity_power": 1.0,
@@ -561,8 +566,8 @@ static func stat_line(stat: String, value: float) -> String:
 
 ## The number alone: "5", "5%", "1.0/s".
 static func stat_value(stat: String, value: float) -> String:
-	if stat in TENTH_STATS and absf(value) < 100.0:
-		return String.num(snappedf(value, 0.1), 1) + "%"
+	if stat in FINE_STATS and absf(value) < 100.0:
+		return String.num(snappedf(value, 0.01), 2) + "%"
 	if stat in PERCENT_STATS:
 		return BigNumber.format(value) + "%"
 	if stat in RATE_STATS:
@@ -576,8 +581,8 @@ static func stat_value(stat: String, value: float) -> String:
 ## Speed".
 static func stat_delta(stat: String, delta: float) -> String:
 	var label: String = STAT_LABELS.get(stat, stat)
-	if stat in TENTH_STATS and absf(delta) < 100.0:
-		return "%s%s%% %s" % ["+" if delta >= 0.0 else "", String.num(snappedf(delta, 0.1), 1), label]
+	if stat in FINE_STATS and absf(delta) < 100.0:
+		return "%s%s%% %s" % ["+" if delta >= 0.0 else "", String.num(snappedf(delta, 0.01), 2), label]
 	if stat in PERCENT_STATS:
 		return "%s%% %s" % [BigNumber.format(delta, true), label]
 	if stat in RATE_STATS:

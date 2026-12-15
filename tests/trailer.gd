@@ -340,7 +340,7 @@ func _grown_tree() -> Array[String]:
 		var base: String = "Dexterity Node" if i == 0 else "Intelligence Node"
 		skills.stones["0.%d" % i] = Item.rolled(base, ItemRarity.Rarity.RARE, rng, 20, 2, 1)
 		skills.stones["0.%d.0" % i] = Item.rolled(base, ItemRarity.Rarity.UNCOMMON, rng, 20, 3)
-	skills.stones["0.1"] = Item.rolled_capstone(CAPSTONE, 2, rng, 20)
+	skills.stones["0.1"] = Item.rolled_capstone(CAPSTONE, 20)
 	skills.ranks = {}
 	var presses: Array[String] = ["", "0", "0.0", "0.2", "0.0.0", "0.2.0", "0.1"]
 	_main.inventory.level = maxi(_main.inventory.level, presses.size() + 1)

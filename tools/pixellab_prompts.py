@@ -1064,6 +1064,23 @@ open("tools/qa/pixellab_fortune_prompts.md", "w", encoding="utf-8").write("\n".j
 print(len(FORTUNE_SYMBOLS), "fortune prompts")
 
 
+# The user's three unique nodes (2026-12-15, `SkillTree.CAPSTONES`): each its base's nodes 10% stronger. A symbol of
+# the base itself, on the skill frame that ui_kit tints by base (`SKILLS`), in the simpler template; none repeats
+# another badge's object (no sword, hammer, eye or book).
+CAPSTONE_SYMBOLS = [
+ ("warlord", "Strength Nodes 10% stronger", "A raised clenched fist, seen from the front."),
+ ("duelist", "Dexterity Nodes 10% stronger", "Two thin rapiers crossed in an X, points up."),
+ ("archmage", "Intelligence Nodes 10% stronger", "A tall pointed wizard's hat, its tip bent over."),
+]
+out = ["# Pixellab prompts: unique node badges", "",
+ "Settings: as the skill symbols. Save each as `Assets/Potential/Skills/<its id>.png` (the id starts each heading).",
+         ""]
+for node, does, symbol in CAPSTONE_SYMBOLS:
+    out += [f"### {node} -- {does}", "", "```", simple_prompt(symbol), "```", ""]
+open("tools/qa/pixellab_capstone_prompts.md", "w", encoding="utf-8").write("\n".join(out))
+print(len(CAPSTONE_SYMBOLS), "capstone prompts")
+
+
 # The twelve attribute uniques (2026-09-27), for the Pixen model at Highly detailed like every unique before them
 # (tools/DESIGN.md, *Settings*). Each one striking feature on its own silhouette -- the collection log draws a missing
 # unique as a black shape, so none repeats another unique's outline (tools/qa/ui_kit_uniques.png) -- and never the

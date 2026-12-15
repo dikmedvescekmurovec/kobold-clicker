@@ -109,11 +109,11 @@ static func odds(item: Item) -> Array[Dictionary]:
 	var total := 0.0
 	var pool := ModifierTable.pool_for(item.type, item.mod_level())
 	for id in pool:
-		total += ModifierTable.weight_of(id, item.stone_tier)
+		total += ModifierTable.weight_of(id, item.stone_tier, item.is_stone())
 	for id in pool:
-		var weight := ModifierTable.weight_of(id, item.stone_tier)
-		rows.append({"id": id, "line": ModifierTable.band_line(id, item.mod_level()), "weight": weight,
-				"share": 100.0 * weight / total})
+		var weight := ModifierTable.weight_of(id, item.stone_tier, item.is_stone())
+		rows.append({"id": id, "line": ModifierTable.band_line(id, item.mod_level(), item.is_stone()),
+				"weight": weight, "share": 100.0 * weight / total})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["weight"] > b["weight"])
 	return rows
 

@@ -55,7 +55,7 @@ const MODS := {
 ## The keys that multiply, so a tier raises them to its power rather than adding them again.
 const FACTORS := ["swing", "walk_in"]
 ## What each pay key is called on the tile panel, in the order it is written.
-const PAYS := {"drop_rate": "drop rate", "item_rarity": "item rarity", "gold_find": "gold", "xp": "experience"}
+const PAYS := {"drop_rate": "item drop rate", "item_rarity": "item rarity", "gold_find": "gold", "xp": "experience"}
 const NUMERALS := ["", "", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"]
 
 

@@ -121,7 +121,7 @@ func _test_orb_rules() -> bool:
 			pieces.append_array([short, bare, wide, ruined])
 	var lineless := Item.rolled_unique("squires_blade", rng, 4)
 	lineless.mods.clear()
-	pieces.append_array([Item.rolled_unique("squires_blade", rng, 4), lineless, Item.rolled_capstone("titan", 2, rng, 4)])
+	pieces.append_array([Item.rolled_unique("squires_blade", rng, 4), lineless, Item.rolled_capstone("titan", 4)])
 	for orb: String in OrbTable.orbs() + ["Orb of Nothing"]:
 		for piece: Item in pieces:
 			var named := "nothing" if piece == null else "%s %s (%d lines%s)" % [piece.rarity_name(),
@@ -150,6 +150,36 @@ func _test_golden_save() -> bool:
 	# What every write stamps afresh: the hour, and the build that wrote it.
 	for key: String in ["saved_at", "version"]:
 		golden.erase(key)
+	# Its nodes were rolled under older numbers and are drawn again as they load (`Item._renumber`, 2026-12-15):
+	# as many lines, each lock kept, and the rest of the node as saved; a capstone loses its lines and stats.
+	var nodes: Array = []
+	for list: Array in [[golden.get("items", []), written.get("items", [])],
+			[golden["heirlooms"].get("items", []), written["heirlooms"].get("items", [])]]:
+		for i in list[0].size():
+			if list[0][i] is Dictionary and list[0][i].has("stone_tier"):
+				nodes.append([list[0][i], list[1][i]])
+	for path: String in golden.get("skill_tree", {}):
+		nodes.append([golden["skill_tree"][path], written["skill_tree"][path]])
+	_check(not nodes.is_empty(), "the golden save holds nodes")
+	for pair: Array in nodes:
+		var was: Dictionary = pair[0]
+		var now: Dictionary = pair[1]
+		# A capstone is its effect alone since 2026-12-15: whatever stats and lines it was saved with are dropped.
+		if was.has("capstone"):
+			_check(now.get("mods", []).is_empty() and now.get("stats", {}).is_empty(),
+					"%s comes back with no line and no stat (%s)" % [was["capstone"], now])
+			for key: String in ["mods", "stats", "numbers"]:
+				if now.has(key):
+					was[key] = now[key]
+				else:
+					was.erase(key)
+			continue
+		var locks := func(node: Dictionary) -> Array:
+			return node["mods"].map(func(mod: Dictionary) -> bool: return mod.get("locked", false))
+		_check(now.get("numbers") == Item.NODE_NUMBERS and locks.call(now) == locks.call(was),
+				"%s is drawn again, line for line (%s)" % [was["type"], now["mods"]])
+		was["mods"] = now["mods"]
+		was["numbers"] = now.get("numbers")
 	for difference: String in _differences(golden, written, "save"):
 		_check(false, difference)
 	SkillTree.root_slots = SkillTree.ROOT_CONNECTORS
@@ -209,7 +239,7 @@ func _test_lost_on_load() -> bool:
 	spoon["type"] = "Rusty Spoon"
 	var relic := Item.rolled_unique("squires_blade", rng, 3).to_dict()
 	relic["unique"] = "retired_relic"
-	var keystone := Item.rolled_capstone("titan", 1, rng, 3).to_dict()
+	var keystone := Item.rolled_capstone("titan", 3).to_dict()
 	keystone["capstone"] = "retired_keystone"
 	var lined: Dictionary = sword.duplicate(true)
 	lined["mods"].append({"id": "retired_line", "value": 3})
@@ -256,7 +286,7 @@ func _test_lost_on_load() -> bool:
 	var back := Item.from_dict(moved, named)
 	_check(back != null and back.type == UniqueTable.UNIQUES["squires_blade"]["base"] and back.unique == "squires_blade"
 			and named.is_empty(), "a unique whose saved base is gone is the piece its row names")
-	var stone := Item.rolled_capstone("titan", 1, rng, 3).to_dict()
+	var stone := Item.rolled_capstone("titan", 3).to_dict()
 	stone["type"] = "Strength Pebble"
 	back = Item.from_dict(stone, named)
 	_check(back != null and back.type == SkillTree.CAPSTONES["titan"]["base"] and back.is_stone() and named.is_empty(),

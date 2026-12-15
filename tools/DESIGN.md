@@ -387,8 +387,8 @@ Needs ffmpeg on the path; skips a file another program holds open.
 `--export` overwrites the sprites.
 
 #### build_search.gd
-The user's ask (2026-12-09): find overpowered combinations. It surveys random builds (the lift tables and
-`builds.csv`), then breeds each metric's best with a genetic search in place of the hill climb it had first, so a
+The user's ask (2026-12-09): find overpowered combinations. It surveys random builds (the lift table and
+`swing.csv`), then breeds each metric's best with a genetic search in place of the hill climb it had first, so a
 great weapon from one build can meet a great tree from another. Its choices:
 - **The points are a gene** (path -> points), not a seed for spending them at random: a seed spends somewhere else
   on another tree, so a child inherited no allocation. The root holds whatever the nodes leave, and `_hero` writes
@@ -397,12 +397,13 @@ great weapon from one build can meet a great tree from another. Its choices:
   connector opens. Swapping only the root's branches would do nothing while the root has one.
 - **Tournament, not a wheel weighted by score:** one random build was 3,406x the median (L100 D36), and would take
   every ticket.
-- **Bred builds never go into `builds.csv`:** `build_weights.py`'s regression needs a random sample.
-- **Idle and click damage alone** (the user's, 2026-12-09): gold, experience and finds an hour went, with the farm
-  run played for them, which was nearly all of a run's time (11 min became 24 s). Both are read off the armed fight
-  with no dice, so a build scores the same every time: the new seed a generation and the mean over five fresh
-  fights that the played metrics needed (one seed's lucky drops were bred in) went with them. An older store keeps
-  its header and old rows; a new row leaves gold, xp and loot empty.
+- **Bred builds never go into `swing.csv`:** `build_weights.py`'s regression needs a random sample.
+- **The weapon's damage alone** (the user's, 2026-12-14; idle and click from 2026-12-09, and gold, experience and
+  finds an hour before that, whose farm run was nearly all of a run's time). Read off the armed fight with no dice,
+  so a build scores the same every time. Elite, first-blow and after-click damage count half the time each
+  (`CONDITION_SHARE`, off the user's "conditional damage is worth about half"), over every mix of the three: until
+  then a line of theirs read as worth nothing. A click line does read as nothing now; it takes its swing twin's
+  numbers. `builds.csv` is the old store, idle and click.
 - **300 generations by default:** at level 30 the best was still growing 100-fold past the first 30, and stopped
   near 250.
 - **The swap table answers "what does wearing it do"** (the user's ask: the Abacus took their damage x3,333), which
@@ -410,13 +411,28 @@ great weapon from one build can meet a great tree from another. Its choices:
   Each unique goes in place of its slot's piece in the first `--swaps` random builds; the median, 90th percentile
   and best of after / before. Swapped into the bred builds it measured the piece it took off (each other amulet
   x0.00 beside a bred Abacus), so it is not.
-- **Pairs are judged by synergy** (the user's ask, 2026-12-09): both worn over each alone multiplied, in the same
-  build with the same rolls, so x1.00 is two independent multipliers and only what one does to the other shows.
-  Ranked by the raw "both" figure, every pair with the Abacus would top the list. Every pair in every build
-  (~1,100 at 52 uniques, ~8 s a build at level 123); if that grows past bearing, try only the best singles' pairs.
-  The first run's tops were attribute pairs round the Zealot's Brand (with the Scholar's Circlet x8.5).
+- **The pairs went** (the user's, 2026-12-14), the lines' and the uniques': every two uniques in every build was a
+  quarter to a third of a run. What they had found: attribute pairs round the Zealot's Brand (with the Brawler's
+  Wraps or the Ogre's Knuckle x3.8 past the two apart, at rank IV).
 - **A store is a level, a depth and a rank** (`L<level>_D<depth>_R<rank>`): a rank IV run beside a rank I one would
   mix two kinds of build into one regression. The folders from before were renamed `_R1`, every one a rank I run.
+
+#### build_bench
+`tools/build_bench.gd` and its launcher `tools/build_bench.py` (the user's ask, 2026-12-14): balancing the nodes'
+numbers takes many rounds, and breeding builds for each would take hours a round. So the builds are bred once, at the
+user's four breakpoints (`POINTS`), and every round scores the same ones.
+- **A node's line is kept as a place in its band,** not only its number: move the band and the build moves with it.
+  Gear keeps its numbers, being no part of what is balanced here.
+- **Each build is bred alone,** on a land of its own, from half the uniques and half the weapon kinds (`CHOICE`): all
+  sixteen builds bred at the old settings wore the Patchwork Satchel and the Meadowstriders. It stops after 10, 30 or
+  60 generations in turn (`STOPS`), since players are not the best build there is.
+- **A line is judged by a probe:** one more full node of the land's deepest tier holding that line alone at its average
+  roll, over the same node bare. A line no build carries is judged too, and every line by the same points; the
+  regression's weight mixes in how many points a line happened to hold and what it rolled.
+- **The strength in brackets is the log of a line's worth over the middle line's:** multipliers add up as logs, so 2.0 is
+  a line worth two of the middle one's nodes.
+- **The bench goes stale:** its builds were bred for the numbers of their day. Breed a fresh one when a balance is
+  thought done, and judge it again there.
 
 ### Rules in full
 

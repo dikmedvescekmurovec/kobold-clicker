@@ -194,18 +194,26 @@ func _test_a_lost_fight() -> bool:
 	return true
 
 
-## The one capstone of the old Guard tree a fight still reads: Second Wind.
+## The one capstone of the old Guard tree a fight still reads: Undying (`second_wind`). Each time the clock runs
+## out a coin is tossed: heads gives back half the whole clock, then a quarter, an eighth; tails ends it.
 func _test_guard_capstones() -> bool:
-	# Second Wind: the clock running out gives back five seconds, once.
-	var winded := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
-	winded.health[0] = 1.0e9
-	winded.effects = ["second_wind"]
-	winded.start()
-	winded.advance(Encounter.SECONDS + 0.01)
-	_check(not winded.finished and is_equal_approx(winded.time_left, Encounter.SECOND_WIND_SECONDS),
-			"the first time out is a second wind (%.2f)" % winded.time_left)
-	winded.advance(Encounter.SECOND_WIND_SECONDS + 0.01)
-	_check(winded.finished, "and the second is the end")
+	var saved := 0
+	for i in 40:
+		var winded := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
+		winded.health[0] = 1.0e9
+		winded.effects = ["second_wind"]
+		winded.undying_rng.seed = WORLD_SEED + i
+		winded.start()
+		var back: Array[float] = []
+		winded.advance(winded.seconds + 0.01)
+		while not winded.finished:
+			back.append(winded.time_left)
+			winded.advance(winded.time_left + 0.01)
+		saved += 1 if not back.is_empty() else 0
+		for k in back.size():
+			_check(is_equal_approx(back[k], winded.seconds * pow(Encounter.UNDYING_SHARE, k + 1)),
+					"time back %d is the clock's %s (%s)" % [k + 1, pow(Encounter.UNDYING_SHARE, k + 1), back])
+	_check(saved > 10 and saved < 30, "about half the fights get time back at all (%d of 40)" % saved)
 	return true
 
 
@@ -1203,19 +1211,19 @@ func _test_unique_effects() -> bool:
 	metro.advance(1.0)
 	_check(metro.hp == 1.0e9 - 30.0, "and its own swing deals triple (%s)" % (1.0e9 - metro.hp))
 
-	# Headsman: a quarter on its own, and Execute's tenth on top.
+	# Headsman: a quarter on its own, and Execute's fifth on top.
 	var axe := _standing(["headsman"], {"damage": 69.0}, 100.0)
 	axe.hit()
 	_check(axe.phase == Encounter.Phase.WAITING and axe.hp == 30.0, "30% left is past the Headsman")
 	var axe_kill := _standing(["headsman"], {"damage": 75.0}, 100.0)
 	axe_kill.hit()
 	_check(axe_kill.phase == Encounter.Phase.DYING, "under 25% the Headsman finishes it")
-	var both := _standing(["headsman", "execute"], {"damage": 69.0}, 100.0)
+	var both := _standing(["headsman", "execute"], {"damage": 59.0}, 100.0)
 	both.hit()
-	_check(both.phase == Encounter.Phase.DYING, "with Execute the line is 35%")
-	var over := _standing(["headsman", "execute"], {"damage": 59.0}, 100.0)
+	_check(both.phase == Encounter.Phase.DYING, "with Execute the line is 45%")
+	var over := _standing(["headsman", "execute"], {"damage": 49.0}, 100.0)
 	over.hit()
-	_check(over.phase == Encounter.Phase.WAITING, "and 40% left is still past it")
+	_check(over.phase == Encounter.Phase.WAITING, "and 50% left is still past it")
 
 	# Knucklebone: two points a click, fifty at most a ring, gone after a pause.
 	var ring := _standing(["knucklebone"], {"damage": 99.0})
@@ -1446,8 +1454,8 @@ func _test_more_unique_effects() -> bool:
 	_check(is_equal_approx(ten, 0.2) and is_equal_approx(many, 1.0), "momentum builds and stops at double (%s, %s)"
 			% [ten, many])
 
-	# The Fight Clock on gear, in tenths: capped at CLOCK_MOST, and none on a run either.
-	for case: Array in [[25.0, 2.5], [400.0, Encounter.CLOCK_MOST]]:
+	# The Fight Clock on gear, in tenths: uncapped, and none on a run.
+	for case: Array in [[25.0, 2.5], [400.0, 40.0]]:
 		var clocked := Encounter.for_tile(cell, "grass")
 		clocked.arm({"fight_clock": case[0]})
 		_check(clocked.seconds == Encounter.SECONDS + float(case[1]) and clocked.time_left == clocked.seconds,

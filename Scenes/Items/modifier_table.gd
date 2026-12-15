@@ -20,7 +20,8 @@ const ANY_LEVEL := 1 << 30
 ## id -> its row. A saved line holds the id: a retired one loads through `RENAMED`, or is lost.
 ##   kind, stat  what it does, to what. One stat a line; a line with no `text` is built from the
 ##               stat's label (`_written`).
-##   range       the band it rolls in at level 1, both ends inclusive.
+##   range       the band it rolls in at level 1, both ends inclusive. These are gear's numbers: a node's are
+##               `NODES`', and a line only a node rolls has none here.
 ##   weight      how often it is drawn against the rest of its pool (`weight_of`).
 ##   level_flat  what a level adds to the band, in place of the stat's own `LootTable.LEVEL_FLAT`.
 ##   text        the sentence it writes, `{n}` the number, in place of the stat's label; `text_one`
@@ -59,26 +60,20 @@ const MODS := {
 		"text": "+{n}% to Damage for 3 seconds after a click"},
 	# The nodes' two other forms of those five (the user's, 2026-12-08; `Encounter.tree_more`). "increased": into the
 	# tree's increased damage, for that blow alone. "multiplied by": the blow itself, each its own multiplier.
-	"added_click_increase": {"kind": Kind.FLAT, "stat": "click_increase", "range": [10, 25], "weight": 8,
-		"text": "+{n}% increased Click Damage"},
-	"added_swing_increase": {"kind": Kind.FLAT, "stat": "swing_increase", "range": [10, 25], "weight": 8,
-		"text": "+{n}% increased Swing Damage"},
-	"added_elite_increase": {"kind": Kind.FLAT, "stat": "elite_increase", "range": [15, 35], "weight": 6,
-		"text": "+{n}% increased Elite Damage"},
-	"added_first_blow_increase": {"kind": Kind.FLAT, "stat": "first_blow_increase", "range": [20, 50],
-		"weight": 6, "text": "+{n}% increased First Blow Damage"},
-	"added_after_click_increase": {"kind": Kind.FLAT, "stat": "after_click_increase", "range": [10, 25],
-		"weight": 8, "text": "+{n}% increased Damage for 3 seconds after a click"},
-	"more_click_damage": {"kind": Kind.MORE, "stat": "click_times", "range": [5, 10], "per_tier": [1, 1],
-		"weight": 3, "text": "Total Click Damage is multiplied by {n}"},
-	"more_swing_damage": {"kind": Kind.MORE, "stat": "swing_times", "range": [5, 10], "per_tier": [1, 1],
-		"weight": 3, "text": "Total Swing Damage is multiplied by {n}"},
-	"more_elite_damage": {"kind": Kind.MORE, "stat": "elite_times", "range": [5, 10], "per_tier": [1, 1],
-		"weight": 3, "text": "Total Elite Damage is multiplied by {n}"},
-	"more_first_blow": {"kind": Kind.MORE, "stat": "first_blow_times", "range": [5, 10], "per_tier": [1, 1],
-		"weight": 3, "text": "Total First Blow Damage is multiplied by {n}"},
-	"more_after_click": {"kind": Kind.MORE, "stat": "after_click_times", "range": [5, 10], "per_tier": [1, 1],
-		"weight": 3, "text": "Total Damage for 3 seconds after a click is multiplied by {n}"},
+	"added_click_increase": {"kind": Kind.FLAT, "stat": "click_increase", "text": "+{n}% increased Click Damage"},
+	"added_swing_increase": {"kind": Kind.FLAT, "stat": "swing_increase", "text": "+{n}% increased Swing Damage"},
+	"added_elite_increase": {"kind": Kind.FLAT, "stat": "elite_increase", "text": "+{n}% increased Elite Damage"},
+	"added_first_blow_increase": {"kind": Kind.FLAT, "stat": "first_blow_increase",
+		"text": "+{n}% increased First Blow Damage"},
+	"added_after_click_increase": {"kind": Kind.FLAT, "stat": "after_click_increase",
+		"text": "+{n}% increased Damage for 3 seconds after a click"},
+	"more_click_damage": {"kind": Kind.MORE, "stat": "click_times", "text": "Total Click Damage is multiplied by {n}"},
+	"more_swing_damage": {"kind": Kind.MORE, "stat": "swing_times", "text": "Total Swing Damage is multiplied by {n}"},
+	"more_elite_damage": {"kind": Kind.MORE, "stat": "elite_times", "text": "Total Elite Damage is multiplied by {n}"},
+	"more_first_blow": {"kind": Kind.MORE, "stat": "first_blow_times",
+		"text": "Total First Blow Damage is multiplied by {n}"},
+	"more_after_click": {"kind": Kind.MORE, "stat": "after_click_times",
+		"text": "Total Damage for 3 seconds after a click is multiplied by {n}"},
 	"added_strength": {"kind": Kind.FLAT, "stat": "strength", "range": [2, 8], "weight": 8},
 	"added_dexterity": {"kind": Kind.FLAT, "stat": "dexterity", "range": [2, 8], "weight": 8},
 	"added_intelligence": {"kind": Kind.FLAT, "stat": "intelligence", "range": [2, 8], "weight": 8},
@@ -95,10 +90,8 @@ const MODS := {
 	"added_elite_chance": {"kind": Kind.FLAT, "stat": "elite_chance", "range": [3, 8], "weight": 4},
 	# The lines the helmets and the body armour left behind (2026-11-05) and the offhands' (2026-10-07), each
 	# saying what it does (`text`). The base lines, which the bag, the book and the shovel roll:
-	"added_tile_ward": {"kind": Kind.FLAT, "stat": "tile_ward", "range": [10, 25], "weight": 4,
-		"text": "Tile modifiers are {n}% weaker"},
-	"added_less_health": {"kind": Kind.FLAT, "stat": "less_health", "range": [5, 12], "weight": 6,
-		"text": "Enemies have {n}% less health"},
+	"added_tile_ward": {"kind": Kind.FLAT, "stat": "tile_ward", "range": [10, 25], "weight": 4},
+	"added_less_health": {"kind": Kind.FLAT, "stat": "less_health", "range": [5, 12], "weight": 6},
 	# Points more each node of the base takes (`SkillTree.most_ranks`; a free rank on each until the user's 2026-11-06).
 	"added_strength_stones": {"kind": Kind.FLAT, "stat": "strength_stones", "range": [1, 1], "weight": 2,
 		"text": "Strength Nodes can take +{n} skill points", "text_one": "Strength Nodes can take +{n} skill point"},
@@ -109,21 +102,22 @@ const MODS := {
 		"text": "Dexterity Nodes can take +{n} skill points", "text_one": "Dexterity Nodes can take +{n} skill point"},
 	# A skill stone's (the user's, 2026-10-08): the points it takes past its tier's base
 	# (`SkillTree.most_ranks`). Its bands are written by the tier (`per_tier`, the user's, 2026-10-09): tier 1 is 1-2
-	# and each tier lifts the top by two. Drawn at `SkillTree.ranks_weight(tier)`, never at this weight.
-	"added_stone_ranks": {"kind": Kind.FLAT, "stat": "stone_ranks", "range": [1, 2], "weight": 4,
-		"per_tier": [0, 2], "text": "Takes +{n} skill points", "text_one": "Takes +{n} skill point"},
+	# and each tier lifts the top by two. Drawn at `SkillTree.ranks_weight(tier)`, never at its weight in `NODES`.
+	"added_stone_ranks": {"kind": Kind.FLAT, "stat": "stone_ranks",
+		"text": "Takes +{n} skill points", "text_one": "Takes +{n} skill point"},
 	# The tree's own lines (the user's, 2026-12-08; `SkillTree.TREE_STATS`), on every base of node. The last
 	# two are yes or no, so one band at every level and no tiers.
-	"added_linked_damage": {"kind": Kind.FLAT, "stat": "linked_damage", "range": [2, 4], "per_tier": [0, 1],
-		"weight": 6, "text": "+{n}% increased Damage for each linked node of the same color"},
-	"added_node_depth": {"kind": Kind.FLAT, "stat": "node_depth", "range": [1, 1], "per_tier": [0, 0], "weight": 3,
-		"text": "Can be placed one tier deeper"},
-	"added_root_points": {"kind": Kind.FLAT, "stat": "root_points", "range": [1, 1], "per_tier": [0, 0],
-		"weight": 3, "text": "Each skill point in this node also counts as a skill point in the root node"},
+	"added_linked_damage": {"kind": Kind.FLAT, "stat": "linked_damage",
+		"text": "+{n}% increased Damage for each sibling node of the same color"},
+	"added_node_depth": {"kind": Kind.FLAT, "stat": "node_depth",
+		"text": "Can be placed {n} tiers deeper", "text_one": "Can be placed one tier deeper"},
+	"added_root_points": {"kind": Kind.FLAT, "stat": "root_points",
+		"text": "Each skill point in this node also counts as {n} skill points in the root node",
+		"text_one": "Each skill point in this node also counts as a skill point in the root node"},
 	# More base lines, and the bag's camp earnings. `added_enemies` is one more or fewer, up to two from tier
 	# `wide_from`, never none.
 	"added_camp_earnings": {"kind": Kind.FLAT, "stat": "camp_earnings", "range": [10, 25], "weight": 4,
-		"text": "+{n}% increased Camp Earnings"},
+		"text": "+{n}% increased Gold and Experience from camps"},
 	"added_enemies": {"kind": Kind.FLAT, "stat": "extra_enemies", "range": [-1, 1], "weight": 4,
 		"signed": true, "wide": [-2, 2], "wide_from": 9,
 		"text": "{n} enemies in each fight", "text_one": "{n} enemy in each fight"},
@@ -139,10 +133,21 @@ const MODS := {
 	"added_bag_slots": {"kind": Kind.FLAT, "stat": "bag_slots", "range": [2, 5], "weight": 8, "per_tier": [0, 1]},
 	# One band at every level: a chance a level must not walk past certainty.
 	"added_chest_chance": {"kind": Kind.FLAT, "stat": "chest_chance", "range": [1, 2], "weight": 6},
-	# The nodes' (the user's, 2026-12-11: 0.1-0.2%). `tenths`: its number is tenths of a point, read so in
-	# `Item.effective_stats` and `amount`, since a value is whole. `nodes_only`: never in gear's pool.
-	"added_node_chest_chance": {"kind": Kind.FLAT, "stat": "chest_chance", "range": [1, 2], "per_tier": [0, 0],
-		"weight": 6, "tenths": true, "nodes_only": true},
+	# The nodes' (the user's, 2026-12-11; hundredths since 2026-12-15). `scale`: its number is that many to a point
+	# (100: hundredths), read so in `Item.effective_stats` and `amount`, since a value is whole. `nodes_only`: never
+	# in gear's pool.
+	"added_node_chest_chance": {"kind": Kind.FLAT, "stat": "chest_chance", "scale": 100, "nodes_only": true},
+	# So is elite chance on a node (the user's, 2026-12-15), apart from gear's whole points; less health has a node
+	# id of its own still, whole points as gear's since 2026-12-15. A node held from before is renumbered (`NODE_LINES`).
+	"added_node_elite_chance": {"kind": Kind.FLAT, "stat": "elite_chance", "scale": 100, "nodes_only": true},
+	"added_node_less_health": {"kind": Kind.FLAT, "stat": "less_health", "nodes_only": true},
+	# A node's own, a fixed 1-5 (the user's, 2026-12-15), so a node held from before is renumbered (`NODE_LINES`).
+	"added_node_spawn_speed": {"kind": Kind.FLAT, "stat": "spawn_speed", "nodes_only": true},
+	# The same damage in less time (the user's, 2026-12-15; `Encounter._strike`).
+	"added_bleed_faster": {"kind": Kind.FLAT, "stat": "bleed_faster", "scale": 10, "nodes_only": true,
+		"text": "Bleed you inflict deals damage {n}% faster"},
+	"added_burn_faster": {"kind": Kind.FLAT, "stat": "burn_faster", "scale": 10, "nodes_only": true,
+		"text": "Burns you inflict deal damage {n}% faster"},
 	# Half a point a level, and so tiers (the user's ask, 2026-12-09; the step is mine): at a whole point one deep
 	# bag would pay past a trader's price.
 	"added_salvage_share": {"kind": Kind.FLAT, "stat": "salvage_share", "range": [10, 20], "weight": 4,
@@ -171,8 +176,8 @@ const MODS := {
 	"global_increased_crit_damage": {"kind": Kind.GLOBAL, "stat": "crit_damage", "range": [5, 12], "weight": 6},
 	"global_increased_bleed": {"kind": Kind.GLOBAL, "stat": "bleed", "range": [5, 12], "weight": 6},
 	# Tenths of a second (`LootTable.SECONDS_STATS`): 1.0-4.0s, on any piece and the same at every level,
-	# since a clock that grew with the level would delete the only way to lose. `Encounter.CLOCK_MOST`
-	# caps what a set adds.
+	# since a clock that grew with the level would delete the only way to lose. What a set adds is
+	# uncapped (the user's, 2026-12-15).
 	"added_fight_clock": {"kind": Kind.FLAT, "stat": "fight_clock", "range": [10, 40], "weight": 4},
 	# One a stat with both a FLAT and an increased line (the user's, 2026-11-05), on any piece that may roll
 	# either, from `MORE_FROM`. The value is hundredths over 1 (8 is x1.08). A tier adds one to both ends (the user's
@@ -191,6 +196,85 @@ const MODS := {
 	"more_chest_chance": {"kind": Kind.MORE, "stat": "chest_chance", "range": [5, 10], "per_tier": [1, 1],
 		"weight": 3},
 }
+
+## The nodes' own numbers for every line a node can roll (`SkillTree.LINES`), apart from gear's in `MODS` (the
+## user's, 2026-12-14): a line is the same stat and the same words on both, and only its band, its growth and its
+## weight differ. A row states its whole growth: `per_tier` (`range` plus a step a tier past the first; a step of
+## `range` itself is the "multiplied by" rule, tier times `range`) or `grow` (`GROWS`), never leaning on gear's. Its
+## tier counts from the item level the line first rolls at (`tiers_at`). Balanced with `tools/build_bench.py evaluate`.
+const NODES := {
+	# Every base.
+	# Ranks +0/+1 a tier, depth and root points flat (the user's, 2026-12-15).
+	"added_stone_ranks": {"range": [1, 2], "weight": 4, "per_tier": [0, 1]},
+	"added_linked_damage": {"range": [5, 12], "weight": 6, "grow": "increased"},
+	"added_node_depth": {"range": [1, 1], "weight": 3, "per_tier": [0, 0]},
+	"added_root_points": {"range": [1, 3], "weight": 3, "per_tier": [0, 0]},
+	# Strength Nodes.
+	"added_strength": {"range": [3, 5], "weight": 8, "grow": "to"},
+	"global_increased_damage": {"range": [3, 5], "weight": 8, "grow": "increased"},
+	"global_increased_bleed": {"range": [2, 3], "weight": 6, "grow": "increased"},
+	"added_bleed_faster": {"range": [1, 2], "weight": 6, "per_tier": [1, 2]},
+	"added_after_click_increase": {"range": [5, 9], "weight": 8, "grow": "increased"},
+	"added_click_increase": {"range": [3, 5], "weight": 8, "grow": "increased"},
+	"added_elite_increase": {"range": [5, 9], "weight": 6, "grow": "increased"},
+	"added_damage": {"range": [1, 2], "weight": 10, "grow": "to"},
+	"added_bleed": {"range": [4, 7], "weight": 10, "grow": "to"},
+	"added_after_click": {"range": [5, 12], "weight": 8, "grow": "to"},
+	"added_click_damage": {"range": [3, 5], "weight": 8, "grow": "to"},
+	"added_elite_damage": {"range": [5, 9], "weight": 6, "grow": "to"},
+	"more_damage": {"range": [2, 5], "weight": 3, "per_tier": [2, 5]},
+	"more_bleed": {"range": [2, 5], "weight": 3, "per_tier": [2, 5]},
+	"more_after_click": {"range": [2, 5], "weight": 3, "per_tier": [2, 5]},
+	"more_click_damage": {"range": [1, 2], "weight": 3, "per_tier": [1, 2]},
+	"more_elite_damage": {"range": [2, 5], "weight": 3, "per_tier": [2, 5]},
+	# Dexterity Nodes.
+	"added_dexterity": {"range": [3, 5], "weight": 8, "grow": "to"},
+	"global_increased_attack_speed": {"range": [1, 2], "weight": 8, "grow": "increased"},
+	"added_move_speed": {"range": [1, 2], "weight": 10, "grow": "to"},
+	"global_increased_crit": {"range": [1, 2], "weight": 6, "grow": "increased"},
+	"global_increased_crit_damage": {"range": [1, 3], "weight": 6, "grow": "increased"},
+	"added_swing_increase": {"range": [3, 5], "weight": 8, "grow": "increased"},
+	"added_first_blow_increase": {"range": [5, 9], "weight": 6, "grow": "increased"},
+	"added_crit": {"range": [1, 2], "weight": 10, "grow": "to"},
+	"added_crit_damage": {"range": [1, 3], "weight": 10, "grow": "to"},
+	"added_swing_damage": {"range": [3, 5], "weight": 8, "grow": "to"},
+	"added_first_blow": {"range": [5, 9], "weight": 6, "grow": "to"},
+	"more_attack_speed": {"range": [2, 5], "weight": 3, "per_tier": [2, 5]},
+	"more_move_speed": {"range": [2, 5], "weight": 3, "per_tier": [2, 5]},
+	"added_double_strike": {"range": [1, 2], "weight": 6, "grow": "to"},
+	"more_crit": {"range": [2, 5], "weight": 3, "per_tier": [2, 5]},
+	"more_crit_damage": {"range": [1, 2], "weight": 3, "per_tier": [1, 2]},
+	"more_swing_damage": {"range": [2, 5], "weight": 3, "per_tier": [2, 5]},
+	"more_first_blow": {"range": [4, 10], "weight": 3, "per_tier": [4, 10]},
+	# Intelligence Nodes.
+	"added_intelligence": {"range": [3, 5], "weight": 8, "grow": "to"},
+	# The four finders a fixed 1-2 and no tiers (the user's, 2026-12-15).
+	"added_orb_find": {"range": [1, 2], "weight": 4, "per_tier": [0, 0]},
+	"added_item_rarity": {"range": [1, 2], "weight": 4, "per_tier": [0, 0]},
+	"added_experience": {"range": [1, 2], "weight": 4, "grow": "increased"},
+	"added_node_chest_chance": {"range": [1, 5], "weight": 6, "grow": "to"},
+	"added_gold_find": {"range": [1, 2], "weight": 1, "per_tier": [0, 0]},
+	"added_camp_earnings": {"range": [3, 5], "weight": 4, "grow": "increased"},
+	"added_salvage_share": {"range": [3, 5], "weight": 4, "per_tier": [3, 5]},
+	"added_node_spawn_speed": {"range": [1, 5], "weight": 4, "per_tier": [0, 0]},
+	"added_burn": {"range": [3, 5], "weight": 6, "per_tier": [3, 5]},
+	"added_burn_faster": {"range": [1, 2], "weight": 6, "per_tier": [1, 2]},
+	"added_node_elite_chance": {"range": [1, 5], "weight": 4, "grow": "to"},
+	"added_drop_rate": {"range": [1, 2], "weight": 4, "per_tier": [0, 0]},
+	"added_fight_clock": {"range": [1, 2], "weight": 4, "per_tier": [1, 2]},
+	"added_tile_ward": {"range": [1, 2], "weight": 4, "per_tier": [1, 2]},
+	"added_node_less_health": {"range": [1, 2], "weight": 6, "per_tier": [1, 2]},
+}
+
+## Gear's lines a node rolled before it had its own (2026-12-15) -> the node's, which `Item._renumber` puts in
+## their place.
+const NODE_LINES := {"added_elite_chance": "added_node_elite_chance", "added_less_health": "added_node_less_health",
+	"added_spawn_speed": "added_node_spawn_speed"}
+
+## How a node line's band grows with its tier t, each end rounded up (the user's sheet, 2026-12-15): "to" t * range *
+## GROWTH^(t-1), "increased" range * GROWTH^(t-1), so tier 1 is `range` exactly.
+const GROWS := ["to", "increased"]
+const GROWTH := 1.05
 
 ## A retired id -> [the line a saved one became, what its number is multiplied by]. Read by
 ## `Item.from_dict` alone.
@@ -248,12 +332,13 @@ static func roll(item_type: String, count: int, rng: RandomNumberGenerator,
 		level := 1, tier := SkillTree.MOST_TIER) -> Array[Dictionary]:
 	var pool := pool_for(item_type, level)
 	var rolled: Array[Dictionary] = []
+	var node := SkillTree.LINES.has(item_type)
 	for i in count:
 		if pool.is_empty():
 			break
-		var id := _weighted(pool, rng, tier)
+		var id := _weighted(pool, rng, tier, node)
 		pool.remove_at(pool.find(id))
-		rolled.append(rolled_mod(id, rng, level))
+		rolled.append(rolled_mod(id, rng, tiers_at(id, level, node), node))
 	return rolled
 
 
@@ -263,10 +348,16 @@ static func roll(item_type: String, count: int, rng: RandomNumberGenerator,
 const TIER_FALLOFF := 0.9
 
 
-## Whether the band grows with the level at all. One that does not (the fight clock, gold find) has
+## The row a line's numbers are read from: `NODES`' on a skill node (`node`, `Item.is_stone`) and for a line only
+## nodes roll, else `MODS`'. Every function here that reads a band or a weight takes `node` and asks this.
+static func numbers(id: String, node := false) -> Dictionary:
+	return NODES[id] if NODES.has(id) and (node or not MODS[id].has("range")) else MODS[id]
+
+
+## Whether the band grows with the level at all. One that does not (the fight clock, elite chance) has
 ## no tiers: it draws none and writes none.
-static func tiered(id: String) -> bool:
-	return _level_band(id, 1) != _level_band(id, 50)
+static func tiered(id: String, node := false) -> bool:
+	return _level_band(id, 1, node) != _level_band(id, 50, node)
 
 
 ## How many tiers under the top a fresh line lands, where bands are read at `level`: 0 to level - 1,
@@ -278,12 +369,20 @@ static func roll_under(level: int, rng: RandomNumberGenerator) -> int:
 	return clampi(floori(log(1.0 - share) / log(TIER_FALLOFF)), 0, tiers - 1)
 
 
+## How many tiers a line has at item level `level`: as many as the level on gear, and on a node the levels since the
+## line first rolls (`SkillTree.LINES`; a line none rolls, a capstone's, from 1): the user's, 2026-12-15. What
+## `rolled_mod`'s and `band_line`'s level is turned into, and `Item.band_level`.
+static func tiers_at(id: String, level: int, node := false) -> int:
+	return maxi(1, level - SkillTree.first_level(id) + 1) if node else level
+
+
 ## A fresh line, and the one way one is made: its id, a number in its tier's band, and `"under"`, how
 ## far under the top tier it landed (written only above 0). A distance from the top, so whatever moves
 ## a piece's level moves the tier with it.
-static func rolled_mod(id: String, rng: RandomNumberGenerator, level := 1) -> Dictionary:
-	var under := roll_under(level, rng) if tiered(id) else 0
-	var mod := {"id": id, "value": reroll_value(id, rng, level - under)}
+## `level` is the line's count of tiers: an item level through `tiers_at`, or a piece's `band_level`.
+static func rolled_mod(id: String, rng: RandomNumberGenerator, level := 1, node := false) -> Dictionary:
+	var under := roll_under(level, rng) if tiered(id, node) else 0
+	var mod := {"id": id, "value": reroll_value(id, rng, level - under, node)}
 	if under > 0:
 		mod["under"] = under
 	return mod
@@ -291,11 +390,11 @@ static func rolled_mod(id: String, rng: RandomNumberGenerator, level := 1) -> Di
 
 ## The `"under"` given to a line saved before there were tiers: the highest tier whose band reaches
 ## down to its number.
-static func fit_under(id: String, value: int, level: int) -> int:
-	if not tiered(id):
+static func fit_under(id: String, value: int, level: int, node := false) -> int:
+	if not tiered(id, node):
 		return 0
 	for under in maxi(level, 1):
-		if int(band_for(id, level - under)[0]) <= value:
+		if int(band_for(id, level - under, node)[0]) <= value:
 			return under
 	return maxi(level, 1) - 1
 
@@ -304,14 +403,14 @@ static func fit_under(id: String, value: int, level: int) -> int:
 ## built so that the tiers a level-L piece can draw average to `_level_band(id, L)`: with m the old
 ## band's end, r the falloff and S(n) the sum of r^0..r^(n-1), an end is
 ## m(T) + r * S(T-1) * (m(T) - m(T-1)).
-static func band_for(id: String, tier: int) -> Array:
+static func band_for(id: String, tier: int, node := false) -> Array:
 	tier = maxi(tier, 1)
 	# A signed band and one written by the tier (`per_tier`) are as written: no carry, no floor at 1.
-	if MODS[id].get("signed", false) or MODS[id].has("per_tier"):
-		var ends := _level_band(id, tier)
+	if MODS[id].get("signed", false) or numbers(id, node).has("per_tier") or numbers(id, node).has("grow"):
+		var ends := _level_band(id, tier, node)
 		return [int(ends[0]), int(ends[1])]
-	var here := _level_band(id, tier)
-	var before := _level_band(id, tier - 1)
+	var here := _level_band(id, tier, node)
+	var before := _level_band(id, tier - 1, node)
 	var carry := TIER_FALLOFF * (1.0 - pow(TIER_FALLOFF, tier - 1)) / (1.0 - TIER_FALLOFF)
 	return [maxi(1, roundi(here[0] + carry * (here[0] - before[0]))),
 			maxi(1, roundi(here[1] + carry * (here[1] - before[1])))]
@@ -319,9 +418,10 @@ static func band_for(id: String, tier: int) -> Array:
 
 ## What a modifier was worth at this item level before there were tiers, unrounded: the mean the
 ## tiers are built to keep.
-static func _level_band(id: String, level: int) -> Array[float]:
+static func _level_band(id: String, level: int, node := false) -> Array[float]:
 	var entry: Dictionary = MODS[id]
-	var band: Array = entry["range"]
+	var row := numbers(id, node)
+	var band: Array = row["range"]
 	# A signed one widens once, at its tier, and grows no other way.
 	if entry.get("signed", false) and level >= int(entry.get("wide_from", level + 1)):
 		band = entry["wide"]
@@ -330,8 +430,13 @@ static func _level_band(id: String, level: int) -> Array[float]:
 	if entry.get("signed", false):
 		return [low, high]
 	var steps := maxi(level - 1, 0)
-	if entry.has("per_tier"):
-		var step: Array = entry["per_tier"]
+	if row.has("grow"):
+		# Tier 1 is `range` exactly (the user's, 2026-12-15): the exponent is the tiers past the first.
+		var times: float = pow(GROWTH, level - 1) * (level if row["grow"] == "to" else 1.0)
+		# Less a hair, so a product that lands on a whole number is not pushed up past it.
+		return [ceilf(low * times - 1e-6), ceilf(high * times - 1e-6)]
+	if row.has("per_tier"):
+		var step: Array = row["per_tier"]
 		return [low + float(step[0]) * steps, high + float(step[1]) * steps]
 	match entry["kind"]:
 		Kind.FLAT:
@@ -339,7 +444,7 @@ static func _level_band(id: String, level: int) -> Array[float]:
 			# multiplier is the stat's either way.
 			# ponytail: a band stays whole ints, which pass int64 near item level 370 -- far past
 			# where a monster's health would have; retype the pair to float then.
-			var step: float = float(entry.get("level_flat",
+			var step: float = float(row.get("level_flat",
 					LootTable.LEVEL_FLAT.get(entry["stat"], 0.0)))
 			low = LootTable.scale(entry["stat"], low, level, step)
 			high = LootTable.scale(entry["stat"], high, level, step)
@@ -352,8 +457,8 @@ static func _level_band(id: String, level: int) -> Array[float]:
 
 
 ## A fresh number in the tier's band, the id and the tier staying: what an Orb of Divinity rerolls.
-static func reroll_value(id: String, rng: RandomNumberGenerator, tier := 1) -> int:
-	var band := band_for(id, tier)
+static func reroll_value(id: String, rng: RandomNumberGenerator, tier := 1, node := false) -> int:
+	var band := band_for(id, tier, node)
 	# A signed band is drawn one short and stepped over nothing, which no line may be.
 	if MODS[id].get("signed", false):
 		var drawn := rng.randi_range(int(band[0]), int(band[1]) - 1)
@@ -364,9 +469,9 @@ static func reroll_value(id: String, rng: RandomNumberGenerator, tier := 1) -> i
 ## A rolled value carried to another tier: as far up `to_tier`'s band as it stood in `from_tier`'s
 ## (`Item._set_tier`, `Item.ascend`). A value outside its band is held to the band's ends, and a band
 ## of one number counts as its top.
-static func rescaled(id: String, value: int, from_tier: int, to_tier: int) -> int:
-	var from := band_for(id, from_tier)
-	var to := band_for(id, to_tier)
+static func rescaled(id: String, value: int, from_tier: int, to_tier: int, node := false) -> int:
+	var from := band_for(id, from_tier, node)
+	var to := band_for(id, to_tier, node)
 	# A signed value keeps its side, held to the new band's ends: a share of its band could land on 0.
 	if MODS[id].get("signed", false):
 		return clampi(value, int(to[0]), int(to[1]))
@@ -388,21 +493,24 @@ static func add_one(item_type: String, existing: Array[Dictionary], rng: RandomN
 			pool.append(id)
 	if pool.is_empty():
 		return {}
-	return rolled_mod(_weighted(pool, rng, tier), rng, level)
+	var node := SkillTree.LINES.has(item_type)
+	var id := _weighted(pool, rng, tier, node)
+	return rolled_mod(id, rng, tiers_at(id, level, node), node)
 
 
 ## How often `id` is drawn against the rest of its pool: its `weight`, but for a skill stone's ranks
 ## line, which its tier sets (`SkillTree.ranks_weight`).
-static func weight_of(id: String, tier := SkillTree.MOST_TIER) -> int:
+static func weight_of(id: String, tier := SkillTree.MOST_TIER, node := false) -> int:
 	if MODS[id]["stat"] == SkillTree.RANKS_STAT:
 		return SkillTree.ranks_weight(tier)
-	return int(MODS[id]["weight"])
+	return int(numbers(id, node)["weight"])
 
 
 ## One draw from what is left, by weight: the walk every table draws by (`LootTable.weighted_index`).
 static func _weighted(pool: PackedStringArray, rng: RandomNumberGenerator,
-		tier := SkillTree.MOST_TIER) -> String:
-	return pool[LootTable.weighted_index(Array(pool).map(func(id: String) -> int: return weight_of(id, tier)), rng)]
+		tier := SkillTree.MOST_TIER, node := false) -> String:
+	return pool[LootTable.weighted_index(
+			Array(pool).map(func(id: String) -> int: return weight_of(id, tier, node)), rng)]
 
 
 ## A rolled modifier as its card writes it; "" for an id the table has not got.
@@ -416,16 +524,17 @@ static func line(mod: Dictionary) -> String:
 
 ## The line with everything it could roll at `level` in the number's place, "+8-20% increased Damage":
 ## the fortuneteller's appraisal. Written through the same `_written` as `line`.
-static func band_line(id: String, level: int) -> String:
+static func band_line(id: String, level: int, node := false) -> String:
 	if not MODS.has(id):
 		return ""
+	level = tiers_at(id, level, node)
 	# A signed band is as far as it reaches either way: "±2 enemies in each fight".
 	if MODS[id].get("signed", false):
-		var reach := int(band_for(id, level)[1])
+		var reach := int(band_for(id, level, node)[1])
 		return _written(id, "±%d" % reach, reach == 1)
 	# Everything the piece could roll: the bottom of tier 1 to the top of the tier its level allows.
-	var low := amount(id, int(band_for(id, 1)[0]))
-	var high := amount(id, int(band_for(id, level)[1]))
+	var low := amount(id, int(band_for(id, 1, node)[0]))
+	var high := amount(id, int(band_for(id, level, node)[1]))
 	return _written(id, low if low == high else "%s-%s" % [low, high])
 
 
@@ -437,8 +546,8 @@ static func amount(id: String, value: int) -> String:
 	# Tenths of a second, written as seconds with the unit on: the "s" is the number's, not the line's.
 	if entry["kind"] == Kind.FLAT and entry["stat"] in LootTable.SECONDS_STATS:
 		return LootTable.seconds_text(value)
-	if entry.get("tenths", false):
-		return String.num(value / 10.0, 1)
+	if entry.has("scale"):
+		return String.num(float(value) / float(entry["scale"]), 2)
 	if entry.get("signed", false):
 		return BigNumber.format(value, true)
 	return BigNumber.format(value)

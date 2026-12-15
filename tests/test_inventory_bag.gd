@@ -593,18 +593,55 @@ func _test_stones() -> bool:
 	# The ranks line is tiered, its band written by the tier: the table's `range` at T1, and `per_tier`
 	# more on each end a tier past it.
 	_check(ModifierTable.tiered("added_stone_ranks"), "the ranks line has tiers")
-	var ranks: Dictionary = ModifierTable.MODS["added_stone_ranks"]
+	var ranks: Dictionary = ModifierTable.NODES["added_stone_ranks"]
 	for tier: int in [1, 2, 5, 26]:
 		var band := [int(ranks["range"][0]) + int(ranks["per_tier"][0]) * (tier - 1),
 				int(ranks["range"][1]) + int(ranks["per_tier"][1]) * (tier - 1)]
 		_check(ModifierTable.band_for("added_stone_ranks", tier) == band,
 				"ranks at T%d roll %s" % [tier, ModifierTable.band_for("added_stone_ranks", tier)])
-	_check("added_spawn_speed" in ModifierTable.pool_for("Dexterity Node")
-			and not "added_spawn_speed" in ModifierTable.pool_for("Strength Node"),
-			"spawn speed is the dexterity stone's, not every stone's")
-	_check("added_fight_clock" in ModifierTable.pool_for("Dexterity Node")
-			and not "added_fight_clock" in ModifierTable.pool_for("Intelligence Node"),
-			"and so is the fight clock")
+	# Every line of the nodes is one base's or every base's, its band at tier t the user's rule for its kind, each end
+	# rounded up (2026-12-15): "to" t * range * 1.05^(t-1), "increased" range * 1.05^(t-1), else range + per_tier * (t - 1).
+	for id: String in ModifierTable.NODES:
+		var on := SkillTree.BASES.filter(func(base: String) -> bool: return SkillTree.LINES[base].has(id))
+		_check(on.size() in [1, SkillTree.BASES.size()], "%s is on one base or all (%s)" % [id, on])
+		var row: Dictionary = ModifierTable.NODES[id]
+		for tier: int in [1, 10]:
+			var step: Array = row.get("per_tier", [0, 0])
+			var want := [row["range"][0] + step[0] * (tier - 1), row["range"][1] + step[1] * (tier - 1)]
+			if row.has("grow"):
+				var times: float = pow(1.05, tier - 1) * (tier if row["grow"] == "to" else 1)
+				want = [ceili(row["range"][0] * times - 1e-6), ceili(row["range"][1] * times - 1e-6)]
+			_check(ModifierTable.band_for(id, tier, true) == want, "%s at T%d is %s (%s)" % [id, tier, want,
+					ModifierTable.band_for(id, tier, true)])
+	# A line's tiers count from the item level it first rolls at: "to Elite Damage" (8) has three at item level 10.
+	var late := SkillTree.first_level("added_elite_damage")
+	_check(ModifierTable.tiers_at("added_elite_damage", late + 2, true) == 3
+			and ModifierTable.tiers_at("added_elite_damage", late + 2) == late + 2, "a node line's tiers start with it")
+	for i in 50:
+		var mod := ModifierTable.add_one("Strength Node", [], rng, late + 2)
+		var held := _node("Strength Node", "added_damage")
+		held.level = late + 2
+		held.mods = [mod]
+		_check(held.tier_of(mod) <= ModifierTable.tiers_at(str(mod["id"]), late + 2, true),
+				"%s rolls no tier its line has not got (%d)" % [mod["id"], held.tier_of(mod)])
+	# A node's numbers are its own table's (the user's, 2026-12-14): every line it can roll is in it, with its
+	# growth stated, and gear's are never read for it nor its for gear.
+	var node_lines := {}
+	for type: String in SkillTree.LINES:
+		node_lines.merge(SkillTree.LINES[type])
+	for id: String in node_lines:
+		_check(ModifierTable.NODES.has(id), "%s has a node's numbers" % id)
+		var row: Dictionary = ModifierTable.numbers(id, true)
+		var stat: String = ModifierTable.MODS[id]["stat"]
+		_check(int(row["weight"]) > 0 and int(row["range"][0]) > 0 and int(row["range"][0]) <= int(row["range"][1]),
+				"%s can be drawn on a node, in a real range" % id)
+		_check(row == ModifierTable.NODES[id] and not row.has("kind"), "%s is read from them on a node" % id)
+		_check(row.has("per_tier") or row.has("grow") or row.has("level_flat") or float(LootTable.LEVEL_FLAT.get(stat, 0.0)) == 0.0
+				or ModifierTable.MODS[id]["kind"] != ModifierTable.Kind.FLAT, "%s states its own growth" % id)
+		if ModifierTable.MODS[id].has("range"):
+			_check(ModifierTable.numbers(id) == ModifierTable.MODS[id], "and gear reads its own %s" % id)
+	for id: String in ModifierTable.NODES:
+		_check(node_lines.has(id), "%s is a line some node rolls" % id)
 	# An orb draws from what the stone's level unlocks, as the drop does, and a deep tier unlocks nothing more.
 	var shallow := Item.rolled("Strength Node", ItemRarity.Rarity.ELITE, rng, 4, SkillTree.MOST_TIER, 0)
 	for i in 20:
@@ -648,27 +685,24 @@ func _test_stones() -> bool:
 			"an Alchemy makes it rare, with two (%d)" % crafted.mods.size())
 	_check(OrbTable.apply("Orb of Divinity", crafted, rng), "and a Divine rerolls it")
 
-	# A capstone: a leaf of its base at unique rarity, its row's lines, its old badge, and a unique's orbs alone.
-	var cap := Item.rolled_capstone("titan", 2, rng, 5)
+	# A capstone: a tierless leaf of its base at unique rarity, its effect alone (the user's, 2026-12-15), its old
+	# badge, and no orb.
+	var cap := Item.rolled_capstone("titan", 5)
 	_check(cap.rarity == ItemRarity.Rarity.UNIQUE and cap.connectors == 0 and cap.type == "Strength Node"
-			and cap.stone_tier == 2, "a capstone is a unique-rarity leaf of its base")
-	_check(cap.mods.map(func(mod: Dictionary) -> String: return mod["id"]) == SkillTree.CAPSTONES["titan"]["mods"],
-			"carrying its row's lines")
+			and cap.stone_tier == 1, "a capstone is a unique-rarity leaf of its base")
+	_check(cap.mods.is_empty() and cap.stats.is_empty(), "with no line and no stat")
 	_check(cap.display_name() == "Titan" and not cap.effect_text().is_empty() and cap.icon() == SkillTree.icon("titan"),
 			"under its own name, rule and badge")
 	for orb: String in OrbTable.ORBS:
-		if orb not in OrbTable.ON_UNIQUES:
-			_check(not OrbTable.can_apply(orb, cap) and not OrbTable.why_not(orb, cap).is_empty(),
-					"%s leaves a capstone alone" % orb)
-	var cap_ids := cap.mods.map(func(mod: Dictionary) -> String: return mod["id"])
-	for orb: String in OrbTable.ON_UNIQUES:
-		if OrbTable.can_apply(orb, cap):
-			_check(OrbTable.apply(orb, cap, rng) and cap.capstone == "titan"
-					and cap.mods.map(func(mod: Dictionary) -> String: return mod["id"]) == cap_ids,
-					"%s changes a capstone's numbers, keeping its lines" % orb)
-	var cap_back := Item.from_dict(cap.to_dict())
-	_check(cap_back != null and cap_back.capstone == "titan" and cap_back.stone_tier == 2
-			and cap_back.rarity == ItemRarity.Rarity.UNIQUE, "a capstone reads back whole")
+		_check(not OrbTable.can_apply(orb, cap) and not OrbTable.why_not(orb, cap).is_empty(),
+				"%s leaves a capstone alone" % orb)
+	var old := cap.to_dict()
+	old["stats"] = {"strength": 5}
+	old["mods"] = [{"id": "added_damage", "value": 3}]
+	var cap_back := Item.from_dict(old)
+	_check(cap_back != null and cap_back.capstone == "titan" and cap_back.stone_tier == 1
+			and cap_back.rarity == ItemRarity.Rarity.UNIQUE and cap_back.mods.is_empty() and cap_back.stats.is_empty(),
+			"a capstone reads back whole, an older save's stats and lines dropped")
 	var retired := cap.to_dict()
 	retired["capstone"] = "retired"
 	_check(Item.from_dict(retired) == null, "and one this build no longer has goes whole")
@@ -843,10 +877,11 @@ func _test_item_levels() -> bool:
 	# A probability may not be multiplied by a level. Every chance stat grows by its flat step alone,
 	# so a deep set of gear cannot add up past certainty and make every hit a crit.
 	for stat: String in LootTable.CHANCE_STATS:
-		# Sight, the fight clock, the count of enemies, a bag's squares and a tree's ranks, depth and root points are
-		# the ones in the list that are not probabilities, there so that a level cannot multiply them.
+		# Sight, the fight clock, the count of enemies, a bag's squares, a tree's ranks, depth and root points and the
+		# weaknesses' points are the ones in the list that are not probabilities, there so a level cannot multiply them.
 		_check(stat in LootTable.PERCENT_STATS or stat in ["sight", "fight_clock", "extra_enemies", "bag_slots",
-				"strength_stones", "intelligence_stones", "dexterity_stones", "stone_ranks", "node_depth", "root_points"],
+				"strength_stones", "intelligence_stones", "dexterity_stones", "stone_ranks", "node_depth", "root_points",
+				"tile_ward", "less_health"],
 				"%s is written as a percentage" % stat)
 		for level in [1, 10, 40]:
 			var want := 5.0 + float(LootTable.LEVEL_FLAT[stat]) * float(level - 1)

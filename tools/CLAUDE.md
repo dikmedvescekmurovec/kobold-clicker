@@ -35,8 +35,9 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `fonts/` | Montserrat Bold and its licence (SIL OFL), for the clips' told captions; `.gdignore`d. |
 | `landing_media.py` | Cuts the landing page's five shorts (four reels and the craft clip) and four stills out of the recorders' frames into `build/landing/`. |
 | `app_icon.py` | Draws the game's icon, `icon.png` (`config/icon`): the kobold before three beams, the hand tapping. |
-| `build_search.gd` | Scores random builds on the game's own code (idle and click damage), reports what crowds the top and breeds the best (a genetic search); GDScript, run headless. |
-| `build_weights.py` | Fits each line's weight on each metric over a `build_search.gd` store (builds.csv), by ridge regression on the metric's log. |
+| `build_search.gd` | Scores random builds on the game's own code (the weapon's damage a second), reports what crowds the top and breeds the best (a genetic search); GDScript, run headless. |
+| `build_bench.py` / `build_bench.gd` | Breeds builds once at the game's breakpoints and keeps them, then reports what each skill node line is worth in them at today's numbers; the first runs the second, a process a core. |
+| `build_weights.py` | Fits each line's weight over a `build_search.gd` store (swing.csv), by ridge regression on the score's log. |
 | `check.py` | Parses GDScript with Godot's own checker (`--check-only`): the changed scripts, or `--all`. |
 
 ## Rules

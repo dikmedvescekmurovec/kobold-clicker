@@ -7,7 +7,7 @@ extends "res://tests/combat_base.gd"
 func _run() -> void:
 	_clear_saves()
 	_check(_test_orb_drops() == true, "orb drop tests ran to the end")
-	_check(_test_drop_rate_finds_everything() == true, "drop rate tests ran to the end")
+	_check(_test_drop_rate_finds_only_items() == true, "drop rate tests ran to the end")
 	_check(_test_even_loot() == true, "even loot tests ran to the end")
 	_check(_test_starter_rules() == true, "starter unique tests ran to the end")
 	_check(_test_fight_tally() == true, "fight tally tests ran to the end")
@@ -72,15 +72,12 @@ func _test_orb_drops() -> bool:
 	return true
 
 
-## Drop rate is the broad finder: gear, uniques, orbs and the purse alike. Where a narrow stat covers
-## the same ground the two are **added**, the way two global percents are, so which of them carries
-## the number cannot change the answer.
-func _test_drop_rate_finds_everything() -> bool:
+## Drop rate is items' alone (the user's, 2026-12-15): the same purse and the same orbs with it as without, which
+## gold find and orb find still lift. What it does to gear is `test_inventory_gear`'s.
+func _test_drop_rate_finds_only_items() -> bool:
 	var cell := Vector2i(12 * TILES, 0)
-	# One body's purse, with nothing on and with the finders arranged three ways.
 	var purses := {}
-	for worn: Array in [["none", {}], ["drop", {"drop_rate": 50.0}], ["gold", {"gold_find": 50.0}],
-			["both", {"gold_find": 20.0, "drop_rate": 30.0}]]:
+	for worn: Array in [["none", {}], ["drop", {"drop_rate": 50.0}], ["gold", {"gold_find": 50.0}]]:
 		var fight := Encounter.for_tile(cell, "grass")
 		var stats: Dictionary = worn[1]
 		stats["damage"] = 1.0e9
@@ -90,22 +87,11 @@ func _test_drop_rate_finds_everything() -> bool:
 		fight.advance(Encounter.WALK_IN)
 		fight.hit()
 		purses[worn[0]] = fight.gold
+	_check(purses["drop"] == purses["none"], "drop rate leaves the purse alone (%s)" % [purses])
 	# Within the coin the purse's fraction may round to either way (`Encounter._dither`).
-	_check(absf(purses["drop"] - purses["none"] * 1.5) <= 1.0,
-			"50%% drop rate is half again a purse (%s)" % [purses])
-	_check(purses["gold"] == purses["drop"], "and gold find of the same size is the same purse")
-	_check(purses["both"] == purses["drop"],
-			"20 and 30 add to the same half again, rather than compounding to 56%% (%s)" % [purses])
-	_check(purses["none"] == Encounter.gold_of(Encounter.for_tile(cell, "grass").lineup[0], cell),
-			"and with neither finder a purse is exactly what the body is worth (%s)" % purses["none"])
-
-	# The orb roll the same way, and equality rather than statistics: the same seeded run with 60% of
-	# orb find, of drop rate, or of the two split turns up the very same orbs, because the roll is
-	# handed one number. What the rate itself is, is checked against the table underneath.
+	_check(absf(purses["gold"] - purses["none"] * 1.5) <= 1.0, "and gold find lifts it (%s)" % [purses])
 	var runs := {}
-	var bodies: Array = []
-	for worn: Array in [["none", {}], ["orb", {"orb_find": 60.0}], ["drop", {"drop_rate": 60.0}],
-			["split", {"orb_find": 20.0, "drop_rate": 40.0}]]:
+	for worn: Array in [["none", {}], ["orb", {"orb_find": 60.0}], ["drop", {"drop_rate": 60.0}]]:
 		var run := Encounter.farm(cell, "grass")
 		run.roster_rng.seed = WORLD_SEED
 		run.orb_rng.seed = WORLD_SEED
@@ -114,29 +100,13 @@ func _test_drop_rate_finds_everything() -> bool:
 		run.arm(stats)
 		var orbs: Array = []
 		run.orb_dropped.connect(func(_i: int, orb: String) -> void: orbs.append(orb))
-		if worn[0] == "split":
-			bodies = []
-			run.enemy_died.connect(func(i: int) -> void: bodies.append(run.lineup[i]))
 		run.start()
 		_play(run, 400)
 		runs[worn[0]] = orbs
-	_check(runs["drop"] == runs["orb"] and runs["split"] == runs["orb"],
-			"drop rate reaches the orb roll, added to orb find (%d found, %d, %d)"
-			% [runs["orb"].size(), runs["drop"].size(), runs["split"].size()])
+	_check(runs["drop"] == runs["none"], "drop rate leaves the orbs alone (%d, %d)" % [runs["drop"].size(),
+			runs["none"].size()])
 	_check(runs["none"].size() < runs["orb"].size(),
-			"and with neither, fewer fall (%d against %d)" % [runs["none"].size(), runs["orb"].size()])
-
-	# The rate those bodies were actually rolled at: OrbTable's own answer for the summed figure,
-	# summed over the bodies that fell. Seeded, so this is a measurement and not a coin toss.
-	var wanted := 0.0
-	var bare := 0.0
-	for body: String in bodies:
-		wanted += OrbTable.chance_for(body, 60.0)
-		bare += OrbTable.chance_for(body)
-	_check(absf(runs["split"].size() - wanted) < wanted * 0.4,
-			"%d orbs off %d bodies, where the summed rate wants %.1f" % [runs["split"].size(),
-					bodies.size(), wanted])
-	_check(wanted > bare * 1.5, "which is well past what the bare rate would have paid (%.1f)" % bare)
+			"and orb find lifts them (%d against %d)" % [runs["none"].size(), runs["orb"].size()])
 	return true
 
 
@@ -154,8 +124,8 @@ func _test_starter_rules() -> bool:
 	low.arm({})
 	_check(low.crit_chance == Encounter.BEGINNERS_LUCK, "and lifts a player with none to it")
 
-	# Second Wind and the Worry Stone are a save each, and the two add up.
-	for worn: Array in [["worry_stone"], ["second_wind", "worry_stone"]]:
+	# The Worry Stone is a save each, and two add up.
+	for worn: Array in [["worry_stone"], ["worry_stone", "worry_stone"]]:
 		var saved := Encounter.for_tile(Vector2i(1 * TILES, 0), "grass")
 		saved.health[0] = 1.0e9
 		saved.effects = worn
@@ -926,10 +896,10 @@ func _test_more_curses() -> bool:
 
 
 ## A modifier that wears off a run takes the whole of its health with it, whatever the helmet's Tile
-## Modifier Reduction had taken back of it: the bodies after are a tile's that never had it.
+## Weakness had taken back of it: the bodies after are a tile's that never had it.
 func _test_a_warded_modifier_wears_off() -> bool:
 	var cell := Vector2i(8 * TILES, 0)
-	var stats := {"tile_ward": Encounter.WARD_MOST}
+	var stats := {"tile_ward": 300.0}
 	var fresh := Encounter.farm(cell, "grass")
 	fresh.arm(stats)
 	var body := fresh.lineup[0]

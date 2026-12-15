@@ -622,14 +622,19 @@ static func chance_for(enemy_name: String, drop_rate := 0.0, item_rarity := 0.0)
 
 ## One kill's unique, or null. The chance is drawn first and alone, then one of the pool evenly, at a
 ## level rolled under the ceiling any drop's is (`LootTable.drop_level`). `guaranteed` skips the
-## chance: the chest's half that holds a unique (`Encounter.MIMIC_UNIQUE`) and nothing else.
+## chance: the chest's half that holds a unique (`Encounter.MIMIC_UNIQUE`) and nothing else. `favoured`, `favour`: the
+## Collector's (`Encounter._roll_unique`).
 static func roll(enemy_name: String, unlocked: Array, rng: RandomNumberGenerator, tile_level := 1,
-		drop_rate := 0.0, guaranteed := false, item_rarity := 0.0) -> Item:
+		drop_rate := 0.0, guaranteed := false, item_rarity := 0.0, favoured: Array = [], favour := 1) -> Item:
 	if not guaranteed and rng.randf() >= chance_for(enemy_name, drop_rate, item_rarity):
 		return null
 	var pool := pool_for(unlocked)
 	if pool.is_empty():
 		return null
-	var id: String = pool[rng.randi_range(0, pool.size() - 1)]
+	# `favoured` ids weigh `favour` to the rest's one (the Collector); drawn so only while there are any, so
+	# nobody else's stream moves.
+	var id: String = pool[rng.randi_range(0, pool.size() - 1)] if not pool.any(
+			func(each: String) -> bool: return each in favoured) else pool[LootTable.weighted_index(
+			pool.map(func(each: String) -> int: return favour if each in favoured else 1), rng)]
 	return Item.rolled_unique(id, rng, LootTable.drop_level(EnemyRoster.tier_of(enemy_name), tile_level,
 			ItemRarity.Rarity.UNIQUE, rng))
