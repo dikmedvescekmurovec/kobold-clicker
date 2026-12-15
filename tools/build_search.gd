@@ -284,17 +284,19 @@ func _piece(socket: Equipment.Socket, rng: RandomNumberGenerator) -> Item:
 	return Item.rolled(type, _rarity(rng), rng, item_level)
 
 
-## A node that may sit `at` deep, or null where the land's deepest tier cannot reach.
+## A node that may sit `at` deep, or null where this one cannot. Found along the way (the user's, 2026-12-15): its
+## item level even from 1 to the land's and its tier even up to that level's deepest, as `SkillTree.roll` deals,
+## so a deep slot waits on a lucky find.
 func _node(at: int, rng: RandomNumberGenerator) -> Item:
-	var deepest := SkillTree.deepest(item_level)
-	if at > deepest:
-		return null
-	var tier := rng.randi_range(at, deepest)
+	var found := rng.randi_range(1, item_level)
+	var tier := rng.randi_range(1, SkillTree.deepest(found))
 	if rng.randf() < SkillTree.CAPSTONE_SHARE:
 		var ids := SkillTree.CAPSTONES.keys()
-		return Item.rolled_capstone(ids[rng.randi_range(0, ids.size() - 1)], item_level)
+		return Item.rolled_capstone(ids[rng.randi_range(0, ids.size() - 1)], found)
+	if tier < at:
+		return null
 	return Item.rolled(SkillTree.BASES[rng.randi_range(0, SkillTree.BASES.size() - 1)], _rarity(rng), rng,
-			item_level, tier, LootTable.weighted_index(SkillTree.CONNECTOR_WEIGHTS, rng))
+			found, tier, LootTable.weighted_index(SkillTree.CONNECTOR_WEIGHTS, rng))
 
 
 func _rarity(rng: RandomNumberGenerator) -> ItemRarity.Rarity:

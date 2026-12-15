@@ -21,8 +21,9 @@ const BENCH := OUT + "bench/"
 const START := 100
 const POPULATION := 40
 const STOPS := [10, 30, 60]
-## The share of the uniques and of the weapon kinds a build may be bred from, drawn anew for each: without it
-## every bred build wears the same few.
+## The share of the uniques (3/4, the user's, 2026-12-15; a half until then) and of the weapon kinds a build may be
+## bred from, drawn anew for each: without it every bred build wears the same few.
+const UNIQUE_CHOICE := 0.75
 const CHOICE := 0.5
 ## A connector no node has, so the probe (`_line_worths`) never lands on a placed node.
 const PROBE_SLOT := 9
@@ -83,10 +84,10 @@ func _make(count: int, point: Dictionary, from_seed: int) -> void:
 		print("made %d / %d" % [at + 1, count])
 
 
-## Leaves this build's breeding `CHOICE` of the uniques and of the weapon kinds, one kind at the least.
+## Leaves this build's breeding `UNIQUE_CHOICE` of the uniques and `CHOICE` of the weapon kinds, one kind at the least.
 func _narrow(rng: RandomNumberGenerator) -> void:
 	for slot: String in _uniques:
-		_uniques[slot] = _uniques[slot].filter(func(_id: String) -> bool: return rng.randf() < CHOICE)
+		_uniques[slot] = _uniques[slot].filter(func(_id: String) -> bool: return rng.randf() < UNIQUE_CHOICE)
 	var arms: Array = _kinds["weapon"]
 	var sure: String = arms[rng.randi_range(0, arms.size() - 1)]
 	_kinds["weapon"] = arms.filter(func(kind: String) -> bool: return kind == sure or rng.randf() < CHOICE)

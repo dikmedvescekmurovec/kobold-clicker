@@ -423,7 +423,10 @@ numbers takes many rounds, and breeding builds for each would take hours a round
 user's four breakpoints (`POINTS`), and every round scores the same ones.
 - **A node's line is kept as a place in its band,** not only its number: move the band and the build moves with it.
   Gear keeps its numbers, being no part of what is balanced here.
-- **Each build is bred alone,** on a land of its own, from half the uniques and half the weapon kinds (`CHOICE`): all
+- **A node is found along the way** (the user's, 2026-12-15; `build_search.gd`'s `_node`): its item level even from 1
+  to the land's, its tier even up to that level's deepest. Until then every node was the land's own level and up to its
+  deepest tier, and every tree reached the deepest slot the land allows: "not realistic".
+- **Each build is bred alone,** on a land of its own, from three quarters of the uniques (`UNIQUE_CHOICE`; half until the user's 2026-12-15 rebreed) and half the weapon kinds (`CHOICE`): all
   sixteen builds bred at the old settings wore the Patchwork Satchel and the Meadowstriders. It stops after 10, 30 or
   60 generations in turn (`STOPS`), since players are not the best build there is.
 - **A line is judged by a probe:** one more full node of the land's deepest tier holding that line alone at its average
