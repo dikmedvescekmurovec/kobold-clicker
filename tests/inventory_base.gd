@@ -437,7 +437,7 @@ func _orb_took(orb: String, item: Item) -> bool:
 		return false
 	match orb:
 		"Orb of Transmutation":
-			return item.rarity <= ItemRarity.Rarity.UNCOMMON
+			return true
 		"Orb of Alchemy":
 			return item.rarity < ItemRarity.Rarity.ELITE
 		"Orb of Augmentation":

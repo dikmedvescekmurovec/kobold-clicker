@@ -72,8 +72,8 @@ const HOARD_DIGIT := 10.0         ## percent more damage a digit of the gold hel
 ## Pacifist Hands: swings a second more, so bare hands, which a new world begins with, still fight; its pay
 ## is the swings' damage (`Encounter.PACIFIST_MORE`).
 const PACIFIST_SWINGS := 1.5
-## What a skill point is worth under Hard Lessons.
-const LESSONS_WORTH := 3.0
+## What the tree's lines are worth under Hard Lessons: 25% increased effect (the user's, 2026-12-16; it was x3).
+const LESSONS_WORTH := 1.25
 
 ## Gold changed hands: something was bought (any drop in the purse) or sold (`sell_for`).
 signal traded
@@ -185,10 +185,6 @@ var saved_at := 0.0
 ## What the last `load_from` could not keep, by name; said in the log, since the next save writes it
 ## away. Never saved.
 var lost: Array[String] = []
-
-## The levels the player has told the game to stop bringing, elite included. A rule only filters what
-## arrives (`leaves_behind`); what is already held is `discard_level`'s.
-var autodiscard: Array[int] = []
 
 ## The heirlooms: a second inventory of which only `items` and `equipment` are used, worn as well as
 ## the ordinary doll. Read through `stash()`, which makes it: an Inventory that made one as it was made
@@ -347,19 +343,13 @@ func order(held := {}) -> Array[int]:
 	return by
 
 
-func autodiscards(level: int) -> bool:
-	return autodiscard.has(level)
-
-
-## Whether a find is left behind as it drops (`CombatScene._on_loot_dropped`): its level's rule, or
-## once the sixth wall has opened it (`WallUnlocks.FILTER`) the loot filter's (`Settings.filter_*`), its
+## Whether a find is left behind as it drops (`CombatScene._on_loot_dropped`): once the sixth wall has
+## opened it (`WallUnlocks.FILTER`), by the loot filter (`Settings.filter_*`), its
 ## least level counted down from `land`, the item level the find's land drops at (`Encounter.item_level`).
-## Never a unique, a capstone, nor any skill node: neither rule reaches the nodes (the user's, 2026-12-10).
+## Never a unique, a capstone, nor any skill node: the filter never reaches the nodes (the user's, 2026-12-10).
 func leaves_behind(item: Item, land: int) -> bool:
 	if item.rarity == ItemRarity.Rarity.UNIQUE or item.is_stone():
 		return false
-	if autodiscards(item.level):
-		return true
 	if not WallUnlocks.has(walls_ever(), WallUnlocks.FILTER):
 		return false
 	if item.rarity < Settings.filter_rarity:
@@ -370,13 +360,6 @@ func leaves_behind(item: Item, land: int) -> bool:
 		return true
 	var materials: Array = LootTable.KINDS[LootTable.kind_of(item.type)]["tiers"]
 	return materials.size() > 1 and int(LootTable.ITEMS[item.type]["material"]) < Settings.filter_material
-
-
-func set_autodiscard(level: int, on: bool) -> void:
-	if on and not autodiscard.has(level):
-		autodiscard.append(level)
-	elif not on:
-		autodiscard.erase(level)
 
 
 ## Throws away everything held at one level but what the player has locked or a loadout remembers (the user's,
@@ -397,16 +380,12 @@ func discard_level(level: int, uniques := true, slot := "") -> Array[Item]:
 	return gone
 
 
-## Every level the bag has a section for, highest first: one that holds something, or one that only
-## carries a rule -- a rule with no heading would have nowhere left to be turned off.
+## Every level the bag holds something at, highest first: a section each.
 func levels() -> Array[int]:
 	var found: Array[int] = []
 	for item in items:
 		if not found.has(item.level):
 			found.append(item.level)
-	for level in autodiscard:
-		if not found.has(level):
-			found.append(level)
 	found.sort()
 	found.reverse()
 	return found
@@ -566,7 +545,18 @@ static func _spot_key(spot: Vector2i) -> String:
 func use_rune(rune: String, spot: Vector2i, own: Array, rng := RandomNumberGenerator.new()) -> bool:
 	# Asked of the work as read first, so a rune refused leaves no empty record on the tile.
 	return rune_count(rune) > 0 and RuneTable.can_apply(rune, own, rune_work(spot)) \
-			and RuneTable.apply(rune, own, rune_state(spot), rng) and _spend(runes, rune)
+			and RuneTable.apply(rune, own, rune_state(spot), rng, RuneTable.KILLS + rune_kills()) \
+			and _spend(runes, rune)
+
+
+## Kills more on all a rune does to a tile: the best Intelligence Node line holding a point, counted once.
+func rune_kills() -> int:
+	return roundi(skills.best(SkillTree.RUNE_STAT))
+
+
+## Percent more gold and experience a bounty pays at the hand-in (`BountyBoard.gold_paid`, `xp_paid`).
+func bounty_more() -> float:
+	return maxf(0.0, float(stats().get("bounty_pay", 0.0)))
 
 
 func orb_count(orb: String) -> int:
@@ -646,6 +636,10 @@ func stats() -> Dictionary:
 			_add(flat, stat, turned[stat])
 	var out := dolls[0].totals(flat, percent, dolls[1], more)
 	out.merge(times)
+	# The Prospector: points on each finder, as a gear line's are.
+	if "prospector" in worn:
+		for stat: String in SkillTree.PROSPECTOR_STATS:
+			_add(out, stat, SkillTree.PROSPECTOR_FIND)
 	# What a node's "increased" line on one kind of blow joins (`Encounter.tree_more`): the tree's increased damage.
 	out["tree_increase"] = float(percent.get("damage", 0.0))
 	# The nodes' power lines are not in `flat` (`Skills.flat`): what is written is what `_tree` applies.

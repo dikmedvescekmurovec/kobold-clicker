@@ -81,6 +81,7 @@ func _ready() -> void:
 func open() -> void:
 	UITheme.clear(_rows)
 	var listed := 0
+	var more := inventory.bounty_more()
 	for at: String in inventory.towns.towns:
 		var drawer: Dictionary = inventory.towns.towns[at]
 		if not BountyBoard.seen(drawer):
@@ -95,7 +96,7 @@ func open() -> void:
 				_rows.add_child(UITheme.rule(WIDTH))
 			posted += 1
 			listed += 1
-			var card := BountyList.row(bounty, view, WIDTH)
+			var card := BountyList.row(bounty, view, WIDTH, "", more)
 			var actions := BountyList.actions_of(card)
 			# A finished bounty is paid for where it was taken on, which this page cannot do: its button
 			# names that town and shows it on the map.
@@ -124,8 +125,9 @@ func layout() -> void:
 ##
 ## Where it lives is always shown (the user's, 2026-10-07): the level of land a kill has to fall on as a
 ## chip beside the name, and the lands that monster lives on as the tile panel's own swatches -- which
-## lands, never which tile: finding one is the map's business (the user's, 2026-10-01).
-static func row(bounty: Dictionary, map_view: MapBuilder, width: float, note := "") -> PanelContainer:
+## lands, never which tile: finding one is the map's business (the user's, 2026-10-01). `more` is the percent more
+## the player's nodes pay on it (`Inventory.bounty_more`).
+static func row(bounty: Dictionary, map_view: MapBuilder, width: float, note := "", more := 0.0) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", flat(Color.TRANSPARENT, CARD_PAD))
 	var inner := width - CARD_PAD * 2
@@ -166,7 +168,7 @@ static func row(bounty: Dictionary, map_view: MapBuilder, width: float, note := 
 	var pays := UITheme.vbox(LINE_GAP)
 	pays.alignment = BoxContainer.ALIGNMENT_CENTER
 	pays.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pays.add_child(_sums(bounty))
+	pays.add_child(_sums(bounty, more))
 	pays.add_child(_goods(bounty))
 	poster.add_child(pays)
 	lines.add_child(poster)
@@ -192,10 +194,10 @@ static func row(bounty: Dictionary, map_view: MapBuilder, width: float, note := 
 
 
 ## What a posting pays that is a figure: the gold behind a coin and the experience behind a gem.
-static func _sums(bounty: Dictionary) -> HBoxContainer:
+static func _sums(bounty: Dictionary, more := 0.0) -> HBoxContainer:
 	var sums := _hbox(6)
-	sums.add_child(_figure(Coins.icon(), REWARD_COIN, float(bounty.get(BountyBoard.GOLD, 0))))
-	var xp := int(bounty.get(BountyBoard.XP, 0))
+	sums.add_child(_figure(Coins.icon(), REWARD_COIN, BountyBoard.gold_paid(bounty, more)))
+	var xp := BountyBoard.xp_paid(bounty, more)
 	if xp > 0:
 		sums.add_child(_figure(XP_GEM, REWARD_GEM, float(xp)))
 	return sums

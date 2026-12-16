@@ -38,8 +38,6 @@ var _plate: NinePatchRect
 var _rows: VBoxContainer
 var _click_label: Label
 var _second_label: Label
-var _per_click := 0.0
-var _per_second := 0.0
 
 
 func _init() -> void:
@@ -69,13 +67,8 @@ func _ready() -> void:
 	_lay_out()
 
 
-## `CharacterPanel.set_damage`'s figures, flashing and floating a change the same way with `announce`.
-func set_damage(per_click: float, per_second: float, announce := false) -> void:
-	if announce:
-		_announce(_click_label, _per_click, per_click)
-		_announce(_second_label, _per_second, per_second)
-	_per_click = per_click
-	_per_second = per_second
+## `CharacterPanel.set_damage`'s figures.
+func set_damage(per_click: float, per_second: float) -> void:
 	_click_label.text = BigNumber.format(per_click)
 	_second_label.text = BigNumber.format(per_second) + "/s"
 	if is_inside_tree():
@@ -126,47 +119,6 @@ static func _cut() -> ImageTexture:
 		_inside[at] = last - RIM
 	_band = ImageTexture.create_from_image(image)
 	return _band
-
-
-## As `CharacterPanel._announce`: green for more, red for less, fading back to bone, and "+n" rising
-## or "-n" sinking past the slant on the figure's row but at `Anim.NONE` -- beside, since the strip
-## stands at the top of the window, where a float off the figure's top would leave it.
-func _announce(number: Label, was: float, now: float) -> void:
-	if BigNumber.format(was) == BigNumber.format(now) or not is_inside_tree():
-		return
-	var by := roundf(now) - roundf(was)
-	var colour := Palette.LEAF_LT if by > 0.0 else Palette.BRICK_LT
-	if number.has_meta(CharacterPanel.FLASH_NAME):
-		(number.get_meta(CharacterPanel.FLASH_NAME) as Tween).kill()
-	number.add_theme_color_override("font_color", colour)
-	var fade := number.create_tween()
-	fade.tween_method(func(at: Color) -> void: number.add_theme_color_override("font_color", at),
-			colour, Palette.BONE, CharacterPanel.GAIN_TIME).set_ease(Tween.EASE_IN)
-	number.set_meta(CharacterPanel.FLASH_NAME, fade)
-	if Settings.animations != Settings.Anim.NONE:
-		_float.call_deferred(number, BigNumber.format(by, true), colour, by > 0.0)
-
-
-## Once the band has laid the new figure out, so the float stands on its row.
-func _float(number: Label, text: String, colour: Color, up: bool) -> void:
-	if not is_instance_valid(number):
-		return
-	var at := get_global_transform().affine_inverse() * number.get_global_transform() \
-			* Rect2(Vector2.ZERO, number.size)
-	var label := UITheme.label(text, colour, true)
-	label.add_theme_color_override("font_outline_color", Palette.INK)
-	label.add_theme_constant_override("outline_size", 4)
-	add_child(label)
-	var shown := label.get_minimum_size()
-	var row := clampi(floori(at.get_center().y / PIXEL), 0, _inside.size() - 1)
-	var past := (_inside[row] + RIM + 1 + _plate.size.x - _band.get_width()) * PIXEL + MARK_GAP
-	label.position = Vector2(past, at.get_center().y - shown.y / 2.0).round()
-	var rise := -CharacterPanel.GAIN_RISE if up else CharacterPanel.GAIN_RISE
-	var tween := label.create_tween().set_parallel(true)
-	tween.tween_property(label, "position:y", label.position.y + rise, CharacterPanel.GAIN_TIME) \
-			.set_ease(Tween.EASE_OUT)
-	tween.tween_property(label, "modulate:a", 0.0, CharacterPanel.GAIN_TIME).set_ease(Tween.EASE_IN)
-	tween.chain().tween_callback(label.queue_free)
 
 
 ## A mark and its figure, a row of the strip; returns the figure's Label.

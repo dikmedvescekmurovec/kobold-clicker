@@ -30,7 +30,7 @@ const GROUPS := {
 		+ LootTable.BLOW_TIMES + ["double_strike", "weapon_mods", "less_health"],
 	"Defence": ["tile_ward", "fight_clock"],
 	"Rewards": ["drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more", "elite_chance", "camp_earnings",
-		"chest_chance", "salvage_share"],
+		"chest_chance", "salvage_share", "bounty_pay"],
 	"Utility": ["bag_slots", "unburdened", "spawn_speed", "move_speed", "sight", "extra_enemies", "strength_stones",
 		"dexterity_stones", "intelligence_stones", "strength_power", "dexterity_power", "intelligence_power"],
 	"Misc": ["kills", "depth", "time"],
@@ -44,7 +44,7 @@ const ALWAYS := ["damage", "fight_clock", "sight", "kills", "time"]
 ## lift, a faster walk. A chance or a share of something is written bare.
 const SIGNED := ["crit_damage", "move_speed", "drop_rate", "item_rarity", "gold_find", "orb_find", "xp_more",
 	"click_damage", "swing_damage", "elite_damage", "first_blow", "after_click", "weapon_mods", "camp_earnings",
-	"extra_enemies"] + LootTable.BLOW_INCREASES + LootTable.BLOW_TIMES + [
+	"bounty_pay", "extra_enemies"] + LootTable.BLOW_INCREASES + LootTable.BLOW_TIMES + [
 	"strength_stones", "intelligence_stones", "dexterity_stones", "bag_slots",
 	"strength_power", "dexterity_power", "intelligence_power"]
 ## The two weaknesses' rows: points, written with the share they take off (`Encounter.weakened`), and an info mark

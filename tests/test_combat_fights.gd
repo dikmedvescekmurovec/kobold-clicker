@@ -770,17 +770,21 @@ func _test_the_dungeon() -> bool:
 			and absf(under.hp - wall) <= Encounter.GOLLUX_ROUND / 2.0,
 			"and he is the second ice wall rounded to the nearest 500k (%s for %s)"
 			% [BigNumber.format(under.hp), BigNumber.format(wall)])
+	var spent := under.time_left
 	under.advance(Encounter.WALK_IN)
 	under.hit()
 	_check(under.depth() == 1 and under.cleared() == 0, "he is not dead until he has fallen")
 	under.advance(Encounter.DEATH)
 	_check(under.depth() == 2 and under.cleared() == 1 and not under.finished,
 			"with him dead it is the second depth, and the descent goes on")
+	_check(spent < under.seconds - Encounter.DEATH and is_equal_approx(under.time_left, under.seconds - Encounter.DEATH),
+			"on a whole clock from his fall (%s of %s, %s before)" % [under.time_left, under.seconds, spent])
 	_check(is_equal_approx(Encounter.for_dungeon(1)._health_of("Gollux", block - 1),
 			roundf(Encounter.gollux_hp() * pow(Encounter.DUNGEON_GROWTH, block))),
 			"and the next Gollux is a depth's growth on")
 	# More damage gets deeper, and a depth is a real step: DUNGEON_GROWTH ^ 15 of it.
-	var damage := Encounter.gollux_hp() / 100.0
+	# Enough to beat the first Gollux inside his clock: a depth won puts the next on a whole one.
+	var damage := Encounter.gollux_hp() / 10.0
 	var weak := _descended(damage, 2.0)
 	var strong := _descended(damage * pow(Encounter.DUNGEON_GROWTH, block), 2.0)
 	_check(strong.cleared() > weak.cleared(),
@@ -1265,7 +1269,6 @@ func _test_unique_effects() -> bool:
 	glass.start()
 	glass.advance(Encounter.WALK_IN)
 	glass.hit()
-	glass._spilled = 0.0   # Or the overkill fells every body at its stand.
 	_check(glass.time_left == glass.seconds, "the clock is never pushed past its start (%s)" % glass.time_left)
 	glass.advance(5.0)
 	var before := glass.time_left
@@ -1534,8 +1537,8 @@ func _test_more_unique_effects() -> bool:
 
 
 ## Dominoes: what a one-blow kill had left over goes into the next body at its rank's share as that body
-## takes its stand, on top of the overkill every fight carries, a body it fells passes its own leftover on,
-## and nothing of the share reaches an elite.
+## takes its stand, a body it fells passes its own leftover on, and nothing of it reaches an elite. With no
+## item that carries, nothing carries (the user's, 2026-12-16).
 func _test_dominoes() -> bool:
 	var share := UniqueTable.dial("dominoes", "share") / 100.0
 	# A thousand into a hundred leaves nine hundred over.
@@ -1545,12 +1548,12 @@ func _test_dominoes() -> bool:
 	fall.advance(Encounter.DEATH)
 	_check(fall.hp == 1.0e6, "the next comes on whole (%s)" % fall.hp)
 	fall.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(fall.hp, 1.0e6 - 900.0 - 900.0 * share),
-			"and takes the overkill and the share as it stands (%s)" % (1.0e6 - fall.hp))
+	_check(is_equal_approx(fall.hp, 1.0e6 - 900.0 * share),
+			"and takes the share as it stands (%s)" % (1.0e6 - fall.hp))
 
 	# A body the carry is enough for falls as it stands, a one-blow kill, and its leftover goes on.
 	var chain := _standing(["domino"], {"damage": 999.0}, 100.0)
-	chain.health[1] = 900.0 + 900.0 * share - 10.0
+	chain.health[1] = 900.0 * share - 10.0
 	chain.health[2] = 1.0e6
 	chain.hit()
 	chain.advance(Encounter.DEATH)
@@ -1558,7 +1561,7 @@ func _test_dominoes() -> bool:
 	_check(chain.index == 1 and chain.phase == Encounter.Phase.DYING, "the carry fells a body it is enough for")
 	chain.advance(Encounter.DEATH)
 	chain.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(chain.hp, 1.0e6 - 10.0 - 10.0 * share),
+	_check(is_equal_approx(chain.hp, 1.0e6 - 10.0 * share),
 			"and what that had left over goes on at the same share (%s)" % (1.0e6 - chain.hp))
 	_check(chain.tally.get("domino_streak") == 2, "a body it fells is a one-blow kill (%s)" % [chain.tally])
 
@@ -1572,8 +1575,8 @@ func _test_dominoes() -> bool:
 	elite.hit()
 	elite.advance(Encounter.DEATH)
 	elite.advance(Encounter.WALK_IN)
-	_check(EnemyRoster.tier_of(elite.lineup[last]) == EnemyRoster.Tier.ELITE and elite.hp == 1.0e6 - 900.0,
-			"only the overkill is carried into an elite (%s)" % (1.0e6 - elite.hp))
+	_check(EnemyRoster.tier_of(elite.lineup[last]) == EnemyRoster.Tier.ELITE and elite.hp == 1.0e6,
+			"nothing is carried into an elite (%s)" % (1.0e6 - elite.hp))
 
 	# A body that took two blows carries nothing.
 	var slow := _standing(["domino"], {"damage": 59.0}, 100.0)
@@ -1582,17 +1585,25 @@ func _test_dominoes() -> bool:
 	slow.hit()
 	slow.advance(Encounter.DEATH)
 	slow.advance(Encounter.WALK_IN)
-	_check(slow.hp == 1000.0 - 20.0, "two blows of sixty topple no share, only the overkill (%s)" % slow.hp)
+	_check(slow.hp == 1000.0, "two blows of sixty carry nothing (%s)" % slow.hp)
 
-	# Cleave beside it: the whole of what was over comes off before the body is out, and the share on top.
+	# No item, no carry: a thousand into a hundred and the next comes on and stands whole.
+	var bare := _standing([], {"damage": 999.0}, 100.0)
+	bare.health[1] = 1.0e6
+	bare.hit()
+	bare.advance(Encounter.DEATH)
+	bare.advance(Encounter.WALK_IN)
+	_check(bare.hp == 1.0e6, "with no item the overkill goes nowhere (%s)" % (1.0e6 - bare.hp))
+
+	# Whirlwind (`cleave`) beside it: the whole of what was over as the body stands, and the share on top.
 	var both := _standing(["domino", "cleave"], {"damage": 999.0}, 100.0)
 	both.health[1] = 1.0e6
 	both.hit()
 	both.advance(Encounter.DEATH)
-	_check(both.hp == 1.0e6 - 900.0, "Cleave takes all of it off as the body comes on (%s)" % both.hp)
+	_check(both.hp == 1.0e6, "the next comes on whole under Whirlwind too (%s)" % both.hp)
 	both.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(both.hp, 1.0e6 - 900.0 - 900.0 - 900.0 * share),
-			"and the overkill and Dominoes its share as it stands")
+	_check(is_equal_approx(both.hp, 1.0e6 - 900.0 - 900.0 * share),
+			"and takes all of the overkill and Dominoes its share as it stands")
 	return true
 
 
@@ -1708,7 +1719,7 @@ func _test_unique_ranks() -> bool:
 	fall.hit()
 	fall.advance(Encounter.DEATH)
 	fall.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(fall.hp, 1.0e6 - 900.0 - 900.0 * four.call("dominoes", "share") / 100.0), "Dominoes at IV")
+	_check(is_equal_approx(fall.hp, 1.0e6 - 900.0 * four.call("dominoes", "share") / 100.0), "Dominoes at IV")
 	return true
 
 
@@ -1844,7 +1855,7 @@ func _test_rank_four() -> bool:
 	elite.hit()
 	elite.advance(Encounter.DEATH)
 	elite.advance(Encounter.WALK_IN)
-	_check(is_equal_approx(elite.hp, elite.health[last] - 900.0
+	_check(is_equal_approx(elite.hp, elite.health[last]
 			- 900.0 * UniqueTable.dial("dominoes", "share", iv) / 100.0 * Encounter.DOMINO_BIG),
 			"Dominoes at IV reaches an elite at half")
 

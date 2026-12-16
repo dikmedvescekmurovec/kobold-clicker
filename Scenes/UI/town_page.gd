@@ -108,10 +108,10 @@ const FORTUNE_TIPS := {
 			+ "the range it rolls in at the item's level, and how often it comes up",
 	FortuneTeller.SCOUR: "Brings a tile and the two rings of land around it, nineteen tiles, out of the fog",
 	FortuneTeller.HOMECOMING: "Moves you to a settlement or the Gollux cave you have already charted",
-	FortuneTeller.DISSOLVE: "Keeps an orb you choose from dropping in this world",
+	FortuneTeller.DISSOLVE: "Pick an orb to stop it dropping this world",
 	FortuneTeller.TRANSCEND: "Ends this world and starts a new one, worth far more",
 	# Nothing of the doubling (the user's, 2026-10-10): the price under the square says it has climbed.
-	FortuneTeller.BANISH: "Keeps a unique you choose from dropping in this world",
+	FortuneTeller.BANISH: "Pick a unique to stop it dropping this world",
 }
 
 ## `SKIP_TOLD + reading` in `inventory.tips`: that reading's answer was ticked "Don't show this again".
@@ -888,20 +888,21 @@ func _fill_board() -> void:
 		body.add_child(reward)
 	var active_at := BountyBoard.active_spot(inventory.towns)
 	var busy := not active_at.is_empty()
+	var more := inventory.bounty_more()
 	if busy and active_at != TownState.key(_spot):
 		body.add_child(BountyList.row(BountyBoard.active(inventory.towns), view, BODY_WIDTH,
-				"Taken at %s. Claim it there." % _town_at(active_at)))
+				"Taken at %s. Claim it there." % _town_at(active_at), more))
 	var postings := board.filter(func(b: Dictionary) -> bool: return BountyBoard.is_active(b))
 	postings.append_array(board.filter(func(b: Dictionary) -> bool:
 			return not BountyBoard.is_active(b) and not bool(b.get(BountyBoard.DONE, false))))
 	for bounty: Dictionary in postings:
 		var taken := BountyBoard.is_active(bounty)
 		var row := BountyList.row(bounty, view, BODY_WIDTH,
-				"Accepted." if taken and not BountyBoard.ready(bounty) else "")
+				"Accepted." if taken and not BountyBoard.ready(bounty) else "", more)
 		var action: Button
 		if not taken:
 			action = UITheme.button("Accept", "SmallGoButton",
-					"Hand in the bounty you have taken first" if busy else "Take this work on")
+					"Claim your current bounty first" if busy else "Take this work on")
 			action.disabled = busy
 			if busy:
 				row.modulate = TAB_REST
@@ -938,9 +939,10 @@ func _board_heading(board: Array, waiting: bool) -> HBoxContainer:
 ## no room for a reward that grows with the walk. Never refused: a promised piece goes in over a full bag,
 ## overencumbering the player as a drop does (the user's, 2026-11-05).
 func _claim_button(bounty: Dictionary) -> Button:
-	var gold := float(bounty.get(BountyBoard.GOLD, 0))
+	var more := inventory.bounty_more()
+	var gold := BountyBoard.gold_paid(bounty, more)
 	var prize := BountyBoard.reward_text(bounty)
-	var xp := int(bounty.get(BountyBoard.XP, 0))
+	var xp := BountyBoard.xp_paid(bounty, more)
 	return _priced("Claim", gold, "SmallGoButton", "",
 			"Hand this in for %s gold%s%s" % [BigNumber.format(gold), "" if xp == 0 else ", %d experience" % xp,
 			"" if prize.is_empty() else " and " + prize], _on_claim_pressed.bind(bounty), false)
@@ -987,9 +989,10 @@ func _on_claim_pressed(bounty: Dictionary) -> void:
 	if not BountyBoard.claim(bounty):
 		return
 	var enemy := str(bounty.get(BountyBoard.ENEMY, ""))
-	var reward := float(bounty.get(BountyBoard.GOLD, 0))
+	var more := inventory.bounty_more()
+	var reward := BountyBoard.gold_paid(bounty, more)
 	var orbs := BountyBoard.orbs_of(bounty)
-	var xp := int(bounty.get(BountyBoard.XP, 0))
+	var xp := BountyBoard.xp_paid(bounty, more)
 	inventory.earn(reward, "bounties")
 	for orb: String in orbs:
 		inventory.add_orb(orb)
@@ -1340,7 +1343,7 @@ func _fortune_why_not(reading: String) -> String:
 				return why
 		FortuneTeller.HOMECOMING:
 			if view.homes().is_empty():
-				return "You have found nowhere else to stand"
+				return "Nowhere else to go yet"
 		FortuneTeller.TRANSCEND, FortuneTeller.BANISH, FortuneTeller.DISSOLVE:
 			# Never greyed: asking is free. A short purse greys the Transcend in her question, and the
 			# banishing's screen is also where one is brought back, for nothing.

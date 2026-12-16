@@ -203,7 +203,17 @@ const STONE_TAPS := [
 ## `first_town` from then on (`TABS_OWED`, put in with it), so no old player is walked through counters they know.
 const TABS_OWED := "step_tabs"
 const TAB_SEEN := "tab:"
-## The one step with no tip in front of it (the user's, 2026-10-29): owed as the first Augmentation drops
+## The first node past tier I walked into the tree with no tip, only lines over the shade (the user's ask, 2026-12-16):
+## owed once (`DEEP_TAUGHT`) by `_check_tips` after the first node's step, while one has a free slot it fits
+## (`_deep_fit`), and taken once one is placed. `%s` is Tap or Click, then the tier and how deep it reaches.
+const DEEP_STEP := "step_deep_stone"
+const DEEP_TAUGHT := "deep_stone_taught"
+const DEEP_TAPS := [
+	"A node's tier is how many steps from the root it can sit.",
+	"1. %s the tier %d node",
+	"2. %s a free slot up to %d steps down",
+]
+## The other step with no tip in front of it (the user's, 2026-10-29): owed as the first Augmentation drops
 ## (`_on_orb_gained`), walked as the orb's is, and answered by the `augmented` tip once it is spent.
 const AUGMENT_STEP := "step_augment"
 ## The orb's step written out under a finger, whose taps say nothing of themselves (the user's ask,
@@ -960,14 +970,12 @@ func _sync_character() -> void:
 
 ## The panel's damage line: a click and a second, as the character page heads itself. Over a fight
 ## they are that fight's, so a tile's modifiers and the curses are in them; anywhere else, a fight armed
-## the way one would be. `announce` has a figure that moved say so (`CharacterPanel.set_damage`): after
-## a save, which is where gear, skills and crafting land -- never as a fight opens or closes, whose
-## tile is what moved them.
-func _show_damage(announce := false) -> void:
+## the way one would be.
+func _show_damage() -> void:
 	var fight: Encounter = _combat.fight if _combat != null and _combat.fight != null \
 			else CharacterPage.armed(inventory, inventory.stats())
-	_character.set_damage(fight.average_blow(false), fight.per_second(), announce)
-	_strip.set_damage(fight.average_blow(false), fight.per_second(), announce)
+	_character.set_damage(fight.average_blow(false), fight.per_second())
+	_strip.set_damage(fight.average_blow(false), fight.per_second())
 
 
 ## The left-hand pages and the corner buttons that open them, built before the first `_layout_ui`,
@@ -1039,7 +1047,7 @@ func _build_pages(layer: CanvasLayer) -> void:
 	# where a piece put on, taken off or crafted in the bag mid-fight reaches the fight, where the
 	# character panel's damage line moves (after the fight it may read is armed again) and where the
 	# corner buttons' red pips change.
-	for heard: Callable in [_check_achievements, _rearm, _show_damage.bind(true), _mark_new]:
+	for heard: Callable in [_check_achievements, _rearm, _show_damage, _mark_new]:
 		inventory.save_written.connect(heard, CONNECT_DEFERRED)
 	skills_page = SkillsPage.new(inventory, inventory_path, ui_scale)
 	skills_page.changed.connect(func() -> void: _pulse(_skills_button, "skill_point", _skill_point_free()))
@@ -2606,6 +2614,10 @@ func _check_tips() -> void:
 				inventory.tips.append(TABS_OWED)
 			_tip_queue.append(tip)
 			added = true
+	if (DEEP_TAUGHT not in inventory.tips and "first_stone" in inventory.tips and "step_stone" not in inventory.tips
+			and not _deep_fit().is_empty()):
+		inventory.tips.append_array([DEEP_TAUGHT, DEEP_STEP])
+		added = true
 	# Not mid-fight: a run writes nothing until it ends, and `bank_kills` saves the seen tip then.
 	if added and _combat == null:
 		_save_inventory()
@@ -2726,7 +2738,7 @@ func _spotlight() -> void:
 				if town_page.has_counter(service) and TAB_SEEN + service not in inventory.tips:
 					lit = town_page.tab(service)
 					break
-		for step: String in [] if town_page.visible else SPOTLIGHTS.values() + [AUGMENT_STEP]:
+		for step: String in [] if town_page.visible else SPOTLIGHTS.values() + [AUGMENT_STEP, DEEP_STEP]:
 			if step not in inventory.tips:
 				continue
 			if _step_taken(step):
@@ -2756,6 +2768,12 @@ func _spotlight() -> void:
 		# `str`: the last tap may have read anything, and unlike types cannot be compared.
 		var read := str(Cursors.selected()) == "spell:" + FortuneTeller.TRANSCEND
 		_spot.say(WAY_OUT_TAPS if on_mark else [], 1 if read else 0, bag_page.held_card_bottom())
+	elif _spot != null and lit_step == DEEP_STEP and bag_page.tree_first():
+		var verb := "Tap" if Cursors.touched else "Click"
+		var fit := _held_fit()
+		var tier: int = (fit if not fit.is_empty() else _deep_fit())[0].stone_tier
+		_spot.say([DEEP_TAPS[0], DEEP_TAPS[1] % [verb, tier], DEEP_TAPS[2] % [verb, tier]],
+				1 if fit.is_empty() else 2, bag_page.held_card_bottom())
 	elif _spot != null and lit_step == "step_stone" and bag_page.tree_first():
 		var verb := "Tap" if Cursors.touched else "Click"
 		_spot.say(STONE_TAPS.map(func(line: String) -> String: return line % verb),
@@ -2803,7 +2821,39 @@ func _step_taken(step: String) -> bool:
 		AUGMENT_STEP:
 			# Sold or traded up rather than spent: nothing left to walk the player through.
 			return inventory.orb_count(OrbTable.SECOND_ORB) == 0
+		DEEP_STEP:
+			# One placed, or none left with a slot to go in: nothing left to walk the player through.
+			return _deep_fit().is_empty() or inventory.skills.stones.values().any(_is_deep)
 	return false
+
+
+## Whether `stone` is a node past tier I, the kind `DEEP_STEP` walks into the tree.
+static func _is_deep(stone: Item) -> bool:
+	return stone != null and stone.is_stone() and stone.capstone.is_empty() and stone.stone_tier >= 2
+
+
+## [node, path]: a node past tier I in the bag (`only`, if given) and the deepest free slot it fits, or [] for none.
+func _deep_fit(only: Item = null) -> Array:
+	var stones := inventory.skills.stones
+	var free: Array[String] = []
+	for parent: String in [""] + stones.keys():
+		for i in SkillTree.connectors_of(parent, stones):
+			var path := SkillTree.child_of(parent, i)
+			if not stones.has(path):
+				free.append(path)
+	free.sort_custom(func(a: String, b: String) -> bool: return SkillTree.depth_of(a) > SkillTree.depth_of(b))
+	for item: Item in inventory.items if only == null else [only]:
+		if _is_deep(item) and item in inventory.items:
+			for path: String in free:
+				if inventory.can_place_stone(item, path):
+					return [item, path]
+	return []
+
+
+## `_deep_fit` for the node the bag holds, or [] while it holds none that fits.
+func _held_fit() -> Array:
+	var held := bag_page.held_stone()
+	return [] if held == null else _deep_fit(held)
 
 
 ## The next thing to press for an owed step, or null while there is none.
@@ -2860,6 +2910,15 @@ func _step_target(step: String) -> Control:
 						return bag_page.square_of(item)
 				return null
 			return bag_page.free_slot()
+		DEEP_STEP:
+			# The star's tree, the deep node beside it, the deepest free slot that node fits.
+			var fit := _deep_fit()
+			if fit.is_empty():
+				return null
+			if not bag_page.tree_first():
+				return _skills_button
+			var held := _held_fit()
+			return bag_page.square_of(fit[0]) if held.is_empty() else bag_page.tree_square(held[1])
 		"step_town":
 			# "A proper place": Enter town, struck off as a town opens (`_on_town_pressed`).
 			return tile_panel.town_button

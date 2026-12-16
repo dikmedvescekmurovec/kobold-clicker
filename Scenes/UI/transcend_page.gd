@@ -44,6 +44,8 @@ const STAR_ART := 58
 ## `BagPage.SKIP_CONFIRM + WAY_ON` in `inventory.tips`: the way on's question was ticked "Don't show this
 ## again". Only ever written on a Transcend, which goes straight on to the main scene's one write.
 const WAY_ON := "new_world"
+## `BagPage.SKIP_CONFIRM + NAMING`: an heirloom made is no longer asked for a name (the user's, 2026-12-16).
+const NAMING := "name_heirloom"
 ## The way on: her cracked orb at twice its art, in a breathing light.
 const ORB_SIDE := 64
 const ORB_REACH := 14.0
@@ -182,11 +184,14 @@ func _show_choice() -> void:
 
 
 ## The heirloom just made, back on the choice, and asked for a name over it: what is typed goes in its
-## name's place from then on (`Item.nickname`); Cancel, or its own name, leaves it be.
+## name's place from then on (`Item.nickname`); Cancel, or its own name, leaves it be. Not asked once ticked away.
 func _name_heirloom(item: Item) -> void:
 	_made = true
 	_show_choice()
-	var prompt := TextPrompt.new("Name your heirloom", item.base_name(), "Name", Inventory.NAME_MOST, _ui_scale)
+	if BagPage.SKIP_CONFIRM + NAMING in _inventory.tips:
+		return
+	var prompt := TextPrompt.new("Name your heirloom", item.base_name(), "Name", Inventory.NAME_MOST, _ui_scale, true)
+	prompt.ticked.connect(func() -> void: _inventory.tips.append(BagPage.SKIP_CONFIRM + NAMING))
 	prompt.entered.connect(func(text: String) -> void:
 		var called := text.strip_edges().left(Inventory.NAME_MOST)
 		item.nickname = "" if called == item.base_name() else called)

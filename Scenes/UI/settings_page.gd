@@ -31,9 +31,9 @@ const CONTROLS_TITLE := "Controls"
 const ANIM_NAMES := ["None", "Low", "Full"]
 ## `Settings.Uniques` in order: what a heading's Sell all and bin do with a unique among the handful.
 const UNIQUES_NAMES := ["Ask", "Sell", "Keep"]
-const UNIQUES_TIPS := ["A unique among the handful is asked about on its own",
-		"A unique among the handful is sold or discarded with the rest",
-		"A unique among the handful is left in the bag"]
+const UNIQUES_TIPS := ["Ask before selling or discarding a unique",
+		"Sell or discard uniques with the rest",
+		"Keep uniques in the bag"]
 const UNIQUES_LABEL := "Uniques when a whole level is sold or discarded"
 ## The loot filter's rows (`_draw_filter`): the least rarity kept, in `ItemRarity.Rarity`'s order from
 ## common, Unique keeping only uniques (and skill nodes: the user's, 2026-12-09); the least material, in the materials' order (`LootTable` `material`); the steps the least

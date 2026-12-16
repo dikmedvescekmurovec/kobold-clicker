@@ -45,11 +45,9 @@ const PAIR_GAP := 8
 ## how long that takes to fade.
 const FLASH := Color(1.8, 1.8, 1.8)
 const FLASH_TIME := 0.25
-## A "+n" floating off the bar or a figure: how far, in panel pixels, and how long.
+## A "+n" floating off the bar: how far, in panel pixels, and how long.
 const GAIN_RISE := 8.0
 const GAIN_TIME := 0.9
-## The meta a damage figure keeps its colour's flash under, so the next change can cut it short.
-const FLASH_NAME := "flash"
 
 var level := 1
 var xp := 0
@@ -78,9 +76,6 @@ var _bar: NinePatchRect
 var _fill: Control
 var _flash: Tween
 var _badge_flash: Tween
-## The two figures as last shown, which a change is measured from.
-var _per_click := 0.0
-var _per_second := 0.0
 
 
 func _init() -> void:
@@ -142,49 +137,13 @@ func set_state(new_level: int, new_xp: int) -> void:
 
 
 ## Shows what a click does and what a second of the weapon swinging does, on average -- the character
-## page's two headline numbers (`Encounter.average_blow`, `Encounter.per_second`). With `announce`, a
-## number that moved says so (`_announce`): the owner asks for it where gear or skills changed it, not
-## where a fight opening or closing did.
-func set_damage(per_click: float, per_second: float, announce := false) -> void:
-	if announce:
-		_announce(_click_label, _per_click, per_click)
-		_announce(_second_label, _per_second, per_second)
-	_per_click = per_click
-	_per_second = per_second
+## page's two headline numbers (`Encounter.average_blow`, `Encounter.per_second`). A change is not
+## marked (the user's, 2026-12-16).
+func set_damage(per_click: float, per_second: float) -> void:
 	_click_label.text = BigNumber.format(per_click)
 	_second_label.text = BigNumber.format(per_second) + "/s"
 	if is_inside_tree():
 		_lay_out()
-
-
-## A number that moved from `was` to `now`: it flashes green for more or red for less and fades back
-## to bone, and "+n" floats up off it in green or "-n" down off it in red -- the float not at
-## `Anim.NONE`. Only where the figure written moved: "1.23M" to "1.23M" says nothing.
-func _announce(number: Label, was: float, now: float) -> void:
-	if BigNumber.format(was) == BigNumber.format(now) or not is_inside_tree():
-		return
-	var by := roundf(now) - roundf(was)
-	var colour := Palette.LEAF_LT if by > 0.0 else Palette.BRICK_LT
-	# A second change cuts the first one's flash short, or the two would fight over the colour.
-	if number.has_meta(FLASH_NAME):
-		(number.get_meta(FLASH_NAME) as Tween).kill()
-	number.add_theme_color_override("font_color", colour)
-	var fade := number.create_tween()
-	fade.tween_method(func(at: Color) -> void: number.add_theme_color_override("font_color", at),
-			colour, Palette.BONE, GAIN_TIME).set_ease(Tween.EASE_IN)
-	number.set_meta(FLASH_NAME, fade)
-	if Settings.animations != Settings.Anim.NONE:
-		# Once the line has laid the new figure out, so the float stands over where it is now.
-		_float_change.call_deferred(number, BigNumber.format(by, true), colour, by > 0.0)
-
-
-func _float_change(number: Label, text: String, colour: Color, up: bool) -> void:
-	if not is_instance_valid(number):
-		return
-	# Where the number stands in the panel's own pixels, through the line's turn when mirrored.
-	var at := get_global_transform().affine_inverse() * number.get_global_transform() \
-			* Rect2(Vector2.ZERO, number.size)
-	_float(text, colour, at.get_center().x, at.position.y if up else at.end.y, up)
 
 
 ## `text` floating up off `edge` or down off it, centred on `middle` (both the panel's own pixels,

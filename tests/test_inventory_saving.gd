@@ -135,35 +135,23 @@ func _test_saving() -> bool:
 	_check(from_v2.total() == 1, "a save from before equipment keeps its items")
 	_check(from_v2.equipment.worn.is_empty(), "and wears nothing")
 
-	# The rules go with the bag, and a save from before them has none -- an absent key and an empty
-	# list read the same, which is what makes the migration nothing at all.
-	var ruled := Inventory.new()
-	ruled.add(Item.rolled("Wooden Sword", ItemRarity.Rarity.RARE, rng, 4))
-	ruled.set_autodiscard(2, true)
-	ruled.set_autodiscard(5, true)
-	_check(ruled.save(TEST_PATH), "an inventory with rules saves")
-	var ruled_back := Inventory.load_from(TEST_PATH)
-	_check(ruled_back.autodiscards(2) and ruled_back.autodiscards(5),
-			"and its rules come back")
-	_check(not ruled_back.autodiscards(4), "only the ones that were set")
-	_check(ruled_back.total() == 1, "with its items")
 	file = FileAccess.open(TEST_PATH, FileAccess.WRITE)
 	file.store_string('{"version": 4, "first_elite_taken": false, "items": ' +
 			'[{"type": "Wooden Sword", "rarity": "rare", "level": 3, "mods": []}]}')
 	file.close()
 	var from_v4 := Inventory.load_from(TEST_PATH)
-	_check(from_v4.total() == 1 and from_v4.autodiscard.is_empty(),
-			"a save from before the rules keeps its items and carries none")
+	_check(from_v4.total() == 1, "a version 4 save keeps its items")
 
 	# The purse goes the same way: a save from before gold simply has none, and an absent key reads as
-	# an empty one rather than as a reason to start the bag over.
+	# an empty one rather than as a reason to start the bag over. Its level rules (gone 2026-12-16) are
+	# stepped over: nothing is left behind by them.
 	file = FileAccess.open(TEST_PATH, FileAccess.WRITE)
 	file.store_string('{"version": 5, "first_elite_taken": false, "autodiscard": [3], "items": ' +
 			'[{"type": "Wooden Sword", "rarity": "rare", "level": 3, "mods": []}]}')
 	file.close()
 	var from_v5 := Inventory.load_from(TEST_PATH)
-	_check(from_v5.total() == 1 and from_v5.autodiscards(3),
-			"a save from before gold keeps its items and its rules")
+	_check(from_v5.total() == 1 and not from_v5.leaves_behind(from_v5.items[0], 3),
+			"a save from before gold keeps its items, and its old level rule leaves nothing behind")
 	_check(from_v5.gold == 0, "and comes back empty-handed, not at %d" % from_v5.gold)
 	# A hand-edited purse: nonsense is stepped over and a debt is not a thing the game can hold.
 	file = FileAccess.open(TEST_PATH, FileAccess.WRITE)
@@ -566,23 +554,6 @@ func _test_the_map_keeps_what_dropped() -> bool:
 	_check(_bag_squares(main).size() == 1, "and off the panel")
 	_check(not Inventory.load_from(TEST_PATH).items.has(deeper), "and off the disk")
 
-	# A level with a rule on it and nothing in it keeps its heading, which is the only place the rule
-	# can be turned off again.
-	main.bag_page._on_autodiscard_toggled(true, 9)
-	await process_frame
-	_check(main.inventory.autodiscards(9), "the Auto button sets the rule")
-	_check(Inventory.load_from(TEST_PATH).autodiscards(9), "and writes it")
-	var empty_heading := false
-	for section: Node in main.bag_page._sections.get_children():
-		if not (section is HBoxContainer):
-			continue
-		for label: Node in section.get_children():
-			# "Level 9" in red while the rule is on, because the toggle's pressed face is far too
-			# quiet to read a state off.
-			if label is Label and (label as Label).text == "Level 9" \
-					and (label as Label).get_theme_color("font_color") == Palette.BRICK:
-				empty_heading = true
-	_check(empty_heading, "a level with a rule and no items still has its heading")
 	# The bin asks first, and Cancel leaves the level alone.
 	var held: int = main.inventory.total()
 	_press_bin(main)
@@ -630,7 +601,6 @@ func _test_the_map_keeps_what_dropped() -> bool:
 			"and not being asked again is written down")
 	main.bag_page._ask("clear", "", "", "", "LightButton", func() -> void: pass)
 	_check(main.bag_page._confirm == null, "so the next press asks nothing")
-	main.bag_page._on_autodiscard_toggled(false, 9)
 
 	# A unique among the handful is a second question: the ordinary pieces go on the first answer
 	# (which the tick above now skips), the unique stays and is asked about by name.
@@ -827,7 +797,7 @@ func _test_a_farm_run_holds_its_loot() -> bool:
 	return true
 
 
-## A level the player is done with never reaches them: not the bag, not the counter, not either
+## What the loot filter leaves behind never reaches the player: not the bag, not the counter, not either
 ## list. It is counted, and the count is said once at the end -- which is the whole of "noted, but
 ## not shown". And a bag with no room says so while the run is going, in time to do something about it.
 func _test_a_rule_keeps_finds_off_the_screen() -> bool:
@@ -842,11 +812,11 @@ func _test_a_rule_keeps_finds_off_the_screen() -> bool:
 		await process_frame
 
 	main.inventory.tips.append(Inventory.FIRST_DEATH)
-	# Everything this tile can drop is at a level the player has finished with. A tile's ceiling is
-	# its level, so ruling out every level up to it rules out the lot.
+	# Everything this tile can drop is left behind: the sixth wall's loot filter keeping only uniques, and
+	# none drops before kill 100.
 	var here := MapBuilder.CENTER
-	for level in range(1, MapBuilder.item_level_of(here) + LootTable.TIER_LEVEL.values().max() + 1):
-		main.inventory.set_autodiscard(level, true)
+	main.inventory.farthest_land = MapBuilder.START_LAND_RADIUS + 6 * MapBuilder.WALL_STEP
+	Settings.filter_rarity = ItemRarity.Rarity.UNIQUE
 	# And the bag is full, so the warning has something to say.
 	for i in Inventory.CAPACITY:
 		main.inventory.items.append(_piece(ItemRarity.Rarity.ELITE, 99))
@@ -867,12 +837,13 @@ func _test_a_rule_keeps_finds_off_the_screen() -> bool:
 	main._on_farm_pressed()
 	_check(main._combat != null, "a run starts")
 	if main._combat == null:
+		Settings.filter_rarity = 0
 		main.queue_free()
 		return true
 	var fight: Encounter = main._combat.fight
 	var combat: CombatScene = main._combat
 	fight.loot_rng.seed = WORLD_SEED
-	# An orb is thrown out of a body exactly as a find is, and no autodiscard rule filters one -- so
+	# An orb is thrown out of a body exactly as a find is, and the filter leaves none behind -- so
 	# the arena is not empty of *everything*, it is empty of finds. Counted rather than seeded away:
 	# what lands is the run's own business, and the check below subtracts it.
 	var orbs: Array = []
@@ -919,6 +890,7 @@ func _test_a_rule_keeps_finds_off_the_screen() -> bool:
 	await process_frame
 	_check(main.inventory.total() == Inventory.CAPACITY, "the run banked nothing, because it kept nothing")
 	_check(main.inventory.gold > 0, "but it banked its gold: %d" % main.inventory.gold)
+	Settings.filter_rarity = 0
 	main.queue_free()
 	return true
 
@@ -1005,7 +977,8 @@ func _test_key_clicks() -> bool:
 
 ## The ordinary bag's tree, during a run: there only under the star, never at a counter, a node open wearing
 ## Place instead (the user's, 2026-11-08);
-## a node let go on a free slot is placed inert and saved; an orb lands on an inert node alone; a press on one
+## a node let go on a free slot is placed inert and saved; an orb lands on an inert node, and on a working one only
+## once asked, which puts it to sleep, its point back (the user's, 2026-12-16); a press on one
 ## with nothing in hand says why it does nothing; and a placed node has no grip to move it by.
 func _test_tree_in_run() -> bool:
 	var run := Inventory.new()
@@ -1074,19 +1047,25 @@ func _test_tree_in_run() -> bool:
 	_check(Inventory.load_from(TEST_PATH).skills.stones["0.0"].inert, "and written at once")
 	_check(page._tree._told.is_empty() and page._tree.shelves["0.0"].material != null, "and draws grey")
 
-	var orb: String = OrbTable.orbs().filter(func(which: String) -> bool:
-			return OrbTable.can_apply(which, found) and OrbTable.can_apply(which, awake))[0]
+	# Not a Transmutation, which would also ask about the rarity.
+	var fits := func(which: String) -> bool: return OrbTable.can_apply(which, found) and OrbTable.can_apply(which, awake)
+	var orb: String = OrbTable.orbs().filter(fits).filter(func(which: String) -> bool:
+			return which != "Orb of Transmutation")[0]
 	run.add_orb(orb, 2)
 	page._armed = orb
-	page._on_tree_pressed("0")
-	_check(run.orbs[orb] == 2, "in a run an orb does not go on a node already working")
 	page._on_tree_pressed("0.0")
-	_check(run.orbs[orb] == 1, "and goes on an inert one")
-	awake.mods = ModifierTable.roll(awake.type, 1, RandomNumberGenerator.new(), 1, 1)
-	run.add_orb("Orb of Divinity", 1)
-	page._armed = "Orb of Divinity"
+	_check(run.orb_count(orb) == 1 and page._confirm == null, "an orb goes on an inert node, asking nothing")
+	run.skills.ranks["0"] = 1
 	page._on_tree_pressed("0")
-	_check(run.orb_count("Orb of Divinity") == 1, "nor a Divinity (the user's, 2026-12-11)")
+	_check(run.orb_count(orb) == 1 and page._confirm != null, "on a working one it asks first")
+	_deep_button(page._confirm, "Cancel").pressed.emit()
+	_check(run.orb_count(orb) == 1 and not awake.inert and run.skills.rank_of("0") == 1, "and Cancel leaves it working")
+	page._on_tree_pressed("0")
+	_deep_button(page._confirm, "Craft").pressed.emit()
+	_check(run.orb_count(orb) == 0 and awake.inert and run.skills.rank_of("0") == 0,
+			"Craft spends the orb and puts the node to sleep, its point back")
+	_check(Inventory.load_from(TEST_PATH).skills.stones["0"].inert, "and is written so")
+	awake.inert = false  # Awake again for the spending below.
 	page._armed = ""
 	page._on_tree_pressed("0.0")
 	_check(page._tree._told == "0.0" and page._tree.has_meta(TipCard.NOW),
@@ -1122,6 +1101,50 @@ func _test_tree_in_run() -> bool:
 	page._tree_reset.pressed.emit()
 	_check(run.skills.spent() == 0 and page._tree_reset.disabled and page._tree_points.text == "4 skill points",
 			"and takes them back")
+	page.queue_free()
+	await process_frame
+	return true
+
+
+## The star's tree redrawn (a craft, a placing: `refresh`) stays where it was scrolled to, and a tree opened
+## again starts at the top.
+func _test_tree_keeps_scroll() -> bool:
+	var run := Inventory.new()
+	for path: String in ["0", "1", "2", "0.0", "0.1", "0.2", "1.0", "1.1", "1.2"]:
+		if not SkillTree.exists(path, run.skills.stones):
+			continue
+		var stone := Item.new()
+		stone.type = "Strength Node"
+		stone.rarity = ItemRarity.Rarity.RARE
+		stone.stone_tier = 3
+		stone.connectors = 3
+		stone.stats = Item.scaled_stats(stone.type, 1)
+		run.skills.stones[path] = stone
+	var page := BagPage.new(run, TEST_PATH, 2.0)
+	page.area = Rect2(0, 0, 1152, 300)
+	root.add_child(page)
+	page.tree_open = true
+	page.refresh()
+	await process_frame
+	await process_frame
+	var scroll := page._tree.get_parent() as ScrollContainer
+	var most := scroll.get_v_scroll_bar().max_value - scroll.get_v_scroll_bar().page
+	_check(most > 20, "the tree runs past its box (%s nodes, %s px more)" % [run.skills.stones.size(), most])
+	scroll.scroll_vertical = int(most)
+	var at := scroll.scroll_vertical
+	page.refresh()
+	await process_frame
+	await process_frame
+	var again := page._tree.get_parent() as ScrollContainer
+	_check(again != scroll and again.scroll_vertical == at,
+			"redrawn, the tree stays scrolled (%s, was %s)" % [again.scroll_vertical, at])
+	page.tree_open = false
+	page.refresh()
+	page.tree_open = true
+	page.refresh()
+	await process_frame
+	await process_frame
+	_check((page._tree.get_parent() as ScrollContainer).scroll_vertical == 0, "opened again, it starts at the top")
 	page.queue_free()
 	await process_frame
 	return true
@@ -1227,6 +1250,7 @@ func _test_drag_and_drop() -> bool:
 			"a node dragged by its grip onto a free slot moves there (%s)" % [inventory.skills.stones.keys()])
 	stones.queue_free()
 	_check(await _test_tree_in_run() == true, "the tree in a run tests ran to the end")
+	_check(await _test_tree_keeps_scroll() == true, "the tree's scroll tests ran to the end")
 	var back := InputEventMouseMotion.new()
 	Input.parse_input_event(back)
 	await process_frame

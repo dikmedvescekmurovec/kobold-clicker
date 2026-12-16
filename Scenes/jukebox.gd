@@ -11,6 +11,9 @@ const MUSIC_DIR := "res://Sounds/Music/ogg"
 const IDLE := "Ambient"
 const BATTLE := "Action"
 const NIGHT := "Dark Ambient 3"
+## Seconds one track takes to fade into the next (the user's ask, 2026-12-16): the old fades out as the new
+## fades in, both playing meanwhile.
+const FADE := 1.5
 
 ## A press of any button, and of a toggle (a button held down on its own, not a tab of a group).
 var button := _player(preload("res://Sounds/UI/click1.ogg"))
@@ -19,7 +22,10 @@ var toggle := _player(preload("res://Sounds/UI/click4.ogg"))
 var page := _player(preload("res://Sounds/UI/bookFlip2.ogg"))
 var coins := _player(preload("res://Sounds/UI/handleCoins.ogg"))
 
+## The track playing, and the one fading out under it while `_fade` runs; the two swap at every change.
 var _music := AudioStreamPlayer.new()
+var _fading := AudioStreamPlayer.new()
+var _fade: Tween
 ## Every track of `MUSIC_DIR`, looped, under the name it starts with.
 var _tracks := {IDLE: [], BATTLE: [], NIGHT: []}
 var _page_flipped_at := -1
@@ -28,8 +34,9 @@ var _page_flipped_at := -1
 func _init() -> void:
 	for player: AudioStreamPlayer in [button, toggle, page, coins]:
 		add_child(player)
-	_music.bus = Settings.MUSIC_BUS
-	add_child(_music)
+	for player: AudioStreamPlayer in [_music, _fading]:
+		player.bus = Settings.MUSIC_BUS
+		add_child(player)
 	for file in ResourceLoader.list_directory(MUSIC_DIR):
 		for kind: String in _tracks:
 			if file.begins_with(kind):
@@ -43,13 +50,29 @@ func _enter_tree() -> void:
 
 
 ## A random track of `kind` from its start, unless one of that kind is already playing, so a retried
-## fight's music carries on through the close and the open.
+## fight's music carries on through the close and the open. Over a track playing, the two cross over
+## `FADE` seconds; a change mid-fade cuts the track already fading out. Volume is the player's own, the
+## setting the bus's (`Settings.MUSIC_BUS`), so the fade never fights the slider.
 func play_music(kind: String) -> void:
 	var tracks: Array = _tracks[kind]
 	if tracks.is_empty() or (_music.playing and _music.stream in tracks):
 		return
+	if _fade != null:
+		_fade.kill()
+	_fading.stop()
+	var old := _music
+	_music = _fading
+	_fading = old
 	_music.stream = tracks.pick_random()
+	_music.volume_linear = 0.0 if old.playing else 1.0
 	_music.play()
+	if not old.playing:
+		return
+	_fade = create_tween().set_parallel().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade.tween_property(_music, "volume_linear", 1.0, FADE)
+	_fade.tween_property(old, "volume_linear", 0.0, FADE)
+	_fade.chain().tween_callback(old.stop)
+
 
 
 ## A panel shown or hidden, once a frame: one page swapped for another is one flip.

@@ -150,6 +150,8 @@ func _test_golden_save() -> bool:
 	# What every write stamps afresh: the hour, and the build that wrote it.
 	for key: String in ["saved_at", "version"]:
 		golden.erase(key)
+	# The level rules went with the bag's Auto (2026-12-16): read past, never written again.
+	golden.erase("autodiscard")
 	# Its nodes were rolled under older numbers and are drawn again as they load (`Item._renumber`, 2026-12-15):
 	# as many lines, each lock kept, and the rest of the node as saved; a capstone loses its lines and stats.
 	var nodes: Array = []

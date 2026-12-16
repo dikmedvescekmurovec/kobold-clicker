@@ -309,9 +309,10 @@ func _test_orb_verbs() -> bool:
 				and climbing.mods.size() >= int(step_band[0]) and climbing.mods.size() <= int(step_band[1]),
 				"alchemy raises it to %s keeping its lines (%s)" % [ItemRarity.name_of(step), climbing.mods])
 	_check(not OrbTable.can_apply("Orb of Alchemy", climbing), "and stops at epic, never unique")
-	# No orb lowers a rarity (the user's, 2026-12-04): Transmutation is for common and magic alone.
-	var high := Item.rolled("Leather Boots", ItemRarity.Rarity.RARE, rng, 2)
-	_check(not OrbTable.can_apply("Orb of Transmutation", high), "transmutation refuses a rare")
+	# Transmutation takes any rarity but unique, down to magic (the user's, 2026-12-16).
+	var high := Item.rolled("Leather Boots", ItemRarity.Rarity.ELITE, rng, 2)
+	_check(OrbTable.apply("Orb of Transmutation", high, rng) and high.rarity == ItemRarity.Rarity.UNCOMMON
+			and high.mods.size() <= OrbTable.room(high), "transmutation takes an epic down to magic")
 	var bare := Item.rolled("Iron Greaves", ItemRarity.Rarity.COMMON, rng, 1)
 	_check(not OrbTable.can_apply("Orb of Chaos", bare), "a common has nothing to chaos")
 
@@ -689,12 +690,29 @@ func _test_crafting_from_the_bag() -> bool:
 	_check(sword.rarity == ItemRarity.Rarity.RARE, "divine kept the rarity")
 	_check(main.inventory.orb_count("Orb of Divinity") == 0, "the divine orb was spent")
 
-	# No orb lowers a rarity (the user's, 2026-12-04): a Transmutation on a rare is refused, asks nothing
-	# and costs nothing.
+	# A Transmutation on a rare asks first (the user's, 2026-12-16): Cancel costs nothing, Transmute makes it
+	# magic, and a ticked "Don't show this again" asks no more.
+	main.inventory.add_orb("Orb of Transmutation")
 	main.bag_page._on_orb_pressed("Orb of Transmutation")
 	craft.call(sword)
-	_check(main.bag_page._confirm == null and sword.rarity == ItemRarity.Rarity.RARE
-			and main.inventory.orb_count("Orb of Transmutation") == 1, "transmuting a rare is refused, unspent")
+	_check(main.bag_page._confirm != null and sword.rarity == ItemRarity.Rarity.RARE
+			and main.inventory.orb_count("Orb of Transmutation") == 2, "transmuting a rare asks first")
+	_confirm_button(main, "Cancel").pressed.emit()
+	_check(sword.rarity == ItemRarity.Rarity.RARE and main.inventory.orb_count("Orb of Transmutation") == 2,
+			"and Cancel leaves it, unspent")
+	craft.call(sword)
+	(main.bag_page._confirm.find_child(BagPage.TICK_NAME, true, false) as Button).button_pressed = true
+	_confirm_button(main, "Transmute").pressed.emit()
+	_check(sword.rarity == ItemRarity.Rarity.UNCOMMON and main.inventory.orb_count("Orb of Transmutation") == 1,
+			"Transmute makes it magic, one orb spent")
+	main.inventory.add_orb("Orb of Alchemy")
+	main.bag_page._on_orb_pressed("Orb of Alchemy")
+	craft.call(sword)
+	main.inventory.add_orb("Orb of Transmutation")
+	main.bag_page._on_orb_pressed("Orb of Transmutation")
+	craft.call(sword)
+	_check(main.bag_page._confirm == null and sword.rarity == ItemRarity.Rarity.UNCOMMON,
+			"and ticked away, the next asks nothing")
 	main.bag_page._on_orb_pressed("Orb of Transmutation")
 	# The tray is drawn again by that, and the card below is placed off its squares.
 	for i in 2:
@@ -1225,6 +1243,35 @@ func _test_first_steps() -> bool:
 	_check(lit.call() == null and "step_stone" not in main.inventory.tips
 			and main.inventory.skills.stones.values().has(stone), "and placed, the step is taken")
 	_check(main._tutored(), "every step taken, the doll may be folded again")
+
+	# The first node past tier I: no tip, only its lines over the shade, then the node, then a slot it reaches
+	# (the user's ask, 2026-12-16).
+	var deep := Item.new()
+	deep.type = "Strength Node"
+	deep.stone_tier = 2
+	deep.connectors = 1
+	deep.stats = Item.scaled_stats(deep.type, 1)
+	main.inventory.add(deep)
+	main.bag_page.refresh()
+	main._check_tips()
+	_check(main.DEEP_STEP in main.inventory.tips and main._tip_panel == null, "a tier II node owes a step, no tip")
+	_check(lit.call() == main.bag_page.square_of(deep) and taps.call() == [false, true, false],
+			"the tier II node is lit, its line in ink")
+	main.bag_page.select_piece(deep)
+	var deep_slot: Control = lit.call()
+	var deep_path: String = main.bag_page._tree.squares.find_key(deep_slot) if deep_slot != null else ""
+	_check(SkillTree.depth_of(deep_path) == 2 and taps.call() == [false, false, true],
+			"then a slot two steps down, and its line")
+	main.bag_page._on_tree_pressed(deep_path)
+	_check(lit.call() == null and main.DEEP_STEP not in main.inventory.tips
+			and main.inventory.skills.stones.get(deep_path) == deep, "and placed, the step is taken")
+	var again := Item.new()
+	again.type = "Strength Node"
+	again.stone_tier = 2
+	again.stats = Item.scaled_stats(again.type, 1)
+	main.inventory.add(again)
+	main._check_tips()
+	_check(main.DEEP_STEP not in main.inventory.tips, "a second one owes nothing")
 	main.queue_free()
 	_clear_save()
 	return true

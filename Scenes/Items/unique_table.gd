@@ -234,7 +234,7 @@ const UNIQUES := {
 	# --- Crits and the lineup ---
 	"duelists_buckler": {
 		"name": "Duelist's Buckler", "base": "Wooden Shield",
-		"hint": "Your first blow against each enemy is a crit.",
+		"hint": "Your first blow against every enemy is a crit.",
 		"mods": ["added_crit_damage", "added_crit"],
 		"effect": "opening_strike",
 		"effect_text": ["Your first blow against every enemy is a crit.",

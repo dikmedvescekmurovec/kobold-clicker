@@ -593,18 +593,24 @@ static func _read(data: Variant, lost: Array) -> Item:
 			item.mods.append(mod)
 	if renumber:
 		item._renumber()
+	elif item.is_stone() and item.mods.any(
+			func(mod: Dictionary) -> bool: return mod["id"] in SkillTree.RETIRED.get(item_type, [])):
+		item._renumber(true)
 	return item
 
 
 ## A node saved under an older table of numbers (`NODE_NUMBERS`), new on this one: each line at the tier it stood
 ## at, its number drawn again in that tier's band. A line its base no longer rolls is
 ## drawn again from the pool, keeping only its lock; gear's elite chance and less health are the node's own lines.
-func _renumber() -> void:
+## `retired_only`: only `SkillTree.RETIRED`'s lines are drawn again, the rest kept as they are.
+func _renumber(retired_only := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var own: Array = SkillTree.lines_for(type, mod_level())
 	for i in mods.size():
 		var mod := mods[i]
+		if retired_only and not mod["id"] in SkillTree.RETIRED.get(type, []):
+			continue
 		var id: String = ModifierTable.NODE_LINES.get(mod["id"], mod["id"])
 		var others: Array[Dictionary] = []
 		others.assign(mods.filter(func(other: Dictionary) -> bool: return other != mod))

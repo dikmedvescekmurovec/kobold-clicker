@@ -184,8 +184,6 @@ func _shoot_inventory() -> void:
 			["Ruby Amulet", ItemRarity.Rarity.ELITE, 7],
 			["Wooden Sword", ItemRarity.Rarity.ELITE, 12]]:
 		main.inventory.add(Item.rolled(spec[0], spec[1], rng, spec[2]))
-	# One level ruled out, so the shot shows an Auto button held down next to one that is not.
-	main.inventory.set_autodiscard(12, true)
 	# A purse worth a few tiles' farming, so the footer at the bottom of the panel is photographed
 	# with a number in it rather than at nothing.
 	main.inventory.gold = 3847
@@ -322,19 +320,6 @@ func _shoot_inventory() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://ui_two_handed.png")
 	print("Saved ", ProjectSettings.globalize_path("user://ui_two_handed.png"))
-	# The panel's figures announcing a change, a click up and a second down, caught mid-float: the one
-	# shot here taken with animations on.
-	var animations := Settings.animations
-	Settings.animations = Settings.Anim.DEFAULT
-	var per_click: float = main._character._per_click
-	var per_second: float = main._character._per_second
-	main._character.set_damage(per_click + 5.0, maxf(per_second - 2.0, 0.0), true)
-	for i in 4:
-		await process_frame
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("user://ui_damage_change.png")
-	print("Saved ", ProjectSettings.globalize_path("user://ui_damage_change.png"))
-	Settings.animations = animations
 	main.queue_free()
 	await process_frame
 	for scratch in [SCRATCH_SAVE, SCRATCH_MAP]:

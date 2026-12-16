@@ -62,8 +62,9 @@ const FIRST_WALL_HP := 34272.0
 const WALL_GROWTH := 16.0
 const WALL_GROWTH_STEP := 4.0
 const WALL_BODIES := 28.0
-## The dungeon: a block of fifteen floors that repeats for ever, Gollux on the last.
-const DUNGEON := {"enemies": 15, "seconds": 60.0, "elite_every": 5, "boss_last": true}
+## The dungeon: a block of fifteen floors that repeats for ever, Gollux on the last. Its clock is a depth's: whole
+## again as each Gollux falls (`_kill`; the user's 30 s, 2026-12-16, one 60 s clock a descent until then).
+const DUNGEON := {"enemies": 15, "seconds": 30.0, "elite_every": 5, "boss_last": true}
 ## Where its creatures live (`EnemyRoster`) and what is drawn behind them: no land on the map.
 const DUNGEON_ENV := "cave"
 ## A floor's health over the one above it: nine times a depth, slower than the walls' sixteen (the
@@ -416,8 +417,8 @@ var _burns_left := PackedFloat64Array()
 ## What its death hands the next body (`_kill`).
 var _domino := false      ## it fell to its first blow
 var _carried := 0.0       ## Dominoes' share of what that blow had left over
-var _spilled := 0.0       ## all that the killing blow had left over, which the next takes as it stands
-var _overkill := 0.0      ## what Cleave carries
+var _spilled := 0.0       ## Whirlwind's: all the killing blow had left over, which the next takes as it stands
+var _overkill := 0.0      ## what the rank IV Headsman carries off the next body before it is out
 var _executed := 0.0      ## the health a rank IV Headsman's execution took
 
 
@@ -1386,16 +1387,19 @@ func _kill(swung := false) -> void:
 	phase = Phase.DYING
 	phase_left = DEATH
 	_swing = 1.0 if swung and "metronome" in effects and _peak("metronome") else 0.0
-	# What the killing blow had past the body's health: every fight carries the whole of it into the next body
-	# as it stands, and fells it if it is enough (the user's, 2026-12-09); Cleave the whole of it again off the
-	# next before it is out, Dominoes its rank's share where the body fell to its first blow, and the Headsman
-	# at IV what an execution took.
+	# What the killing blow had past the body's health carries only under an item (the user's, 2026-12-16; every
+	# fight carried it from 2026-12-09): Whirlwind (`cleave`) the whole of it into the next body as it stands,
+	# felling it if it is enough; Dominoes its rank's share where the body fell to its first blow; the Headsman at
+	# IV what an execution took, off the next before it is out, never felling it.
 	var over := maxf(0.0, -hp)
-	_spilled = over
-	_overkill = (over if "cleave" in effects else 0.0) + _executed
+	_spilled = over if "cleave" in effects else 0.0
+	_overkill = _executed
 	_executed = 0.0
 	_carried = over * _dial("dominoes", "share") / 100.0 if _domino else 0.0
 	_domino = false
+	# A Gollux down is his depth won: the next starts on a whole clock. Set, never added, so it banks nothing.
+	if dungeon and (first_floor + index) % enemies == enemies - 1:
+		time_left = seconds
 	enemy_died.emit(index)
 	if not dungeon:
 		_pay()
@@ -1788,7 +1792,7 @@ func _advance_phase() -> void:
 			_finish(true)
 			return
 		_append_enemy(roster_rng)
-	# What Cleave carried comes off the body before it is out; it never fells one.
+	# What the Headsman at IV carried comes off the body before it is out; it never fells one.
 	hp = maxf(1.0, health[index] - _overkill)
 	_overkill = 0.0
 	# Dominoes carries into a common, and into an elite or a boss only at IV, and then half.

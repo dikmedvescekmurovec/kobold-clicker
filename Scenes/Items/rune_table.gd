@@ -36,6 +36,9 @@ const DEPTH := "Rune of Depth"
 const ASCENT := "Rune of Ascent"
 ## How many kills on the tile each thing a rune did lasts (the user's, 2026-10-09).
 const KILLS := 1000
+## The most a count read back off a save may hold: `KILLS` and an Intelligence Node's line on top
+## (`Inventory.rune_kills`), with room to spare.
+const MOST_KILLS := KILLS * 2
 ## The highest tier Shifting deals a modifier; a `once` row stays at I.
 const MOST_TIER := 3
 ## How often a body in the cave carries a rune, by its tier: Gollux always.
@@ -136,8 +139,9 @@ static func can_apply(rune: String, own: Array, state: Dictionary) -> bool:
 	return why_not(rune, own, state).is_empty()
 
 
-## Spends `rune` on a tile carrying `own` and `state`, changing `state`. Whether it did anything.
-static func apply(rune: String, own: Array, state: Dictionary, rng: RandomNumberGenerator) -> bool:
+## Spends `rune` on a tile carrying `own` and `state`, changing `state`. Whether it did anything. What it gives
+## lasts `kills` (`Inventory.rune_kills` past `KILLS`).
+static func apply(rune: String, own: Array, state: Dictionary, rng: RandomNumberGenerator, kills := KILLS) -> bool:
 	if not can_apply(rune, own, state):
 		return false
 	var given: Array = state["mods"]
@@ -157,13 +161,13 @@ static func apply(rune: String, own: Array, state: Dictionary, rng: RandomNumber
 				kept.append({"id": id, "tier": 1 if _once(id) else int(mod["tier"]), "left": int(mod["left"])})
 			state["mods"] = kept
 		UNREST:
-			given.append({"id": _drawn(pool(own, state), rng), "tier": 1, "left": KILLS})
+			given.append({"id": _drawn(pool(own, state), rng), "tier": 1, "left": kills})
 		STILLNESS:
 			given.remove_at(rng.randi_range(0, given.size() - 1))
 		DEPTH:
-			(state["depth"] as Array).append(KILLS)
+			(state["depth"] as Array).append(kills)
 		ASCENT:
-			state["ascent"] = KILLS
+			state["ascent"] = kills
 	return true
 
 
@@ -215,13 +219,13 @@ static func from_dict(data: Variant, lost: Array = []) -> Dictionary:
 		var kills: Variant = mod.get("left")
 		state["mods"].append({"id": str(mod["id"]),
 				"tier": clampi(int(tier), 1, MOST_TIER) if typeof(tier) in [TYPE_INT, TYPE_FLOAT] else 1,
-				"left": clampi(int(kills), 1, KILLS) if typeof(kills) in [TYPE_INT, TYPE_FLOAT] else KILLS})
+				"left": clampi(int(kills), 1, MOST_KILLS) if typeof(kills) in [TYPE_INT, TYPE_FLOAT] else KILLS})
 	var depths: Variant = data.get("depth")
 	for left: Variant in (depths if depths is Array else []):
 		if typeof(left) in [TYPE_INT, TYPE_FLOAT] and int(left) > 0:
-			state["depth"].append(mini(int(left), KILLS))
+			state["depth"].append(mini(int(left), MOST_KILLS))
 	var ascent: Variant = data.get("ascent", 0)
-	state["ascent"] = clampi(int(ascent), 0, KILLS) if typeof(ascent) in [TYPE_INT, TYPE_FLOAT] else 0
+	state["ascent"] = clampi(int(ascent), 0, MOST_KILLS) if typeof(ascent) in [TYPE_INT, TYPE_FLOAT] else 0
 	return state
 
 

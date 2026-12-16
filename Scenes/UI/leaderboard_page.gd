@@ -495,7 +495,7 @@ static func check_letters(check: String) -> Label:
 	var letters := UITheme.label(check)
 	letters.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	letters.mouse_filter = Control.MOUSE_FILTER_PASS
-	letters.tooltip_text = "Signing in, in your browser. It shows these letters too: if they differ, close it"
+	letters.tooltip_text = "Finish signing in in your browser. If its code does not match this one, close it"
 	return letters
 
 

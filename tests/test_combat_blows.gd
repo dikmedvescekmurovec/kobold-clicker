@@ -578,7 +578,6 @@ func _test_bleed() -> bool:
 	grave.hit()
 	_check(grave._bleed == 10.0, "the wound is open when it falls")
 	grave.hit()
-	grave._spilled = 0.0   # The overkill is not the wound: this is about the wound alone.
 	grave.advance(Encounter.DEATH)
 	_check(grave._bleed == 0.0, "the next body comes on whole")
 	grave.advance(Encounter.WALK_IN)
@@ -622,7 +621,7 @@ func _test_capstone_effects() -> bool:
 	exe.hit()
 	_check(exe.phase == Encounter.Phase.DYING, "Execute kills under a fifth (%d left)" % exe.hp)
 
-	# Cleave: what a kill does past the body comes off the next one.
+	# Whirlwind (`cleave`): what a kill does past the body comes off the next one as it stands.
 	var cleave := Encounter.for_tile(cell, "grass")
 	cleave.effects = ["cleave"]
 	cleave.start()
@@ -630,7 +629,8 @@ func _test_capstone_effects() -> bool:
 	cleave.arm({"damage": float(cleave.hp + 2 - Encounter.BARE_DAMAGE)})
 	cleave.hit()
 	cleave.advance(Encounter.DEATH)
-	_check(cleave.hp == maxf(1.0, cleave.health[1] - 2), "Cleave carries 2 into the next (%d of %d)"
+	cleave.advance(Encounter.WALK_IN)
+	_check(cleave.hp == cleave.health[1] - 2, "Whirlwind carries 2 into the next (%d of %d)"
 			% [cleave.hp, cleave.health[1]])
 
 	# Giant Slayer: an elite takes twice the blow, a common does not.

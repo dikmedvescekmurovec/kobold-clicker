@@ -1163,43 +1163,41 @@ SLOT_MARKS = {
 }
 
 # The capstone stones' badges (`SkillTree.CAPSTONES`, Assets/Skills/<id>.png): what is left of the three skill
-# trees the player's own tree of stones replaced (2026-10-08). The user's pixellab badges (2026-09-25): one grey
-# frame (`SKILL_FRAME`, drawn once) with its corners cut, tinted by lightness in the colours of the node's base
-# (`SKILL_TINTS`), and a symbol of what it does centred on it, 32 px.
+# trees the player's own tree of stones replaced (2026-10-08). Since 2026-12-16 (the user's pick, mock C of
+# `tools/qa/capstone_m3.png`) each is its base's own node stone (`CAPSTONE_STONES`, the stones skill_stones.py
+# carves, kept in their own colours so a badge matches the tree's nodes) with its face sunk flat (`_sunk`) and the
+# user's pixellab symbol (2026-09-25) recoloured onto it (`_capstone_ink`), 32 px. The fortuneteller's spells still
+# wear the old grey frame (`SKILL_FRAME`) in her tint.
 SKILL_OUT = "Assets/Skills"
 # The pack's whole 16 px icons, which a fortuneteller's spell with no symbol of its own still wears.
 SKILL_ROOT = "Ability Icons/Icons (All)/"
 SKILL_SIDE = 16
-# capstone id -> the base of the node it is (`SkillTree.CAPSTONES`), for the tint. Until 2026-10-09 the tint was the
-# old tree's: gold for the intelligence capstones and slate for the dexterity ones, beside the blue and green discs
-# of the same bases in the tree (the user approved the change off `tools/qa/capstone_tints.png`).
+# capstone id -> the base of the node it is (`SkillTree.CAPSTONES`): the stone it is drawn on.
 SKILLS = {
-    "assassin": "strength", "whirlwind": "strength", "titan": "strength",
-    "collector": "intelligence", "midas": "intelligence", "alchemist": "intelligence",
-    "phantom": "dexterity", "bastion": "dexterity", "undying": "dexterity",
+    "assassin": "str", "whirlwind": "str", "titan": "str",
+    "collector": "int", "midas": "int", "alchemist": "int",
+    "phantom": "dex", "bastion": "dex", "undying": "dex",
     # The user's three unique nodes (2026-12-15), drawn from `CAPSTONE_SYMBOLS` in pixellab_prompts.py.
-    "warlord": "strength", "duelist": "dexterity", "archmage": "intelligence",
+    "warlord": "str", "duelist": "dex", "archmage": "int",
+    # The user's Prospector (2026-12-16), its pixellab symbol a sack.
+    "prospector": "int",
 }
 SKILL_PIXELLAB = "Skills/"
 SKILL_FRAME = SKILL_PIXELLAB + "frame"
 SKILL_BADGE = 32
-# A capstone's disc (`_rounded`), radii from the badge's centre: its picture, a dark ring, a lit band, the dark edge.
-# Measured off the round badges of 7ba24a9b, which were made by hand; the two colours are the tinted frame's at
-# these points, its outer ring and its lit bevel.
-CAPSTONE_RINGS = (12.3, 13.1, 15.0, 16.0)
-CAPSTONE_DARK_AT = (17, 0)
-CAPSTONE_LIGHT_AT = (19, 1)
-# The frame's lightness, measured: its outer ring ~0.06, the field ~0.15, the border's shade ~0.45 and light ~0.73.
-# Each base maps those onto its own colours, so the bevel keeps its light and shade and only the hue moves: strength
-# the old power tree's red, intelligence and dexterity off the user's carved stones' own ramps
-# (`Assets/Skills/Stones/<attr>_5_0.png`), so a badge wears its disc's colour.
+CAPSTONE_STONES = "Stones/"
+# The stone's body, whose colours are its ramp: inside this radius of the centre, past its outline.
+CAPSTONE_BODY = 13
+# The sunk face's radius; one ring past it is its wall, shadowed top-left and lit bottom-right as a numeral's groove
+# is (skill_stones.py), and the symbol is cut off at that ring. The field, the wall's shadow and its lit lip are
+# shares of the ramp, darkest first.
+CAPSTONE_RECESS = 12.0
+CAPSTONE_FIELD, CAPSTONE_DEEP, CAPSTONE_LIP = 0.3, 1 / 12, 0.9
+# The symbol's highlights climb past the stone's lightest to an ENDESGA 64 tint of the base (`_capstone_ink`).
+CAPSTONE_PALE = {"str": "#f6ca9f", "dex": "#d3fc7e", "int": "#94fdff"}
+# The frame's lightness, measured: its outer ring ~0.06, the field ~0.15, the border's shade ~0.45 and light ~0.73,
+# mapped onto a tint's colours so the bevel keeps its light and shade and only the hue moves.
 SKILL_TINTS = {
-    "strength": [(0.0, "#2f3236"), (0.06, "#3f0e1d"), (0.15, "#5a1122"), (0.45, "#982a1e"), (0.73, "#ba3423"),
-            (1.0, "#e1828f")],
-    "intelligence": [(0.0, "#2f3236"), (0.06, "#181e23"), (0.15, "#1d314a"), (0.45, "#3c6982"), (0.73, "#4b9cb5"),
-            (1.0, "#8edbd4")],
-    "dexterity": [(0.0, "#2f3236"), (0.06, "#20292c"), (0.15, "#2a3e3a"), (0.45, "#3d7154"), (0.73, "#458459"),
-            (1.0, "#7ab574")],
     # The fortuneteller's spells: purple, hers alone (the user, 2026-09-25), as the pack's placeholders were.
     "teller": [(0.0, "#2f3236"), (0.06, "#221931"), (0.15, "#34264a"), (0.45, "#574175"), (0.73, "#7b70ad"),
             (1.0, "#c1b5cf")],
@@ -2097,16 +2095,67 @@ def orb_preview(cut):
 
 
 def skills():
-    """The capstones' badges, round like the tree's other stones. The tree's root is the user's grey stone
+    """The capstones' badges: each symbol on its base's node stone. The tree's root is the user's grey stone
     (`tools/skill_stones.py`)."""
     out = {}
-    frame = _corners_cut(_cut((SKILL_FRAME, 0, 0, SKILL_BADGE, SKILL_BADGE, 1), trim=False))
-    for name, tree in SKILLS.items():
-        badge = _badge(frame, tree, _cut((SKILL_PIXELLAB + name, 0, 0, SKILL_BADGE, SKILL_BADGE, 1)))
-        out[name] = _rounded(badge, _badge(frame, tree, Image.new("RGBA", (1, 1))))
+    for name, attr in SKILLS.items():
+        stone = _cut((CAPSTONE_STONES + attr, 0, 0, SKILL_BADGE, SKILL_BADGE, 1), trim=False)
+        ramp = _stone_ramp(stone)
+        symbol = _capstone_ink(_cut((SKILL_PIXELLAB + name, 0, 0, SKILL_BADGE, SKILL_BADGE, 1)), ramp, attr)
+        badge = _sunk(stone, ramp)
+        at = ((SKILL_BADGE - symbol.width) // 2, (SKILL_BADGE - symbol.height) // 2)
+        middle = (SKILL_BADGE - 1) / 2
+        for y in range(symbol.height):
+            for x in range(symbol.width):
+                if math.hypot(x + at[0] - middle, y + at[1] - middle) >= CAPSTONE_RECESS + 1:
+                    symbol.putpixel((x, y), (0, 0, 0, 0))
+        badge.alpha_composite(symbol, at)
+        out[name] = badge
     for name, image in out.items():
         if image.size != (SKILL_BADGE, SKILL_BADGE):
             raise SystemExit("%s is %dx%d, not %d square" % (name, image.width, image.height, SKILL_BADGE))
+    return out
+
+
+def _stone_ramp(stone):
+    """The stone body's colours (inside CAPSTONE_BODY), darkest first."""
+    middle = (SKILL_BADGE - 1) / 2
+    body = {stone.getpixel((x, y))[:3] for y in range(stone.height) for x in range(stone.width)
+            if math.hypot(x - middle, y - middle) <= CAPSTONE_BODY and stone.getpixel((x, y))[3] == 255}
+    return sorted(body, key=_lightness)
+
+
+def _sunk(stone, ramp):
+    """`stone` with its face cut down to a flat field inside CAPSTONE_RECESS, ringed by its wall."""
+    n = len(ramp)
+    field, deep, lip = (ramp[int(n * share)] for share in (CAPSTONE_FIELD, CAPSTONE_DEEP, CAPSTONE_LIP))
+    out = stone.copy()
+    middle = (SKILL_BADGE - 1) / 2
+    for y in range(out.height):
+        for x in range(out.width):
+            r = math.hypot(x - middle, y - middle)
+            if r < CAPSTONE_RECESS:
+                out.putpixel((x, y), field + (255,))
+            elif r < CAPSTONE_RECESS + 1:
+                out.putpixel((x, y), (deep if x + y < 2 * middle else lip) + (255,))
+    return out
+
+
+def _capstone_ink(symbol, ramp, attr):
+    """`symbol` with each pixel put by the rank of its lightness among the symbol's own onto seven steps: the stone's
+    darkest, four up its ramp to its lightest, then halfway to and at the base's pale tint (CAPSTONE_PALE)."""
+    n, pale = len(ramp), _rgb(CAPSTONE_PALE[attr])[:3]
+    stops = [ramp[0], ramp[n // 5], ramp[n // 2], ramp[n * 4 // 5], ramp[-1],
+             tuple((a + b) // 2 for a, b in zip(ramp[-1], pale)), pale]
+    out = symbol.copy()
+    px = out.load()
+    values = sorted({_lightness(px[x, y]) for y in range(out.height) for x in range(out.width) if px[x, y][3]})
+    rank = {v: i / max(len(values) - 1, 1) for i, v in enumerate(values)}
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a:
+                px[x, y] = stops[min(int(rank[_lightness((r, g, b))] * len(stops)), len(stops) - 1)] + (a,)
     return out
 
 
@@ -2159,23 +2208,8 @@ def _badge(frame, tree, symbol):
     return out
 
 
-def _rounded(badge, frame):
-    """`badge` cut to a disc (2026-11-06, the user's): its picture to CAPSTONE_RINGS[0] from the centre, then a dark
-    ring, a lit band and a dark edge in the tinted `frame`'s own outer ring and lit bevel, clear past the last."""
-    dark, light = frame.getpixel(CAPSTONE_DARK_AT), frame.getpixel(CAPSTONE_LIGHT_AT)
-    out = badge.copy()
-    middle = (SKILL_BADGE - 1) / 2
-    inner, dark_to, light_to, edge = CAPSTONE_RINGS
-    for y in range(out.height):
-        for x in range(out.width):
-            r = math.hypot(x - middle, y - middle)
-            if r >= inner:
-                out.putpixel((x, y), (0, 0, 0, 0) if r >= edge else light if dark_to <= r < light_to else dark)
-    return out
-
-
 def skill_preview(cut):
-    """The nine capstones in a row on the cream panel, at 2x."""
+    """The capstones in a row on the cream panel, at 2x."""
     cream, pad = (0xE5, 0xD6, 0xA1, 0xFF), 8
     out = Image.new("RGBA", (pad + len(cut) * (SKILL_BADGE + pad), SKILL_BADGE + 2 * pad), cream)
     for i, name in enumerate(SKILLS):

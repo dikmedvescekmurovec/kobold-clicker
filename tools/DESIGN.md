@@ -200,7 +200,7 @@ The user's working assumption, the game design to be settled later: **tier one i
 
 The pack's 43x46 silhouette no longer matched the gear, so the user made a new one: a 128x128 carved-wood knight (the only sizes on offer were 32, 64 and 128; 128 at 1x is the icons' own pixel size and fills the space the old figure took at 3x). What held: *Low detail* (a bolder silhouette, the helmet's flaring flaps, reads as a backdrop where the detailed one turned to noise); "the figure fills the whole 128x128 canvas: the helmet touches the top edge, the boots the bottom edge, the shield the left edge, and the sword's hand and blade the right edge" (without it the figure came back 88-96 wide and sat small between the sockets); and recolouring it in `doll()` onto the old doll's six browns by lightness rather than trusting the prompt's colours (the raw one had a white blade and dark edges that fought the gear). The sockets did not move: `Doll.SCALE` went to 1 and `Doll.SOCKETS` to three times their values. "No face details" was ignored every time; recoloured, the face is faint.
 
-**The kobold's prompt (2026-11-05)** is `tools/qa/pixellab_doll_prompt.md`, for the seven sockets of the gear rework: the player's own kobold face on, in place of the knight (the user's pick), under the same rules. The rework's other prompts are `pixellab_rework_base_prompts.md` (12) and `pixellab_rework_unique_prompts.md` (14, the last three optional); all three are written by `tools/pixellab_prompts.py`. Not generated at the time of writing: the stand-ins in `Assets/Gear` stay until they come back. The kobold came back on 2026-12-04 as a 16-up sheet of 64 px figures; the user took the first (a big square bag mid-chest, a round shield left, the sword upright right), saved as `Assets/Potential/doll-kobold.png` beside the knight's `doll-pixellab.png`. At 59x60 it would have been stretched x2.13, some rows doubled and some tripled, so `doll()` now draws a source under half `DOLL_SIDE` at a whole factor (x2, 120 px, centred): its pixels are twice the icons'. The same day `skills()` learned to round the capstone badges (`_rounded`, `CAPSTONE_RINGS`): 7ba24a9b had rounded them by hand, so every run of `ui_kit.py` wrote them square again. The rings were measured off those files and the tool now gives back all nine pixel for pixel.
+**The kobold's prompt (2026-11-05)** is `tools/qa/pixellab_doll_prompt.md`, for the seven sockets of the gear rework: the player's own kobold face on, in place of the knight (the user's pick), under the same rules. The rework's other prompts are `pixellab_rework_base_prompts.md` (12) and `pixellab_rework_unique_prompts.md` (14, the last three optional); all three are written by `tools/pixellab_prompts.py`. Not generated at the time of writing: the stand-ins in `Assets/Gear` stay until they come back. The kobold came back on 2026-12-04 as a 16-up sheet of 64 px figures; the user took the first (a big square bag mid-chest, a round shield left, the sword upright right), saved as `Assets/Potential/doll-kobold.png` beside the knight's `doll-pixellab.png`. At 59x60 it would have been stretched x2.13, some rows doubled and some tripled, so `doll()` now draws a source under half `DOLL_SIDE` at a whole factor (x2, 120 px, centred): its pixels are twice the icons'. The same day `skills()` learned to round the capstone badges (`_rounded`, `CAPSTONE_RINGS`): 7ba24a9b had rounded them by hand, so every run of `ui_kit.py` wrote them square again. The rings were measured off those files and the tool now gives back all nine pixel for pixel. (Gone 2026-12-16: the badges are drawn on the round node stones now.)
 
 **The rework's 14 uniques came back on 2026-11-06** and are in. The 12 they redrew replaced the user's own pixellab pieces of the helmets and the body armour, which stay in `Assets/Potential/Unique/Retired/` and are the dev tick's old icons (`UNIQUE_OLD`, finished as `unique_gear` finishes, since a pixellab piece with its own edge outlined again comes out 33 px); the Snowball left `UNIQUE_OLD_DRAWN` for its retired piece.
 
@@ -218,6 +218,20 @@ and the dexterity ones slate beside green, so Phantom read as an intelligence st
 node's base (`SKILLS`), with the intelligence and dexterity ramps taken off the user's carved stones at the frame's
 lightness stops; strength kept the old red. The user approved it off `tools/qa/capstone_tints.png` (old over new, each
 over its disc).
+
+**On the node stones since 2026-12-16** (the user's ask: the source symbols as inspiration, the colours the game's and
+the node's). The grey frame went; each badge is its base's own stone (`Assets/Potential/Stones/<attr>.png`, the one
+`skill_stones.py` carves numerals into), left in its exact colours so it matches the tree's nodes, its face sunk flat
+(`_sunk`: inside `CAPSTONE_RECESS` the field, a step under the stone's middle, then one ring of wall, shadowed top-left
+and lit bottom-right as a numeral's groove) and the symbol cut off at that wall. The face was sunk because on the
+stone's own cracked face the symbols were lost (`capstone_m1.png`). The symbol is recoloured by the rank of each
+pixel's lightness among its own onto seven steps (`_capstone_ink`): the stone's darkest, four up its ramp, then halfway
+to and at an ENDESGA 64 pale tint of the base (`CAPSTONE_PALE`: cream on strength, lime on dexterity, cyan on
+intelligence). Of three mocks in `tools/qa/capstone_m3.png` the user picked C, this one, for all. Turned down: A, the
+symbol in the stone's ramp alone (too faint: Archmage, Prospector and Collector vanished), and B, the symbol's own
+greys put into ENDESGA 64 with its outline the stone's darkest (my pick, the most legible). Putting the stone itself
+through `to_e64` left bright blue specks on the intelligence rim, so the stone keeps its own colours. Duelist's
+source carries four green corner marks; the cut at the wall takes them off. The fortuneteller's spells keep the frame.
 
 ### Uniques redrawn
 
@@ -299,8 +313,8 @@ The item card's keys and the corner's hotkey letters (`KEYS`, `LETTERS`, `keys()
 - Output: `Assets/UI/ui_key_<key>.png`
 - Preview in `tools/qa/`: `ui_kit_keys.png` (on cream and on wood, 1x and 3x)
 
-The nine capstones' badges (`SKILLS`, capstone id -> its node's base, whose tint it wears -- strength red, intelligence blue, dexterity green, the discs' own colours since 2026-10-09; one grey `SKILL_FRAME`, corners cut, tinted by `SKILL_TINTS`, the pixellab symbol centred on it, 32 px) (the tree's root is `skill_stones.py`'s since 2026-10-09)
-- Source: `Skills/`
+The capstones' badges (`SKILLS`, capstone id -> its node's base: the base's node stone, its face sunk flat (`_sunk`), the pixellab symbol recoloured from the stone's dark to the base's pale ENDESGA 64 tint (`_capstone_ink`) and centred on it, 32 px; since 2026-12-16, a grey `SKILL_FRAME` tinted by `SKILL_TINTS` until then) (the tree's root is `skill_stones.py`'s since 2026-10-09)
+- Source: `Skills/` (the symbols), `Stones/` (the stones)
 - Output: `Assets/Skills/<capstone id>.png`
 - Preview in `tools/qa/`: `ui_kit_skills.png`
 

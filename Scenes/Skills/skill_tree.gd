@@ -46,12 +46,17 @@ const RANKS_STAT := "stone_ranks"
 const LINKED_STAT := "linked_damage"
 const DEEPER_STAT := "node_depth"
 const ROOT_STAT := "root_points"
-## What `Skills.flat` leaves out: the stats a stone's lines name that are about the tree, not the fight.
-const TREE_STATS := [RANKS_STAT, LINKED_STAT, DEEPER_STAT, ROOT_STAT]
+## The lines that count once however many nodes carry them and however many points are in each (the user's
+## "doesn't stack", 2026-12-16): the best one line in the tree (`Skills.best`).
+const RUNE_STAT := "rune_kills"
+const ONCE_STATS := [RUNE_STAT]
+## What `Skills.flat` leaves out: the stats a stone's lines name that are about the tree, not the fight, and those
+## counted once.
+const TREE_STATS := [RANKS_STAT, LINKED_STAT, DEEPER_STAT, ROOT_STAT] + ONCE_STATS
 ## What `why_not` says of a stone at its most.
 const FULL := "Fully learned"
 ## And of an inert one, which is also what a press on it says (`SkillTreeView.tell`; the user's, 2026-11-05).
-const INERT := "Currently inert. Activates when you transcend."
+const INERT := "Inert until you transcend."
 ## And of one with a node above it not yet full (the user's, 2026-12-10), which the tree dims (`SkillTreeView._dress`).
 const ABOVE := "Fill every node above it first"
 ## What a press or a drop of a node on a slot deeper than it reaches says (`too_deep`; the user's ask, 2026-12-11).
@@ -61,9 +66,10 @@ const ANY_DEPTH := 1 << 30
 ## The capstones (the user's, 2026-10-08), the unique nodes: stones that drop as themselves, a leaf each, carrying
 ## the effect a fight reads (`Encounter.effects`; the three powers `Skills.power`) and nothing else: no stat and no
 ## line since 2026-12-15 (the user's), when each also came to take a single point and to have no tier, so it may sit
-## at any depth (`reach_of`, `most_ranks`). Keyed by the skill each once was, whose badge they wear (`icon`). `base`
-## is the stone kind's item. The numbers are `Encounter`'s (`EXECUTE_SHARE`, `MIDAS_*`, `UNDYING_*`) and
-## `CAPSTONE_POWER`: change a sentence with its number.
+## at any depth (`reach_of`, `most_ranks`). Keyed by the badge each wears (`icon`), most of them the skill each once
+## was. `base` is the stone kind's item. The numbers are `Encounter`'s
+## (`EXECUTE_SHARE`, `MIDAS_*`, `UNDYING_*`), `CAPSTONE_POWER` and `PROSPECTOR_FIND`: change a sentence with its
+## number.
 const CAPSTONES := {
 	"assassin": {"name": "Assassin", "base": "Strength Node", "effect": "execute",
 		"effect_text": "A blow that leaves an enemy under 20% health kills it."},
@@ -85,9 +91,15 @@ const CAPSTONES := {
 		"effect_text": "10% increased effect of Dexterity Nodes."},
 	"archmage": {"name": "Archmage", "base": "Intelligence Node", "effect": "intelligence_power",
 		"effect_text": "10% increased effect of Intelligence Nodes."},
+	# The user's, 2026-12-16, taking orb find and drop rate off the Intelligence Nodes' lines.
+	"prospector": {"name": "Prospector", "base": "Intelligence Node", "effect": "prospector",
+		"effect_text": "+33% to Gold Find, Orb Find and Item Drop Rate."},
 }
 ## What each of the Warlord, the Duelist and the Archmage adds to its base's power, in percent (`Skills.power`).
 const CAPSTONE_POWER := 10.0
+## What the Prospector adds to each of `PROSPECTOR_STATS`, in points (`Inventory.stats`).
+const PROSPECTOR_FIND := 33.0
+const PROSPECTOR_STATS := ["gold_find", "orb_find", "drop_rate"]
 
 ## The three stones' items, one a base.
 const BASES := ["Strength Node", "Dexterity Node", "Intelligence Node"]
@@ -125,22 +137,26 @@ const LINES := {
 		"more_swing_damage": 12, "more_first_blow": 12,
 	},
 	"Intelligence Node": {
-		"added_intelligence": 1, "added_orb_find": 1, "added_item_rarity": 1, "added_experience": 1,
+		"added_intelligence": 1, "added_bounty_pay": 1, "added_item_rarity": 1, "added_experience": 1,
 		"added_stone_ranks": 1,
 		"added_node_chest_chance": 2, "added_gold_find": 2, "added_camp_earnings": 2, "added_salvage_share": 2,
 		"added_node_spawn_speed": 2,
-		"added_burn": 3, "added_burn_faster": 3, "added_node_elite_chance": 3, "added_drop_rate": 3,
+		"added_burn": 3, "added_burn_faster": 3, "added_node_elite_chance": 3, "added_rune_kills": 3,
 		"added_fight_clock": 3, "added_linked_damage": 3,
 		"added_tile_ward": 4,
 		"added_node_less_health": 6, "added_node_depth": 6,
 		"added_root_points": 7,
 	},
 }
+## Lines taken off a base's pool that a held node of it has drawn again as it loads, each alone (`Item._renumber`):
+## the user's, 2026-12-16, orb find and drop rate going to the Prospector.
+const RETIRED := {"Intelligence Node": ["added_orb_find", "added_drop_rate"]}
 ## How often the ranks line is drawn on a stone of each tier, from I to IX, in place of its weight in
 ## `ModifierTable.NODES`. A dial.
 const RANKS_WEIGHTS := [12, 10, 8, 7, 6, 5, 4, 3, 2]
-## What a body's chance of gear is worth as a chance of a stone, on a roll of its own. A dial.
-const STONE_SHARE := 0.5
+## A common medium body's chance of a stone, on a roll of its own (the user's 0.25%, 2026-12-16; it was half
+## gear's, 1.5%): any other body's is gear's chance scaled the same way, drop rate and all.
+const STONE_CHANCE := 0.0025
 ## Of the stones that fall, the share that are capstones. A dial.
 const CAPSTONE_SHARE := 0.05
 ## How often a stone falls with 0, 1, 2 and 3 child slots (the user's, 2026-10-09: 10/50/30/10%).
@@ -282,23 +298,22 @@ static func base_of(stone: Item) -> String:
 	return LootTable.kind_of(stone.type).trim_suffix("_stone")
 
 
-## The deepest tier a stone can fall at on ground of `tile_level`: each tier lasts a level longer than the
-## one before (the user's, 2026-10-09) -- level 1 tier I, levels 2-3 II, 4-6 III, 7-10 IV, 11-15 V, and on
-## to `MOST_TIER`.
+## The deepest tier a stone can fall at on ground of item level `tile_level`: one a wall's band of land (the
+## user's, 2026-12-16) -- tier I inside the first wall, II past it, III past the second, and on to `MOST_TIER`.
+## Until then each tier lasted a level longer than the one before (1, 2-3, 4-6...), IX by level 37.
 @warning_ignore("integer_division")
 static func deepest(tile_level: int) -> int:
-	var tier := 1
-	while tier < MOST_TIER and tier * (tier + 1) / 2 < tile_level:
-		tier += 1
-	return tier
+	var per_wall := MapBuilder.WALL_STEP / MapBuilder.LEVEL_TILES
+	return clampi(1 + (maxi(tile_level, 1) - 1) / per_wall, 1, MOST_TIER)
 
 
-## One kill's stone, or null (`Encounter._drop_stone`): gear's chance (`LootTable.chance_for`) times
-## `STONE_SHARE`, a tier evenly up to what the ground allows, and the rarity and the level a piece of gear
-## would roll off this body. One in `CAPSTONE_SHARE` is a capstone, any of them alike.
+## One kill's stone, or null (`Encounter._drop_stone`): gear's chance (`LootTable.chance_for`) scaled to
+## `STONE_CHANCE` for a common body, a tier evenly up to what the ground allows, and the rarity and the level
+## a piece of gear would roll off this body. One in `CAPSTONE_SHARE` is a capstone, any of them alike.
 static func roll(enemy_name: String, rng: RandomNumberGenerator, tile_level := 1, drop_rate := 0.0,
 		item_rarity := 0.0) -> Item:
-	if rng.randf() >= LootTable.chance_for(enemy_name, drop_rate) * STONE_SHARE:
+	var share := STONE_CHANCE / float(LootTable.TIER_CHANCE[EnemyRoster.Tier.COMMON])
+	if rng.randf() >= LootTable.chance_for(enemy_name, drop_rate) * share:
 		return null
 	var body := EnemyRoster.tier_of(enemy_name)
 	var tier := rng.randi_range(1, deepest(tile_level))

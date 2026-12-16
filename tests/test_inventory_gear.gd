@@ -1334,7 +1334,8 @@ func _test_promised_finds() -> bool:
 				"the promised unique falls inside its kills, once: %s" % [uniques])
 
 		# No node before the promised one, which is a common Strength Node with every connector; the
-		# table's own come after it. A drop rate that makes a node one body in four where it may fall.
+		# table's own come after it. A drop rate that makes a node one body in twelve where it may fall
+		# (`SkillTree.STONE_CHANCE` over gear's common chance), so 200 bodies after the promise all but surely hold one.
 		var taught := _owed_run([Encounter.NODE], int(node[0]) - early, attempt)
 		taught.stone_drops = true
 		taught.drop_rate = 1.0e6
@@ -1342,7 +1343,7 @@ func _test_promised_finds() -> bool:
 		taught.loot_dropped.connect(func(index: int, item: Item) -> void:
 			if item.is_stone():
 				nodes.append([index + 1, item]))
-		_kill_more(taught, early + int(node[1]) - int(node[0]) + early)
+		_kill_more(taught, early + int(node[1]) - int(node[0]) + 200)
 		_check(nodes.size() > 1, "the promised node falls, and others after it (%d)" % nodes.size())
 		if not nodes.is_empty():
 			var stone: Item = nodes[0][1]

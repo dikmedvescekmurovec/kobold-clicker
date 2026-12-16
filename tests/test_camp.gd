@@ -263,20 +263,23 @@ func _test_the_map_camps_and_strikes_camp() -> bool:
 			"and brings the map back")
 	_check(main.inventory.gold == paid, "without paying twice")
 
-	# What a camp's bodies dropped goes through the player's own rule on its way into the bag.
+	# What a camp's bodies dropped goes through the player's loot filter on its way into the bag.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED
 	var body: String = Encounter.farm(TILE, ENV).lineup[0]
 	var wanted := LootTable.roll(body, rng, true)
 	var unwanted := LootTable.roll(body, rng, true)
-	unwanted.level = wanted.level + 1
-	main.inventory.set_autodiscard(unwanted.level, true)
+	wanted.rarity = ItemRarity.Rarity.RARE
+	unwanted.rarity = ItemRarity.Rarity.COMMON
+	main.inventory.farthest_land = MapBuilder.START_LAND_RADIUS + 6 * MapBuilder.WALL_STEP
+	Settings.filter_rarity = ItemRarity.Rarity.RARE
 	var dropped: Array[Item] = [wanted, unwanted]
 	var orbs: int = main.inventory.orb_count(OrbTable.FIRST_ORB)
 	var banked: Dictionary = main._bank_camp_finds({Camp.ITEMS: dropped, Camp.ORBS: {OrbTable.FIRST_ORB: 2}},
 			wanted.level)
+	Settings.filter_rarity = 0
 	_check(banked[Camp.ITEMS] == [wanted] and int(banked["left"]) == 1,
-			"a camp keeps the find the player's rule keeps and leaves the other (%s)" % [banked])
+			"a camp keeps the find the player's filter keeps and leaves the other (%s)" % [banked])
 	_check(main.inventory.items.has(wanted) and not main.inventory.items.has(unwanted),
 			"and only the kept one is in the bag")
 	_check(main.inventory.orb_count(OrbTable.FIRST_ORB) == orbs + 2, "with its orbs")

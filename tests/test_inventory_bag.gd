@@ -13,7 +13,7 @@ func _run() -> void:
 	_check(_test_item_levels() == true, "item level tests ran to the end")
 	_check(_test_bag_order() == true, "bag order tests ran to the end")
 	_check(_test_capacity() == true, "capacity tests ran to the end")
-	_check(_test_autodiscard() == true, "autodiscard tests ran to the end")
+	_check(_test_level_bin() == true, "level bin tests ran to the end")
 	_check(_test_loot_filter() == true, "loot filter tests ran to the end")
 	_check(_test_stones() == true, "skill stone tests ran to the end")
 	_check(await _test_bag_filter() == true, "bag filter tests ran to the end")
@@ -260,6 +260,15 @@ func _test_heirlooms() -> bool:
 			"and the name it is given is its name, in the save too")
 	(naming[0] as TextPrompt).entered.emit("Wooden Sword")
 	_check(treasure.nickname.is_empty(), "its own name is no name")
+	var asked := func() -> int:
+		return black.get_children().filter(func(child: Node) -> bool: return child is TextPrompt).size()
+	var ticking: TextPrompt = naming[0]
+	ticking._tick.button_pressed = true
+	ticking._cancel()
+	_check(BagPage.SKIP_CONFIRM + TranscendPage.NAMING in owner.tips, "its Don't show this again, ticked, is kept")
+	var prompts: int = asked.call()
+	black._name_heirloom(treasure)
+	_check(asked.call() == prompts, "and the next heirloom is not asked for a name")
 	black.queue_free()
 
 	# No tray over the heirlooms on the black screen.
@@ -455,7 +464,7 @@ func _test_capacity() -> bool:
 ## The loot filter, the sixth wall's (`Inventory.leaves_behind`, `Settings.filter_*`): nothing until the
 ## wall has fallen in some world, then the least rarity and material, a level counted down from the find's
 ## land, and ascended pieces only -- never a unique, a kind with one material never short of one, a skill
-## stone by its rarity alone -- and a level's own rule all along.
+## stone by its rarity alone.
 func _test_loot_filter() -> bool:
 	# The item level of the land every find here drops on.
 	const LAND := 12
@@ -464,9 +473,6 @@ func _test_loot_filter() -> bool:
 	Settings.filter_rarity = ItemRarity.Rarity.RARE
 	Settings.filter_below = 0
 	_check(not player.leaves_behind(plain, LAND), "before the sixth wall the filter is not there")
-	player.set_autodiscard(3, true)
-	_check(player.leaves_behind(plain, LAND), "but a level's own rule always is")
-	player.set_autodiscard(3, false)
 	player.farthest_land = MapBuilder.START_LAND_RADIUS + 6 * MapBuilder.WALL_STEP
 	Settings.filter_rarity = 0
 	Settings.filter_below = Settings.FILTER_BELOW_ANY
@@ -516,9 +522,7 @@ func _test_loot_filter() -> bool:
 	_check(player.leaves_behind(plain, LAND) and not player.leaves_behind(ascended, LAND), "ascended only keeps a +1")
 	var stone := _node("Dexterity Node", "global_increased_attack_speed")
 	Settings.filter_rarity = ItemRarity.Rarity.RARE
-	player.set_autodiscard(stone.level, true)
-	_check(not player.leaves_behind(stone, LAND), "a skill node is never left behind, by the filter or a level's rule")
-	player.set_autodiscard(stone.level, false)
+	_check(not player.leaves_behind(stone, LAND), "a skill node is never left behind by the filter")
 	Settings.filter_ascended = false
 	Settings.filter_rarity = ItemRarity.Rarity.UNIQUE
 	_check(player.leaves_behind(_piece(ItemRarity.Rarity.ELITE, 3), LAND) and not player.leaves_behind(unique, LAND)
@@ -528,32 +532,17 @@ func _test_loot_filter() -> bool:
 	return true
 
 
-## A level the player is done with: cleared once, and then told not to come back.
-func _test_autodiscard() -> bool:
+## A level's bin: it empties that level and nothing else, and the level's heading goes with its items.
+func _test_level_bin() -> bool:
 	var bag := Inventory.new()
 	for level in [3, 3, 7]:
 		bag.add(_piece(ItemRarity.Rarity.COMMON, level))
-	_check(not bag.autodiscards(3), "nothing is autodiscarded to begin with")
-
-	bag.set_autodiscard(3, true)
-	_check(bag.autodiscards(3) and not bag.autodiscards(7), "a rule covers one level")
-	bag.set_autodiscard(3, true)
-	_check(bag.autodiscard.size() == 1, "and setting it twice is setting it once")
-	# The rule is about what arrives. What is already held is the other button's business, and a rule
-	# that emptied the section would leave a player who meant "no more of these" short three pieces.
-	_check(bag.count_at(3) == 2, "turning a rule on leaves what is already held alone")
-
-	bag.set_autodiscard(3, false)
-	_check(not bag.autodiscards(3), "and it can be turned off again")
-	bag.set_autodiscard(3, true)
+	_check(bag.levels() == [7, 3], "a heading a level held, highest first")
 
 	var gone := bag.discard_level(3)
 	_check(gone.size() == 2 and bag.count_at(3) == 0, "Clear empties exactly that level")
 	_check(bag.count_at(7) == 1, "and leaves the others")
-	# The section survives its items, or the rule would have nowhere left to be turned off.
-	_check(bag.levels() == [7, 3], "a level with a rule and nothing in it keeps its heading")
-	bag.set_autodiscard(3, false)
-	_check(bag.levels() == [7], "and loses it once the rule goes too")
+	_check(bag.levels() == [7], "and an emptied level has no heading")
 
 	# A locked piece is passed by, and stays locked across a save.
 	var kept := _piece(ItemRarity.Rarity.COMMON, 7)
@@ -600,7 +589,8 @@ func _test_stones() -> bool:
 		_check(ModifierTable.band_for("added_stone_ranks", tier) == band,
 				"ranks at T%d roll %s" % [tier, ModifierTable.band_for("added_stone_ranks", tier)])
 	# Every line of the nodes is one base's or every base's, its band at tier t the user's rule for its kind, each end
-	# rounded up (2026-12-15): "to" t * range * 1.05^(t-1), "increased" range * 1.05^(t-1), else range + per_tier * (t - 1).
+	# rounded up (2026-12-15): "to" t * range * 1.05^(t-1), "increased" the tier before's band * 1.05 (2026-12-16), else
+	# range + per_tier * (t - 1).
 	for id: String in ModifierTable.NODES:
 		var on := SkillTree.BASES.filter(func(base: String) -> bool: return SkillTree.LINES[base].has(id))
 		_check(on.size() in [1, SkillTree.BASES.size()], "%s is on one base or all (%s)" % [id, on])
@@ -608,9 +598,16 @@ func _test_stones() -> bool:
 		for tier: int in [1, 10]:
 			var step: Array = row.get("per_tier", [0, 0])
 			var want := [row["range"][0] + step[0] * (tier - 1), row["range"][1] + step[1] * (tier - 1)]
-			if row.has("grow"):
-				var times: float = pow(1.05, tier - 1) * (tier if row["grow"] == "to" else 1)
+			if row.get("grow") == "to":
+				var times: float = pow(1.05, tier - 1) * tier
 				want = [ceili(row["range"][0] * times - 1e-6), ceili(row["range"][1] * times - 1e-6)]
+			elif row.has("grow"):
+				want = [row["range"][0], row["range"][1]]
+				for _t in tier - 1:
+					want = [ceili(want[0] * 1.05 - 1e-6), ceili(want[1] * 1.05 - 1e-6)]
+				var before := ModifierTable.band_for(id, tier - 1, true) if tier > 1 else [0, 0]
+				var now := ModifierTable.band_for(id, tier, true)
+				_check(now[0] > before[0] and now[1] > before[1], "%s rises every tier: T%d is %s" % [id, tier, now])
 			_check(ModifierTable.band_for(id, tier, true) == want, "%s at T%d is %s (%s)" % [id, tier, want,
 					ModifierTable.band_for(id, tier, true)])
 	# A line's tiers count from the item level it first rolls at: "to Elite Damage" (8) has three at item level 10.
@@ -736,7 +733,6 @@ func _test_bag_filter() -> bool:
 	_check(gone.size() == 1 and gone[0].type == "Gold Ring" and bag.count_at(3) == 1,
 			"a level's discard given a slot takes only that slot's pieces")
 	bag.add(piece.call("Gold Ring", 3))
-	bag.set_autodiscard(9, true)
 
 	var page := BagPage.new(bag, TEST_PATH, 2.0)
 	root.add_child(page)
@@ -749,13 +745,13 @@ func _test_bag_filter() -> bool:
 				.map(func(slot: ItemSlot) -> String: return slot.item.type)
 	var headings := func() -> int:
 		return page._sections.get_children().filter(func(n: Node) -> bool: return n is HBoxContainer).size()
-	_check(shown.call().size() == 4 and headings.call() == 4, "every piece and level with nothing picked")
+	_check(shown.call().size() == 4 and headings.call() == 3, "every piece and level with nothing picked")
 
 	tabs.filter(func(b: Button) -> bool: return b.tooltip_text == "Rings")[0].pressed.emit()
 	await process_frame
 	_check(shown.call() == ["Gold Ring", "Gold Ring"], "Rings shows the rings alone (%s)" % [shown.call()])
-	# Levels 7 and 3 hold one; 5 holds only boots and goes; 9 holds nothing but a rule and stays.
-	_check(headings.call() == 3, "and the levels holding one, and a rule's empty level")
+	# Levels 7 and 3 hold one; 5 holds only boots and goes.
+	_check(headings.call() == 2, "and the levels holding one")
 	page._drop_level(3, false)
 	_check(bag.count_at(3) == 1 and bag.items.any(func(i: Item) -> bool: return i.type == "Iron Sword"),
 			"a level's bin under the filter leaves what it hides")
@@ -881,7 +877,7 @@ func _test_item_levels() -> bool:
 		# weaknesses' points are the ones in the list that are not probabilities, there so a level cannot multiply them.
 		_check(stat in LootTable.PERCENT_STATS or stat in ["sight", "fight_clock", "extra_enemies", "bag_slots",
 				"strength_stones", "intelligence_stones", "dexterity_stones", "stone_ranks", "node_depth", "root_points",
-				"tile_ward", "less_health"],
+				"tile_ward", "less_health", "rune_kills"],
 				"%s is written as a percentage" % stat)
 		for level in [1, 10, 40]:
 			var want := 5.0 + float(LootTable.LEVEL_FLAT[stat]) * float(level - 1)
@@ -1287,7 +1283,7 @@ func _test_curses() -> bool:
 			"a version 17 save is a world under none")
 	_clear_save()
 
-	# Hard Lessons' pay: every skill point counts `LESSONS_WORTH` times over, flat and percent alike.
+	# Hard Lessons' pay: the tree's lines count `LESSONS_WORTH` times over, flat and percent alike.
 	var student := Inventory.new()
 	student.level = 10
 	student.skills.stones["0"] = _node("Strength Node", "added_damage")

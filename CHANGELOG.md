@@ -1,26 +1,53 @@
 # Changelog
 
+## v0.18.0 (2026-12-16)
+
+### Fights and music
+- Leftover damage from a killing blow no longer carries into the next enemy on its own. You now need **Whirlwind**, **Dominoes** or a rank IV **Headsman** for that.
+- Gollux's cave now gives you 30 seconds for each depth, and the clock starts over every time you beat him. It used to be 60 seconds for the whole trip down.
+- The **Hard Lessons** curse now gives your skill node modifiers 25% increased effect. It used to make every skill point worth three times as much.
+- Music now fades from one song into the next instead of cutting off.
+- The crossed-out chest on each level in your bag is gone, so you now pick up every level's loot. The **Item filter**, unlocked at the sixth ice wall, still leaves loot behind for you.
+
+### Skill nodes
+- Skill nodes now drop much less often: 0.25% from a common enemy, was 1.5%.
+- Node tiers now go up one for each ice wall you break: tier I before the first wall, tier II past it, tier III past the second, and so on. They used to climb every few levels, reaching tier IX by level 37.
+- Every tier of a skill node's "increased" modifier now rolls higher than the tier before it. Lines like 3-5% increased Damage used to stay at 4-6% for several tiers, and now reach 12-14% by tier 10.
+- New capstone: **Prospector** gives +33% to **Gold Find**, **Orb Find** and **Item Drop Rate**.
+- Intelligence nodes no longer roll Orb Find or Item Drop Rate, since those went to the **Prospector**. Nodes you already have get new lines in their place.
+- Two new Intelligence node lines: bounties pay more gold and experience, and runes you apply last more kills. Only your best rune line counts.
+
+### Skill tree
+- The skill tree no longer jumps back to the top when something in it changes, and its scroll bar is wider and easier to grab.
+- The first time you find a tier II node, the game now shows you why it can go deeper and where to put it.
+- Capstone badges are redrawn on the node stones, so they match the rest of the tree.
+- You can now use orbs on working nodes in your tree during a run. The node goes inert until you transcend, and its skill points come back. The game asks first, and you can turn the question off.
+
+### Crafting
+- **Orb of Transmutation** now works on rare and epic items too, turning them magic with new modifiers. The game asks before it lowers a rarity, and you can turn the question off.
+- Naming your heirloom now has **Don't show this again**, so you can skip it from then on.
+
 ## v0.17.0 (2026-12-15)
 
 ### Capstones
-- Capstones now cost one skill point and fit in any slot at any depth. They are their effect alone now: the stats and lines they carried are gone, also on the ones you already have.
-- Three new capstones: **Warlord**, **Duelist** and **Archmage** make every Strength, Dexterity or Intelligence node 10% stronger.
-- **Assassin** now kills an enemy left under 20% health, was 10%.
-- **Undying** now has a 50% chance to give back half your time whenever it runs out, then a quarter, and so on. It used to give back 5 seconds once a fight.
-- **Collector** now makes uniques you haven't collected yet more likely to drop. It used to make every elite and boss drop an item.
-- **Midas** now gives an item a 20% chance to drop as five times its gold value. It used to make one gold drop in ten five times bigger.
-- **Alchemist** now rolls every orb drop twice and keeps the rarer one. It used to drop an orb twice one time in four.
+- Capstones now cost a single skill point and fit in any slot, however deep. They no longer carry stats or lines, just their effect, and that goes for the ones you already own.
+- Three new capstones: **Warlord**, **Duelist** and **Archmage**. Each makes your Strength, Dexterity or Intelligence nodes 10% stronger.
+- **Assassin** now finishes off anything you leave under 20% health, up from 10%.
+- **Undying** now has a 50% chance to hand back half your time when it runs out, then a quarter the next time, and so on. It used to give you 5 seconds, once a fight.
+- **Collector** now makes uniques missing from your collection more likely to drop. It used to make every elite and boss drop an item.
+- **Midas** now gives each item a 20% chance to drop as five times its gold value instead. It used to make one gold drop in ten five times bigger.
+- **Alchemist** now rolls each orb drop twice and keeps the rarer one. It used to give you a one in four chance of a second orb.
 
-### Skill nodes and items
-- Every skill node line has new numbers, and some lines moved: crit now rolls on Dexterity nodes, spawn speed and the fight clock on Intelligence nodes. Nodes you already hold keep their tier and get new numbers.
-- **Monster Weakness** and **Tile Weakness** replace Enemy Health Reduction and Tile Modifier Reduction. They now come in points: 100 points halve a monster's health or a tile's modifiers, and every point after still helps a little.
-- **Item Drop Rate** (was Drop Rate) now only finds more items: gear, uniques and skill nodes. It no longer adds gold or orbs, which are **Gold Find** and **Orb Find** alone now.
-- The fight clock is no longer capped.
+### Nodes and gear
+- Every skill node line has new numbers, and some lines moved: crit now rolls on Dexterity nodes, spawn speed and fight clock on Intelligence nodes. Nodes you already have keep their tier and get new numbers.
+- **Monster Weakness** and **Tile Weakness** replace Enemy Health Reduction and Tile Modifier Reduction, and they work in points now. 100 points halves a monster's health or a tile's modifiers, and more points keep helping, just less each time.
+- **Drop Rate** is now **Item Drop Rate** and only finds you more gear, uniques and skill nodes. Gold and orbs come from **Gold Find** and **Orb Find** alone.
+- **Fight Clock** no longer has a cap.
 
 ### Also new
-- Beaten, Gollux now runs away instead of dying.
-- A short comic now opens your first trip into Gollux's cave, and another follows the first time you beat him.
-- New **Share play statistics** in the settings, under Cloud save. It sends your progress (level, gold, fights won and lost) to help balance the game during the beta, and is on until you turn it off.
+- Gollux no longer dies when you beat him. He runs.
+- A short comic now plays before your first trip into his cave, and another after you beat him the first time.
+- New setting: **Share play statistics**, under Cloud save. While it's on, the game sends your progress (level, gold, fights won and lost) to help balance the beta. Turn it off and it sends nothing.
 
 ## v0.16.0 (2026-12-14)
 

@@ -148,6 +148,13 @@ const MODS := {
 		"text": "Bleed you inflict deals damage {n}% faster"},
 	"added_burn_faster": {"kind": Kind.FLAT, "stat": "burn_faster", "scale": 10, "nodes_only": true,
 		"text": "Burns you inflict deal damage {n}% faster"},
+	# Intelligence's lines that reach past the fight (the user's, 2026-12-16): a bounty's gold and experience at the
+	# hand-in (`BountyBoard.gold_paid`), and kills more on all a rune does to a tile, the best one line in the tree
+	# and never a rank each (`SkillTree.ONCE_STATS`, `Inventory.rune_kills`).
+	"added_bounty_pay": {"kind": Kind.FLAT, "stat": "bounty_pay", "nodes_only": true,
+		"text": "Bounties pay {n}% more"},
+	"added_rune_kills": {"kind": Kind.FLAT, "stat": "rune_kills", "nodes_only": true,
+		"text": "Runes you apply last {n} more kills"},
 	# Half a point a level, and so tiers (the user's ask, 2026-12-09; the step is mine): at a whole point one deep
 	# bag would pay past a trader's price.
 	"added_salvage_share": {"kind": Kind.FLAT, "stat": "salvage_share", "range": [10, 20], "weight": 4,
@@ -248,8 +255,8 @@ const NODES := {
 	"more_first_blow": {"range": [4, 10], "weight": 3, "per_tier": [4, 10]},
 	# Intelligence Nodes.
 	"added_intelligence": {"range": [3, 5], "weight": 8, "grow": "to"},
-	# The four finders a fixed 1-2 and no tiers (the user's, 2026-12-15).
-	"added_orb_find": {"range": [1, 2], "weight": 4, "per_tier": [0, 0]},
+	# The finders a fixed 1-2 and no tiers (the user's, 2026-12-15); orb find and drop rate went to the Prospector,
+	# 2026-12-16 (`SkillTree.CAPSTONES`).
 	"added_item_rarity": {"range": [1, 2], "weight": 4, "per_tier": [0, 0]},
 	"added_experience": {"range": [1, 2], "weight": 4, "grow": "increased"},
 	"added_node_chest_chance": {"range": [1, 5], "weight": 6, "grow": "to"},
@@ -260,7 +267,8 @@ const NODES := {
 	"added_burn": {"range": [3, 5], "weight": 6, "per_tier": [3, 5]},
 	"added_burn_faster": {"range": [1, 2], "weight": 6, "per_tier": [1, 2]},
 	"added_node_elite_chance": {"range": [1, 5], "weight": 4, "grow": "to"},
-	"added_drop_rate": {"range": [1, 2], "weight": 4, "per_tier": [0, 0]},
+	"added_bounty_pay": {"range": [1, 2], "weight": 4, "grow": "increased"},
+	"added_rune_kills": {"range": [10, 20], "weight": 4, "per_tier": [0, 0]},
 	"added_fight_clock": {"range": [1, 2], "weight": 4, "per_tier": [1, 2]},
 	"added_tile_ward": {"range": [1, 2], "weight": 4, "per_tier": [1, 2]},
 	"added_node_less_health": {"range": [1, 2], "weight": 6, "per_tier": [1, 2]},
@@ -272,7 +280,8 @@ const NODE_LINES := {"added_elite_chance": "added_node_elite_chance", "added_les
 	"added_spawn_speed": "added_node_spawn_speed"}
 
 ## How a node line's band grows with its tier t, each end rounded up (the user's sheet, 2026-12-15): "to" t * range *
-## GROWTH^(t-1), "increased" range * GROWTH^(t-1), so tier 1 is `range` exactly.
+## GROWTH^(t-1); "increased" the tier before's rounded band times GROWTH (the user's, 2026-12-16; range *
+## GROWTH^(t-1) until then, flat for tiers on end), so every tier is at least a point up. Tier 1 is `range` exactly.
 const GROWS := ["to", "increased"]
 const GROWTH := 1.05
 
@@ -430,9 +439,14 @@ static func _level_band(id: String, level: int, node := false) -> Array[float]:
 	if entry.get("signed", false):
 		return [low, high]
 	var steps := maxi(level - 1, 0)
+	if row.get("grow") == "increased":
+		for _tier in level - 1:
+			low = ceilf(low * GROWTH - 1e-6)
+			high = ceilf(high * GROWTH - 1e-6)
+		return [low, high]
 	if row.has("grow"):
 		# Tier 1 is `range` exactly (the user's, 2026-12-15): the exponent is the tiers past the first.
-		var times: float = pow(GROWTH, level - 1) * (level if row["grow"] == "to" else 1.0)
+		var times: float = pow(GROWTH, level - 1) * level
 		# Less a hair, so a product that lands on a whole number is not pushed up past it.
 		return [ceilf(low * times - 1e-6), ceilf(high * times - 1e-6)]
 	if row.has("per_tier"):

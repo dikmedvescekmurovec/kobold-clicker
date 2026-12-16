@@ -39,7 +39,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Give a counter no Buy heading and no helper sentences;** an empty state is the only line it writes. (DESIGN.md: "town_page.gd")
   - **Write nothing under a black-screen card** (the user's, 2026-10-30), and stand Take on a curse only once a skull is had. (DESIGN.md: "transcend_page.gd")
 - **Write a curse's sentences to be understood, not to fit** (`Curses`): they wrap and the table scrolls, so a new curse never means cutting an old one's words. (DESIGN.md: "transcend_page.gd")
-- **Give a level's heading marks, not words,** on one line: Auto a bare chest struck through (`AUTO_ICON`, green `AUTO_ON_ICON` while on), Clear a bare bin, in a town that buys gear coins (`SELL_ICON`). Tests find either by its tooltip. (DESIGN.md)
+- **Give a level's heading marks, not words,** on one line: Clear a bare bin, in a town that buys gear coins (`SELL_ICON`); Auto went 2026-12-16 (the user's). Tests find it by its tooltip. (DESIGN.md)
 - **Make Back the arrow, `UITheme.back_button(tooltip)`, never the word;** only the verdict of a won tile or an ended run leaves by a word, Collect. (DESIGN.md)
 - **Call the tree "Skill tree" everywhere** (`SkillsPage.TITLE`), and what goes in it a node. (DESIGN.md: "skills_page.gd")
 
@@ -76,7 +76,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Ask `Juice.leaving` and `_rising` before a Take or Skip answers:** a plate still rising is not chosen yet, and a second press must not reach the reward waiting behind this one.
 - **Bring a page to the front with its popup** (`move_to_front()` in `BagPage._ask` and `TownPage._open_told`), or held upright the question stands under whichever page came later in the layer. (DESIGN.md)
 - **Ask before Sell all and the bin, through `BagPage._ask`:** Cancel beside the verb, and "Don't show this again" beside a toggled `BrownIconButton` named `TICK_NAME`, never a Godot `CheckBox`. A ticked Yes writes `SKIP_CONFIRM + id` into `inventory.tips` (`_remember`). (DESIGN.md: "Give a level's heading marks, not words")
-  - **Spend an orb only once it has landed:** `_apply_orb` is the deed, and the shelf redraws from its `written`, not after `craft_held` returns. No orb asks first since none lowers a rarity (2026-12-04).
+  - **Spend an orb only once it has landed:** `_apply_orb` is the deed, and the shelf redraws from its `written`, not after `craft_held` returns. `_craft` asks first only where the orb costs more than itself: a Transmutation lowering a rarity, a working node going inert (the user's, 2026-12-16), each with its tick.
   - **Ask a second time about a level's uniques** (`_drop_level`, under `Settings.uniques` Ask): the tick keeps the answer in `Settings.uniques` (Sell or Keep), never in `tips`. A lone piece's own Sell or Discard asks nothing.
 - **Ask every time before an heirloom's Discard** (`_ask(..., can_skip false)`), and hold a banner behind any question (`BagPage.asking()`). (DESIGN.md: "bag_page.gd")
 - **Build the fortuneteller's answer as `BagPage._ask` is built** (`TownPage._tell`, `_place_told`): a ticked Dismiss writes `SKIP_TOLD + reading` into `inventory.tips`, Escape reads no tick, and the appraisal alone offers none. (DESIGN.md: "town_page.gd")

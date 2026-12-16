@@ -212,7 +212,7 @@ func _build() -> void:
 	# Only where the cap is what stopped it: a player back after a week is told why the sum looks short.
 	# One line: with finds, their orbs and the footnote over it, a second ran the panel off a 648 px window.
 	if bool(_earned["full"]):
-		var capped := UITheme.label("A hero can hold a camp for %s."
+		var capped := UITheme.label("Your camp holds %s."
 				% Camp.spell_time(float(_earned["seconds"])), Palette.TEXT_SOFT, true)
 		capped.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		capped.custom_minimum_size.x = WIDTH

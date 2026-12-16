@@ -95,8 +95,9 @@ const BARE_BUTTON := "BareIconButton"
 const BARE_MARGIN := 2
 const BARE_HOVER := Color(1.25, 1.25, 1.25)
 const BARE_DISABLED := Color(1, 1, 1, 0.4)
-## How thick a scroll's bar is, in panel pixels, where one is shown at all.
-const SCROLL_BAR := 2.0
+## How thick a scroll's bar is, in panel pixels, where one is shown at all: thick enough to grab (a tester's
+## ask, 2026-12-16; it was 2).
+const SCROLL_BAR := 6.0
 
 ## One label colour for every button: the cream of the icon buttons' marks.
 const FONT_COLOR := Palette.PANEL_CREAM
@@ -350,16 +351,17 @@ static func build() -> Theme:
 	built.set_color("icon_hover_color", BARE_BUTTON, BARE_HOVER)
 	built.set_color("icon_disabled_color", BARE_BUTTON, BARE_DISABLED)
 
-	# The bar a scroll wears where it shows one at all (the skill tree, zoomed past its box): a thin ink
-	# grabber half seen, on no track, so it reads on the cream and says only that there is more.
+	# The bar a scroll wears where it shows one at all (the skill tree past its box): an ink grabber on a
+	# faint ink track, both translucent so they read on the cream and the wood alike, darker while held.
 	for bar: String in ["HScrollBar", "VScrollBar"]:
-		var track := StyleBoxEmpty.new()
+		var track := StyleBoxFlat.new()
+		track.bg_color = Color(Palette.INK, 0.15)
 		track.set_content_margin_all(SCROLL_BAR / 2.0)
 		built.set_stylebox("scroll", bar, track)
-		var grabber := StyleBoxFlat.new()
-		grabber.bg_color = Color(Palette.INK, 0.5)
-		grabber.set_content_margin_all(SCROLL_BAR / 2.0)
 		for state: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
+			var grabber := StyleBoxFlat.new()
+			grabber.bg_color = Color(Palette.INK, 0.5 if state == "grabber" else 0.75)
+			grabber.set_content_margin_all(SCROLL_BAR / 2.0)
 			built.set_stylebox(state, bar, grabber)
 	return built
 

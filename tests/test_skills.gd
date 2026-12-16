@@ -23,6 +23,7 @@ func _run() -> void:
 	_check(_test_save() == true, "save tests ran to the end")
 	_check(_test_effects() == true, "effect tests ran to the end")
 	_check(_test_unique_nodes() == true, "unique node tests ran to the end")
+	_check(_test_intelligence_reach() == true, "intelligence reach tests ran to the end")
 	_check(await _test_page() == true, "page tests ran to the end")
 	_check(await _test_inert_on_page() == true, "inert node page tests ran to the end")
 	_check(await _test_all_slots() == true, "every empty slot tests ran to the end")
@@ -596,6 +597,46 @@ func _test_unique_nodes() -> bool:
 	return true
 
 
+## Intelligence's lines past the fight and the Prospector (the user's, 2026-12-16): the rune line is the best one in
+## the tree, never a rank each nor summed; the bounty line a rank each, on a posting's gold and experience; the
+## Prospector's points on the three finders; a held node's line its base no longer rolls is drawn again alone.
+func _test_intelligence_reach() -> bool:
+	var inventory := Inventory.new()
+	inventory.level = 20
+	inventory.skills.stones["0"] = _stone("Intelligence Node", 1, 2, [["added_rune_kills", 15], ["added_bounty_pay", 2]])
+	inventory.skills.stones["0.0"] = _stone("Intelligence Node", 2, 0, [["added_rune_kills", 20]])
+	inventory.skills.stones["0.1"] = Item.rolled_capstone("prospector")
+	var before := inventory.stats()
+	for i in 3:
+		inventory.rank_up_skill("0")
+	_check(inventory.rune_kills() == 15 and is_equal_approx(inventory.bounty_more(), 6.0),
+			"three points: one rune line, the bounty line thrice (%d, %s)"
+			% [inventory.rune_kills(), inventory.bounty_more()])
+	inventory.rank_up_skill("0.0")
+	inventory.rank_up_skill("0.0")
+	_check(inventory.rune_kills() == 20, "two nodes' rune lines: the best, not the sum (%d)" % inventory.rune_kills())
+	inventory.add_rune(RuneTable.DEPTH)
+	_check(inventory.use_rune(RuneTable.DEPTH, Vector2i(3, 4), [])
+			and inventory.rune_work(Vector2i(3, 4))["depth"] == [RuneTable.KILLS + 20],
+			"a rune lasts the line's kills more")
+	var posting := {BountyBoard.GOLD: 100.0, BountyBoard.XP: 50}
+	_check(BountyBoard.gold_paid(posting, 6.0) == 106.0 and BountyBoard.xp_paid(posting, 6.0) == 53
+			and BountyBoard.gold_paid(posting) == 100.0, "a bounty pays its percent more")
+	inventory.rank_up_skill("0.1")
+	var after := inventory.stats()
+	for stat: String in SkillTree.PROSPECTOR_STATS:
+		_check(is_equal_approx(float(after.get(stat, 0.0)) - float(before.get(stat, 0.0)), SkillTree.PROSPECTOR_FIND),
+				"the Prospector adds %s to %s" % [SkillTree.PROSPECTOR_FIND, stat])
+	var held := _stone("Intelligence Node", 1, 0, [["added_intelligence", 4]])
+	var saved := held.to_dict()
+	saved["mods"].append({"id": "added_orb_find", "value": 2, "locked": true})
+	var back := Item.from_dict(saved)
+	_check(back.mods.size() == 2 and back.mods[0]["id"] == "added_intelligence" and back.mods[0]["value"] == 4
+			and back.mods[1]["id"] != "added_orb_find" and back.mods[1].has("locked"),
+			"a retired line is drawn again alone, its lock kept (%s)" % [back.mods])
+	return true
+
+
 ## A capstone holding a point is its effect, once however many are placed; one with none is nothing.
 func _test_effects() -> bool:
 	var rng := RandomNumberGenerator.new()
@@ -1001,12 +1042,18 @@ func _test_gold_and_orbs() -> bool:
 ## lines lifted by it, now and then a capstone -- a unique-rarity leaf carrying its row's lines -- and
 ## none at all from a fight nobody told to drop them.
 func _test_stone_drops() -> bool:
-	# Each tier lasts a level longer than the one before: 1, 2-3, 4-6, 7-10, 11-15...
+	# One tier a wall's band of land: I inside the first wall, II past it, III past the second...
 	var reach := []
 	for level in range(1, 12):
 		reach.append(SkillTree.deepest(level))
-	_check(reach == [1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5] and SkillTree.deepest(100000) == SkillTree.MOST_TIER,
+	_check(reach == [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4] and SkillTree.deepest(100000) == SkillTree.MOST_TIER,
 			"the ground sets the deepest tier (%s)" % [reach])
+	@warning_ignore("integer_division")
+	var per_wall := MapBuilder.WALL_STEP / MapBuilder.LEVEL_TILES
+	for walls in range(1, SkillTree.MOST_TIER):
+		var past := 1 + walls * per_wall
+		_check(SkillTree.deepest(past - 1) == walls and SkillTree.deepest(past) == walls + 1,
+				"wall %d's land opens tier %d (item level %d)" % [walls, walls + 1, past])
 	var enemy: String = Encounter.for_tile(Vector2i(4, 2), "grass").lineup[0]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED

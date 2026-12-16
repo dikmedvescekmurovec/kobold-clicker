@@ -9,7 +9,7 @@ extends RefCounted
 ## What each `Inventory.VERSION` added, and how a save from before it reads. Where nothing is said the
 ## key is absent and reads as the field's default, none:
 ##  1  `counts` (type -> how many held) and no `version` (`_read_counts`)
-##  2  `items`   3  `equipped`   4  an item's `level` and `stats` (`Item.from_dict`)   5  `autodiscard`
+##  2  `items`   3  `equipped`   4  an item's `level` and `stats` (`Item.from_dict`)   5  `autodiscard`, ignored
 ##  6  `gold`   7  `orbs`   8  `level`, `xp`   9  `skills` (not read since 33)   10  `towns`
 ## 11  `uniques_found`   12  `fortunes`
 ## 13  `first_sword_taken`, absent read as taken: the save is under way. `first_elite_taken` is ignored
@@ -72,7 +72,6 @@ static func write(inventory: Inventory, path: String, stamp: float) -> bool:
 		"items": inventory.items.map(as_saved),
 		"equipped": inventory.equipment.to_dict(),
 		"loadout": inventory.loadout,
-		"autodiscard": inventory.autodiscard,
 		"uniques_found": inventory.uniques_found,
 		"uniques_new": inventory.uniques_new,
 		"fortunes": inventory.fortunes,
@@ -171,9 +170,6 @@ static func _read_fields(inventory: Inventory, data: Dictionary, version: int) -
 	inventory.equipment = Equipment.from_dict(data.get("equipped", {}), lost)
 	inventory.items.append_array(_retired_sockets(data.get("equipped"), lost))
 	inventory.loadout = _loadout_of(data)
-	for level: Variant in _list(data.get("autodiscard")):
-		if typeof(level) in [TYPE_INT, TYPE_FLOAT]:
-			inventory.set_autodiscard(int(level), true)
 	# A negative purse in a hand-edited file is nothing, not a debt.
 	inventory.gold = maxf(0.0, _number(data.get("gold")))
 	inventory.kills = _whole_of(data, "kills")

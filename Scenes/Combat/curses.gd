@@ -80,7 +80,7 @@ const CURSES := {
 	# A "less" on the finished experience (`Encounter.LESSONS_XP`); the pay is `Inventory.skill_worth`'s.
 	HARD_LESSONS: {"name": "Hard Lessons", "skulls": 2,
 		"text": "Enemies give %.0f%% less experience." % ((1.0 - Encounter.LESSONS_XP) * 100.0),
-		"reward": "Every skill point is worth %.0f times as much." % Inventory.LESSONS_WORTH},
+		"reward": "Skill node modifiers have %.0f%% increased effect." % ((Inventory.LESSONS_WORTH - 1.0) * 100.0)},
 	# Three uniques' rules made a whole world's. **Each adds to its unique where both are had** (the
 	# user's ruling, again 2026-12-09): the curse and the piece are two entries in the same sum.
 	PACIFIST_HANDS: {"name": "Pacifist Hands", "skulls": 2, "not_with": [BERSERKERS_WORLD],
@@ -105,8 +105,8 @@ const CURSES := {
 				+ " %.0f times as often.") % [Encounter.HOME_DROPS, Encounter.HOME_RARITY, Encounter.HOME_UNIQUES]},
 	# The user's, 2026-12-09, in the Specialist's place.
 	GUCCI_HOBO: {"name": "Gucci Hobo", "skulls": 3,
-		"text": ("Only unique items may be worn, heirlooms too, and they come off as the world begins. No gear"
-				+ " drops but uniques and skill nodes."),
+		"text": ("You can only wear uniques, heirlooms included. Everything else comes off as the world begins,"
+				+ " and only uniques and skill nodes drop."),
 		"reward": "%.0f times the item rarity." % Encounter.GUCCI_RARITY},
 	RESTLESS: {"name": "Restless", "skulls": 1,
 		"text": "A camp is full %.0f times sooner." % (1.0 / Camp.RESTLESS_SHARE),

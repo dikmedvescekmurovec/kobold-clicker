@@ -107,7 +107,7 @@ Full text, numbers and reasons: `DESIGN.md`, "Reference (moved here from CLAUDE.
 ### Orbs, the smith and held lines
 - **Write an orb's rule once, in `why_not`:** `can_apply` is it, empty, and `apply` refuses on it (`OrbTable`, `RuneTable`). (DESIGN.md: "orb_table.gd")
 - **Pass `Inventory.walls_ever()` to every source of orbs:** `OrbTable.unlocked(walls)` is which exist (the user's, 2026-10-03, permanent 2026-10-09); `EVERY_WALL` is the tests' default. (DESIGN.md: "orb_table.gd")
-- **Never lower a rarity with an orb** (the user's, 2026-12-04): Transmutation takes only common and magic, Alchemy one step up and never past epic. (DESIGN.md: "The orbs reworked (2026-12-04)")
+- **Lower a rarity only by Transmutation, to magic from any but unique** (the user's, 2026-12-16; none did from 2026-12-04), the bag asking first (`BagPage._craft`); Alchemy one step up and never past epic. (DESIGN.md: "The orbs reworked (2026-12-04)")
 - **Lean the shops on the drop rates, not on a table of their own** (`OrbTable.roll_favoured`). (DESIGN.md: "orb_table.gd")
 - **Give every orb a `glow`** off its icon, in ENDESGA 64. (DESIGN.md: "orb_table.gd")
 - **Craft only on a piece the bag page has open, carried or worn,** or, an orb in hand, on one still on a vendor's shelf (`craft_held`); crafted over a fight, it counts from the next blow (`main_scene._rearm`). (DESIGN.md)

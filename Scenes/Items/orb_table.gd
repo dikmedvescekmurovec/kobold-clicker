@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## The rule for each is written once, in `why_not`: `can_apply` is it, empty, and `apply` refuses on
 ## it, so the square that lights, the act and the sentence for a refusal cannot disagree. No orb
-## touches a piece's level or base stats, and none lowers a rarity (the user's, 2026-12-04). A broken
+## touches a piece's level or base stats, and only Transmutation lowers a rarity, to magic from any (the user's,
+## 2026-12-16; none did from 2026-12-04, and the bag asks first, `BagPage._craft`). A broken
 ## piece refuses every orb, and a held-fast modifier survives all six (`_reroll_at` fills around it;
 ## Divinity and Exaltation step over it).
 
@@ -33,7 +34,7 @@ static func current(orb: String) -> String:
 const ORBS := {
 	"Orb of Transmutation": {
 		"icon": "Orb of Transmutation.png", "glow": Color("0069aa"), "weight": 24,
-		"does": "Makes a common item magic, or rerolls a magic item's modifiers.",
+		"does": "Makes an item magic, rerolling its modifiers.",
 	},
 	"Orb of Augmentation": {
 		"icon": "Orb of Augmentation.png", "glow": Color("00cdf9"), "weight": 10,
@@ -146,9 +147,7 @@ static func why_not(orb: String, item: Item) -> String:
 	var piece := "%s %s" % [item.rarity_label().to_lower(), item.display_name()]
 	match orb:
 		"Orb of Transmutation":
-			if item.rarity <= ItemRarity.Rarity.UNCOMMON:
-				return ""
-			return "Only a common or magic item can be transmuted"
+			return ""
 		"Orb of Alchemy":
 			# UNIQUE must stay unreachable: epic is the top an orb climbs to.
 			return "" if item.rarity < ItemRarity.Rarity.ELITE else "An epic item cannot go any higher"

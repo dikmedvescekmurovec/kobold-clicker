@@ -59,8 +59,6 @@ const SECTIONS: Array[Dictionary] = [
 			"Enemies come at you one at a time. Click an enemy to hit it. Your weapon also attacks on its own, "
 					+ "as often as your attack speed allows.",
 			"Defeat every enemy before the **fight clock** runs out to win.",
-			"Damage past what an enemy has left carries into the next one as it arrives. Enough of it "
-					+ "defeats that one too, and the rest carries on.",
 			["Fight", "Enemies, time"],
 			["Open land or road", "10 in 30s"],
 			["Village, town or fortress", "15 in 60s"],
@@ -125,14 +123,11 @@ const SECTIONS: Array[Dictionary] = [
 			"Boots, bucklers and daggers use other names for the same steps. Torches, books, parrying daggers, "
 					+ "shovels and bags come in three materials, from item levels 1, 5 and 9. Rings and amulets come in one.",
 			"### Attributes",
-			"Gear above item level 5 needs **Strength**, **Dexterity** or **Intelligence** to equip. "
-					+ "Rings, amulets and bags need none.",
 			"Attributes come from gear and skill nodes, and every point gives a small bonus:",
 			["Attribute", "Each point"],
 			["Strength", "+0.2% damage"],
 			["Dexterity", "+0.2% attack speed"],
-			["Intelligence", "+0.2% experience"],
-			"Gear you already wear keeps working if your attributes drop."]},
+			["Intelligence", "+0.2% experience"]]},
 	{"id": "crafting", "title": "Crafting", "group": "Gear", "open": true,
 		"text": [
 			"Every item has an **item level**, a **rarity** and **modifiers**: the extra lines under its base stats.",
@@ -162,7 +157,7 @@ const SECTIONS: Array[Dictionary] = [
 			["res://Assets/Orbs/Orb of Divinity.png", "Divinity", "New tiers"],
 			["res://Assets/Orbs/Orb of Chaos.png", "Chaos", "New modifiers"],
 			["res://Assets/Orbs/Orb of Exaltation.png", "Exaltation", "+1 tier"],
-			"- Transmutation works only on common and magic items.",
+			"- Transmutation works on any item but a unique. A rare or epic item drops to magic.",
 			"- Alchemy keeps an item's modifiers and adds new ones for its new rarity. It stops at epic.",
 			"- Augmentation adds a modifier if the item's rarity has room for one.",
 			"- Divinity rerolls every modifier's tier and value, keeping the modifiers themselves. "
@@ -180,9 +175,8 @@ const SECTIONS: Array[Dictionary] = [
 					+ "Loot still drops into a full bag, but you can't buy anything.",
 			"### Sorting",
 			"Items are grouped by item level. The tabs at the top show one kind of item at a time. "
-					+ "Each level's heading has two buttons:",
-			"- The crossed-out chest stops you collecting that level's loot. New drops of that level are left behind, but never skill nodes.",
-			"- The bin discards every item of that level. In a town with a gear merchant, it sells them instead.",
+					+ "The bin on each level's heading discards every item of that level. "
+					+ "In a town with a gear merchant, it sells them instead.",
 			"Mark an item **Never sell** to keep it out of the bin. **Settings** decides whether the bin asks about "
 					+ "uniques, sells them or keeps them.",
 			"### Shortcuts",
@@ -216,7 +210,7 @@ const SECTIONS: Array[Dictionary] = [
 			"- Each point in a node adds its stats and modifiers once more.",
 			"- A node only takes points once every node above it is full.",
 			"Nodes are crafted with orbs, like gear. Rarer nodes have more modifiers, and the best modifiers only roll "
-					+ "on high tiers. High tiers drop on high-level tiles.",
+					+ "on high tiers. Each ice wall you break lets nodes drop one tier higher.",
 			"### Capstones",
 			"**Capstones** are rare nodes with a special effect and nothing else. They take one skill point, fit at any "
 					+ "depth, have no connectors, and orbs can't change them.",
@@ -231,6 +225,8 @@ const SECTIONS: Array[Dictionary] = [
 			"A skill node you place during a run remains **inert** and can't accept skill points until you transcend. "
 					+ "A node you replace goes back to your bag. Points in nodes that lose the node above them come back "
 					+ "to you.",
+			"You can use orbs on placed nodes during a run too. A node that was working goes **inert** until you "
+					+ "transcend, and its points come back to you.",
 			"When you transcend, the nodes you take out go to your bag, which you leave behind.",
 			"### Reset",
 			"**Reset** refunds every point you have spent, for gold. The higher your level, the more it costs.",
@@ -266,6 +262,7 @@ const SECTIONS: Array[Dictionary] = [
 			"- **Chest Chance**: the chance a Chart fight turns out to be a chest.",
 			"- **Salvage**: items you discard pay this share of their sale price.",
 			"- **Camp Earnings**: camps pay more gold and experience.",
+			"- **Bounty Rewards**: bounties pay more gold and experience.",
 			"### Utility",
 			"- **Bag Slots**: room for more items.",
 			"- **Unburdened**: an overfull bag doesn't slow you down.",
@@ -305,7 +302,7 @@ const SECTIONS: Array[Dictionary] = [
 	{"id": "towns", "title": "Towns", "group": "World", "open": true,
 		"text": [
 			"Villages, towns and fortresses are **settlements**. Select one you have charted and press **Enter town** "
-					+ "to walk there and interact with its NPCs.",
+					+ "to walk there and go inside.",
 			"Every settlement has a bounty board and a fortuneteller. The bigger it is, the more traders "
 					+ "it has, out of the gear merchant, the orb vendor and the blacksmith.",
 			["Settlement", "Traders"],
@@ -428,8 +425,9 @@ const SECTIONS: Array[Dictionary] = [
 			"Select the cave and press **Enter cave** to start a descent. The skull button under the corner "
 					+ "buttons finds the cave on the map.",
 			"### The descent",
-			"- The cave is made of **depths** of 15 enemies each. One 60-second clock runs for the whole descent.",
-			"- **Gollux** waits at the bottom of every depth. Beat him and he runs deeper: only then is the depth won.",
+			"- The cave is made of **depths** of 15 enemies each. Each depth has 30 seconds.",
+			"- **Gollux** waits at the bottom of every depth. Beat him and he runs deeper: only then is the depth won, "
+					+ "and the clock starts again for the next.",
 			"- When the clock runs out, the descent ends. You lose nothing.",
 			"- Your deepest depth is kept across worlds, and every descent starts at the next one.",
 			"- Depth 1 gives you a **skull**, depth 2 two more, depth 3 three more, and so on. You keep them all.",

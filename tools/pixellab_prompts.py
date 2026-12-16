@@ -1071,6 +1071,8 @@ CAPSTONE_SYMBOLS = [
  ("warlord", "Strength Nodes 10% stronger", "A raised clenched fist, seen from the front."),
  ("duelist", "Dexterity Nodes 10% stronger", "Two thin rapiers crossed in an X, points up."),
  ("archmage", "Intelligence Nodes 10% stronger", "A tall pointed wizard's hat, its tip bent over."),
+ # The user's, 2026-12-16: the sack is what was drawn and kept, though it stands close to Midas's.
+ ("prospector", "+33% Gold Find, Orb Find and Item Drop Rate", "A tied cloth sack, full and round."),
 ]
 out = ["# Pixellab prompts: unique node badges", "",
  "Settings: as the skill symbols. Save each as `Assets/Potential/Skills/<its id>.png` (the id starts each heading).",

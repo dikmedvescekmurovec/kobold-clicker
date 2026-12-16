@@ -20,12 +20,10 @@ signal laid_out
 signal held_changed(orb: String)
 signal heirloom_made(item: Item)
 
-## Four to a row is the narrowest a level's heading fits beside its two marks; the gutter is the pack's
+## Four to a row is the narrowest a level's heading fits beside its mark; the gutter is the pack's
 ## own 7:1 square to gutter.
 const GRID_COLS := 4
 const SLOT_GAP := ItemSlot.SIDE / 7
-const AUTO_ICON := "res://Assets/UI/ui_icon_auto_brown.png"
-const AUTO_ON_ICON := "res://Assets/UI/ui_icon_auto_green.png"
 const CLEAR_ICON := "res://Assets/UI/ui_icon_trash_brown.png"
 const SELL_ICON := "res://Assets/UI/ui_icon_coins_brown.png"
 ## How far past a level's mark's outer side a finger still presses it (`HeadingMark`).
@@ -56,6 +54,9 @@ const ORB_APPLIED_SOUNDS := [preload("res://Sounds/Sfx/orb_applied.ogg"),
 const EQUIP_SOUND := preload("res://Sounds/Sfx/equip.ogg")
 ## `SKIP_CONFIRM + id` in `inventory.tips` (the save): question `id` is not asked again.
 const SKIP_CONFIRM := "skip_confirm_"
+## `_craft`'s two questions: a working node made inert, a rarity lowered to magic.
+const LULL := "lull_node"
+const LOWER := "lower_rarity"
 ## The one question whose tick keeps the answer given, in `Settings.uniques`, not in the save.
 const UNIQUES := "uniques"
 const CONFIRM_WIDTH := 150.0
@@ -778,31 +779,22 @@ func _fill_tabs() -> void:
 	_filter_tabs.add_child(rest)
 
 
-## A level's heading on one line: its name, a rule, then Auto and the bin (DESIGN.md: "Give a level's
+## A level's heading on one line: its name, a rule, then the bin (DESIGN.md: "Give a level's
 ## heading marks, not words"). No marks on the heirlooms' page or a transcension's.
 func _section_heading(level: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", SLOT_GAP)
-	var ruled := inventory.autodiscards(level)
-	# A level under the rule is named in red: the toggle's pressed face is too quiet to read a state off.
-	var title := UITheme.label("Level %d" % level, Palette.BRICK if ruled else Palette.TEXT_SOFT, true)
+	var title := UITheme.label("Level %d" % level, Palette.TEXT_SOFT, true)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# On the wood beside the star's tree the cream's inks cannot be read: outlined, as the tree's corner words are.
 	if tree_first():
-		title.add_theme_color_override("font_color", Palette.BRICK_LT if ruled else Palette.BONE)
+		title.add_theme_color_override("font_color", Palette.BONE)
 		title.add_theme_color_override("font_outline_color", Palette.INK)
 		title.add_theme_constant_override("outline_size", 4)
 	row.add_child(title)
 	row.add_child(_long_rule())
 	if _heirlooms or _transcending:
 		return row
-	var auto := _heading_mark(("Continue" if ruled else "Stop") + " collecting level %d loot" % level,
-			MARK_REACH, SLOT_GAP / 2.0)
-	auto.icon = load(AUTO_ON_ICON if ruled else AUTO_ICON)
-	auto.toggle_mode = true
-	auto.button_pressed = ruled
-	auto.toggled.connect(_on_autodiscard_toggled.bind(level))
-	row.add_child(auto)
 	row.add_child(_clear_button(level))
 	return row
 
@@ -815,7 +807,7 @@ func _clear_button(level: int) -> Button:
 	var things := "item" if held == 1 else "items"
 	var clear := _heading_mark("Sell %d level %d %s for %s gold" % [held, level, things,
 				BigNumber.format(TownPrices.sell_total(loose))] if selling
-			else "Discard %d level %d %s" % [held, level, things], SLOT_GAP / 2.0, MARK_REACH)
+			else "Discard %d level %d %s" % [held, level, things], MARK_REACH, MARK_REACH)
 	clear.icon = load(SELL_ICON if selling else CLEAR_ICON)
 	clear.disabled = held == 0
 	clear.pressed.connect(_ask.bind("sell" if selling else "clear", "Sell all" if selling else "Discard",
@@ -826,7 +818,7 @@ func _clear_button(level: int) -> Button:
 
 ## A level's mark drawn at its 16 px but pressed in a larger box round it on a touchscreen (the user's,
 ## 2026-12-09), reaching only into air: `SLOT_GAP` over and under (the grid under the row is a later sibling
-## and keeps its own rect), half of it toward the other mark, `MARK_REACH` past the outer side.
+## and keeps its own rect), `MARK_REACH` to either side.
 class HeadingMark extends Button:
 	var left := 0.0
 	var right := 0.0
@@ -1002,13 +994,6 @@ static func check_box(text: String) -> HBoxContainer:
 			box.button_pressed = not box.button_pressed)
 	row.add_child(words)
 	return row
-
-
-## Touches nothing already held: that is the bin's job.
-func _on_autodiscard_toggled(on: bool, level: int) -> void:
-	inventory.set_autodiscard(level, on)
-	_save()
-	_select_item(-1)
 
 
 ## A level's bin (or Sell all), once asked. The ordinary pieces go at once. The uniques go with them
@@ -1287,7 +1272,7 @@ func card_tap(slot: ItemSlot, act: bool) -> bool:
 		if slot.item == null or path == null and not (slot.item in inventory.items
 				or slot.item in inventory.equipment.worn.values()):
 			return false
-		if act and (path == null or _takes_orb(slot.item)):
+		if act:
 			Cursors.applies(slot.item)  # Kept selected, so the orb's spotlight stays on its last line.
 			_craft(_armed, slot.item)
 		return true
@@ -1352,10 +1337,10 @@ func _show_item(index: int) -> void:
 			discard.pressed.connect(_on_discard_pressed.bind(item))
 		_add_action(discard)
 	if not _heirlooms:
-		# "Never sell", never "Lock", which is the smith's word. Green while on, as Auto is.
+		# "Never sell", never "Lock", which is the smith's word. Green while on.
 		var lock := UITheme.button("Never sell", UITheme.GO_BUTTON if item.locked else "LightButton",
-				"Let Sell all and the bin take this again" if item.locked
-				else "Sell all and the bin pass this by")
+				"Let Sell all and the bin take this" if item.locked
+				else "Sell all and the bin skip this")
 		lock.icon = ItemSlot.lock_texture()
 		lock.toggle_mode = true
 		lock.button_pressed = item.locked
@@ -1516,6 +1501,11 @@ func _on_sell_pressed(item: Item) -> void:
 ## The sheet redrawn: the doll (the stones page's tree), or folded away only the caret that brings it
 ## back. What a selected piece would replace is never written here: that is the hover card's, under Alt.
 func _refresh_worn() -> void:
+	# The tree redrawn (a craft, a placing) stays where it was scrolled to: its new scroll starts at the top
+	# (a tester's report, 2026-12-16). Zero when no tree stood here, so a tree just opened starts at the top.
+	var kept := 0
+	if _tree != null and is_instance_valid(_tree) and _tree.get_parent() is ScrollContainer:
+		kept = (_tree.get_parent() as ScrollContainer).scroll_vertical
 	_doll = null
 	_tree = null
 	UITheme.clear(_worn_body)
@@ -1545,6 +1535,21 @@ func _refresh_worn() -> void:
 	# Measured again deferred: a container's minimum is only right once it has laid out its new children.
 	layout()
 	layout.call_deferred()
+	if _tree != null and kept > 0:
+		_keep_tree_scroll(kept)
+
+
+## `kept` put back on the new tree's scroll as the frame's layout ends and once more the next frame: until its
+## shelves have laid out (wrapped lines measure a frame late) the scroll is short and would clamp it to the top.
+func _keep_tree_scroll(kept: int) -> void:
+	if not is_inside_tree():
+		return
+	var scroll := _tree.get_parent() as ScrollContainer
+	var put := func() -> void:
+		if is_instance_valid(scroll):
+			scroll.scroll_vertical = kept
+	put.call_deferred()
+	get_tree().process_frame.connect(put, CONNECT_ONE_SHOT)
 
 
 ## Whether the tree stands in the doll's place: always on the stones page; on the ordinary bag once the star is
@@ -1571,6 +1576,11 @@ func free_slot() -> Control:
 		if path != "" and not _purse.skills.stones.has(path):
 			return _tree.squares[path]
 	return null
+
+
+## The tree's shelf or free slot at `path` where it stands, or null: what `DEEP_STEP` lights.
+func tree_square(path: String) -> Control:
+	return _tree.squares.get(path) if _tree != null else null
 
 
 ## The tree's root shelf where it stands, or null: what a first point lights, its lines and all (the user's,
@@ -1677,8 +1687,6 @@ func _dress_tree() -> void:
 		if _purse.skills.stones.has(path):
 			var placed: Item = _purse.skills.stones[path]
 			_dim_for_orb(_tree.squares[path], placed)
-			if _armed != "" and not _takes_orb(placed):
-				_tree.squares[path].modulate = OrbSlot.DIM
 
 
 ## The node a press on the tree would put somewhere: the one on the cursor, the placed one carried by its grip,
@@ -1852,7 +1860,7 @@ func _transcend_height(room: Rect2) -> float:
 func _on_tree_pressed(path: String) -> void:
 	var placed: Item = _purse.skills.stones.get(path)
 	if _armed != "":
-		if placed != null and _takes_orb(placed):
+		if placed != null:
 			_orb_on(placed)
 		return
 	if not _carried.is_empty():
@@ -1883,10 +1891,10 @@ func _tell_too_deep(stone: Item, path: String) -> bool:
 	return not why.is_empty()
 
 
-## Whether an orb may be pressed on this placed stone: any on the black screen, during a run an inert one
-## alone, so a working node gains nothing mid-world (the user's, 2026-11-05; held again 2026-12-11).
-func _takes_orb(placed: Item) -> bool:
-	return _stones or placed.inert
+## Whether an orb going into `item` puts it to sleep: a working node of the tree during a run (the user's,
+## 2026-12-16; until then it refused every orb), so a world's power never grows from a craft mid-run.
+func _lulls(item: Item) -> bool:
+	return not _stones and not item.inert and _purse.skills.stones.values().has(item)
 
 
 ## A tap on a placed node's grip picks it up, its free slots showing, until a tap puts it in one (`_on_tree_pressed`)
@@ -2111,10 +2119,18 @@ func _orb_on(item: Item) -> void:
 	_craft(_armed, item)
 
 
-## No orb lowers a rarity since 2026-12-04, so none asks first (the question that guarded an epic
-## from a misplaced Transmutation went with it).
+## Asked first where the orb costs more than itself, each question with its tick (the user's, 2026-12-16): a
+## Transmutation lowering a rarity, and a working node going inert (`_lulls`). Nothing asks where it would do nothing.
 func _craft(orb: String, item: Item, written := Callable()) -> void:
-	_apply_orb(orb, item, written)
+	var deed := _apply_orb.bind(orb, item, written)
+	if OrbTable.can_apply(orb, item):
+		if _lulls(item):
+			deed = _ask.bind(LULL, "Inert node", "Crafting this node makes it inert until you transcend. "
+					+ "The skill points in it and under it come back.", "Craft", "LightDangerButton", deed)
+		if orb == "Orb of Transmutation" and item.rarity > ItemRarity.Rarity.UNCOMMON:
+			deed = _ask.bind(LOWER, "Transmute", "Transmute this %s %s? It becomes magic, with new modifiers."
+					% [item.rarity_label().to_lower(), item.display_name()], "Transmute", "LightDangerButton", deed)
+	deed.call()
 
 
 ## Applied first and spent second: nothing is spent when the orb has nothing to do to the piece.
@@ -2123,6 +2139,9 @@ func _apply_orb(orb: String, item: Item, written: Callable) -> void:
 	if not OrbTable.apply(orb, item, _craft_rng):
 		return
 	ItemDetails.note_fresh(orb, item, before)
+	var lulled := _lulls(item)
+	if lulled:
+		_purse.skills.lull(_purse.skills.stones.find_key(item))
 	if written.is_valid():
 		written.call()
 	_purse.spend_orb(orb)
@@ -2130,6 +2149,8 @@ func _apply_orb(orb: String, item: Item, written: Callable) -> void:
 		_purse.tick("chaos")
 	_save()
 	_spent(orb, item, _purse.orb_count(_armed))
+	if lulled:
+		points_moved.emit()
 
 
 ## What follows an orb going into `item`, `left` of the held one remaining: put down with the last,

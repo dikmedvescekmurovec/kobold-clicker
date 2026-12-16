@@ -35,6 +35,7 @@ func _run() -> void:
 	_check(await _test_the_skull_finds_the_cave() == true, "Gollux button tests ran to the end")
 	_check(_test_every_setting_is_saved() == true, "settings tests ran to the end")
 	_check(_test_the_web_ships_its_tracks() == true, "web music tests ran to the end")
+	_check(await _test_music_crossfades() == true, "crossfade tests ran to the end")
 	_clear()
 	_report("main")
 
@@ -482,7 +483,6 @@ func _test_a_first_run_opens_on_the_comic() -> bool:
 		_check(main._tip_panel == null, "nothing comes up before Gollux")
 		# Every time round: a level gained arms the fight from the player's own numbers again.
 		down.damage = 1.0e15
-		down._spilled = 0.0
 		down.advance(Encounter.WALK_IN)
 		down.hit()
 		down.advance(Encounter.DEATH)
@@ -751,6 +751,28 @@ func _test_every_setting_is_saved() -> bool:
 		settings.set(setting, defaults[setting])
 	Settings.path = ""
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_SETTINGS))
+	return true
+
+
+## A change of music fades the old track out under the new one, which comes up from silence, and the old stops
+## once the fade is done; the same kind again changes nothing.
+func _test_music_crossfades() -> bool:
+	var box := Jukebox.new()
+	root.add_child(box)
+	box.play_music(Jukebox.IDLE)
+	var idle: AudioStreamPlayer = box._music
+	_check(idle.playing and is_equal_approx(idle.volume_linear, 1.0), "the first track starts at full")
+	box.play_music(Jukebox.BATTLE)
+	var battle: AudioStreamPlayer = box._music
+	_check(battle != idle and battle.playing and idle.playing and is_zero_approx(battle.volume_linear),
+			"a change starts the new track silent, the old still playing")
+	box.play_music(Jukebox.BATTLE)
+	_check(box._music == battle, "the same kind again changes nothing")
+	await create_timer(Jukebox.FADE + 0.3).timeout
+	_check(is_equal_approx(battle.volume_linear, 1.0) and not idle.playing,
+			"once the fade is done the new is at full and the old stopped (%s, %s)" % [battle.volume_linear, idle.playing])
+	box.queue_free()
+	await process_frame
 	return true
 
 

@@ -138,6 +138,15 @@ func root_points(extra := 0, bases := {}) -> int:
 	return total
 
 
+## The best of a line counted once (`SkillTree.ONCE_STATS`) among the stones holding a point: never a rank each,
+## and two nodes never added (the user's, 2026-12-16).
+func best(stat: String) -> float:
+	var out := 0.0
+	for path: String in _stones_held():
+		out = maxf(out, float((stones[path] as Item).effective_stats().get(stat, 0.0)))
+	return out
+
+
 ## The three attributes the tree adds: every stone holding a point's, a rank each.
 func attributes(extra := 0, bases := {}) -> Dictionary:
 	var out := {}
@@ -208,6 +217,14 @@ func place(stone: Item, path: String) -> Array[Item]:
 			ranks.erase(key)
 	settle()
 	return out
+
+
+## The working stone at `path` made inert until the next world, an orb having gone into it during a run (the
+## user's, 2026-12-16): its points come back, and every point under it that nothing leads to now (`settle`).
+func lull(path: String) -> void:
+	(stones[path] as Item).inert = true
+	ranks.erase(path)
+	settle()
 
 
 ## Moves the stone at `path`, with all that hangs off it and their points, into the empty slot `to`

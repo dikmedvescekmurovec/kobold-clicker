@@ -149,8 +149,8 @@ func _test_fight_tally() -> bool:
 	var clicks := _play(sweep, 20)
 	sweep.advance(Encounter.DEATH)
 	var kills := sweep.kills()
-	# The overkill fells the bodies after a blow's at their stands: each one more in the streak, none a crit's
-	# (the streak counts a body as it starts down, `kills` once it is gone).
+	# Every body falls to its blow: each one more in the streak (which counts a body as it starts down, `kills`
+	# once it is gone).
 	_check(kills > 0 and sweep.tally.get("crit_kills") == clicks and sweep.tally.get("domino_streak") >= kills
 			and sweep.tally.get("crits") == clicks, "every blow crit and killed at once (%d kills, %d blows: %s)"
 			% [kills, clicks, sweep.tally])
@@ -620,7 +620,6 @@ func _test_the_way_down() -> bool:
 	fight.damage = 1e9
 	var foe: CombatActor = main._combat._enemy
 	while fight.cleared() < 2:
-		fight._spilled = 0.0   # A floor at a blow, or the overkill would beat Gollux at his stand.
 		fight.advance(Encounter.WALK_IN)
 		var facing := foe.flip_h
 		fight.hit()
@@ -934,7 +933,7 @@ func _test_a_death_beats_the_clock() -> bool:
 					"in steps of %.3f s the fight is won, every body counted (%s, %s)" % [step, results, worn])
 			_check(fight._saves_used == 0 and fight.time_left == 0.0, "with no save spent on it and the clock at nothing")
 
-	# Gollux, the last floor of his depth, felled the same way: the descent ends a depth to the good.
+	# Gollux, the last floor of his depth, felled the same way: his depth is won and the next has a whole clock.
 	var block := int(Encounter.DUNGEON["enemies"])
 	var down := Encounter.for_dungeon()
 	down.arm({"damage": 1.0e15})
@@ -942,7 +941,6 @@ func _test_a_death_beats_the_clock() -> bool:
 	while down.index < block - 1:
 		down.advance(down.walk_in)
 		down.hit()
-		down._spilled = 0.0   # A floor at a blow, or the overkill would fell Gollux at his stand.
 		down.advance(Encounter.DEATH)
 	down.advance(down.walk_in)
 	down.time_left = Encounter.DEATH / 2.0
@@ -950,7 +948,8 @@ func _test_a_death_beats_the_clock() -> bool:
 			"Gollux is going down as the clock runs out")
 	for i in 60:
 		down.advance(Encounter.DEATH / 30.0)
-	_check(down.finished and down.victory and down.cleared() == 1, "and his depth is won (%d)" % down.cleared())
+	_check(not down.finished and down.cleared() == 1 and down.time_left > down.seconds - 2.0 * Encounter.DEATH,
+			"and his depth is won, the descent going on on a whole clock (%d, %s s)" % [down.cleared(), down.time_left])
 
 	# Ended by hand as a body falls: a run counts it, and so does a tile given up -- which is won where
 	# the body was its last.

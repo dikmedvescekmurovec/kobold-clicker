@@ -370,6 +370,9 @@ const STAT_LABELS := {
 	"bag_slots": "Bag Slots",
 	"salvage_share": "Salvage",
 	"chest_chance": "Chest Chance",
+	# Intelligence Nodes' (2026-12-16): a bounty's gold and experience (`BountyBoard.gold_paid`), and kills more on
+	# what a rune does (`Inventory.rune_kills`).
+	"bounty_pay": "Bounty Rewards", "rune_kills": "Rune Kills",
 	# Yes or no: above nothing, an overfull bag leaves the walk alone (`Inventory.walk_speed`).
 	"unburdened": "Unburdened",
 }
@@ -383,7 +386,7 @@ const PERCENT_STATS := ["crit_chance", "crit_damage", "move_speed", "drop_rate",
 	"elite_damage", "first_blow", "double_strike", "xp_more", "elite_chance", "camp_earnings", "burn",
 	"salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power",
 	"after_click", "weapon_mods", "linked_damage",
-	"bleed_faster", "burn_faster"] + BLOW_INCREASES + BLOW_TIMES
+	"bleed_faster", "burn_faster", "bounty_pay"] + BLOW_INCREASES + BLOW_TIMES
 ## The stats a level adds a step to and never multiplies (`scale`): chances, shares, finders and whole
 ## counts, each of which a compounding level would walk through a ceiling. Crit damage is not one. The
 ## material's share of `power_of` skips them too. Why each is here: DESIGN.md, "Let only
@@ -393,7 +396,7 @@ const CHANCE_STATS := ["crit_chance", "drop_rate", "gold_find", "item_rarity", "
 	"sight", "spawn_speed", "fight_clock", "double_strike", "xp_more", "elite_chance", "tile_ward", "less_health", "strength_stones", "intelligence_stones", "dexterity_stones",
 	"stone_ranks", "linked_damage", "node_depth", "root_points", "camp_earnings", "extra_enemies", "burn",
 	"bag_slots", "salvage_share", "chest_chance", "strength_power", "intelligence_power", "dexterity_power",
-	"weapon_mods", "bleed_faster", "burn_faster"]
+	"weapon_mods", "bleed_faster", "burn_faster", "bounty_pay", "rune_kills"]
 ## The stats every piece may roll a FLAT modifier for (`can_roll`).
 const ANY_AFFIXES := ["spawn_speed", "fight_clock"]
 ## Per second, and kept to one decimal: the one stat neither whole nor a percentage.
@@ -427,7 +430,7 @@ const LEVEL_FLAT := {
 	"xp_more": 1.0, "elite_chance": 0.0,
 	"tile_ward": 1.0, "less_health": 1.0,
 	"camp_earnings": 1.0, "burn": 1.0, "extra_enemies": 0.0, "strength_stones": 0.0, "intelligence_stones": 0.0, "dexterity_stones": 0.0,
-	"bleed_faster": 0.0, "burn_faster": 0.0,
+	"bleed_faster": 0.0, "burn_faster": 0.0, "bounty_pay": 0.0, "rune_kills": 0.0,
 	"stone_ranks": 0.0, "linked_damage": 0.0, "node_depth": 0.0, "root_points": 0.0,
 	"bag_slots": 0.0, "salvage_share": 0.0, "chest_chance": 0.0,
 	"strength_power": 1.0, "intelligence_power": 1.0, "dexterity_power": 1.0,

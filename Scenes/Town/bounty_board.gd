@@ -494,6 +494,16 @@ static func _target(envs: PackedStringArray, tier: int, taken: Dictionary,
 	return candidates[rng.randi_range(0, candidates.size() - 1)]
 
 
+## What a posting pays in gold and in experience with `more` percent on top (`Inventory.bounty_more`, an
+## Intelligence Node's line; the user's, 2026-12-16): its card, its Claim and the hand-in all read these.
+static func gold_paid(bounty: Dictionary, more := 0.0) -> float:
+	return roundf(float(bounty.get(GOLD, 0)) * (1.0 + more / 100.0))
+
+
+static func xp_paid(bounty: Dictionary, more := 0.0) -> int:
+	return roundi(int(bounty.get(XP, 0)) * (1.0 + more / 100.0))
+
+
 ## How many purses of its monster a posting of `tier` pays.
 static func reward_of(tier: int) -> float:
 	return REWARD_ELITE if tier == EnemyRoster.Tier.ELITE else REWARD_COMMON
