@@ -330,6 +330,8 @@ var _lifted: Item
 var _carried := ""
 ## The outline on the square `_lifted` would drop into, or null.
 var _drop_mark: Panel
+## A `refresh_items` waits for the frame's end, so several finds off one body redraw once.
+var _items_owed := false
 
 
 func _init(player_inventory: Inventory, save_path: String, ui_scale: float, heirlooms := false,
@@ -676,16 +678,54 @@ func panel_corner() -> Vector2:
 func refresh() -> void:
 	_fill_tabs()
 	_fill_grid()
-	_count.text = ("" if _heirlooms
-			else "%d / %d" % [inventory.total(), inventory.capacity()])
-	_count.add_theme_color_override("font_color", Palette.RUST
-			if not _heirlooms and inventory.total() >= inventory.capacity() - NEARLY_FULL
-			else Palette.TEXT_SOFT)
+	_write_count()
 	refresh_gold()
 	refresh_orbs()
 	_refresh_make()
 	_dress_side_tabs()
 	_refresh_worn()
+	_refresh_actions()
+
+
+## Finds landing in the open bag, as many as one body throws: one redraw at the frame's end, of only what a find
+## changes -- the grid and its count, the open piece's buttons (a fuller bag may refuse a swap) and the tree's
+## Spend all (nodes in the bag). The doll and the tree's rows stand: `refresh` built both again for every piece.
+func refresh_items() -> void:
+	if not _items_owed:
+		_items_owed = true
+		_refresh_items.call_deferred()
+
+
+func _refresh_items() -> void:
+	_items_owed = false
+	# Put away meanwhile: every way back up (`open`, `shop`) is a whole `refresh`.
+	if not is_visible_in_tree():
+		return
+	_fill_tabs()
+	# Over the doll (`_wearing`) the grid's place holds the doll, which no find moves.
+	if not _wearing():
+		_fill_grid()
+	_write_count()
+	if _tree != null and is_instance_valid(_tree):
+		_dress_tree()
+	_refresh_actions()
+	layout()
+	layout.call_deferred()
+
+
+func _write_count() -> void:
+	if _heirlooms:
+		_count.text = ""
+		_count.add_theme_color_override("font_color", Palette.TEXT_SOFT)
+		return
+	var held := inventory.total()
+	var room := inventory.capacity()
+	_count.text = "%d / %d" % [held, room]
+	_count.add_theme_color_override("font_color", Palette.RUST if held >= room - NEARLY_FULL else Palette.TEXT_SOFT)
+
+
+## The open piece's buttons beside its square.
+func _refresh_actions() -> void:
 	UITheme.clear(_action_box)
 	if _selected >= 0 and _selected < inventory.items.size():
 		_show_item(_selected)

@@ -284,7 +284,6 @@ func begin(encounter: Encounter, for_cell: Vector2i, ui_scale: float, variant :=
 	visible = not dark
 	fight.enemy_coming.connect(_on_enemy_coming)
 	fight.enemy_spawned.connect(_on_enemy_spawned)
-	fight.enemy_hit.connect(_on_enemy_hit)
 	fight.hit_landed.connect(_on_hit_landed)
 	fight.enemy_died.connect(_on_enemy_died)
 	fight.loot_dropped.connect(_on_loot_dropped)
@@ -685,11 +684,9 @@ func _on_hit_landed(amount: float, crit: bool, automatic: bool) -> void:
 	_sounds.blow(crit)
 	if crit:
 		Juice.shake(_arena, SHAKE_CRIT)
-
-
-## A blow the enemy survived flinches it.
-func _on_enemy_hit(hp_left: float) -> void:
-	if hp_left > 0:
+	# A blow the body survived flinches it; never `enemy_hit`, which a wound and a burn send every frame and
+	# which started the flinch over each time, freezing the body on its first picture while it bled.
+	if fight.hp > 0:
 		_enemy.play_once("hurt")
 
 

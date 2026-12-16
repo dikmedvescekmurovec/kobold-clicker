@@ -1050,7 +1050,8 @@ func _test_the_fight_names_what_the_tables_have() -> bool:
 		effects[str(SkillTree.CAPSTONES[id]["effect"])] = true
 	var dials := RegEx.create_from_string(r'_dial\("(\w+)", "(\w+)"\)')
 	var peaks := RegEx.create_from_string(r'_peak\("(\w+)"\)')
-	var worn := RegEx.create_from_string(r'"([\w:]+)" (?:not )?in (?:\w+\.)?effects|effects\.count\("([\w:]+)"\)')
+	var worn := RegEx.create_from_string(
+			r'"([\w:]+)" (?:not )?in (?:\w+\.)?(?:effects|_worn)|(?:effects\.count|_many)\("([\w:]+)"\)')
 	var seen := [0, 0, 0]
 	for file: String in DirAccess.get_files_at("res://Scenes/Combat"):
 		if not file.ends_with(".gd"):

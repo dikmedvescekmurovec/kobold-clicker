@@ -133,6 +133,7 @@ Where a rule's full text is: `(DESIGN.md)` means under a heading that is the rul
   - **Let a level's marks answer past their 16 px on a touchscreen, only into air** (`BagPage.HeadingMark`; the user's, 2026-12-09). (DESIGN.md: "The mobile pass (2026-11-08)")
 
 ### The bag, the doll and the orbs (DESIGN.md: "bag_page.gd")
+- **Redraw an open bag for a find with `refresh_items`, never `refresh`:** once at the frame's end, the grid, its count, the open piece's buttons and the tree's Spend all, never the doll or the tree's rows (2026-12-16). (DESIGN.md: "Redraw an open bag for a find with `refresh_items`")
 - **Save through `_save()` after every change;** it does nothing without a path, so a transcension's bag (`transcending`, the fifth argument) writes no file.
 - **Keep `_purse` the player's** (gold, orbs, tips, the one thing ever saved) on the heirlooms' page too: `BagPage` with a fourth argument `true`, over `inventory.stash()`, with no Auto, bin, Sell or count.
 - **Make no heirloom in the ordinary bag:** Make heirloom (`_make_button`, asks first) stands only on a transcension's, where a selected piece gets no buttons.

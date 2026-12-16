@@ -373,9 +373,10 @@ func slot_at(at: Vector2) -> ItemSlot:
 ## ancestor has to hold the point too.
 static func square_at(tree: SceneTree, at: Vector2) -> ItemSlot:
 	for slot: ItemSlot in tree.get_nodes_in_group(ItemSlot.GROUP):
-		# A square with no piece still has a card where it carries its own words (the skill tree's root).
-		if (slot.item == null and not slot.hint.is_valid()) or not slot.is_visible_in_tree() \
-				or not slot.get_global_rect().has_point(at):
+		# A square with no piece still has a card where it carries its own words (the skill tree's root). The rect
+		# before `is_visible_in_tree`, which walks every parent: asked every frame of every square, hidden pages' too.
+		if (slot.item == null and not slot.hint.is_valid()) or not slot.get_global_rect().has_point(at) \
+				or not slot.is_visible_in_tree():
 			continue
 		var clipped := false
 		var above := slot.get_parent()

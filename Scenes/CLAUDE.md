@@ -83,6 +83,7 @@ Short forms only. The full text is in `DESIGN.md` under "Reference (moved here f
 - **Reload on a download** (`_on_cloud_replaced` sets `_resetting`), so nothing of the old scene is written over the files; a download is read before it is written (`Cloud._fetch`), and `CloudLoading` stands over the window from its call to the reload (`_on_cloud_changed`). (DESIGN.md: "The cloud")
 
 ### Fights and loot
+- **End whatever moves the bag's capacity or the worn effects in a save:** `_process` reads `_capacity` and `_worn_effects`, which `_take_stock` keeps on every `save_written` (2026-12-16). (DESIGN.md: "Read the gear off the last save")
 - **Take every gain as it lands,** in every fight; when it is written is `FightLedger`'s rule alone: in any fight once a minute has gone by since the last save (`SAVE_EVERY`), as it ends (`won`, `lost`) and at `bank_kills`, which both ways out call (`_on_combat_finished`, `_exit_tree`). (DESIGN.md: "Take every gain as it lands")
 - **Count a bounty kill in the ledger, never in the interface** (`_on_enemy_died` -> `ledger.add_kill`); the screen hears only `bounty_counted`. (DESIGN.md: "Take every gain as it lands")
 - **Wait for `Encounter.kill_paid` before changing what the next body pays:** `enemy_died` fires before the loot, so a rune's last body would be fought under it and paid without it (`_on_kill_paid`). (DESIGN.md: "Take every gain as it lands", "Farm runes")

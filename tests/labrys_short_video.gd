@@ -28,7 +28,7 @@ func _run() -> void:
 	_say("hands off.\nlet it bleed", "")
 	await create_timer(2.6).timeout
 	_say("", "")
-	fight.effects.append("labrys")
+	fight.effects = fight.effects + ["labrys"]
 	var stacks := [0]
 	fight.hit_landed.connect(func(_amount: float, _crit: bool, automatic: bool) -> void:
 		if automatic:

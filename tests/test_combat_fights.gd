@@ -534,6 +534,8 @@ func _test_auto_chart() -> bool:
 	# Every tip read: none comes up as the run ends, so the music checked is the run's.
 	for tip: Array in main.TIPS:
 		main.inventory.tips.append(tip[0])
+	# Saved, as the bag's Equip does: the map reads the worn effects as of the last save (`_take_stock`).
+	main._save_inventory()
 	await process_frame
 	_check(main._auto_button.visible, "worn, Auto-chart stands on the map")
 	var reach: int = main.inventory.dark_reach()

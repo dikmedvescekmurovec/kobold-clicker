@@ -307,8 +307,17 @@ var _pure_pieces := 0     ## pieces worn with no attribute line
 ## thing existed, so one built by hand (the tests, the screenshot scripts) plays and drops as it did.
 
 ## What changes how the fight plays rather than a number, by effect id (`Inventory.effects()`): learned
-## capstones, worn uniques (one entry a piece, so two of one ring are two) and the world's curses.
-var effects: Array = []
+## capstones, worn uniques (one entry a piece, so two of one ring are two) and the world's curses. Only ever
+## assigned, never appended to: the setter counts it into `_worn`, which every rule asks.
+var effects: Array = []:
+	set(worn):
+		effects = worn
+		_worn = {}
+		for id: Variant in worn:
+			_worn[id] = int(_worn.get(id, 0)) + 1
+## `effects` as id -> how many: a blow asks some twenty of them, and a camp plays thousands of bodies, where a
+## scan of the Array each time was much of a body's cost.
+var _worn := {}
 ## Unique id -> the player's rank of it, 1..`UniqueTable.PEAK`; one not named is at rank I.
 var ranks := {}
 ## The finds a new player is scripted to be dealt (the user's, 2026-10-10) -> the lifetime kills each falls between:
@@ -684,7 +693,7 @@ func wear(worn: Array, unique_ranks := {}) -> void:
 
 ## The Book of Dread, once: its rank's number of commons fewer, less one for every ice wall inside the tile.
 func _take_dread() -> void:
-	if _dreaded or endless or dungeon or not "dread" in effects:
+	if _dreaded or endless or dungeon or not "dread" in _worn:
 		return
 	_dreaded = true
 	_thin(int(_dial("dreadmask", "fewer")) - walls_inside(cell), 0)
@@ -693,7 +702,7 @@ func _take_dread() -> void:
 ## The Banner of Challenge, once: every common already in the lineup comes on as an elite (`_promote`
 ## takes the rest of a run's as they join).
 func _take_challenge() -> void:
-	if dungeon or not "challenge" in effects or lineup.is_empty():
+	if dungeon or not "challenge" in _worn or lineup.is_empty():
 		return
 	for at in lineup.size():
 		_promote(at)
@@ -727,7 +736,7 @@ func _peak(id: String) -> bool:
 
 ## Whether this fight is on a home piece's own ground with that piece worn at rank IV.
 func _home_peak() -> bool:
-	return ("home:" + env) in effects and _peak(UniqueTable.home_piece(env))
+	return ("home:" + env) in _worn and _peak(UniqueTable.home_piece(env))
 
 
 ## The tier of whatever stands at `at`: the roster's where that enemy has been rolled, the position's
@@ -756,7 +765,7 @@ func _append_enemy(rng: RandomNumberGenerator) -> void:
 func _promote(at: int) -> bool:
 	if dungeon or EnemyRoster.tier_of(lineup[at]) != EnemyRoster.Tier.COMMON:
 		return false
-	if not "challenge" in effects and (elite_chance <= 0.0 or elite_rng.randf() * 100.0 >= elite_chance):
+	if not "challenge" in _worn and (elite_chance <= 0.0 or elite_rng.randf() * 100.0 >= elite_chance):
 		return false
 	var picked := EnemyRoster.pick(env, EnemyRoster.Tier.ELITE, elite_rng)
 	if picked.is_empty():
@@ -925,7 +934,7 @@ func kills() -> int:
 ## Knucklebone streak, whether or not it lands. Returns whether it landed.
 func hit() -> bool:
 	var landed := false if _hand_stilled() else _strike(false)
-	if "knucklebone" in effects:
+	if "knucklebone" in _worn:
 		_click_streak += 1
 	_count("clicks")
 	_since_click = 0.0
@@ -934,7 +943,7 @@ func hit() -> bool:
 
 ## The Metronome's price, and Pacifist Hands': the player's own hand does nothing.
 func _hand_stilled() -> bool:
-	return "metronome" in effects or _cursed_with(Curses.PACIFIST_HANDS)
+	return "metronome" in _worn or _cursed_with(Curses.PACIFIST_HANDS)
 
 
 ## A click from the player's hand: `hit()`, unless the hand has outrun its allowance, where it is no
@@ -971,11 +980,11 @@ func arm(stats: Dictionary) -> void:
 	# Kept with its fraction: a blow rounds it by chance (`_dither`).
 	damage = maxf(BARE_DAMAGE, float(stats.get("damage", 0.0)) + BARE_DAMAGE)
 	# Clamped: a chance is not a quantity, and eight pieces can total more than certainty.
-	var raw_crit := BEGINNERS_LUCK if "beginners_luck" in effects else float(stats.get("crit_chance", 0.0))
+	var raw_crit := BEGINNERS_LUCK if "beginners_luck" in _worn else float(stats.get("crit_chance", 0.0))
 	crit_chance = clampf(raw_crit, 0.0, CRIT_CAP)
 	crit_damage = float(stats.get("crit_damage", 0.0))
 	# The Overflowing Chalice: what the clamp above throws away is kept as crit damage.
-	if "overcrit" in effects:
+	if "overcrit" in _worn:
 		crit_damage += maxf(0.0, raw_crit - CRIT_CAP) * _dial("overflowing_chalice", "times")
 	camp_more = maxf(0.0, float(stats.get("camp_earnings", 0.0)))
 	extra_enemies = roundi(float(stats.get("extra_enemies", 0.0)))
@@ -1062,22 +1071,22 @@ func _softened(key: String) -> float:
 
 
 func _cursed_with(curse: String) -> bool:
-	return Curses.effect(curse) in effects
+	return Curses.effect(curse) in _worn
 
 
 ## Whether this fight is on one of the Homeland's two lands.
 func _at_home() -> bool:
-	return (Curses.HOME_PREFIX + env) in effects
+	return (Curses.HOME_PREFIX + env) in _worn
 
 
 ## How many things are spending the clock for damage: the Glass Edge, the Glass World, or both.
 func _glass() -> int:
-	return effects.count("glass_edge") + int(_cursed_with(Curses.GLASS_WORLD))
+	return _many("glass_edge") + int(_cursed_with(Curses.GLASS_WORLD))
 
 
 ## Whether the weapon swings on its own at all: the one answer to it.
 func swings() -> bool:
-	return attack_speed > 0.0 and not "berserk" in effects and not _cursed_with(Curses.BERSERKERS_WORLD)
+	return attack_speed > 0.0 and not "berserk" in _worn and not _cursed_with(Curses.BERSERKERS_WORLD)
 
 
 ## Raw Finds: a piece of gear falls as a common with nothing on it. Never a unique.
@@ -1132,7 +1141,7 @@ func _roll_gear(certain: bool) -> Item:
 ## A unique out of `pool`. A `certain` one draws no chance, so `rate` is nothing to it. Under the Collector one
 ## never found is COLLECTOR_FAVOUR times as likely as one that was.
 func _roll_unique(pool: Array, certain: bool, rate := 0.0) -> Item:
-	var favoured := pool.filter(func(id: String) -> bool: return id not in collected) if "collector" in effects else []
+	var favoured := pool.filter(func(id: String) -> bool: return id not in collected) if "collector" in _worn else []
 	return UniqueTable.roll(lineup[index], pool, unique_rng, _level(), rate, certain, item_rarity, favoured,
 			COLLECTOR_FAVOUR)
 
@@ -1166,7 +1175,7 @@ func _strike(automatic: bool) -> bool:
 	if finished or phase != Phase.WAITING:
 		return false
 	# Beginner's Luck sets the chance outright: the Serpent's Eye has nothing to build on.
-	var chance := crit_chance if "beginners_luck" in effects else minf(crit_chance + _serpent, CRIT_CAP)
+	var chance := crit_chance if "beginners_luck" in _worn else minf(crit_chance + _serpent, CRIT_CAP)
 	var crit := chance > 0.0 and crit_rng.randf() * 100.0 < chance
 	var first := _blows == 0
 	_blows += 1
@@ -1174,40 +1183,40 @@ func _strike(automatic: bool) -> bool:
 		_count("swings")
 	var big := _tier() != EnemyRoster.Tier.COMMON
 	# The Duelist's Buckler: the first blows an enemy takes are crits, whoever swung them.
-	var opening := "opening_strike" in effects and _blows <= _dial("duelists_buckler", "blows")
+	var opening := "opening_strike" in _worn and _blows <= _dial("duelists_buckler", "blows")
 	if opening:
 		crit = true
 	if crit:
 		_count("crits")
 	# The Serpent's Eye: one on each doll builds twice as fast, and at IV a crit keeps some of it.
-	if "serpent" in effects:
+	if "serpent" in _worn:
 		if crit:
 			_serpent = _serpent * SERPENT_KEPT if _peak("serpents_eye") else 0.0
 		else:
-			_serpent += _dial("serpents_eye", "step") * effects.count("serpent")
+			_serpent += _dial("serpents_eye", "step") * _many("serpent")
 	_crit_kill = crit
 	var dealt := damage * (1.0 + crit_damage / 100.0) if crit else damage
 	# The Duelist's Buckler at IV: its opening blows deal double, on every enemy (the user's, 2026-12-10).
 	if opening and _peak("duelists_buckler"):
 		dealt *= DUELIST_PEAK_TIMES
-	if "giant_slayer" in effects and big:
+	if "giant_slayer" in _worn and big:
 		dealt *= GIANT_SLAYER_TIMES
 	# The two sums, each applied once: the gear's just before the uniques', never inside it.
 	dealt *= 1.0 + gear_more(automatic, big, first, _since_click < AFTER_CLICK)
 	dealt *= tree_more(automatic, big, first, _since_click < AFTER_CLICK)
 	dealt *= 1.0 + unique_more(automatic)
 	# The Mason's Chisel: one on each doll counts twice.
-	if lineup[index] == WALL_NAME and "chisel" in effects:
-		dealt *= 1.0 + (CHISEL_TIMES - 1.0) * effects.count("chisel")
+	if lineup[index] == WALL_NAME and "chisel" in _worn:
+		dealt *= 1.0 + (CHISEL_TIMES - 1.0) * _many("chisel")
 	# Two blows' worth: every tenth click that lands under the Berserker's Band at IV and one crit in ten
 	# under the Overflowing Chalice at IV. Then Double Strike: a blow more for each whole 100, triple at 200
 	# and quad at 300 (the user's, 2026-11-05), and what is left a chance of one more. The last two are drawn
 	# only where there is a chance, so no one else's crits move.
-	if not automatic and "berserk" in effects and _peak("berserkers_band"):
+	if not automatic and "berserk" in _worn and _peak("berserkers_band"):
 		_hand_blows += 1
 		if _hand_blows % BERSERK_EVERY == 0:
 			dealt *= 2.0
-	if crit and "overcrit" in effects and _peak("overflowing_chalice") and crit_rng.randf() < CHALICE_TWICE:
+	if crit and "overcrit" in _worn and _peak("overflowing_chalice") and crit_rng.randf() < CHALICE_TWICE:
 		dealt *= 2.0
 	if double_strike > 0.0:
 		var sure := floorf(double_strike / 100.0)
@@ -1215,7 +1224,7 @@ func _strike(automatic: bool) -> bool:
 		dealt *= 1.0 + sure + extra
 	# The Gambler's Die is a different blow every time, not more damage, so it stands outside the sums.
 	# At IV the first blow on each enemy is drawn twice and the better kept.
-	if "gamble" in effects:
+	if "gamble" in _worn:
 		var top := _dial("gamblers_die", "top")
 		var worth := gamble_rng.randf_range(GAMBLE_LEAST, top)
 		if first and _peak("gamblers_die"):
@@ -1224,22 +1233,22 @@ func _strike(automatic: bool) -> bool:
 	dealt = maxf(1.0, _dither(dealt))
 	hp -= dealt
 	# Execute takes what is left once it is a sliver; the Ogre's Knuckle at IV makes strength Execute too.
-	var finish := EXECUTE_SHARE if "execute" in effects else 0.0
-	if "headsman" in effects:
+	var finish := EXECUTE_SHARE if "execute" in _worn else 0.0
+	if "headsman" in _worn:
 		finish += _dial("headsman", "share") / 100.0
-	if "ogre" in effects and _peak("ogres_knuckle"):
+	if "ogre" in _worn and _peak("ogres_knuckle"):
 		finish += minf(_strength / OGRE_EXECUTE_STRENGTH, OGRE_EXECUTE_MOST) / 100.0
 	if hp > 0 and hp < enemy_max_hp() * finish:
-		if "headsman" in effects and _peak("headsman"):
+		if "headsman" in _worn and _peak("headsman"):
 			_executed = hp
 		hp = 0.0
 	hit_landed.emit(dealt, crit, automatic)
 	enemy_hit.emit(hp)
 	# The Three-Headed Torc: the blow is three bites of a third each, and each strikes on as the whole
 	# blow would (the user's wording, 2026-10-29) -- three wounds, three burns.
-	var bites := TORC_BITES if "torc" in effects else 1
+	var bites := TORC_BITES if "torc" in _worn else 1
 	if hp <= 0:
-		_domino = first and "domino" in effects
+		_domino = first and "domino" in _worn
 		if crit:
 			_count("crit_kills")
 		_one_blow = _one_blow + 1 if first else 0
@@ -1251,7 +1260,7 @@ func _strike(automatic: bool) -> bool:
 		for bite in bites:
 			if bleed > 0.0:
 				var wound := dealt * bleed / 100.0 * (1.0 + bleed_faster / 100.0)
-				_bleed = _bleed + wound if "labrys" in effects else maxf(_bleed, wound)
+				_bleed = _bleed + wound if "labrys" in _worn else maxf(_bleed, wound)
 				_bleed_left = _bleed_seconds()
 			if burn > 0.0:
 				var burns_for := BURN_SECONDS / (1.0 + burn_faster / 100.0)
@@ -1268,13 +1277,13 @@ func average_blow(automatic: bool) -> float:
 	if not automatic and _hand_stilled():
 		return 0.0
 	var crits := crit_chance / 100.0 * crit_damage / 100.0
-	if "overcrit" in effects and _peak("overflowing_chalice"):
+	if "overcrit" in _worn and _peak("overflowing_chalice"):
 		crits += crit_chance / 100.0 * CHALICE_TWICE * (1.0 + crit_damage / 100.0)
 	var blow := damage * (1.0 + crits) * (1.0 + gear_more(automatic, false, false)) \
 			* tree_more(automatic, false, false) * (1.0 + unique_more(automatic)) * (1.0 + double_strike / 100.0)
-	if not automatic and "berserk" in effects and _peak("berserkers_band"):
+	if not automatic and "berserk" in _worn and _peak("berserkers_band"):
 		blow *= 1.0 + 1.0 / BERSERK_EVERY
-	if "gamble" in effects:
+	if "gamble" in _worn:
 		blow *= (GAMBLE_LEAST + _dial("gamblers_die", "top")) / 2.0
 	return blow
 
@@ -1300,8 +1309,8 @@ func _bleed_seconds() -> float:
 func gear_more(automatic: bool, big: bool, first: bool, clicked := false) -> float:
 	var more := swing_damage if automatic else click_damage
 	# The Riposte: a click takes its rank's share of the swings' line too, one share a dagger.
-	if not automatic and "riposte" in effects:
-		more += swing_damage * _dial("riposte", "share") / 100.0 * effects.count("riposte")
+	if not automatic and "riposte" in _worn:
+		more += swing_damage * _dial("riposte", "share") / 100.0 * _many("riposte")
 	if big:
 		more += elite_damage
 	if first:
@@ -1328,11 +1337,11 @@ func tree_more(automatic: bool, big: bool, first: bool, clicked := false) -> flo
 		times *= 1.0 + after_click_times / 100.0
 	# Brawler's Wraps, increased damage since 2026-12-10 (the user's; "more" before): strength on the hand and
 	# dexterity on the weapon -- and at IV both on both.
-	if "brawler" in effects:
+	if "brawler" in _worn:
 		var points := _dexterity if automatic else _strength
 		if _peak("brawlers_wraps"):
 			points = _strength + _dexterity
-		increase += _dial("brawlers_wraps", "more") * points * effects.count("brawler")
+		increase += _dial("brawlers_wraps", "more") * points * _many("brawler")
 	return (1.0 + (tree_increase + increase) / 100.0) / (1.0 + tree_increase / 100.0) * times
 
 
@@ -1342,41 +1351,41 @@ func tree_more(automatic: bool, big: bool, first: bool, clicked := false) -> flo
 func unique_more(automatic: bool) -> float:
 	var more := 0.0
 	if automatic:
-		more += (_dial("metronome", "times") - 1.0) * effects.count("metronome")
+		more += (_dial("metronome", "times") - 1.0) * _many("metronome")
 		if _cursed_with(Curses.PACIFIST_HANDS):
 			more += PACIFIST_MORE
 	else:
-		more += (_dial("berserkers_band", "times") - 1.0) * effects.count("berserk")
+		more += (_dial("berserkers_band", "times") - 1.0) * _many("berserk")
 		if _cursed_with(Curses.BERSERKERS_WORLD):
 			more += BERSERK_WORLD_MORE
 	# The streak is the hand's: the weapon's own swings are not what it rewards -- until rank IV, where
 	# the full bonus reaches them too.
-	if "knucklebone" in effects:
+	if "knucklebone" in _worn:
 		var most := _dial("knucklebone_ring", "most")
 		var bonus := minf(_dial("knucklebone_ring", "step") * _click_streak, most)
 		if not automatic or (bonus >= most and _peak("knucklebone_ring")):
-			more += bonus / 100.0 * effects.count("knucklebone")
-	if ("home:" + env) in effects:
+			more += bonus / 100.0 * _many("knucklebone")
+	if ("home:" + env) in _worn:
 		more += _dial(UniqueTable.home_piece(env), "times") - 1.0
 	# The clock pieces are paid for in clock, and a run has none: there they are worth nothing -- but
 	# the Glass Edge at IV pays where no clock runs as well.
 	if not endless or _peak("glass_edge"):
-		more += (_dial("glass_edge", "times") - 1.0) * effects.count("glass_edge")
+		more += (_dial("glass_edge", "times") - 1.0) * _many("glass_edge")
 	if not endless:
 		if _cursed_with(Curses.GLASS_WORLD):
 			more += GLASS_MORE
-		if "last_gasp" in effects and time_left <= _dial("last_gasp", "seconds"):
+		if "last_gasp" in _worn and time_left <= _dial("last_gasp", "seconds"):
 			more += LAST_GASP_MORE
-	if "ascetic" in effects:
+	if "ascetic" in _worn:
 		more += _dial("ascetics_cord", "more") / 100.0 * _bare_sockets
-	if "momentum" in effects:
+	if "momentum" in _worn:
 		more += minf(MOMENTUM_MORE * kills(), MOMENTUM_MOST)
-	if "packmule" in effects:
+	if "packmule" in _worn:
 		more += _dial("packmule", "more") / 100.0 * _bag_pieces
-	if "patchwork" in effects:
-		more += _dial("patchwork_coat", "more") / 100.0 * _attribute_lines * effects.count("patchwork")
-	if "purist" in effects:
-		more += _dial("purists_seal", "more") / 100.0 * _pure_pieces * effects.count("purist")
+	if "patchwork" in _worn:
+		more += _dial("patchwork_coat", "more") / 100.0 * _attribute_lines * _many("patchwork")
+	if "purist" in _worn:
+		more += _dial("purists_seal", "more") / 100.0 * _pure_pieces * _many("purist")
 	return more
 
 
@@ -1386,13 +1395,13 @@ func unique_more(automatic: bool) -> float:
 func _kill(swung := false) -> void:
 	phase = Phase.DYING
 	phase_left = DEATH
-	_swing = 1.0 if swung and "metronome" in effects and _peak("metronome") else 0.0
+	_swing = 1.0 if swung and "metronome" in _worn and _peak("metronome") else 0.0
 	# What the killing blow had past the body's health carries only under an item (the user's, 2026-12-16; every
 	# fight carried it from 2026-12-09): Whirlwind (`cleave`) the whole of it into the next body as it stands,
 	# felling it if it is enough; Dominoes its rank's share where the body fell to its first blow; the Headsman at
 	# IV what an execution took, off the next before it is out, never felling it.
 	var over := maxf(0.0, -hp)
-	_spilled = over if "cleave" in effects else 0.0
+	_spilled = over if "cleave" in _worn else 0.0
 	_overkill = _executed
 	_executed = 0.0
 	_carried = over * _dial("dominoes", "share") / 100.0 if _domino else 0.0
@@ -1435,12 +1444,12 @@ func _pay() -> void:
 	# Under the Gucci Hobo none anywhere, a chest's and the wall's too (the user's, 2026-12-09).
 	var abroad := _cursed_with(Curses.HOMELAND) and not _at_home() and not mimic \
 			and lineup[index] != WALL_NAME
-	var tithe := "tithe" in effects and not (big and _peak("the_tithe"))
+	var tithe := "tithe" in _worn and not (big and _peak("the_tithe"))
 	var no_gear := tithe or "gilded" in mods or abroad or _cursed_with(Curses.GUCCI_HOBO)
 	# The Treasure Hunter's Spade: certain pieces more out of every chest, its unique or its gear alike.
 	var dug := 0
 	if mimic and not no_gear:
-		dug = int(_dial("treasure_hunters_spade", "pieces")) * effects.count("spade")
+		dug = int(_dial("treasure_hunters_spade", "pieces")) * _many("spade")
 	_drop_gear(mimic, big, no_gear or chest_unique != null, dug)
 	_drop_purse(no_gear)
 	# The curses' factors come once every "more" has been added (`_xp_times`). A Depth rune's level
@@ -1457,7 +1466,7 @@ func _pay() -> void:
 			_drop_unique(mimic, big, chest_unique)
 	# The Hourglass: its rank's seconds back for anything but a boss -- and at IV a boss's own -- and
 	# never past what the fight began with, so the clock can be held but not banked. A run has none.
-	if "hourglass" in effects and not endless:
+	if "hourglass" in _worn and not endless:
 		if not boss:
 			time_left = minf(seconds, time_left + _dial("hourglass_amulet", "seconds"))
 		elif _peak("hourglass_amulet"):
@@ -1501,14 +1510,14 @@ func _drop_gear(mimic: bool, big: bool, none: bool, more := 0) -> void:
 				and ((guarantee_elite and on_elite()) or (on_elite() and env == "forest" and _home_peak())))
 		var dropped := _roll_gear(certain)
 		# Lucky Wound: a body felled by a crit rolls its rank's number of times and leaves the best.
-		if _crit_kill and "lucky_wound" in effects:
+		if _crit_kill and "lucky_wound" in _worn:
 			for again in int(_dial("lucky_wound", "rolls")) - 1:
 				dropped = _better(dropped, _roll_gear(certain))
 		var found := 0
 		while dropped != null:
 			dropped = _lean(_raw(dropped))
 			# Midas: now and then the piece falls as gold instead, MIDAS_TIMES what a trader would pay for it.
-			if "midas" in effects and loot_rng.randf() < MIDAS_CHANCE:
+			if "midas" in _worn and loot_rng.randf() < MIDAS_CHANCE:
 				var worth := TownPrices.sell_price(dropped) * MIDAS_TIMES
 				gold += worth
 				gold_dropped.emit(index, worth)
@@ -1525,13 +1534,13 @@ func _drop_purse(no_gear: bool) -> void:
 	var purse := gold_of(lineup[index], cell) * _rage(index) \
 			* (1.0 + gold_find / 100.0) * pow(GOLD_GROWTH, MapBuilder.LEVEL_TILES * deeper)
 	# Two Tithes add (at rank I five times, not nine), the way two global modifiers do.
-	purse *= 1.0 + (_dial("the_tithe", "times") - 1.0) * effects.count("tithe")
+	purse *= 1.0 + (_dial("the_tithe", "times") - 1.0) * _many("tithe")
 	# The Sunscorched Sandals at IV.
 	if env == "desert" and _home_peak():
 		purse *= HOME_PURSE
 	# The Magpie's Band: now and then the purse is a piece of gear instead -- but never where no
 	# ordinary gear falls, and there the purse stays a purse.
-	if "magpie" in effects and not no_gear and loot_rng.randf() < MAGPIE_CHANCE:
+	if "magpie" in _worn and not no_gear and loot_rng.randf() < MAGPIE_CHANCE:
 		purse = 0.0
 		loot_dropped.emit(index, _lean(_raw(_roll_gear(true))))
 	# The curses' factors on the finished purse: the Pauper's half, and what Iron Foes and No Second
@@ -1567,7 +1576,7 @@ func _drop_unique(mimic: bool, big: bool, chest_unique: Item) -> void:
 		# A second chance, never a second unique: an elite in the mountains under Stonebreaker at IV, and
 		# a crit kill under the Lucky Wound at IV.
 		if found == null and ((big and env == "mountains" and _home_peak())
-				or (_crit_kill and "lucky_wound" in effects and _peak("lucky_wound"))):
+				or (_crit_kill and "lucky_wound" in _worn and _peak("lucky_wound"))):
 			found = _roll_unique(unlocked, false, rate)
 		if found != null:
 			# Luck got there first: the promise is a first unique, and this is one.
@@ -1593,7 +1602,7 @@ func _drop_orb() -> void:
 				* (HOME_ORBS if env == "dirt" and _home_peak() else 1.0)
 		# The Alchemist: two draws, and the rarer kept.
 		orb = OrbTable.roll(lineup[index], orb_rng, always_orb, _lifted(orb_find, lucky),
-				walls_down, orbs_kept_back, "alchemist" in effects)
+				walls_down, orbs_kept_back, "alchemist" in _worn)
 	if orb.is_empty():
 		return
 	# Either promise is spent by its orb, however that came.
@@ -1700,10 +1709,10 @@ func advance(delta: float) -> void:
 	# None is spent where the last body is already going down, which wins the fight (`_end`). The Worry Stone first:
 	# once a fight each, the clock gets back SECOND_WIND_SECONDS. Then Undying: a coin toss each time the clock runs
 	# out, half the whole clock back, then a quarter, an eighth (the user's, 2026-12-15), so it never banks time.
-	if not _winning() and _saves_used < effects.count("worry_stone"):
+	if not _winning() and _saves_used < _many("worry_stone"):
 		_saves_used += 1
 		time_left = SECOND_WIND_SECONDS
-	elif not _winning() and "second_wind" in effects and undying_rng.randf() < UNDYING_CHANCE:
+	elif not _winning() and "second_wind" in _worn and undying_rng.randf() < UNDYING_CHANCE:
 		_undying += 1
 		time_left = seconds * pow(UNDYING_SHARE, _undying)
 	else:
@@ -1778,7 +1787,7 @@ func _advance_phase() -> void:
 	_blows = 0
 	_crit_kill = false
 	# The Butcher's Cleaver at IV: a body that died of its wound hands it to the next.
-	if _bled_out and "butcher" in effects and _peak("butchers_cleaver"):
+	if _bled_out and "butcher" in _worn and _peak("butchers_cleaver"):
 		_bleed_left = _bleed_seconds()
 	else:
 		_bleed = 0.0
@@ -1842,3 +1851,8 @@ func _count(key: String, n := 1) -> void:
 ## A streak's length, kept in `tally` only where it is the longest this fight has seen.
 func _best(key: String, streak: int) -> void:
 	tally[key] = maxi(int(tally.get(key, 0)), streak)
+
+
+## How many of effect `id` are worn: two of one ring are two.
+func _many(id: String) -> int:
+	return int(_worn.get(id, 0))

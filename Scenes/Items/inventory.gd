@@ -419,8 +419,9 @@ func why_not_equip(item: Item, socket: Equipment.Socket) -> String:
 	var displaced := equipment.displaced_by(socket, item)
 	var off := displaced.size()
 	# One leaves the bag for each coming back, but a two-hander takes the offhand's piece off as well.
-	# A bag already over the cap may still swap one for one.
-	if total() - 1 + off > maxi(capacity(), total()):
+	# A bag already over the cap may still swap one for one. Only two coming back can fail, so only then is the
+	# bag counted and both dolls re-added: the bag's arrows ask this of every piece.
+	if off > 1 and total() - 1 + off > maxi(capacity(), total()):
 		return "The bag is full"
 	if most_worn >= 0 and equipment.worn.size() - off + 1 > most_worn:
 		return "Lone Heir: only one heirloom may be worn"

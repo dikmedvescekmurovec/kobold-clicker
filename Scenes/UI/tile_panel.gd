@@ -196,8 +196,9 @@ func main_button() -> Button:
 
 ## Every frame: the bag is emptied from several pages (a discard, a sale, Clear level), so the cap is
 ## watched here rather than wired to each, and the fight buttons come back the moment it is under.
-func watch_bag() -> void:
-	if _inventory.encumbered() != _was_encumbered:
+## `encumbered` is the main scene's, off the capacity it keeps from the last save.
+func watch_bag(encumbered: bool) -> void:
+	if encumbered != _was_encumbered:
 		update_buttons()
 
 

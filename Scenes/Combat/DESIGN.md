@@ -481,6 +481,9 @@ It lasts the whole fight, across bodies.
 and a fight nobody tells drops none -- and never while the first node is owed (`NODE in promised`): that one is `SkillTree.first` on its promised kill, no roll at all.
 Neither a curse nor a unique that keeps gear from falling keeps a stone. A capstone's effect reaches `effects` the way a unique's does (`Skills.effects`, once each).
 
+#### Assign `effects`, never append to it
+**`effects` stays the Array the main scene and the tests hand over, and its setter counts it into `_worn`** (2026-12-16). A blow asked some twenty `"x" in effects` and a few `effects.count`, each a scan of the Array, and a camp plays thousands of bodies (`Camp.finds`); a Dictionary lookup is one step. Every rule asks `"x" in _worn` or `_many("x")`, and `test_combat_curses` reads the scripts for both spellings. An `effects.append` would change the Array behind the setter's back and leave `_worn` stale: the short-video scripts assign `effects + [...]` instead.
+
 #### `wear` before `arm` before `start`
 **`wear(effects, ranks)` before `arm(stats)` before `start()`.** `wear` sets `effects` and `ranks` (unique id -> rank, `Achievements.ranks`; a unique it does not name is rank I, which is every hand-built fight) and takes the curses on
 -- after the Dreadmask (`_take_dread`, once, `_dreaded`): its rank's number of commons, less one a wall inside the tile, taken off the front of a tile fight's rolled lineup (with their `health`; elites, the boss and the last body stay,

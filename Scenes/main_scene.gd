@@ -346,6 +346,11 @@ var _character_slid_right := false
 var ledger: FightLedger
 ## The fight in front of the map, while there is one.
 var _combat: CombatScene
+## `inventory.capacity()` and `inventory.effects()` as of the last save (`_take_stock`), for `_process`: both re-add
+## both dolls, and were asked several times a frame. Whatever moves either ends in a save; a drop moves only
+## `total()`, which is asked live.
+var _capacity := Inventory.CAPACITY
+var _worn_effects: Array = []
 ## Whether a save on disk was refused, which stops every write: a refused save is never written over.
 var _save_blocked := false
 var _ui_layer: CanvasLayer
@@ -763,8 +768,9 @@ func _notice_width() -> float:
 ## clock is wound on here: every frame the game is open counts.
 func _process(delta: float) -> void:
 	inventory.play_seconds += delta
+	var heavy := inventory.total() > _capacity
 	if tile_panel != null:
-		tile_panel.watch_bag()
+		tile_panel.watch_bag(heavy)
 	_refresh_bag_room()
 	if _coords_label != null and view != null:
 		_coords_label.text = str(view.player_cell)
@@ -789,7 +795,7 @@ func _process(delta: float) -> void:
 		# Off the hero's badge in the middle of the foot, and on bare map only.
 		_auto_button.visible = (_auto_left == 0 and _dark == null and not view.walking and _combat == null
 				and _camp == null and _transcend_page == null and not _left_page_up() and not town_page.visible
-				and not inventory.encumbered() and "nightwalker" in inventory.effects())
+				and not heavy and "nightwalker" in _worn_effects)
 		var room := _map_room()
 		_auto_button.position = (Vector2(room.end.x - MapPointer.MARGIN / 2.0 - _auto_button.size.x * ui_scale,
 				room.end.y - MapPointer.MARGIN - _auto_button.size.y * ui_scale / 2.0)).round()
@@ -974,8 +980,10 @@ func _sync_character() -> void:
 func _show_damage() -> void:
 	var fight: Encounter = _combat.fight if _combat != null and _combat.fight != null \
 			else CharacterPage.armed(inventory, inventory.stats())
-	_character.set_damage(fight.average_blow(false), fight.per_second())
-	_strip.set_damage(fight.average_blow(false), fight.per_second())
+	var click := fight.average_blow(false)
+	var second := fight.per_second()
+	_character.set_damage(click, second)
+	_strip.set_damage(click, second)
 
 
 ## The left-hand pages and the corner buttons that open them, built before the first `_layout_ui`,
@@ -1049,6 +1057,9 @@ func _build_pages(layer: CanvasLayer) -> void:
 	# corner buttons' red pips change.
 	for heard: Callable in [_check_achievements, _rearm, _show_damage, _mark_new]:
 		inventory.save_written.connect(heard, CONNECT_DEFERRED)
+	# At once, not deferred: the rest of this frame's `_process` reads it.
+	inventory.save_written.connect(_take_stock)
+	_take_stock()
 	skills_page = SkillsPage.new(inventory, inventory_path, ui_scale)
 	skills_page.changed.connect(func() -> void: _pulse(_skills_button, "skill_point", _skill_point_free()))
 	bag_page = BagPage.new(inventory, inventory_path, ui_scale)
@@ -2213,9 +2224,10 @@ func _on_loot_dropped(_index: int, item: Item) -> void:
 	elif first:
 		banner.unique(item)
 	# Only an open bag: rebuilding a shut one cost every drop ~70 ms on a 20-piece bag, more as it fills
-	# (2026-12-09), and every way a bag page comes up (`open`, `shop`) rebuilds it anyway.
+	# (2026-12-09), and every way a bag page comes up (`open`, `shop`) rebuilds it anyway. Once a frame, and only
+	# the grid's part: a body throws several.
 	if bag_page.visible:
-		bag_page.refresh()
+		bag_page.refresh_items()
 
 
 func _on_gold_gained(amount: float) -> void:
@@ -2270,8 +2282,14 @@ func _pay_salvage(item: Item) -> void:
 ## (`_process`): drops, the verdict and the bag open over the fight all change it.
 func _refresh_bag_room() -> void:
 	if _combat != null:
-		_combat.hud.bag_size = inventory.capacity()
-		_combat.hud.bag_room = inventory.room_left()
+		_combat.hud.bag_size = _capacity
+		_combat.hud.bag_room = maxi(0, _capacity - inventory.total())
+
+
+## What `_process` reads of the gear instead of asking every frame (`_capacity`, `_worn_effects`).
+func _take_stock() -> void:
+	_capacity = inventory.capacity()
+	_worn_effects = inventory.effects()
 
 
 ## A body has fallen. What it was goes to the ledger, which hands it to the boards.

@@ -32,7 +32,7 @@ func _run() -> void:
 	await _standing(fight)
 	_close_up(_near_enemy(), false)
 	await create_timer(3.5).timeout
-	fight.effects.append("torc")
+	fight.effects = fight.effects + ["torc"]
 	while fight.kills() == 0:
 		await process_frame
 	_close_up(whole, false)

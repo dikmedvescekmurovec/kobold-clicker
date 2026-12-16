@@ -896,6 +896,9 @@ It multiplies by `COLOR`, so a modulate still reaches a glinting icon
 
 ### Rules in full
 
+#### Redraw an open bag for a find with `refresh_items`
+**A find landing in an open bag (`main_scene._on_loot_dropped`) calls `refresh_items`, deferred so the several pieces one body throws redraw once** (2026-12-16). It rebuilds what a find can change: the filter tabs and the grid (not over the doll, `_wearing`, where nothing of the grid shows), the count, the open piece's buttons (a fuller bag may refuse a two-for-one swap) and, with a tree up, `_dress_tree`, whose Spend all counts the nodes in the bag and whose rows `SkillTreeView.fill` rebuilds only on a change of shape. `refresh` did all of that and built a new `Doll` and a new `SkillTreeView` as well, the second throwing its row cache away, for every piece. A bag put away before the frame ends draws nothing: every way back up is a whole `refresh`. What a press does in the bag still calls `refresh`; it comes at a hand's pace.
+
 #### Write no descriptive text on a page
 **No descriptive text on a page** (the user's rule, 2026-09-30): no sentence saying what a field is for, how a rule works or what a number means. Controls, values, headings, an empty state and a refusal only; anything more is a tooltip, and only when asked. Two exceptions, both the user's: the guide (`GuidePage`, 2026-11-06), and the leaderboard's line under its tabs saying what a board counts (2026-12-09).
 
