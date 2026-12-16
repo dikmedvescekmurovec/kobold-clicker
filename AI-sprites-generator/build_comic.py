@@ -20,9 +20,11 @@ import hollow
 
 # Each story under its id in the game (`Comic.ID`, `REVENGE`, `CHASE`), and what its pictures' names begin with.
 SHIPPED = {"intro_comic": ("reborn", "page"), "revenge_comic": ("revenge", "revenge"),
-           "chase_comic": ("chase", "chase")}
-# The stories of one page drawn a second time for a window held upright.
-TALL = {"chase_comic": lambda: hollow.vaults(tall=True)}
+           "chase_comic": ("chase", "chase"), "wall_comic": ("wall", "wall")}
+# The pages drawn a second time for a window held upright, by story and page (from 1): the picture, and the least of
+# it, in rows down its middle, that still holds what it is of (`tall_needs`: the kobold at the wall's foot).
+TALL = {("chase_comic", 1): (lambda: hollow.vaults(tall=True), None),
+        ("wall_comic", 2): (comic.that_is_why_tall, 240)}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "Comic")
 
 
@@ -50,11 +52,14 @@ def main():
                 Image.fromarray(picture).save(os.path.join(OUT, name))
                 written.append((name, picture))
                 page["panels"].append({"file": name, "at": [x - 1, y - 1]})
-            if story in TALL:
-                name, picture = f"{prefix}{p}_tall.png", TALL[story]()
+            if (story, p) in TALL:
+                drawn_tall, needs = TALL[(story, p)]
+                name, picture = f"{prefix}{p}_tall.png", drawn_tall()
                 Image.fromarray(picture).save(os.path.join(OUT, name))
                 written.append((name, picture))
                 page["tall"] = name
+                if needs:
+                    page["tall_needs"] = needs
             pages.append(page)
     with open(os.path.join(OUT, "comic.json"), "w", encoding="utf-8") as f:
         json.dump({"size": [comic.W, comic.H], "stories": stories}, f, indent="\t")

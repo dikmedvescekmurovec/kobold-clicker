@@ -131,6 +131,39 @@
 				],
 				"tall": "chase1_tall.png"
 			}
+		],
+		"wall_comic": [
+			{
+				"panels": [
+					{
+						"file": "wall1_1.png",
+						"at": [
+							3,
+							10
+						]
+					},
+					{
+						"file": "wall1_2.png",
+						"at": [
+							193,
+							10
+						]
+					}
+				]
+			},
+			{
+				"panels": [
+					{
+						"file": "wall2_1.png",
+						"at": [
+							62,
+							34
+						]
+					}
+				],
+				"tall": "wall2_tall.png",
+				"tall_needs": 240
+			}
 		]
 	}
 }

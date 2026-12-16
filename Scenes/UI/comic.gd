@@ -2,7 +2,8 @@ class_name Comic
 extends Control
 ## A comic over the whole window: the one a first run opens on (`ID`; the user's story, 2026-10-29, rewritten
 ## 2026-12-11: a knight dies to Gollux, comes back a kobold, and vows to get stronger), or the one the first
-## descent does (`REVENGE`), or the one panel after Gollux first runs off (`CHASE`; both the user's, 2026-12-14). Their
+## descent does (`REVENGE`), or the one panel after Gollux first runs off (`CHASE`; both the user's, 2026-12-14), or the
+## first wall fight does (`WALL`; the user's, 2026-12-16: snow, a shadow, then the wall a page of its own). Their
 ## pictures and where each stands are `Assets/Comic/` and its `comic.json`, written by
 ## `AI-sprites-generator/build_comic.py`. A press anywhere brings on the next panel, then the next page;
 ## past the last, `finished`. Across a window a page stands whole, as drawn; held upright
@@ -16,6 +17,7 @@ signal finished
 const ID := "intro_comic"
 const REVENGE := "revenge_comic"
 const CHASE := "chase_comic"
+const WALL := "wall_comic"
 const FOLDER := "res://Assets/Comic/"
 const MANIFEST := FOLDER + "comic.json"
 ## Held upright, in comic pixels: the zoom is the largest whole one that fits `COLUMN` across; a panel
@@ -25,7 +27,8 @@ const COLUMN := 216
 const SIDE := 6
 const GAP := 6
 const TOP := 24
-## The least of a `tall` picture, in comic pixels down about its middle, that still holds what it is of.
+## The least of a `tall` picture, in comic pixels down about its middle, that still holds what it is of, where its
+## page names none (`tall_needs`: the wall's upright picture is half the height of the chase's).
 const TALL_NEEDS := 330
 const SCROLL_TIME := 0.3
 ## How long the comic takes to fade into the game (the user's, 2026-12-11).
@@ -46,7 +49,7 @@ var _scrolled := 0.0
 
 ## Whether `inventory` is still owed the comic `story`, never having been shown it: the first run's while no
 ## body has ever fallen, the descent's while Gollux never has (a transcension keeps both counts), the chase
-## whatever he has lost before, since he only ran from 2026-12-14 on.
+## whatever he has lost before, since he only ran from 2026-12-14 on, the wall's while none has fallen in any world.
 static func owed(inventory: Inventory, story := ID) -> bool:
 	if story in inventory.tips:
 		return false
@@ -55,6 +58,8 @@ static func owed(inventory: Inventory, story := ID) -> bool:
 			return inventory.dungeon_depth == 0
 		CHASE:
 			return true
+		WALL:
+			return inventory.walls_ever() == 0
 	return inventory.kills == 0
 
 
@@ -147,7 +152,7 @@ func _lay_out(pop: bool) -> void:
 		var tall: Vector2 = load(FOLDER + page["tall"]).get_size()
 		var cover := ceilf(maxf(view.x / tall.x, view.y / tall.y))
 		# In a window near square the picture would be cut off: there the page stands whole, as across one.
-		if view.y / cover >= TALL_NEEDS:
+		if view.y / cover >= float(page.get("tall_needs", TALL_NEEDS)):
 			_art.position = Vector2.ZERO
 			_scrolled = 0.0
 			_picture(page["tall"], ((view - tall * cover) / 2.0).round(), cover, pop)

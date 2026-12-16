@@ -377,6 +377,19 @@ func _pages(hero: Inventory) -> Dictionary:
 			var page := Comic.new(scale, Comic.CHASE)
 			root.add_child(page)
 			return page,
+		"comic_wall": func(scale: float) -> Control:
+			# The first page whole: across, side by side; held upright, the column scrolled to the second.
+			var page := Comic.new(scale, Comic.WALL)
+			root.add_child(page)
+			page.advance()
+			return page,
+		"comic_wall_end": func(scale: float) -> Control:
+			# The wall alone; held upright, its own upright picture.
+			var page := Comic.new(scale, Comic.WALL)
+			root.add_child(page)
+			for i in page.presses() - 1:
+				page.advance()
+			return page,
 		"black_curses": func(scale: float) -> Control:
 			var page: TranscendPage = black.call(scale)
 			page._show_curses()

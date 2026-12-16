@@ -25,6 +25,7 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `seeing_stone.py` | Draws the Seeing Stone: **unused since 2026-10-03**, when `CaveSense` replaced the stone, and nothing loads its files. |
 | `sound_levels.py` | Cuts the sound effects out of `Sounds/Selected/` into `Sounds/Sfx/`, then sets every file's level (`LEVELS`): the mix. |
 | `pixel_flatten.py` | Flattens an AI-generated creature's frames to the bought packs' look (one palette across every frame). |
+| `repix.py` | Cleans an AI-generated "pixel art" picture into true pixel art (an even grid, its own flat colours, the hero's outline in ink); writes `build/repix/`. |
 | `web.py` | Exports the web build to `build/web/` with `backend/web/crash_report.js` (the phone's error report) beside it, stamped with `CHANGELOG.md`'s version; `--deploy` uploads it and deploys the Worker that serves it. |
 | `android.py` | Exports the signed Google Play bundle to `build/android/`, its version stamped from `CHANGELOG.md`, signed with the upload key kept outside the repo (`KEYS`). |
 | `release.py` | The whole release, after one question: the tests, `android.py`, the web export, the backend's `npm run deploy`, the web upload. |

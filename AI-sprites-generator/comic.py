@@ -1,5 +1,6 @@
 """The game's comics (`STORIES`: `reborn` opens a first run, `revenge` the first descent to Gollux, `chase`
-follows his first beating), drawn from the game's own backdrops and sprites at one fighter pixel a pixel, on the
+follows his first beating, `wall` the first wall fight, the one whose pictures are ChatGPT's, cleaned by
+tools/repix.py), drawn from the game's own backdrops and sprites at one fighter pixel a pixel, on the
 battle backdrops' 384x216 grid, so the page is a fight's size and is shown at the same whole zoom.
 
 `python comic.py [tag]` writes qa/comic_<tag>.png (m1 without one) at 3x, the default window's size.
@@ -98,7 +99,7 @@ def bubble(a, lines, x, y, tail=None):
     m = words(lines)
     th, tw = m.shape
     w, h = tw + 9, th + 7
-    img = Image.new("1", (W, H), 0)
+    img = Image.new("1", (a.shape[1], a.shape[0]), 0)
     d = ImageDraw.Draw(img)
     d.rounded_rectangle((x, y, x + w - 1, y + h - 1), radius=3, fill=1)
     if tail and tail[0] < x:
@@ -1055,8 +1056,54 @@ def way_he_went():
     return hollow.vaults(), (4, 4)
 
 
+# ---------------------------------------------------------------- "Wall": the first wall fight (2026-12-16)
+# The user's beats (option B, "the cold"): snow where it never snows, a shadow falling, the wall. The pictures are
+# ChatGPT's, cleaned by tools/repix.py (the commands: tools/DESIGN.md, "Cleaning AI pixel art (2026-12-16)"), at
+# about a fighter pixel a pixel; page 1 the two side by side, page 2 the wall alone, its turn the reveal.
+WALL_ART = "../Assets/Potential/Comic/wall/"
+WALL_PAGES = (((4, 11, 186, 193), (194, 11, 186, 193)), ((63, 35, 257, 145),))
+
+
+def _wall_art(name):
+    return np.array(Image.open(f"{WALL_ART}{name}_1x.png").convert("RGB"))
+
+
+def _on_page(name, x, y):
+    """A picture on a blank page with its top-left at (x, y), so the lettering is placed in page pixels."""
+    pic = _wall_art(name)
+    a = np.zeros((H, W, 3), np.uint8)
+    h, w = min(pic.shape[0], H - y), min(pic.shape[1], W - x)
+    a[y: y + h, x: x + w] = pic[:h, :w]
+    return a
+
+
+def first_snow():
+    a = _on_page("snow", 4, 11)
+    bubble(a, ("Snow?", "Since when does", "it snow here?"), 86, 84, tail=(70, 138))
+    return a, (4, 11)
+
+
+def going_dark():
+    a = _on_page("dark", 194, 11)
+    bubble(a, ("...Why's it", "getting dark?"), 304, 160, tail=(326, 131))
+    return a, (194, 11)
+
+
+def that_is_why():
+    a = _on_page("wall", 63, 35)
+    bubble(a, ("Oh.", "That's why."), 174, 92, tail=(164, 136))
+    return a, (63, 35)
+
+
+def that_is_why_tall():
+    """The wall held upright: ChatGPT's own upright take, lettered the same."""
+    a = _wall_art("wall_tall")
+    bubble(a, ("Oh.", "That's why."), 46, 174, tail=(80, 212))
+    return a
+
+
 FULL = ((0, 0, W, H),)
-PAGES_B = (((4, 4, 112, 102), (120, 4, 132, 102), (256, 4, 124, 102),
+PAGES_B =(((4, 4, 112, 102), (120, 4, 132, 102), (256, 4, 124, 102),
             (4, 110, 108, 102), (116, 110, 132, 102), (252, 110, 128, 102)),
            ((4, 4, 188, 102), (196, 4, 184, 102), (4, 110, 184, 102), (192, 110, 188, 102)),
            FULL, FULL, FULL)
@@ -1077,7 +1124,8 @@ PAGES_R = (((4, 4, 176, 102), (184, 4, 196, 102), (4, 110, 176, 102), (184, 110,
 SCENES_R = ((rumble, gollux_stands, glimmer, revenge),)
 STORIES = {"hoard": ((PANELS,), (SCENES,)), "selected": (PAGES_A, SCENES_A), "reborn_old": (PAGES_B, SCENES_B),
            "reborn": (PAGES_C, SCENES_C), "revenge": (PAGES_R, SCENES_R),
-           "chase": ((((4, 4, 376, 208),),), ((way_he_went,),))}
+           "chase": ((((4, 4, 376, 208),),), ((way_he_went,),)),
+           "wall": (WALL_PAGES, ((first_snow, going_dark), (that_is_why,)))}
 
 
 def page(panels=PANELS, scenes=SCENES, upto=None):

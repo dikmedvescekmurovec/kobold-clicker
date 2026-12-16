@@ -26,6 +26,7 @@ func _run() -> void:
 	_check(await _test_a_tip_already_up_holds_a_new_fight() == true, "held fight tests ran to the end")
 	_check(await _test_a_page_stays_up_into_a_fight() == true, "page into a fight tests ran to the end")
 	_check(await _test_a_first_run_opens_on_the_comic() == true, "comic tests ran to the end")
+	_check(await _test_the_first_wall_opens_on_its_comic() == true, "wall comic tests ran to the end")
 	_check(await _test_no_key_reaches_under_the_clouds_question() == true, "cloud question tests ran to the end")
 	_check(await _test_the_clouds_loading_stands_until_the_reload() == true, "cloud loading tests ran to the end")
 	_check(await _test_a_retry_refused_runs_the_hero_back() == true, "refused retry tests ran to the end")
@@ -491,6 +492,45 @@ func _test_a_first_run_opens_on_the_comic() -> bool:
 	main._unhandled_input(escape)
 	main._show_chase()
 	_check(main._tip_panel == null and not Comic.owed(main.inventory, Comic.CHASE), "once")
+	main.inventory_path = SCRATCH_INVENTORY
+	main._save_blocked = false
+	main.free()
+	await process_frame
+	return true
+
+
+## The first wall fight opens on its comic, the fight held still under it: owed while no wall has fallen in any
+## world, on the player's own save (pointed at here, every write blocked), once.
+func _test_the_first_wall_opens_on_its_comic() -> bool:
+	_clear()
+	var main := await _launch()
+	var veteran := Inventory.new()
+	veteran.farthest_land = MapBuilder.START_LAND_RADIUS + MapBuilder.WALL_STEP
+	_check(not Comic.owed(veteran, Comic.WALL), "a wall down in any world puts the first behind them")
+	_check(Comic.owed(main.inventory, Comic.WALL), "a save with none down is owed it")
+	# Long past the first fight's tips, as a player at the wall is: none comes up in front of the comic.
+	for tip: Array in main.TIPS:
+		main.inventory.tips.append(tip[0])
+	var wall := _wall_node(main.view)
+	_check(wall != HexMap.NO_CELL, "a wall node can be charted from the land")
+	main.map.select_cell(wall)
+	main._on_chart_pressed()
+	main.inventory_path = Inventory.SAVE_PATH
+	main._save_blocked = true
+	main.map.player.finish_walk()
+	# The fight's ledger took the save path as it opened and writes past `_save_blocked`: back to the scratch file.
+	main.ledger._path = SCRATCH_INVENTORY
+	_check(main._combat != null and main._combat.fight.lineup[0] == Encounter.WALL_NAME, "the wall is fought")
+	_check(main._tip_panel is Comic and main._tip_panel.presses() == 3
+			and main._combat.process_mode == Node.PROCESS_MODE_DISABLED,
+			"under its own three panels, the wall holding still")
+	var escape := InputEventAction.new()
+	escape.action = "ui_cancel"
+	escape.pressed = true
+	main._unhandled_input(escape)
+	_check(main._tip_panel == null and main._combat.process_mode == Node.PROCESS_MODE_INHERIT,
+			"and it goes on once the comic is let go")
+	_check(not Comic.owed(main.inventory, Comic.WALL), "never to be shown again")
 	main.inventory_path = SCRATCH_INVENTORY
 	main._save_blocked = false
 	main.free()

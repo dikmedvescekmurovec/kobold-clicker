@@ -1377,6 +1377,9 @@ func _on_chart_pressed() -> void:
 		if GuidePage.WALLS_MET not in inventory.tips:
 			inventory.tips.append(GuidePage.WALLS_MET)
 		_open_fight(Encounter.for_wall(cell), cell, false)
+		# The first wall waits under its comic (the user's, 2026-12-16); the player's own save only, as the intro is.
+		if inventory_path == Inventory.SAVE_PATH and Comic.owed(inventory, Comic.WALL):
+			_queue_comic(Comic.WALL)
 		return
 	var boss := view.boss_at(cell)
 	if not boss.is_empty():

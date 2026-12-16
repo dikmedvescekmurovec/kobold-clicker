@@ -260,6 +260,43 @@ A review found the corner column drawn to one standard but only the chest, the c
 - **Left as they were:** the chest, the scroll, the cog. Not looked at: the transcension screen, which still wears the crown for heirlooms.
 - **Heroes: a market stall** (`ui_icon_stall`, 2026-12-08), the roster being a store, in place of the bag's old helmet tab. Picked from `qa/menu_icons_m3.png` over a hanging sign, a shop front, a price tag, scales and coin stacks; the same sheet offered a second set for every other button, and the user kept all of them as they are.
 
+## Cleaning AI pixel art (2026-12-16)
+The user had ChatGPT draw the kobold before an ice wall (the prompt: the kobold's idle frame blown up x8 and attached
+as the reference, his look written out part by part, "crisp retro 16-bit pixel art, dark outlines, no anti-aliasing").
+What came back looked like pixel art but was not: the fake pixels drifted between about 5.7 and 6.5 screen pixels
+across one picture, their edges were soft, and it held thousands of blended shades. `tools/repix.py` is how it was
+cleaned, and the user approved the result. The steps, in order:
+- **Find the pitch.** The edges' autocorrelation (`repix.py` with no `--pitch`) gives the lags where the picture's
+  edges repeat best. The strongest can be a double of the true pitch: the wide picture's peak was 13 with 6 next, so
+  its pitch was 6.5. Fitting an exact fractional pitch and phase per axis gave a different answer for each axis of
+  one picture (6.25 across, 5.66 down), because the AI's grid drifts. So no grid fits exactly: pick one round pitch
+  and rebuild on it.
+- **Rebuild on an even grid:** each cell is the median of its middle half. The middle keeps the soft edges out, and the
+  median keeps a cell one of the colours it shows, not a blend of two.
+- **Flatten the colours to the picture's own** (32, max-coverage, no dither).
+- **Take out lone pixels:** a pixel none of its four neighbours share, where three of them agree, takes theirs (two
+  passes). Without this the ice and the ground were peppered.
+- **Keep the snow** (`--snow`): a falling flake or a star one pixel wide looks exactly like a stray pixel, and the
+  wall comic's first two panels lost every flake until lone pixels far brighter than all four neighbours (`GLINT`)
+  were spared. It is a flag so the wall panel, approved without it, comes out as it was.
+- **A close-up may come back at double the pitch** (the wall comic's second panel: chunky 13 px pixels, with a
+  snowflake on his snout drawn finer than that). Clean it at the finer pitch (6.5): the chunky pixels become 2x2
+  blocks, the fine detail survives, and the panel shares the others' pixel size. At 13 the snout's flake was a smudge.
+- **The outline: recolour, never add.** The hero's own outline is the darkest colour in his box (pure black off one
+  picture, #000206 off another). It becomes the fighters' ink, #131313, and nothing else moves.
+
+The wall comic's four pictures, ChatGPT's own and cleaned, are in `Assets/Potential/Comic/wall/`; each `_1x` comes
+back pixel for pixel from these (`--out Assets/Potential/Comic/wall`, then the upscaled copy deleted):
+`wall` `--pitch 6.5 --ink 20,75,110,140`, `wall_tall` `--pitch 6.0 --ink 20,205,90,255`,
+`snow` `--pitch 6.3 --ink 17,112,76,178 --snow`, `dark` `--pitch 6.5 --ink 0,0,193,193 --snow`.
+
+Turned down:
+- **Snapping to ENDESGA 64** (`hexlib.to_e64`) turned the ice neon: the palette's two brightest cyans (00cdf9,
+  0cf1ff) are far more saturated than the AI's ice, and nearest-colour still lands on them.
+- **Drawing a new outline round the hero**, a ring of ink on every background pixel touching a mask of his colours,
+  was "absolutely terrible" (the user). It thickened his silhouette by a pixel. His blues are also the ice's, so the
+  mask had holes, and ink landed inside him and on his knife. Change only the dark pixels he already has.
+
 ## Reference (moved here from CLAUDE.md on 2026-10-10)
 The text `tools/CLAUDE.md` held until it was cut down to short rules, word for word: nothing here is newer than that date, and the sections above are where the reasoning is.
 
@@ -399,6 +436,11 @@ Needs ffmpeg on the path; skips a file another program holds open.
 #### pixel_flatten.py
 `tools/pixel_flatten.py` is the other tool here that touches enemies: it flattens an AI-generated creature's frames to the bought packs' look (one median-cut palette across every frame, lightness stretched to the packs' range, despeckled). Preview only into `tools/qa/pixel_flatten.png`;
 `--export` overwrites the sprites.
+
+#### repix.py
+`tools/repix.py` cleans one AI-generated "pixel art" picture (ChatGPT and the like) into true pixel art: an even grid,
+the picture's own flat colours, lone pixels gone, and the hero's black outline turned into the fighters' ink. It writes
+only into `build/repix/`, never `Assets/`. The method and what was turned down: "Cleaning AI pixel art (2026-12-16)".
 
 #### build_search.gd
 The user's ask (2026-12-09): find overpowered combinations. It surveys random builds (the lift table and
