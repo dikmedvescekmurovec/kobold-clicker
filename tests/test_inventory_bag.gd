@@ -763,6 +763,22 @@ func _test_bag_filter() -> bool:
 	await process_frame
 	_check(shown.call().size() == 3, "All items brings every piece back")
 
+	# Opening a piece makes only its square again (2026-12-16): every other square stands, and the open one is drawn open.
+	var before: Array = page._squares()
+	page._pick(int(before[0].get_meta("bag_index")), -1)
+	var after: Array = page._squares()
+	_check(after.size() == before.size() and after[0] != before[0] and (after[0] as ItemSlot).selected
+			and after.slice(1) == before.slice(1) and not page._actions.get_children().is_empty(),
+			"opening a piece makes its square alone again, open, its buttons beside it")
+	page._pick(-1, -1)
+	_check(not (page._squares()[0] as ItemSlot).selected and page._squares().slice(1) == before.slice(1),
+			"and shutting it makes it alone again")
+	bag.remove(bag.items[0])
+	page._pick(-1, -1)
+	_check(page._squares().size() == before.size() - 1, "a bag changed since the grid was drawn is drawn again whole")
+	bag.add(piece.call("Gold Ring", 3))
+	page.refresh()
+
 	# No tab for the skill nodes, and All items leaves them out: they show beside the tree.
 	bag.add(Item.rolled("Dexterity Node", ItemRarity.Rarity.COMMON, RandomNumberGenerator.new(), 3))
 	page.refresh()

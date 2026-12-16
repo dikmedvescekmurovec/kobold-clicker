@@ -302,6 +302,11 @@ var _worn_body: VBoxContainer
 var _doll: Doll
 ## The stones page's tree, or null.
 var _tree: SkillTreeView
+## The star's tree put away, kept out of the tree in its scroll for the next time it stands (`_refresh_worn`): putting
+## a built tree back costs half of building it again (2026-12-16). Freed with the page.
+var _spare_tree: SkillTreeView
+## The bag as the grid was last drawn from it: `_pick` redraws only two squares while it still holds.
+var _grid_items: Array[Item] = []
 
 ## The question standing over the page (`_ask`), or null.
 var _confirm: Control
@@ -751,6 +756,7 @@ func _fill_grid() -> void:
 	# Only until the first wall falls in any world (the user's, 2026-12-14): an arrow weighs its piece against the
 	# whole doll, most of what a redraw cost. Nor on the way out of a world, where the bag is only chosen from.
 	var arrows := not _transcending and _purse.walls_ever() == 0
+	_grid_items = inventory.items.duplicate()
 	for level: int in inventory.levels():
 		# A filter leaves out a level holding none of its slot, but never one holding nothing at all:
 		# a level under a rule keeps its heading, the only place the rule can be undone.
@@ -765,20 +771,25 @@ func _fill_grid() -> void:
 		grid.add_theme_constant_override("v_separation", SLOT_GAP)
 		_sections.add_child(grid)
 		for i: int in by_level[level]:
-			var item := inventory.items[i]
-			var slot := ItemSlot.make(item, i == _selected)
-			slot.set_meta("bag_index", i)
-			if not keys.is_empty():
-				slot.set_meta(ItemCard.KEYS, keys)
-			if i == _selected:
-				slot.set_meta(ItemCard.BESIDE, _actions)
-				_pin_for_orb(slot)
-			_dim_for_orb(slot, item)
-			if arrows and is_upgrade(item, inventory):
-				slot.add_child(_upgrade_mark())
-			if not item.loadouts.is_empty():
-				slot.add_child(_kept_mark())
-			grid.add_child(slot)
+			grid.add_child(_grid_slot(i, keys, arrows))
+
+
+## The grid's square for the bag's `i`th piece. `keys` is `_bag_keys()`, `arrows` whether upgrades are marked.
+func _grid_slot(i: int, keys: Dictionary, arrows: bool) -> ItemSlot:
+	var item := inventory.items[i]
+	var slot := ItemSlot.make(item, i == _selected)
+	slot.set_meta("bag_index", i)
+	if not keys.is_empty():
+		slot.set_meta(ItemCard.KEYS, keys)
+	if i == _selected:
+		slot.set_meta(ItemCard.BESIDE, _actions)
+		_pin_for_orb(slot)
+	_dim_for_orb(slot, item)
+	if arrows and is_upgrade(item, inventory):
+		slot.add_child(_upgrade_mark())
+	if not item.loadouts.is_empty():
+		slot.add_child(_kept_mark())
+	return slot
 
 
 ## Whether the filter lets this piece into the grid.
@@ -962,7 +973,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_armed = ""
 		refresh()
 	elif _open_piece() != null or not _carried.is_empty():
-		_select_item(-1)
+		_pick(-1, -1)
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -1128,14 +1139,14 @@ func _slop() -> float:
 func _on_clicked(at: Vector2, shift := false, ctrl := false) -> void:
 	var index := _index_at(at)
 	if index < 0:
-		_select_item(-1)
+		_pick(-1, -1)
 	elif _armed != "":
 		_orb_on(inventory.items[index])
 	elif shift or ctrl:
-		_select_item(index)
+		_pick(index, -1)
 		_press_action(shift)
 	else:
-		_select_item(-1 if index == _selected else index)
+		_pick(-1 if index == _selected else index, -1)
 
 
 ## Every square of the grid, level after level.
@@ -1188,6 +1199,8 @@ func _lift(item: Item) -> void:
 
 ## A drag over, dropped or not: nothing is dimmed for it any more.
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_spare_tree):
+		_spare_tree.get_parent().free()
 	if what == NOTIFICATION_DRAG_END and _lifted != null:
 		_lifted = null
 		_refresh_worn()
@@ -1346,6 +1359,35 @@ func _select(index: int, socket: int, carried := "") -> void:
 	_carried = carried
 	_armed = ""
 	refresh()
+	selection_changed.emit(_open_piece())
+
+
+## A press that only opens or shuts a piece: the two squares whose look that changes are made again, with the doll
+## (or tree), the buttons and Make heirloom -- not the whole bag, a grown one's grid being most of a redraw (2026-12-16).
+## Anything more at stake (an orb held, a node carried or lifted, the bag changed since the grid was drawn) is
+## `_select`'s whole redraw.
+func _pick(index: int, socket: int) -> void:
+	if _armed != "" or not _carried.is_empty() or _lifted != null or inventory.items != _grid_items:
+		_select(index, socket)
+		return
+	var was := _selected
+	_selected = index
+	_worn_selected = socket
+	var keys := _bag_keys()
+	var arrows := not _transcending and _purse.walls_ever() == 0
+	for slot: Node in _squares():
+		var at := int(slot.get_meta("bag_index", -1))
+		if at >= 0 and at != index and at != was or at < 0:
+			continue
+		var fresh := _grid_slot(at, keys, arrows)
+		var grid := slot.get_parent()
+		grid.add_child(fresh)
+		grid.move_child(fresh, slot.get_index())
+		grid.remove_child(slot)
+		slot.queue_free()
+	_refresh_worn()
+	_refresh_make()
+	_refresh_actions()
 	selection_changed.emit(_open_piece())
 
 
@@ -1546,10 +1588,27 @@ func _refresh_worn() -> void:
 	var kept := 0
 	if _tree != null and is_instance_valid(_tree) and _tree.get_parent() is ScrollContainer:
 		kept = (_tree.get_parent() as ScrollContainer).scroll_vertical
+	var tree := _shows_tree()
+	# The tree standing again in the same frame keeps its scroll, and the frame round it, where they stand: only the
+	# bars over and under it are made again. Its shelves are re-dressed, and built again only where its rows changed
+	# (`SkillTreeView.fill`); building them all again at every redraw of the bag froze a phone for a second at a tap,
+	# and moving them into a new scroll costs half of that, the theme running down every shelf again (2026-12-16).
+	var standing := _standing_tree(tree)
+	if standing.is_empty() and _tree != null and is_instance_valid(_tree) and _tree.black == _stones \
+			and _tree.get_parent() is ScrollContainer:
+		if is_instance_valid(_spare_tree):
+			_spare_tree.get_parent().free()
+		var scroll := _tree.get_parent()
+		scroll.get_parent().remove_child(scroll)
+		_spare_tree = _tree
 	_doll = null
 	_tree = null
-	UITheme.clear(_worn_body)
-	var tree := _shows_tree()
+	if standing.is_empty():
+		UITheme.clear(_worn_body)
+	else:
+		UITheme.clear(_worn_body, standing[1])
+		if standing[1] != standing[0].get_parent():
+			UITheme.clear(UITheme.body_of(standing[1]), standing[0].get_parent())
 	if not _stones and not _heirlooms:
 		# Beside the star's tree the bag is dressed as the doll's sheet (the user's, 2026-11-05): bare wood, no bar, no
 		# count, the X on the tree's bar instead.
@@ -1569,7 +1628,7 @@ func _refresh_worn() -> void:
 		_show_doll(_sections)
 	elif _worn_panel.visible:
 		if tree:
-			_show_tree()
+			_show_tree(standing)
 		else:
 			_show_doll(_worn_body)
 	# Measured again deferred: a container's minimum is only right once it has laid out its new children.
@@ -1710,13 +1769,15 @@ func _dress_tree() -> void:
 	_tree.carried = "" if from == null else from
 	_tree.all_slots = not _stones and Settings.tree_slots
 	_tree.flat = Settings.tree_flat
+	# Both dolls summed once for the whole redress, never once a question (2026-12-16).
+	var more := {} if _stones else _purse.node_points()
 	if _stones or stone != null or _armed != "":
 		_tree.fill(_purse.skills, false, _fits.bind(stone) if stone != null else Callable())
 	else:
-		SkillsPage.fill_view(_purse, _tree)
+		SkillsPage.fill_view(_purse, _tree, more)
 	if not _stones:
 		SkillsPage.show_points(_purse, _tree_points, _tree_reset)
-		var why := _purse.why_not_fill()
+		var why := _purse.why_not_fill(more)
 		_tree_fill.disabled = not why.is_empty()
 		_tree_fill.tooltip_text = why if not why.is_empty() else FILL_TIP
 		# The cream's inks cannot be read on the wood: outlined instead, as the tree's corner words are.
@@ -1803,17 +1864,21 @@ func _tree_toggle(mark: Array[String], tip: String, on: bool, toggled: Callable)
 ## The skill tree in the doll's place: under a bar of its own on the stones page, during a run between the free
 ## points and the Reset, in the room `_tree_height` leaves it, at most `TREE_MOST` across. What its presses and
 ## drops do: `_on_tree_pressed`, `_put`, `_carry`.
-func _show_tree() -> void:
-	var view := SkillTreeView.new()
+## `standing` is `_standing_tree`'s: the tree already standing, kept with its scroll and frame.
+func _show_tree(standing := []) -> void:
+	var spare := standing.is_empty() and is_instance_valid(_spare_tree)
+	var view: SkillTreeView = _spare_tree if spare else SkillTreeView.new() if standing.is_empty() else standing[0]
+	_spare_tree = null
 	_tree = view
-	view.black = _stones
-	view.slot_pressed.connect(_on_tree_pressed)
-	view.grip_tapped.connect(_carry)
-	view.lift_asked.connect(func(path: String) -> void:
-		if _armed == "" and not _choosing() and _purse.skills.stones.has(path):
-			_lift(_purse.skills.stones[path]))
-	view.hold_ended.connect(_save)
-	view.set_drag_forwarding(Callable(), _can_drop_on_tree, _drop_on_tree)
+	if standing.is_empty() and not spare:
+		view.black = _stones
+		view.slot_pressed.connect(_on_tree_pressed)
+		view.grip_tapped.connect(_carry)
+		view.lift_asked.connect(func(path: String) -> void:
+			if _armed == "" and not _choosing() and _purse.skills.stones.has(path):
+				_lift(_purse.skills.stones[path]))
+		view.hold_ended.connect(_save)
+		view.set_drag_forwarding(Callable(), _can_drop_on_tree, _drop_on_tree)
 	if not _stones:
 		_tree_points = UITheme.label()
 		if not tree_first():
@@ -1832,7 +1897,10 @@ func _show_tree() -> void:
 	# On the black screen and as the star's main panel a titled panel of its own, the bag's twin.
 	var outer: Control = _worn_body
 	var body := _worn_body
-	if _stones or tree_first():
+	if not standing.is_empty() and standing[1] != view.get_parent():
+		outer = standing[1]
+		body = UITheme.body_of(standing[1])
+	elif standing.is_empty() and (_stones or tree_first()):
 		var framed := UITheme.titled_panel(SkillsPage.TITLE, "Close the skill tree" if tree_first() else "",
 				closed.emit if tree_first() else Callable())
 		framed.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1842,9 +1910,16 @@ func _show_tree() -> void:
 		outer = framed
 		body = UITheme.body_of(framed)
 	# A thin bar once the list runs past its box, as on the skills page.
-	var scroll := UITheme.scroll()
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.add_child(view)
+	var scroll: ScrollContainer = view.get_parent()
+	if spare:
+		# A tree just opened starts at the top, as a new one would.
+		scroll.scroll_vertical = 0
+		body.add_child(scroll)
+	elif standing.is_empty():
+		scroll = UITheme.scroll()
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		scroll.add_child(view)
+		body.add_child(scroll)
 	if not _stones:
 		var top := HBoxContainer.new()
 		_tree_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1853,7 +1928,7 @@ func _show_tree() -> void:
 		top.add_child(_tree_flat)
 		top.add_child(_tree_slots)
 		body.add_child(top)
-	body.add_child(scroll)
+		body.move_child(top, scroll.get_index())
 	if not _stones:
 		var foot := HBoxContainer.new()
 		foot.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1861,7 +1936,8 @@ func _show_tree() -> void:
 		foot.add_child(_tree_fill)
 		foot.add_child(_tree_reset)
 		body.add_child(foot)
-	# The bar and the frame: the panel less what stands in the scroll's place.
+	# The bar and the frame: the panel less what stands in the scroll's place -- a kept scroll's last size not counted.
+	scroll.custom_minimum_size = Vector2.ZERO
 	var chrome := outer.get_combined_minimum_size()
 	# Bare on the sheet, its frame is the wood's.
 	if not _stones:
@@ -1876,6 +1952,20 @@ func _show_tree() -> void:
 	# All the room it is given down the page, the list scrolling in it: a shorter panel would hand the room back
 	# to the bag beside or under it, and move as nodes are placed.
 	scroll.custom_minimum_size = Vector2(minf(most.x, TREE_MOST), most.y)
+
+
+## [the tree, what stands for it in `_worn_body`: its scroll, or the frame round that] when the tree standing may stay
+## for the next redraw (`tree`, it stands again): on this page's kind of screen and in the same frame. Else [].
+func _standing_tree(tree: bool) -> Array:
+	if not tree or _tree == null or not is_instance_valid(_tree) \
+			or _tree.black != _stones or not _tree.get_parent() is ScrollContainer:
+		return []
+	var scroll := _tree.get_parent() as ScrollContainer
+	var framed := _stones or tree_first()
+	var holder: Node = scroll if scroll.get_parent() == _worn_body else scroll.get_parent().get_parent().get_parent()
+	if holder.get_parent() != _worn_body or framed != (holder != scroll):
+		return []
+	return [_tree, holder]
 
 
 ## Panel pixels the tree's panel may stand: across a window the bag's height on the black screen; held
@@ -1995,10 +2085,10 @@ func _on_doll_input(event: InputEvent) -> void:
 	if _armed != "":
 		_orb_on(inventory.equipment.item_at(socket))
 	elif press.shift_pressed or press.ctrl_pressed:
-		_select_socket(socket)
+		_pick(-1, socket)
 		_press_action(press.shift_pressed)
 	else:
-		_select_socket(-1 if socket == _worn_selected else socket)
+		_pick(-1, -1 if socket == _worn_selected else socket)
 
 
 func _on_fold_pressed() -> void:
@@ -2253,7 +2343,7 @@ static func _kept_mark() -> TextureRect:
 ## The open piece's square keeps its card up while an orb is held, the cursor off to the tray or nowhere.
 func _pin_for_orb(slot: ItemSlot) -> void:
 	if _armed != "":
-		slot.set_meta(ItemCard.PINNED, true)
+		ItemCard.pin(slot)
 
 
 ## A square the held orb can do nothing to goes as grey as an orb with nothing to do.

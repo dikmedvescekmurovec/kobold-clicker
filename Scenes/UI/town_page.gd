@@ -585,7 +585,7 @@ func _item_shelf() -> GridContainer:
 		var picked := _pick == "shelf:%d" % at
 		var square := ItemSlot.make(item, picked)
 		if picked:
-			square.set_meta(ItemCard.PINNED, true)
+			ItemCard.pin(square)
 		var cell := _price_cell(square, TownPrices.buy_price(item))
 		# Grey, as the bag's grid greys, where the orb in the player's hand has nothing to do.
 		if _held != "" and not OrbTable.can_apply(_held, item):
@@ -1619,7 +1619,7 @@ func _fill_banish() -> void:
 		# to be looked at. The picked square keeps it up while the cursor goes to the button.
 		slot.set_meta(ItemCard.BESIDE, _panel)
 		if id == _banish_pick:
-			slot.set_meta(ItemCard.PINNED, true)
+			ItemCard.pin(slot)
 		if gone.has(id):
 			slot.modulate = OrbSlot.DIM
 		grid.add_child(slot)

@@ -456,7 +456,9 @@ func refresh() -> void:
 		_clock_fill.size.x = _clock_fill.get_parent().size.x * share
 		var tint := _clock_color(share)
 		_clock_fill.color = tint
-		_clock_label.add_theme_color_override("font_color", tint)
+		# Only when it moves: an override lays the label out again, and this runs every frame of a fight.
+		if _clock_label.get_theme_color("font_color") != tint:
+			_clock_label.add_theme_color_override("font_color", tint)
 	if fight.dungeon:
 		_level_label.text = "Depth %d" % fight.depth()
 	_pips.show_fight(fight)

@@ -33,6 +33,8 @@ const STAYS := "stays"
 ## Keeps the card up while the cursor is on no square at all: the unique picked on the fortuneteller's
 ## banishing screen, read while the button under it is found.
 const PINNED := "pinned"
+## Every square `pin` pinned, so the frame's look for one walks those few, never every square there is.
+const PINNED_GROUP := &"item_card_pinned"
 ## Stands the card (and its second) under the square, or over it near the window's foot: an achievement's.
 const UNDER := "under"
 
@@ -301,10 +303,16 @@ func hovered(at: Vector2, pressed: bool) -> ItemSlot:
 	return slot
 
 
-## The square that keeps its card up with the cursor on none (`PINNED`), or null.
+## Pins `slot` (`PINNED`): its card stays up with the cursor on no square.
+static func pin(slot: ItemSlot) -> void:
+	slot.set_meta(PINNED, true)
+	slot.add_to_group(PINNED_GROUP)
+
+
+## The square that keeps its card up with the cursor on none (`PINNED`), or null. Asked every frame.
 func pinned() -> ItemSlot:
-	for slot: ItemSlot in get_tree().get_nodes_in_group(ItemSlot.GROUP):
-		if slot.has_meta(PINNED) and slot.is_visible_in_tree():
+	for slot: ItemSlot in get_tree().get_nodes_in_group(PINNED_GROUP):
+		if slot.is_in_group(ItemSlot.GROUP) and slot.is_visible_in_tree():
 			return slot
 	return null
 

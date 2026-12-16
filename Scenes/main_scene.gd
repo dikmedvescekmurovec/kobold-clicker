@@ -768,10 +768,12 @@ func _notice_width() -> float:
 ## clock is wound on here: every frame the game is open counts.
 func _process(delta: float) -> void:
 	inventory.play_seconds += delta
-	var heavy := inventory.total() > _capacity
+	# Counted once a frame: `total` walks the whole bag.
+	var held := inventory.total()
+	var heavy := held > _capacity
 	if tile_panel != null:
 		tile_panel.watch_bag(heavy)
-	_refresh_bag_room()
+	_refresh_bag_room(held)
 	if _coords_label != null and view != null:
 		_coords_label.text = str(view.player_cell)
 	if view != null and view.walking:
@@ -2280,10 +2282,11 @@ func _pay_salvage(item: Item) -> void:
 
 ## Tells the fight how much room is left, which is what puts the full-bag warning up. Every frame
 ## (`_process`): drops, the verdict and the bag open over the fight all change it.
-func _refresh_bag_room() -> void:
+## `held` is `inventory.total()`, when the caller has it.
+func _refresh_bag_room(held := -1) -> void:
 	if _combat != null:
 		_combat.hud.bag_size = _capacity
-		_combat.hud.bag_room = maxi(0, _capacity - inventory.total())
+		_combat.hud.bag_room = maxi(0, _capacity - (inventory.total() if held < 0 else held))
 
 
 ## What `_process` reads of the gear instead of asking every frame (`_capacity`, `_worn_effects`).
@@ -2861,7 +2864,7 @@ func _deep_fit(only: Item = null) -> Array:
 				free.append(path)
 	free.sort_custom(func(a: String, b: String) -> bool: return SkillTree.depth_of(a) > SkillTree.depth_of(b))
 	for item: Item in inventory.items if only == null else [only]:
-		if _is_deep(item) and item in inventory.items:
+		if _is_deep(item) and (only == null or item in inventory.items):
 			for path: String in free:
 				if inventory.can_place_stone(item, path):
 					return [item, path]
@@ -3012,7 +3015,8 @@ func _bag_first() -> bool:
 ## Whether a rank can be bought anywhere in the skill tree: the root takes every point there is and is
 ## never refused, so while one is left to spend -- a new hero's tree being the root alone.
 func _skill_point_free() -> bool:
-	return inventory.why_not_skill("").is_empty()
+	# The root has no most and nothing above it, so no book's points (`node_points`, both dolls summed) bear on it.
+	return inventory.why_not_skill("", {}).is_empty()
 
 
 ## Every page that stands against the left edge. They share it, so opening one closes the rest and

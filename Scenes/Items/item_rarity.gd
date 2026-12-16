@@ -102,6 +102,8 @@ const SOCKET_ALPHA := 0.55
 
 ## [rarity, selected, translucent] -> its style box, built once.
 static var _styles := {}
+## `frame`'s textures by path, held: a frame no square held was read off disk again at every redraw.
+static var _frames := {}
 
 
 ## How strongly increased item rarity lifts each step: its weight is multiplied by 1 + rarity% x this.
@@ -180,9 +182,10 @@ static func from_name(text: String) -> int:
 static func frame(rarity: Rarity, rank := 1) -> Texture2D:
 	if rarity == Rarity.COMMON:
 		return null
-	if rarity == Rarity.UNIQUE:
-		return load(UNIQUE_FRAMES % clampi(rank, 0, 4))
-	return load(FRAMES % NAMES[rarity])
+	var path: String = UNIQUE_FRAMES % clampi(rank, 0, 4) if rarity == Rarity.UNIQUE else FRAMES % NAMES[rarity]
+	if not _frames.has(path):
+		_frames[path] = load(path)
+	return _frames[path]
 
 
 ## The face of an item square: the socket alone, since the frame is art laid over it (`frame`). A

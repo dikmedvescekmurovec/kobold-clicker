@@ -27,6 +27,7 @@ func _run() -> void:
 	_check(await _test_page() == true, "page tests ran to the end")
 	_check(await _test_inert_on_page() == true, "inert node page tests ran to the end")
 	_check(await _test_all_slots() == true, "every empty slot tests ran to the end")
+	_check(_test_kept_rows() == true, "kept rows tests ran to the end")
 	_check(await _test_layout() == true, "layout tests ran to the end")
 	_check(_test_rarity() == true, "rarity tests ran to the end")
 	_check(_test_gold_and_orbs() == true, "gold and orb find tests ran to the end")
@@ -706,6 +707,38 @@ func _test_all_slots() -> bool:
 	await process_frame
 	_check(indented > 0.0 and is_zero_approx((view.shelves["0.0"] as Control).get_parent().get_child(0).size.x),
 			"flattened, a node two down stands flush with the root")
+	view.free()
+	return true
+
+
+## A build makes only the rows whose node is new or changed (2026-12-16): the rest are kept, moved where they now
+## stand, and a node an orb changed is written again.
+func _test_kept_rows() -> bool:
+	var skills := Skills.new()
+	var first := _stone("Strength Node", 2, 2)
+	var second := _stone("Dexterity Node", 2, 1)
+	skills.place(first, "0")
+	skills.place(second, "0.0")
+	var view := SkillTreeView.new()
+	root.add_child(view)
+	view.fill(skills)
+	var root_shelf: Control = view.shelves[""]
+	var first_shelf: Control = view.shelves["0"]
+	var second_shelf: Control = view.shelves["0.0"]
+	view.all_slots = true
+	view.fill(skills)
+	_check(view.shelves[""] == root_shelf and view.shelves["0"] == first_shelf and view.shelves["0.0"] == second_shelf
+			and view.shelves.keys() == ["", "0", "0.0", "0.0.0", "0.1"],
+			"the free slots coming up keep every node's shelf (%s)" % [view.shelves.keys()])
+	_check(first_shelf.get_parent().get_index() == 1 and view.shelves["0.1"].get_parent().get_index() == 4,
+			"and the rows stand in the list's order")
+	var line: String = SkillTree.LINES["Strength Node"].keys()[0]
+	first.mods.append({"id": line, "value": ModifierTable.unit_of(line, true)})
+	view.fill(skills)
+	_check(view.shelves["0"] != first_shelf and view.shelves["0.0"] == second_shelf,
+			"a node an orb changed gets a new shelf, the others keep theirs")
+	_check(first_shelf.get_parent().is_queued_for_deletion() and first_shelf.get_parent().get_parent() == null,
+			"and its old row goes")
 	view.free()
 	return true
 

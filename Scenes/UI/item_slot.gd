@@ -33,6 +33,8 @@ const SHADOW := Color(0.65, 0.65, 0.65)
 const KNOWN_SOCKET := Color(1, 1, 1, 0.4)
 const GREY := preload("res://Scenes/UI/grey.gdshader")
 static var _grey: ShaderMaterial
+## A frameless piece's socket, edged, by the socket it was cut from: one each, shared, never one a square.
+static var _edged := {}
 ## A locked piece's padlock (`Item.locked`), in the corner across from its `+n`: bone (`#`) over an ink
 ## outline (`o`), as the `+n` is. Its child is named `LOCK_NAME`.
 const LOCK: Array[String] = [
@@ -70,11 +72,15 @@ func setup(held: Item, open := false, translucent := false) -> void:
 	add_to_group(GROUP)
 	custom_minimum_size = Vector2(SIDE, SIDE)
 	var socket := ItemRarity.slot_style(item.rarity, selected, translucent)
+	var ring := item.frame()
 	# A frameless piece gets a one-pixel edge, or a common reads as an empty socket beside the framed ones.
-	if item.frame() == null:
-		socket = socket.duplicate()
-		socket.set_border_width_all(1)
-		socket.border_color = Palette.SLOT_TAN_DK
+	if ring == null:
+		if not _edged.has(socket):
+			var edged := socket.duplicate() as StyleBoxFlat
+			edged.set_border_width_all(1)
+			edged.border_color = Palette.SLOT_TAN_DK
+			_edged[socket] = edged
+		socket = _edged[socket]
 	add_theme_stylebox_override("panel", socket)
 	tooltip_text = "%s (%s, level %d)" % [item.display_name(), item.rarity_label(), item.level]
 	# Child 0, placed by hand: the square and the icon are both fixed, so a container has nothing to do.
@@ -86,7 +92,6 @@ func setup(held: Item, open := false, translucent := false) -> void:
 		_shine(icon, ICON, 3.0)
 	add_child(icon)
 	# The frame goes over the icon, not under it: its caps reach in past the icon's margin.
-	var ring := item.frame()
 	if ring != null:
 		var frame := _picture(ring)
 		frame.name = FRAME_NAME

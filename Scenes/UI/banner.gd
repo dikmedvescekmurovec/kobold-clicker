@@ -111,7 +111,7 @@ func _pin(holder: Control, piece: Item, hint: Callable) -> void:
 		return
 	_pinned = ItemSlot.make(piece)
 	_pinned.hint = hint
-	_pinned.set_meta(ItemCard.PINNED, true)
+	ItemCard.pin(_pinned)
 	# Drawn as nothing: the card stands beside what was tapped, not over a second square -- over a square as
 	# big as it, so the card is beside the square, not on it.
 	_pinned.custom_minimum_size = Vector2.ZERO

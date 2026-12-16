@@ -106,8 +106,12 @@ var _more := {}
 var _lights := {}
 var _badges := {}
 var _words := {}
-## What the rows were built for: the root's slots, the stones, the free slots, `carried` (`fill`).
+## What the rows were built for: the root's slots, each stone's look (`_look`), the free slots, `carried` (`fill`).
 var _shape := []
+## A placed node's row by its look (`_look`), kept from the last build for the next: {row, shelf, square, badge,
+## words, light}. A build makes only the rows whose node is new or changed (2026-12-16: a node lifted or placed built
+## all sixty shelves of a grown tree again, a second on a phone).
+var _kept := {}
 ## The indent a step down the tree, as the rows were built (`_step_for`).
 var _step := INDENT
 ## A press: where it went down, how far it has moved, and the grip it went down on (a path, or null).
@@ -172,7 +176,10 @@ func fill(skills: Skills, ranked := true, fits := Callable(), points := 0, more 
 	else:
 		free = fitting
 	# Built only when the rows change; a point spent only re-dresses them, or a held press crawls.
-	var shape := [SkillTree.root_slots, skills.stones.duplicate(), free, carried, flat]
+	var looks := {}
+	for path: String in skills.stones:
+		looks[path] = _look(skills.stones[path])
+	var shape := [SkillTree.root_slots, looks, free, carried, flat, Settings.item_details]
 	if shape != _shape:
 		_shape = shape
 		_build(free)
@@ -209,32 +216,80 @@ func _rows(path: String, free: Array[String], out: Array[String]) -> Array[Strin
 
 
 func _build(free: Array[String]) -> void:
-	UITheme.clear(self)
+	var old := _kept
+	_kept = {}
 	squares = {}
 	shelves = {}
 	_lights = {}
 	_badges = {}
 	_words = {}
 	_step = _step_for(_skills.stones)
+	var order: Array[Control] = []
 	for path: String in _rows("", free, []):
-		var row := HBoxContainer.new()
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override("separation", 0)
-		row.add_child(_air(0 if flat else SkillTree.depth_of(path) * _step))
-		var shelf := _socket() if path in free else _shelf(path)
-		shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(shelf)
-		# Air before the scroll's bar.
-		row.add_child(_air(GAP))
-		add_child(row)
-		shelves[path] = shelf
+		var indent := 0 if flat else SkillTree.depth_of(path) * _step
 		if path in free:
-			squares[path] = shelf
+			var socket := _socket()
+			order.append(_row(socket, indent))
+			shelves[path] = socket
+			squares[path] = socket
+			continue
+		var look: Variant = _look(_skills.stones.get(path))
+		var made: Dictionary = old.get(look, {})
+		old.erase(look)
+		if made.is_empty():
+			var shelf := _shelf(path)
+			made = {"row": _row(shelf, indent), "shelf": shelf, "square": squares[path], "badge": _badges[path],
+					"words": _words[path]}
+			add_child(made.row)
+			made.light = _light(shelf)
 		else:
-			_lights[path] = _light(shelf)
+			((made.row as Control).get_child(0) as Control).custom_minimum_size.x = indent
+		_kept[look] = made
+		order.append(made.row)
+		shelves[path] = made.shelf
+		squares[path] = made.square
+		_badges[path] = made.badge
+		_words[path] = made.words
+		_lights[path] = made.light
+	# What stands on is moved into place, never taken out and put back: entering the tree again runs the theme down
+	# every shelf, half the cost of building it.
+	var keep := {}
+	for row in order:
+		keep[row] = true
+	for light: Polygon2D in _lights.values():
+		keep[light] = true
+	UITheme.clear(self, keep)
+	for i in order.size():
+		if order[i].get_parent() == null:
+			add_child(order[i])
+		move_child(order[i], i)
 	# After every row, so each light draws over the shelves round it.
 	for light: Polygon2D in _lights.values():
-		add_child(light)
+		if light.get_parent() == null:
+			add_child(light)
+		else:
+			move_child(light, -1)
+
+
+## One row of the list: `shelf` `indent` in, air before the scroll's bar.
+func _row(shelf: Control, indent: float) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 0)
+	row.add_child(_air(indent))
+	shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(shelf)
+	row.add_child(_air(GAP))
+	return row
+
+
+## What a placed node's shelf shows of it, as a key: the stone, and what an orb can change of its lines, its square
+## and its name. The root's is "root"; its lines are written at every dress.
+static func _look(stone: Item) -> Variant:
+	if stone == null:
+		return "root"
+	return [stone, stone.mods.hash(), stone.stats.hash(), stone.rarity, stone.plus, stone.nickname, stone.level,
+			stone.stone_tier, stone.connectors]
 
 
 ## The indent a tree of `stones` stands at. The stones' depth, never a free slot's: lifting a node shows the slots,
@@ -414,10 +469,11 @@ func _dress(path: String) -> void:
 	var stone: Item = _skills.stones.get(path)
 	var asleep := stone != null and stone.inert and not black
 	_greyed(shelf, asleep)
-	var lit := _ranked and not asleep and SkillTree.can_rank(path, _skills.stones, _skills.ranks, _points, _more)
+	# One question for both: `why_not` asks ABOVE before the points, so the free points never hide it.
+	var why := SkillTree.why_not(path, _skills.stones, _skills.ranks, _points, _more) if _ranked and not asleep else "-"
+	var lit := why.is_empty()
 	# Dimmed while a node above it is short of full, so no point can go in yet (the user's, 2026-12-10).
-	var waiting := _ranked and not asleep \
-			and SkillTree.why_not(path, _skills.stones, _skills.ranks, 1, _more) == SkillTree.ABOVE
+	var waiting := why == SkillTree.ABOVE
 	shelf.modulate = OrbSlot.DIM if waiting else Color.WHITE
 	var ringed := _fits.is_valid() and not path.is_empty() and bool(_fits.call(path))
 	if lit or ringed:

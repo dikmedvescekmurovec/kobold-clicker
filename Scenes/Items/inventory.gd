@@ -800,12 +800,13 @@ func skill_worth(worn := effects(), points := {}) -> float:
 
 ## Why a point cannot go into the stone at `path`, or "" where it can: the tree's own rules, at the
 ## player's level and the points the inventory counts (`node_points`).
-func why_not_skill(path: String) -> String:
-	return skills.why_not(path, level, node_points())
+## `more` is `node_points()`, which sums both dolls: a caller asking several things in one press works it out once.
+func why_not_skill(path: String, more := node_points()) -> String:
+	return skills.why_not(path, level, more)
 
 
-func rank_up_skill(path: String) -> bool:
-	if not why_not_skill(path).is_empty() or not skills.rank_up(path, level, node_points()):
+func rank_up_skill(path: String, more := node_points()) -> bool:
+	if not why_not_skill(path, more).is_empty() or not skills.rank_up(path, level, more):
 		return false
 	if FIRST_POINT not in tips:
 		tips.append(FIRST_POINT)
@@ -831,10 +832,11 @@ func fill_tree() -> int:
 
 
 ## Why `fill_tree` would put nothing in, or "".
-func why_not_fill() -> String:
+func why_not_fill(more := {}) -> String:
 	if skills.points(level) <= 0:
 		return "No skill points left"
-	var more := node_points()
+	if more.is_empty():
+		more = node_points()
 	for path: String in skills.stones:
 		if skills.why_not(path, level, more).is_empty():
 			return ""

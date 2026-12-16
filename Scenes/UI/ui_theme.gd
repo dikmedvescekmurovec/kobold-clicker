@@ -872,10 +872,11 @@ static func danger_bar(panel: VBoxContainer, on: bool) -> void:
 	bar.queue_redraw()
 
 
-## Frees every child but `keep`, taking each out of the tree at once: a queued child still counts in
-## hit-tests and minimum sizes until the frame ends.
-static func clear(parent: Node, keep: Node = null) -> void:
+## Frees every child but `keep` (a node, or a Dictionary whose keys are the nodes kept), taking each out of the tree
+## at once: a queued child still counts in hit-tests and minimum sizes until the frame ends.
+static func clear(parent: Node, keep: Variant = null) -> void:
+	var kept: Dictionary = keep if keep is Dictionary else {keep: true}
 	for child: Node in parent.get_children():
-		if child != keep:
+		if not kept.has(child):
 			parent.remove_child(child)
 			child.queue_free()

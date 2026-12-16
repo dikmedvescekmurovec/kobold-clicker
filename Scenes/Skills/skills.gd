@@ -66,10 +66,11 @@ func flat(extra := 0, bases := {}, power := {}) -> Dictionary:
 	var out := _root_line(SkillTree.ROOT_DAMAGE, extra, bases)
 	for path: String in _stones_held():
 		var stats := (stones[path] as Item).effective_stats()
+		var worth := _worth(path, extra, bases, power)
 		for stat: String in stats:
 			if not stat in SkillTree.TREE_STATS and not stat in SkillTree.ATTRIBUTES \
 					and not stat.ends_with(Inventory.SKILL_POWER):
-				out[stat] = float(out.get(stat, 0.0)) + float(stats[stat]) * _worth(path, extra, bases, power)
+				out[stat] = float(out.get(stat, 0.0)) + float(stats[stat]) * worth
 	return out
 
 
@@ -84,8 +85,9 @@ func percent(extra := 0, bases := {}, power := {}) -> Dictionary:
 		var each := float(stone.effective_stats().get(SkillTree.LINKED_STAT, 0.0))
 		if each > 0.0:
 			lines["damage"] = float(lines.get("damage", 0.0)) + each * siblings(path)
+		var worth := _worth(path, extra, bases, power)
 		for stat: String in lines:
-			out[stat] = float(out.get(stat, 0.0)) + float(lines[stat]) * _worth(path, extra, bases, power)
+			out[stat] = float(out.get(stat, 0.0)) + float(lines[stat]) * worth
 	return out
 
 
@@ -94,8 +96,11 @@ func more(extra := 0, bases := {}, power := {}) -> Dictionary:
 	var out := {}
 	for path: String in _stones_held():
 		var lines := (stones[path] as Item).global_percents(0.0, ModifierTable.Kind.MORE)
+		if lines.is_empty():
+			continue
+		var worth := _worth(path, extra, bases, power)
 		for stat: String in lines:
-			out[stat] = float(out.get(stat, 0.0)) + float(lines[stat]) * _worth(path, extra, bases, power)
+			out[stat] = float(out.get(stat, 0.0)) + float(lines[stat]) * worth
 	return out
 
 
@@ -108,10 +113,12 @@ func power(extra := 0, bases := {}) -> Dictionary:
 		out[attribute] = 0.0
 	for path: String in _stones_held():
 		var stats := (stones[path] as Item).effective_stats()
+		var times := _times(path, extra, bases)
 		for attribute: String in out:
-			out[attribute] += float(stats.get(attribute + Inventory.SKILL_POWER, 0.0)) * _times(path, extra, bases)
+			out[attribute] += float(stats.get(attribute + Inventory.SKILL_POWER, 0.0)) * times
+	var held_effects := effects()
 	for attribute: String in out:
-		if attribute + Inventory.SKILL_POWER in effects():
+		if attribute + Inventory.SKILL_POWER in held_effects:
 			out[attribute] += SkillTree.CAPSTONE_POWER
 	return out
 
@@ -133,8 +140,9 @@ func siblings(path: String) -> int:
 func root_points(extra := 0, bases := {}) -> int:
 	var total := rank_of("")
 	for path: String in _stones_held():
-		total += roundi(float((stones[path] as Item).effective_stats().get(SkillTree.ROOT_STAT, 0.0))) \
-				* _times(path, extra, bases)
+		var line := roundi(float((stones[path] as Item).effective_stats().get(SkillTree.ROOT_STAT, 0.0)))
+		if line != 0:
+			total += line * _times(path, extra, bases)
 	return total
 
 
@@ -154,8 +162,9 @@ func attributes(extra := 0, bases := {}) -> Dictionary:
 		out[attribute] = 0.0
 	for path: String in _stones_held():
 		var stats := (stones[path] as Item).effective_stats()
+		var times := _times(path, extra, bases)
 		for attribute: String in out:
-			out[attribute] += float(stats.get(attribute, 0.0)) * _times(path, extra, bases)
+			out[attribute] += float(stats.get(attribute, 0.0)) * times
 	return out
 
 

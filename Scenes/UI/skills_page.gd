@@ -84,19 +84,20 @@ static func show_points(player: Inventory, points: Label, reset: Button) -> void
 
 
 ## `view` drawn for spending points.
-static func fill_view(player: Inventory, view: SkillTreeView) -> void:
+static func fill_view(player: Inventory, view: SkillTreeView, more := player.node_points()) -> void:
 	# A new player's cue for where a point goes, over once one has ever been spent.
 	view.teaching = Inventory.FIRST_POINT not in player.tips and player.skills.spent() == 0
-	view.fill(player.skills, true, Callable(), player.skills.points(player.level), player.node_points())
+	view.fill(player.skills, true, Callable(), player.skills.points(player.level), more)
 
 
 ## A press on `path`, of a tree drawn for spending. Whether a point went in; `save` runs unless the press is
 ## being held, when `SkillTreeView.hold_ended` says so once. On an inert node `view` says why not.
 static func learn(player: Inventory, path: String, view: SkillTreeView, save: Callable) -> bool:
-	if player.why_not_skill(path) == SkillTree.INERT:
+	var more := player.node_points()
+	if player.why_not_skill(path, more) == SkillTree.INERT:
 		view.tell(path)
 		return false
-	if not player.rank_up_skill(path):
+	if not player.rank_up_skill(path, more):
 		return false
 	view.shine(path)
 	# The orb's sound (the user's, 2026-12-11).
@@ -108,7 +109,7 @@ static func learn(player: Inventory, path: String, view: SkillTreeView, save: Ca
 		print("Learned the root (%d)" % player.skills.rank_of(path))
 	else:
 		print("Learned %s at %s (%d/%d)" % [player.skills.stones[path].display_name(), path,
-				player.skills.rank_of(path), SkillTree.most_ranks(player.skills.stones[path], player.node_points())])
+				player.skills.rank_of(path), SkillTree.most_ranks(player.skills.stones[path], more)])
 	return true
 
 

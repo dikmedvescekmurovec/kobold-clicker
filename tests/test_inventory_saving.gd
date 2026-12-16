@@ -1132,12 +1132,15 @@ func _test_tree_keeps_scroll() -> bool:
 	_check(most > 20, "the tree runs past its box (%s nodes, %s px more)" % [run.skills.stones.size(), most])
 	scroll.scroll_vertical = int(most)
 	var at := scroll.scroll_vertical
+	var tree := page._tree
+	var shelf: Control = tree.shelves["0"]
 	page.refresh()
 	await process_frame
 	await process_frame
 	var again := page._tree.get_parent() as ScrollContainer
-	_check(again != scroll and again.scroll_vertical == at,
-			"redrawn, the tree stays scrolled (%s, was %s)" % [again.scroll_vertical, at])
+	_check(again.scroll_vertical == at, "redrawn, the tree stays scrolled (%s, was %s)" % [again.scroll_vertical, at])
+	# A redraw of the bag re-dresses the tree standing, never builds it again (2026-12-16: a second on a phone).
+	_check(page._tree == tree and tree.shelves["0"] == shelf, "and it is the same tree, its shelves kept")
 	page.tree_open = false
 	page.refresh()
 	page.tree_open = true

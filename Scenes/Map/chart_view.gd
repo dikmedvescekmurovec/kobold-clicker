@@ -71,6 +71,16 @@ var _light_texture: ImageTexture
 var _light_base := 0.0
 var _epoch := Time.get_ticks_msec()
 var _town_boxes: Dictionary[String, Rect2] = {}
+## `_runs()` as this redraw found them: worked out once a redraw, for the light and the paths alike.
+var _runs_now: Array[Array] = []
+## `_tile_spots()`, read off the atlas's JSON once a run: the file never changes while the game plays.
+static var _spots := PackedVector2Array()
+## What `_draw_marks` drew last, by point.
+var _town_sprites: Dictionary[Vector2i, Sprite2D] = {}
+var _dot_sprites: Dictionary[Vector2i, Sprite2D] = {}
+## `_draw_paths`' dots by [run, charted], and what they were drawn against ([town circles, tall, chart]).
+var _run_dots := {}
+var _dots_on := []
 
 
 func _ready() -> void:
@@ -151,6 +161,7 @@ func show_chart(shown: Chart, now_charted: Dictionary[Vector2i, bool], now_seen:
 func redraw() -> void:
 	if chart == null or _ground == null:
 		return
+	_runs_now = _runs()
 	_draw_ground()
 	_draw_paths()
 	_draw_marks()
@@ -221,7 +232,7 @@ func _drawn(known: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, bool]:
 	for point in known:
 		if chart.is_node(point):
 			out[point] = true
-	for run in _runs():
+	for run in _runs_now:
 		if known.has(run[0]) and known.has(run[-1]):
 			for point: Vector2i in run:
 				out[point] = true
@@ -296,6 +307,8 @@ func _upload_light() -> void:
 
 ## Each environment tile's top-left in the atlas, in the shader's order: legend index * 6 + variant.
 func _tile_spots() -> PackedVector2Array:
+	if not _spots.is_empty():
+		return _spots
 	var spots := {}
 	var sheet: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ATLAS_JSON))
 	for tile: Dictionary in sheet.tiles:
@@ -304,6 +317,7 @@ func _tile_spots() -> PackedVector2Array:
 	for env in _legend:
 		for variant in VARIANTS:
 			out.append(spots["env_%s_%s" % [env, variant]])
+	_spots = out
 	return out
 
 
@@ -314,14 +328,25 @@ func _draw_paths() -> void:
 	for child in _paths_root.get_children():
 		child.free()
 	var circles := _town_circles()
+	# A run's dots are its points', its charting's, the shown towns' and `tall`'s alone: kept while those stand.
+	var drawn_on := [circles, tall, chart]
+	if drawn_on != _dots_on:
+		_dots_on = drawn_on
+		_run_dots.clear()
 	var dots := PackedVector2Array()
-	for run in _runs():
+	for run in _runs_now:
 		var first: Vector2i = run[0]
 		var last: Vector2i = run[-1]
 		if not (seen.has(first) and seen.has(last)):
 			continue
-		for curve in _trim(_curve(run), circles):
-			dots.append_array(_dots(curve, 1.0 if charted.has(first) and charted.has(last) else DOT_STEP))
+		var solid := charted.has(first) and charted.has(last)
+		var key := [run, solid]
+		if not _run_dots.has(key):
+			var made := PackedVector2Array()
+			for curve in _trim(_curve(run), circles):
+				made.append_array(_dots(curve, 1.0 if solid else DOT_STEP))
+			_run_dots[key] = made
+		dots.append_array(_run_dots[key])
 	var dotted := _Dots.new()
 	dotted.dots = dots
 	_paths_root.add_child(dotted)
@@ -334,7 +359,7 @@ func _runs() -> Array[Array]:
 		if chart.is_node(point) or (chart.paths[point] as Array).size() != 2:
 			ends[point] = true
 	var out: Array[Array] = []
-	var done: Dictionary[String, bool] = {}
+	var done: Dictionary[Vector4i, bool] = {}
 	for start: Vector2i in ends:
 		for next: Vector2i in chart.paths[start]:
 			if done.has(_step_key(start, next)):
@@ -356,8 +381,10 @@ func _runs() -> Array[Array]:
 	return out
 
 
-static func _step_key(a: Vector2i, b: Vector2i) -> String:
-	return "%s>%s" % [a, b] if a < b else "%s>%s" % [b, a]
+## A step's key either way round. A Vector4i, never a formatted string: three runs a redraw spent most of their time
+## writing "(x, y)>(x, y)" (2026-12-16).
+static func _step_key(a: Vector2i, b: Vector2i) -> Vector4i:
+	return Vector4i(a.x, a.y, b.x, b.y) if a < b else Vector4i(b.x, b.y, a.x, a.y)
 
 
 ## A run's corners (the tiles where it turns, and its ends), cut round three times (Chaikin), so a corridor
@@ -410,7 +437,11 @@ func _trim(curve: PackedVector2Array, circles: Array[Array]) -> Array[PackedVect
 		var steps := 1 if i == 0 else maxi(1, ceili(curve[i - 1].distance_to(a) / 3.0))
 		for k in range(1 if i > 0 else 0, steps + 1):
 			var at := a if i == 0 else curve[i - 1].lerp(a, k / float(steps))
-			var inside := circles.any(func(c: Array) -> bool: return at.distance_to(c[0]) < c[1])
+			var inside := false
+			for c: Array in circles:
+				if at.distance_to(c[0]) < c[1]:
+					inside = true
+					break
 			if inside:
 				if piece.size() >= 2:
 					pieces.append(piece)
@@ -448,28 +479,45 @@ static func _dots(curve: PackedVector2Array, step: float) -> PackedVector2Array:
 	return out
 
 
-## The stops' dots and the towns, on seen points only.
+## The stops' dots and the towns, on seen points only. Each point's sprite is kept from the last redraw and only
+## dressed again: freeing and making every one again was a fifth of a redraw, which every charted node runs.
 func _draw_marks() -> void:
-	for child in _marks.get_children() + _towns.get_children():
-		child.free()
+	var towns: Dictionary[Vector2i, Sprite2D] = {}
+	var dots: Dictionary[Vector2i, Sprite2D] = {}
 	for point in seen:
 		if not chart.is_node(point):
 			continue
 		if chart.towns.has(point):
-			var town := Sprite2D.new()
-			town.centered = false
+			var town := _sprite_at(point, _town_sprites, _towns)
 			town.texture = load(TOWN_ART % [chart.envs.get(point, "grass"), TownWorld.TIER_NAMES[chart.towns[point]]])
 			town.position = place(point) - TOWN_ANCHOR
-			if not charted.has(point):
-				town.modulate = TOWN_UNCHARTED
-			_towns.add_child(town)
+			town.modulate = Color.WHITE if charted.has(point) else TOWN_UNCHARTED
+			towns[point] = town
 			continue
 		var kind := "wall" if not chart.stops.has(point) else ("charted" if charted.has(point) else "seen")
-		var dot := Sprite2D.new()
-		dot.centered = false
+		var dot := _sprite_at(point, _dot_sprites, _marks)
 		dot.texture = load(STOP_ART % kind)
 		dot.position = place(point) - Vector2(7, 7)
-		_marks.add_child(dot)
+		dots[point] = dot
+	# Freed at once, not queued: `test_chart` counts what stands.
+	for point in _town_sprites:
+		if not towns.has(point):
+			_town_sprites[point].free()
+	for point in _dot_sprites:
+		if not dots.has(point):
+			_dot_sprites[point].free()
+	_town_sprites = towns
+	_dot_sprites = dots
+
+
+## The sprite `kept` holds for `point`, or a new one on `layer`.
+static func _sprite_at(point: Vector2i, kept: Dictionary[Vector2i, Sprite2D], layer: Node2D) -> Sprite2D:
+	if kept.has(point):
+		return kept[point]
+	var sprite := Sprite2D.new()
+	sprite.centered = false
+	layer.add_child(sprite)
+	return sprite
 
 
 ## The paths' picture covers what the camera sees, a whole world pixel at its corner.
