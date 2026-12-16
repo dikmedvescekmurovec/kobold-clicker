@@ -69,7 +69,7 @@ const PLUS_LEVELS := 3
 ## The table of node numbers a skill node was rolled under, saved on every node as `numbers`. One saved under an
 ## older one is drawn again as it loads (`_renumber`): the user's, 2026-12-15, when their own table replaced
 ## gear's copies. Raise it with the next table that should do the same.
-const NODE_NUMBERS := 7
+const NODE_NUMBERS := 8
 
 
 ## A fresh drop with its rarity's handful of modifiers. A skill stone's `tier` (1 at the least) and
@@ -297,12 +297,11 @@ func effective_stats(lift := 0.0) -> Dictionary:
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == ModifierTable.Kind.FLAT:
-			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) \
-					+ float(mod["value"]) * worth / float(entry.get("scale", 1))
+			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + _worth(mod) * worth
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == ModifierTable.Kind.PERCENT:
-			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) * (1.0 + float(mod["value"]) * worth / 100.0)
+			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) * (1.0 + _worth(mod) * worth / 100.0)
 	return out
 
 
@@ -314,8 +313,13 @@ func global_percents(lift := 0.0, kind := ModifierTable.Kind.GLOBAL) -> Dictiona
 	for mod in mods:
 		var entry: Dictionary = ModifierTable.MODS.get(mod.get("id", ""), {})
 		if entry.get("kind") == kind:
-			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + float(mod["value"]) * worth
+			out[entry["stat"]] = float(out.get(entry["stat"], 0.0)) + _worth(mod) * worth
 	return out
+
+
+## A line's number in its written unit: a node's stored hundredths or thousandths divided out (`unit_of`).
+func _worth(mod: Dictionary) -> float:
+	return float(mod["value"]) / ModifierTable.unit_of(str(mod["id"]), is_stone())
 
 
 ## The modifier the smith has pinned, or {}. The dictionary itself, not a copy.
@@ -415,7 +419,7 @@ func lines_where(wanted: Callable, detailed: bool) -> PackedStringArray:
 
 
 func _mod_line(mod: Dictionary, detailed: bool) -> String:
-	var line := ModifierTable.line(mod)
+	var line := ModifierTable.line(mod, is_stone())
 	if detailed and not line.is_empty():
 		# The band goes hard against the line's first number and ahead of its unit: "+4(1-4)s",
 		# "come 30(20-40)% later". The number may be `BigNumber`'s "5,619", "1.23M" or "1.23e36". The band is
@@ -426,7 +430,8 @@ func _mod_line(mod: Dictionary, detailed: bool) -> String:
 		var band := ModifierTable.band_for(id, tier_of(mod), is_stone())
 		if number != null and band[0] != band[1]:
 			var written := "±%d" % int(band[1]) if ModifierTable.MODS[id].get("signed", false) else "%s-%s" % [
-					ModifierTable.amount(id, int(band[0])).trim_suffix("s"), ModifierTable.amount(id, int(band[1])).trim_suffix("s")]
+					ModifierTable.amount(id, int(band[0]), is_stone()).trim_suffix("s"),
+					ModifierTable.amount(id, int(band[1]), is_stone()).trim_suffix("s")]
 			line = "%s(%s)%s" % [line.substr(0, number.get_end()), written, line.substr(number.get_end())]
 			# The tier last, where the row's name ends; a modifier with one band at every tier has none.
 			if ModifierTable.tiered(id, is_stone()):

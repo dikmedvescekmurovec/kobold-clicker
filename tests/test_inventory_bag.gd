@@ -588,28 +588,30 @@ func _test_stones() -> bool:
 				int(ranks["range"][1]) + int(ranks["per_tier"][1]) * (tier - 1)]
 		_check(ModifierTable.band_for("added_stone_ranks", tier) == band,
 				"ranks at T%d roll %s" % [tier, ModifierTable.band_for("added_stone_ranks", tier)])
-	# Every line of the nodes is one base's or every base's, its band at tier t the user's rule for its kind, each end
-	# rounded up (2026-12-15): "to" t * range * 1.05^(t-1), "increased" the tier before's band * 1.05 (2026-12-16), else
-	# range + per_tier * (t - 1).
+	# Every line of the nodes is one base's or every base's. Its band at tier t is `range` plus `per_tier` a tier, or
+	# `range` times its gear twin's growth to `NODE_PACE` (the user's, 2026-12-16), so it never grows faster than
+	# gear's; either in the node's unit (`unit_of`).
 	for id: String in ModifierTable.NODES:
 		var on := SkillTree.BASES.filter(func(base: String) -> bool: return SkillTree.LINES[base].has(id))
 		_check(on.size() in [1, SkillTree.BASES.size()], "%s is on one base or all (%s)" % [id, on])
 		var row: Dictionary = ModifierTable.NODES[id]
-		for tier: int in [1, 10]:
-			var step: Array = row.get("per_tier", [0, 0])
-			var want := [row["range"][0] + step[0] * (tier - 1), row["range"][1] + step[1] * (tier - 1)]
-			if row.get("grow") == "to":
-				var times: float = pow(1.05, tier - 1) * tier
-				want = [ceili(row["range"][0] * times - 1e-6), ceili(row["range"][1] * times - 1e-6)]
-			elif row.has("grow"):
-				want = [row["range"][0], row["range"][1]]
-				for _t in tier - 1:
-					want = [ceili(want[0] * 1.05 - 1e-6), ceili(want[1] * 1.05 - 1e-6)]
-				var before := ModifierTable.band_for(id, tier - 1, true) if tier > 1 else [0, 0]
-				var now := ModifierTable.band_for(id, tier, true)
-				_check(now[0] > before[0] and now[1] > before[1], "%s rises every tier: T%d is %s" % [id, tier, now])
-			_check(ModifierTable.band_for(id, tier, true) == want, "%s at T%d is %s (%s)" % [id, tier, want,
-					ModifierTable.band_for(id, tier, true)])
+		var unit := ModifierTable.unit_of(id, true)
+		var twin: String = row.get("like", id)
+		var middle := func(band: Array) -> float: return (band[0] + band[1]) / 2.0
+		for tier: int in [1, 2, 10, 20]:
+			var now := ModifierTable.band_for(id, tier, true)
+			var want := []
+			if row.has("per_tier"):
+				var step: Array = row["per_tier"]
+				want = [(row["range"][0] + step[0] * (tier - 1)) * unit, (row["range"][1] + step[1] * (tier - 1)) * unit]
+			else:
+				var grown: float = middle.call(ModifierTable.band_for(twin, tier)) \
+						/ middle.call(ModifierTable.band_for(twin, 1))
+				want = [roundi(row["range"][0] * unit * pow(grown, ModifierTable.NODE_PACE)),
+						roundi(row["range"][1] * unit * pow(grown, ModifierTable.NODE_PACE))]
+				_check(middle.call(now) / middle.call(ModifierTable.band_for(id, 1, true)) <= grown + 0.01,
+						"%s grows no faster than gear's %s to T%d" % [id, twin, tier])
+			_check(now == want, "%s at T%d is %s (%s)" % [id, tier, want, now])
 	# A line's tiers count from the item level it first rolls at: "to Elite Damage" (8) has three at item level 10.
 	var late := SkillTree.first_level("added_elite_damage")
 	_check(ModifierTable.tiers_at("added_elite_damage", late + 2, true) == 3
@@ -629,12 +631,12 @@ func _test_stones() -> bool:
 	for id: String in node_lines:
 		_check(ModifierTable.NODES.has(id), "%s has a node's numbers" % id)
 		var row: Dictionary = ModifierTable.numbers(id, true)
-		var stat: String = ModifierTable.MODS[id]["stat"]
 		_check(int(row["weight"]) > 0 and int(row["range"][0]) > 0 and int(row["range"][0]) <= int(row["range"][1]),
 				"%s can be drawn on a node, in a real range" % id)
 		_check(row == ModifierTable.NODES[id] and not row.has("kind"), "%s is read from them on a node" % id)
-		_check(row.has("per_tier") or row.has("grow") or row.has("level_flat") or float(LootTable.LEVEL_FLAT.get(stat, 0.0)) == 0.0
-				or ModifierTable.MODS[id]["kind"] != ModifierTable.Kind.FLAT, "%s states its own growth" % id)
+		var twin: String = row.get("like", id)
+		_check(row.has("per_tier") or ModifierTable.MODS[twin].has("range"),
+				"%s states its growth or follows gear's %s" % [id, twin])
 		if ModifierTable.MODS[id].has("range"):
 			_check(ModifierTable.numbers(id) == ModifierTable.MODS[id], "and gear reads its own %s" % id)
 	for id: String in ModifierTable.NODES:

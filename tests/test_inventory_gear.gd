@@ -830,14 +830,14 @@ func _test_bag_room() -> bool:
 			"a node's chest line is 0.02%% (%s)" % [old_node.mods])
 	_check(not "added_node_chest_chance" in ModifierTable.pool_for("Iron Shovel"), "and no shovel rolls it")
 	# So is a node's elite chance (the user's, 2026-12-15), where an old node's is whole still; its Monster Weakness is
-	# whole points, as gear's.
+	# hundredths too, as every node line but a count (2026-12-16).
 	var tenths := Item.from_dict({"type": "Intelligence Node", "rarity": "uncommon", "level": 9, "stats": {},
-			"mods": [{"id": "added_node_less_health", "value": 7}, {"id": "added_elite_chance", "value": 5}],
+			"mods": [{"id": "added_node_less_health", "value": 725}, {"id": "added_elite_chance", "value": 5}],
 			"numbers": Item.NODE_NUMBERS})
-	_check(ModifierTable.line(tenths.mods[0]) == "+7 Monster Weakness"
-			and is_equal_approx(float(tenths.effective_stats()["less_health"]), 7.0)
+	_check(ModifierTable.line(tenths.mods[0], true) == "+7.25 Monster Weakness"
+			and is_equal_approx(float(tenths.effective_stats()["less_health"]), 7.25)
 			and is_equal_approx(float(tenths.effective_stats()["elite_chance"]), 5.0),
-			"a node's Monster Weakness is 7 points and an old elite chance still 5%% (%s)" % [tenths.mods])
+			"a node's Monster Weakness is 7.25 points and an old elite chance still 5%% (%s)" % [tenths.mods])
 	# A node saved under the old numbers is drawn again once (the user's, 2026-12-15): each line at its tier in that
 	# tier's band, gear's elite chance the node's own, a line its base no longer rolls drawn afresh and its lock kept.
 	var saved := {"type": "Strength Node", "rarity": "rare", "level": 20, "stone_tier": 3, "stats": {},

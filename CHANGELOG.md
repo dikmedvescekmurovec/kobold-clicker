@@ -12,7 +12,8 @@
 ### Skill nodes
 - Skill nodes now drop much less often: 0.25% from a common enemy, was 1.5%.
 - Node tiers now go up one for each ice wall you break: tier I before the first wall, tier II past it, tier III past the second, and so on. They used to climb every few levels, reaching tier IX by level 37.
-- Every tier of a skill node's "increased" modifier now rolls higher than the tier before it. Lines like 3-5% increased Damage used to stay at 4-6% for several tiers, and now reach 12-14% by tier 10.
+- Skill node modifiers now grow much more slowly with their tier, and never faster than the same modifier on gear. They were outgrowing gear by far: +1-2 Damage now reaches +3.51-7.02 at tier 10, was +16-32.
+- Skill node modifiers now roll with two decimals, and "multiplied by" lines with three, so each tier rolls a little higher than the one before. Nodes you already have get their modifiers rolled again at the same tier.
 - New capstone: **Prospector** gives +33% to **Gold Find**, **Orb Find** and **Item Drop Rate**.
 - Intelligence nodes no longer roll Orb Find or Item Drop Rate, since those went to the **Prospector**. Nodes you already have get new lines in their place.
 - Two new Intelligence node lines: bounties pay more gold and experience, and runes you apply last more kills. Only your best rune line counts.

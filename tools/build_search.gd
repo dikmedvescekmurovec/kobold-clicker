@@ -575,7 +575,7 @@ func _described(genome: Dictionary) -> PackedStringArray:
 		var node: Item = hero.skills.stones[path]
 		out.append("  %s %s, tier %d, %d/%d points  %s" % [path, node.display_name(), node.stone_tier,
 				hero.skills.rank_of(path), SkillTree.most_ranks(node, hero.node_points()),
-				"; ".join(node.mods.map(ModifierTable.line))])
+				"; ".join(node.mods.map(func(mod: Dictionary) -> String: return ModifierTable.line(mod, true)))])
 	return out
 
 

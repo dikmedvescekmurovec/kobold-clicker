@@ -205,7 +205,8 @@ func _line_worths(genome: Dictionary) -> Dictionary:
 	return out
 
 
-## What a line rolls on average on a node of this land: each tier's middle, at the odds `roll_under` draws it.
+## What a line rolls on average on a node of this land, in its written unit: each tier's middle, at the odds
+## `roll_under` draws it.
 func _mean_roll(id: String) -> float:
 	var sum := 0.0
 	var weights := 0.0
@@ -215,4 +216,4 @@ func _mean_roll(id: String) -> float:
 		var weight := pow(ModifierTable.TIER_FALLOFF, under)
 		sum += weight * (band[0] + band[1]) / 2.0
 		weights += weight
-	return sum / weights
+	return sum / weights / ModifierTable.unit_of(id, true)

@@ -36,7 +36,8 @@ func _run() -> void:
 	_report("skill")
 
 
-## A stone of `type` made by hand: `tier`, `connectors`, and `lines` as [id, value] pairs.
+## A stone of `type` made by hand: `tier`, `connectors`, and `lines` as [id, value] pairs, each value in the line's
+## written unit (3 is 3%), stored in the node's (`ModifierTable.unit_of`).
 func _stone(type: String, tier: int, connectors := 0, lines := []) -> Item:
 	var stone := Item.new()
 	stone.type = type
@@ -45,7 +46,7 @@ func _stone(type: String, tier: int, connectors := 0, lines := []) -> Item:
 	stone.connectors = connectors
 	stone.stats = Item.scaled_stats(type, 1)
 	for line: Array in lines:
-		stone.mods.append({"id": line[0], "value": line[1]})
+		stone.mods.append({"id": line[0], "value": line[1] * ModifierTable.unit_of(line[0], true)})
 	return stone
 
 
@@ -304,7 +305,8 @@ func _test_tree_lines() -> bool:
 	inventory.skills.stones["0"] = _stone("Strength Node", 1, 0, [["added_damage", 10]])
 	inventory.skills.ranks = {"0": 1}
 	var plain := float(inventory.stats()["damage"])
-	inventory.skills.stones["0"].mods.append({"id": "more_damage", "value": 10})
+	inventory.skills.stones["0"].mods.append({"id": "more_damage",
+			"value": 10 * ModifierTable.unit_of("more_damage", true)})
 	inventory.skills.ranks = {"0": 2}
 	var doubled := Inventory.new()
 	doubled.level = 10
@@ -323,7 +325,8 @@ func _test_tree_lines() -> bool:
 			"a node's power line never lifts the attributes")
 	_check(is_equal_approx(float(powered.stats().get("strength_power", 0.0)), 100.0),
 			"and the hero's power is its value a rank (%s)" % powered.stats().get("strength_power"))
-	powered.skills.stones["0"].mods.append({"id": "added_damage", "value": 10})
+	powered.skills.stones["0"].mods.append({"id": "added_damage",
+			"value": 10 * ModifierTable.unit_of("added_damage", true)})
 	var lifted := float(powered.skills.flat(0, {}, powered._tree()[2]).get("damage", 0.0))
 	_check(is_equal_approx(lifted, 10.0 * 2 * 2.0), "and it lifts its base's lines (%s)" % lifted)
 	# A node's blow lines reach the fight as sums, a rank each: an increase beside the tree's increased damage,
@@ -631,7 +634,8 @@ func _test_intelligence_reach() -> bool:
 	var saved := held.to_dict()
 	saved["mods"].append({"id": "added_orb_find", "value": 2, "locked": true})
 	var back := Item.from_dict(saved)
-	_check(back.mods.size() == 2 and back.mods[0]["id"] == "added_intelligence" and back.mods[0]["value"] == 4
+	_check(back.mods.size() == 2 and back.mods[0]["id"] == "added_intelligence"
+			and back.mods[0]["value"] == held.mods[0]["value"]
 			and back.mods[1]["id"] != "added_orb_find" and back.mods[1].has("locked"),
 			"a retired line is drawn again alone, its lock kept (%s)" % [back.mods])
 	return true
