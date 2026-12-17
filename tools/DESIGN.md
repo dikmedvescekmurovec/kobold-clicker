@@ -257,6 +257,7 @@ A review found the corner column drawn to one standard but only the chest, the c
 - **Leaderboard: a winner on a podium of three low blocks** (`ui_icon_podium`). Three tall bars with no figure read as a bar chart; one joined block read as a thumbs-up; a "1" in laurels as a horseshoe.
 - **Achievements: a rosette** (`ui_icon_rosette`): the user does not want the cup. A medal's straps read as ears when small, and the star was turned down. The item card's unreached rank IV line wears the rosette too (`ItemDetails.PEAK_ICON`); the leaderboard's gold, silver and bronze cups stay, as placings.
 - **The settings' cog stands last** (`main_scene._corner_buttons`).
+- **Feedback: a plain speech bubble** (`ui_icon_feedback`, 2026-12-17), the user's pick from `qa/feedback_mark_m1.png` (A), asked to be simpler: no dots, a short tail. Turned down: the bubble with dots, with "!" (a warning), a sealed letter (mail), two bubbles (mush at 14 px), and thumbs up and down (`qa/feedback_mark_m3.png`).
 - **Left as they were:** the chest, the scroll, the cog. Not looked at: the transcension screen, which still wears the crown for heirlooms.
 - **Heroes: a market stall** (`ui_icon_stall`, 2026-12-08), the roster being a store, in place of the bag's old helmet tab. Picked from `qa/menu_icons_m3.png` over a hanging sign, a shop front, a price tag, scales and coin stacks; the same sheet offered a second set for every other button, and the user kept all of them as they are.
 
@@ -279,6 +280,13 @@ cleaned, and the user approved the result. The steps, in order:
 - **Keep the snow** (`--snow`): a falling flake or a star one pixel wide looks exactly like a stray pixel, and the
   wall comic's first two panels lost every flake until lone pixels far brighter than all four neighbours (`GLINT`)
   were spared. It is a flag so the wall panel, approved without it, comes out as it was.
+- **Keep a face as it came** (`--keep X0,Y0,X1,Y1`): where a picture is already clean pixel art, its small marks are
+  the drawing, and the stray-pixel pass takes them; the box is pasted back last exactly as the grid found it.
+- **Refine a soft-shaded picture's palette** (`--kmeans 4`): max-coverage spreads its colours far apart (the
+  transcension's tent had no pair closer than 61), so a soft gradient in a curtain or a rug falls between two and
+  flips back and forth in blotches. A few k-means passes after it give the gradient its middle shades and keep every
+  accent; median cut alone smoothed the tent but lost the gold, the green flame and her lavender hair. It is a flag so
+  the wall's pictures, approved without it, come out as they were.
 - **A close-up may come back at double the pitch** (the wall comic's second panel: chunky 13 px pixels, with a
   snowflake on his snout drawn finer than that). Clean it at the finer pitch (6.5): the chunky pixels become 2x2
   blocks, the fine detail survives, and the panel shares the others' pixel size. At 13 the snout's flake was a smudge.
@@ -289,6 +297,15 @@ The wall comic's four pictures, ChatGPT's own and cleaned, are in `Assets/Potent
 back pixel for pixel from these (`--out Assets/Potential/Comic/wall`, then the upscaled copy deleted):
 `wall` `--pitch 6.5 --ink 20,75,110,140`, `wall_tall` `--pitch 6.0 --ink 20,205,90,255`,
 `snow` `--pitch 6.3 --ink 17,112,76,178 --snow`, `dark` `--pitch 6.5 --ink 0,0,193,193 --snow`.
+The transcension comic's four (2026-12-16; `slam`, `cards`, `pile`, `sword`) are in `Assets/Potential/Comic/transcend/`,
+each `--pitch 8 --keep 0,0,157,157`: ChatGPT's own pixels, untouched (the user's, 2026-12-17). They were exact 8x
+blow-ups (every 8x8 cell one colour, the grid from the top-left corner), so the 157 px picture is the drawing itself;
+cleaned (32 colours, `--kmeans 4`, the outline inked), the stray-pixel pass took the small marks that draw a hand or a
+face, and the user picked the originals. The first takes, soft like the wall's and cleaned at `--pitch 6.5` to 193,
+are in `v1/` beside them.
+The second comic's two (`rebirth`, `puddle`; 2026-12-17) are upright, a phone's whole screen, and 8x blow-ups too,
+taken a cell a pixel (`a[4::8, 4::8]`, not `repix.py`: `rebirth` is 941 wide, a sliver of a last column, where an
+even spread of the grid would drift), at 118x209 and 128x192.
 
 Turned down:
 - **Snapping to ENDESGA 64** (`hexlib.to_e64`) turned the ice neon: the palette's two brightest cyans (00cdf9,

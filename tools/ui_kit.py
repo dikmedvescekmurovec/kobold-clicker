@@ -1057,6 +1057,21 @@ ICONS_DRAWN = {
         o42oooooooo42o
         .oo........oo.
     """,
+    # The feedback corner button: a plain speech bubble (the user's pick, simplified from
+    # qa/feedback_mark_m1.png A, 2026-12-17). Shaded by `_edged`.
+    "ui_icon_feedback": """
+        ..oooooooooo..
+        .o4444444442o.
+        o433333333332o
+        o433333333332o
+        o433333333332o
+        o433333333332o
+        o433333333332o
+        .o4332222222o.
+        ..o42ooooooo..
+        ..o4o.........
+        ...o..........
+    """,
 }
 # The heirlooms' corner button is the items' chest with this gleam on its top right corner (the user's
 # pick, 2026-10-11). `HEIRLOOM_GLEAM_AT` is where it goes on the ICON_SIDE square.

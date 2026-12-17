@@ -164,6 +164,56 @@
 				"tall": "wall2_tall.png",
 				"tall_needs": 240
 			}
+		],
+		"transcend_comic": [
+			{
+				"panels": [
+					{
+						"file": "one1_1.png",
+						"at": [
+							30,
+							28
+						]
+					},
+					{
+						"file": "one1_2.png",
+						"at": [
+							195,
+							28
+						]
+					}
+				]
+			},
+			{
+				"panels": [
+					{
+						"file": "one2_1.png",
+						"at": [
+							30,
+							28
+						]
+					},
+					{
+						"file": "one2_2.png",
+						"at": [
+							195,
+							28
+						]
+					}
+				]
+			}
+		],
+		"scaly_comic": [
+			{
+				"panels": [],
+				"tall": "scaly1_tall.png",
+				"tall_needs": 150
+			},
+			{
+				"panels": [],
+				"tall": "scaly2_tall.png",
+				"tall_needs": 170
+			}
 		]
 	}
 }

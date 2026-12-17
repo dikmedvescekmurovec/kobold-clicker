@@ -39,6 +39,7 @@ That row and the rest of the old table are in `DESIGN.md` under "Files in full".
 | `build_search.gd` | Scores random builds on the game's own code (the weapon's damage a second), reports what crowds the top and breeds the best (a genetic search); GDScript, run headless. |
 | `build_bench.py` / `build_bench.gd` | Breeds builds once at the game's breakpoints and keeps them, then reports what each skill node line is worth in them at today's numbers; the first runs the second, a process a core. |
 | `build_weights.py` | Fits each line's weight over a `build_search.gd` store (swing.csv), by ridge regression on the score's log. |
+| `feedback.py` | Prints what players sent from the game's feedback button, out of the live database's `feedback`. |
 | `beta_history.py` | Pulls the live database's `history` (a row a cloud upload, for balancing) into `build/beta_history.csv`, or one player's whole saves into a folder. |
 | `check.py` | Parses GDScript with Godot's own checker (`--check-only`): the changed scripts, or `--all`. |
 

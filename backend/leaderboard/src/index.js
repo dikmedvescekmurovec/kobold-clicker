@@ -18,6 +18,14 @@ const SNAPSHOT_SECONDS = 3600;
 const DEVICE = /^[0-9a-f]{32}$/;
 // A device not signed in reports at most this often; the game's own pace is every 5 min of play.
 const REPORT_GAP_MS = 60_000;
+// The longest feedback line, the most topics, the longest topic and its detail, the answers to "Are you enjoying the
+// game?", and the most of the game's numbers kept beside them.
+const FEEDBACK_MOST = 2000;
+const FEEDBACK_TOPICS = 10;
+const FEEDBACK_TOPIC_MOST = 40;
+const FEEDBACK_DETAIL_MOST = 500;
+const ENJOYING = ["yes", "better"];
+const FEEDBACK_LIVE_MOST = 4000;
 // A save is ~140 KB of JSON; a body past this is not one.
 const MOST_BODY = 4_000_000;
 // The boards: each a column of `players` it ranks by, the column of when that last rose, and how a save
@@ -70,6 +78,7 @@ const ROUTES = {
   "GET /privacy": privacy,
   "POST /waitlist": joinWaitlist,
   "POST /stats": postStats,
+  "POST /feedback": postFeedback,
 };
 
 // The web build is served from another origin (../web). Sessions are bearer tokens, never cookies,
@@ -313,7 +322,7 @@ async function setName(request, env, url, player) {
 async function deleteMe(request, env, url, player) {
   await env.DB.batch([env.DB.prepare(
     "DELETE FROM history WHERE player_id IS NULL AND device IN (SELECT device FROM history WHERE player_id = ?)",
-  ).bind(player.id)].concat(["sessions", "identities", "saves", "logins", "history"]
+  ).bind(player.id)].concat(["sessions", "identities", "saves", "logins", "history", "feedback"]
     .map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE player_id = ?`).bind(player.id)))
     .concat(env.DB.prepare("DELETE FROM players WHERE id = ?").bind(player.id)));
   return json({ deleted: true });
@@ -567,6 +576,37 @@ async function joinWaitlist(request, env, url, ip) {
   return json({ joined: true }, 201);
 }
 
+// ---------------------------------------------------------------------------------------------------
+// Feedback from the game's popup, and the answers to its question, signed in or not (`tools/feedback.py` reads it).
+
+// Only a message that would be kept counts against `FEEDBACK_LIMIT`.
+async function postFeedback(request, env, url, ip) {
+  const body = await bodyOf(request);
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  const topics = body.topics ?? {};
+  const named = typeof topics === "object" && topics !== null && !Array.isArray(topics) ? Object.entries(topics) : null;
+  const topicsFit = named !== null && named.length <= FEEDBACK_TOPICS && named.every(([topic, detail]) =>
+    topic.length > 0 && topic.length <= FEEDBACK_TOPIC_MOST && typeof detail === "string"
+    && detail.length <= FEEDBACK_DETAIL_MOST);
+  const enjoying = body.enjoying ?? null;
+  if (!topicsFit || (enjoying !== null && !ENJOYING.includes(enjoying)) || text.length > FEEDBACK_MOST
+    || (!text && !named.length && enjoying === null)) {
+    return json({ error: "That message cannot be sent" }, 400);
+  }
+  if (!(await allowed(env.FEEDBACK_LIMIT, ip))) {
+    return json({ error: "Too many messages, try again in a minute" }, 429);
+  }
+  const isObject = typeof body.live === "object" && body.live !== null && !Array.isArray(body.live);
+  const live = isObject ? JSON.stringify(body.live) : "{}";
+  const player = await authed(request, env);
+  await env.DB.prepare(
+    "INSERT INTO feedback (sent_at, player_id, device, enjoying, topics, text, live) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).bind(Date.now(), player?.id ?? null, deviceOf(body), enjoying,
+    JSON.stringify(Object.fromEntries(named.map(([topic, detail]) => [topic, detail.trim()]))), text,
+    live.length > FEEDBACK_LIVE_MOST ? "{}" : live).run();
+  return json({ sent: true }, 201);
+}
+
 function privacy() {
   return page("Privacy", `<p>Kobold Clicker keeps, for each player who signs in:</p>
     <ul><li>the id Google or Discord gives your account (not your email, name or picture),</li>
@@ -577,6 +617,9 @@ function privacy() {
     sends only that history, under a random number the game made for the device and no account.
     <b>Share play statistics</b> in the game's settings turns it off. Nothing is sold or
     shared. An email given to the waiting list is kept only to tell you when the game comes out.
+    Feedback you send from the game, and your answer if it asks whether you enjoy it, is kept with the game's
+    version, the kind of device and, if you are signed in or share play statistics, your account or that random
+    number, so it can be answered and acted on.
     IP addresses are seen only to limit how often anyone may call, and are not kept. The sign-in page
     leaves one cookie in your browser for ten minutes, so that only that browser can finish signing in.</p>
     <p>To delete all of it, choose <b>Delete cloud account</b> in the game's settings: it takes the history of

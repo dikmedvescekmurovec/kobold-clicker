@@ -32,6 +32,9 @@ var player_cell: Vector2i
 var towns: Dictionary = {}
 ## `Chart.to_dict`: read back with `Chart.from_dict`, which `load_from` has already asked.
 var chart: Dictionary = {}
+## The chart `load_from` built from `chart` as it checked it, handed to `MapBuilder.restore`, which takes it so the
+## save's every chunk is made once (`Chart.from_dict` makes them all); null on a save `MapBuilder.to_save` wrote.
+var lattice: Chart = null
 ## What each point the player has seen is called.
 var names: Dictionary[Vector2i, String] = {}
 ## MapBuilder.State per point, as its raw value; HIDDEN is the absence of an entry.
@@ -158,7 +161,8 @@ static func load_from(path := SAVE_PATH, problem: Array = [], expect_sheet := ""
 		return _refuse(problem, "its settlements cannot be read")
 	read.towns = saved_towns
 	var chart_problem := []
-	if Chart.from_dict(data.get("chart"), chart_problem) == null:
+	read.lattice = Chart.from_dict(data.get("chart"), chart_problem)
+	if read.lattice == null:
 		return _refuse(problem, "its chart cannot be read (%s)" % ", ".join(chart_problem))
 	read.chart = data.chart
 

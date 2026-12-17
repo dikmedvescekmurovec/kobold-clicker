@@ -167,6 +167,18 @@ func _pages(hero: Inventory) -> Dictionary:
 		page.open("Testholm on the Water", PackedStringArray(TownPage.COUNTERS), town_cell, _view.start_town,
 				TownWorld.Tier.FORTRESS)
 		return page
+	# No cloud: nothing is sent while a page is only laid out. A refusal stands under a full box.
+	var feedback := func(scale: float, refused: String) -> FeedbackPrompt:
+		var page := FeedbackPrompt.new(null, scale)
+		root.add_child(page)
+		if not refused.is_empty():
+			page._topics[0].pressed.emit()
+			page._topics[3].pressed.emit()
+			page._details[0].text = "The ice wall took ages"
+			page._field.text = "The ice wall took ages. ".repeat(12)
+			page._refusal.text = refused
+			page._refusal.show()
+		return page
 	var counter := func(scale: float, service: String) -> TownPage:
 		var page: TownPage = town.call(scale)
 		page._on_tab_pressed(service)
@@ -390,6 +402,28 @@ func _pages(hero: Inventory) -> Dictionary:
 			for i in page.presses() - 1:
 				page.advance()
 			return page,
+		"comic_transcend": func(scale: float) -> Control:
+			# The first page whole: across, side by side; held upright, the column scrolled to the second.
+			var page := Comic.new(scale, Comic.ONE_THING)
+			root.add_child(page)
+			page.advance()
+			return page,
+		"comic_transcend_end": func(scale: float) -> Control:
+			var page := Comic.new(scale, Comic.ONE_THING)
+			root.add_child(page)
+			for i in page.presses() - 1:
+				page.advance()
+			return page,
+		"comic_scaly": func(scale: float) -> Control:
+			# A page that is its upright picture alone: whole across, covering a window held upright.
+			var page := Comic.new(scale, Comic.SCALY)
+			root.add_child(page)
+			return page,
+		"comic_scaly_end": func(scale: float) -> Control:
+			var page := Comic.new(scale, Comic.SCALY)
+			root.add_child(page)
+			page.advance()
+			return page,
 		"black_curses": func(scale: float) -> Control:
 			var page: TranscendPage = black.call(scale)
 			page._show_curses()
@@ -486,6 +520,13 @@ func _pages(hero: Inventory) -> Dictionary:
 		"text_prompt": func(scale: float) -> Control:
 			var page := TextPrompt.new("Rename", "Adventurer", "Rename", Inventory.NAME_MOST, scale)
 			root.add_child(page)
+			return page,
+		"feedback": func(scale: float) -> Control: return feedback.call(scale, ""),
+		"feedback_refused": func(scale: float) -> Control:
+			return feedback.call(scale, "Too many messages, try again in a minute"),
+		"feedback_thanks": func(scale: float) -> Control:
+			var page: FeedbackPrompt = feedback.call(scale, "")
+			page._thank()
 			return page,
 		"dialogue": func(scale: float) -> Control:
 			var page := DialogueBox.new("Fortuneteller", ["The ice takes this world back, and you wake up in "
@@ -796,11 +837,12 @@ func _test_questions_cover_the_window() -> bool:
 	var bag := BagPage.new(hero, "", 1.0)
 	var town := TownPage.new(hero, SAVE, 1.0)
 	var prompt := TextPrompt.new("Rename", "Adventurer", "Rename", Inventory.NAME_MOST, 1.0)
+	var feedback := FeedbackPrompt.new(null, 1.0)
 	var summary := {"level": 3, "play_seconds": 60, "saved_at": 1790000000, "dungeon_floors": 20}
 	var question := CloudQuestion.new({"local": summary, "cloud": summary}, 1.0)
 	var speaker := DialogueBox.new("Blacksmith", ["Clear the board and there is something extra in it."],
 			load(DialogueBox.PORTRAITS % "blacksmith"))
-	for made: Control in [bag, town, prompt, speaker, question]:
+	for made: Control in [bag, town, prompt, feedback, speaker, question]:
 		root.add_child(made)
 	speaker.pop_up(1.0)
 	await process_frame
@@ -809,7 +851,7 @@ func _test_questions_cover_the_window() -> bool:
 			TownWorld.Tier.SMALL)
 	town._tell(FortuneTeller.ROADS)
 	var popups := {"the bag's question": bag._confirm, "her answer": town._told, "the text prompt": prompt,
-			"the cloud's question": question}
+			"the feedback popup": feedback, "the cloud's question": question}
 	for turn: Vector2i in [Vector2i(1152, 648), Vector2i(360, 780), Vector2i(780, 360)]:
 		root.size = turn
 		await _frames(3)
@@ -833,6 +875,7 @@ func _test_questions_cover_the_window() -> bool:
 
 	# The prompt takes every key itself: out of the way, so what is not heard is the question's doing.
 	prompt.queue_free()
+	feedback.queue_free()
 	await process_frame
 	var key := InputEventKey.new()
 	key.keycode = KEY_I

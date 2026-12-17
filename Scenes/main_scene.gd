@@ -64,6 +64,8 @@ const GUIDE_ICON := "res://Assets/UI/ui_icon_info.png"
 const FILTER_ICON := "res://Assets/UI/ui_icon_filter.png"
 ## The skull the third wall's Gollux wears (`WallUnlocks.SHOWN`).
 const GOLLUX_ICON := "res://Assets/UI/ui_icon_skull.png"
+## A speech bubble: the feedback popup (`FeedbackPrompt`), there while the cloud is on.
+const FEEDBACK_ICON := "res://Assets/UI/ui_icon_feedback.png"
 ## The red pip over a corner button's top-right corner while its page has something new (`_mark_new`).
 const NEW_PIP := "res://Assets/UI/ui_pip_new.png"
 ## What the chest's pip is for, and nothing else in the bag is: the first of each of these to reach it,
@@ -320,6 +322,7 @@ var _filter_button: Button
 var _collection_button: Button
 var _leaderboard_button: Button
 var _guide_button: Button
+var _feedback_button: Button
 var _roster_button: Button
 ## No page: the cave's tile chosen and the camera over it (`_on_gollux_pressed`), there while this world has one.
 var _gollux_button: Button
@@ -557,6 +560,11 @@ func _ready() -> void:
 	# so a test or a screenshot opens on the map.
 	if inventory_path == Inventory.SAVE_PATH and Comic.owed(inventory):
 		_queue_comic()
+	elif inventory_path == Inventory.SAVE_PATH and Comic.owed(inventory, Comic.SCALY):
+		_queue_comic(Comic.SCALY)
+	# Behind the next world's comic, so after the first Transcend it is the comic, then the question.
+	if inventory_path == Inventory.SAVE_PATH and FeedbackPrompt.owed(inventory, cloud):
+		_ask_enjoying()
 	if OS.has_feature("web") and not Settings.path.is_empty():
 		_show_changelog()
 	# A save with a wall down that never heard the fortuneteller's word on it hears it now.
@@ -1015,7 +1023,8 @@ func _build_pages(layer: CanvasLayer) -> void:
 					func() -> void: _toggle_left_page(leaderboard_page)],
 			["_heirloom_button", HEIRLOOM_ICON, "Heirlooms", _on_heirlooms_pressed],
 			["_gollux_button", GOLLUX_ICON, "Gollux's cave", _on_gollux_pressed],
-			["_guide_button", GUIDE_ICON, GuidePage.TITLE, func() -> void: _toggle_left_page(guide_page)]]:
+			["_guide_button", GUIDE_ICON, GuidePage.TITLE, func() -> void: _toggle_left_page(guide_page)],
+			["_feedback_button", FEEDBACK_ICON, FeedbackPrompt.TITLE, _on_feedback_pressed]]:
 		var button := UITheme.icon_button(load(made[1]), made[2], ui_scale)
 		button.pressed.connect(made[3])
 		layer.add_child(button)
@@ -2483,7 +2492,7 @@ func _fit_cell(button: Button, width: float, here := false, dim := false) -> voi
 func _corner_groups() -> Array[Array]:
 	return [[_bag_button, _heirloom_button, _skills_button, _bounty_button],
 			[_roster_button, _collection_button, _leaderboard_button, _gollux_button],
-			[_guide_button, _filter_button, _settings_button]]
+			[_guide_button, _filter_button, _feedback_button, _settings_button]]
 
 
 func _corner_buttons() -> Array[Button]:
@@ -2531,6 +2540,8 @@ func _show_corner(shown: bool) -> void:
 	_settings_button.visible = buttons
 	_guide_button.visible = buttons
 	_filter_button.visible = buttons and WallUnlocks.has(inventory.walls_ever(), WallUnlocks.FILTER)
+	# Off with the cloud (a test, a screenshot, a headless run), where nothing could be sent.
+	_feedback_button.visible = buttons and cloud.enabled()
 	# Nor the heroes, but never over a fight: a fighter is dressed as it is staged, not mid-swing.
 	_roster_button.visible = shown
 	# A tile to go to, so the bare map's alone.
@@ -2674,6 +2685,28 @@ func _queue_comic(story := Comic.ID) -> void:
 		_show_next_tip()
 
 
+## "Are you enjoying the game?" (the user's, 2026-12-17), through the tip queue and marked asked as it is queued, as a
+## comic is, so it is asked once whatever the answer.
+func _ask_enjoying() -> void:
+	inventory.tips.append(FeedbackPrompt.ASKED)
+	_save_inventory()
+	_tip_queue.append([FeedbackPrompt.ASKED, FeedbackPrompt.QUESTION])
+	if _tip_panel == null:
+		_show_next_tip()
+
+
+## Either answer is recorded as it is pressed, unawaited (the user's, 2026-12-17), so the share of Yes is there
+## whether the form is sent or not; one lost offline is lost. "Could be better" opens the feedback popup. Yes goes
+## nowhere during the beta: later, the store's review page.
+func _on_enjoying_answered(better: bool) -> void:
+	if _tip_panel == null or Juice.leaving(_tip_panel):
+		return
+	cloud.send_feedback("", {}, "better" if better else "yes")
+	_on_tip_closed()
+	if better:
+		_on_feedback_pressed()
+
+
 ## One tip at a time: the comic over the whole window, someone speaking, in a `DialogueBox` along the
 ## window's foot, or the changelog -- the one plain panel left, in the middle of the window, built the
 ## way the refused-save panel is.
@@ -2685,6 +2718,21 @@ func _show_next_tip() -> void:
 	# A fight holds still under a tip: a charting fight's clock must not run while the player reads.
 	if _combat != null:
 		_combat.process_mode = Node.PROCESS_MODE_DISABLED
+	if tip[0] == FeedbackPrompt.ASKED:
+		# No X: an answer or Escape, which answers nothing.
+		var question := UITheme.titled_panel(tip[1], "", Callable())
+		_tip_panel = question
+		_character.get_parent().add_child(question)
+		var answers := HBoxContainer.new()
+		answers.add_theme_constant_override("separation", BagPage.SLOT_GAP)
+		for answer: Array in [[FeedbackPrompt.BETTER, "LightButton", true], [FeedbackPrompt.YES, UITheme.GO_BUTTON, false]]:
+			var made := UITheme.button(answer[0], answer[1], "")
+			made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			made.pressed.connect(_on_enjoying_answered.bind(answer[2]))
+			answers.add_child(made)
+		UITheme.body_of(question).add_child(answers)
+		Juice.popup(null, question, ui_scale)
+		return
 	if tip.size() == 1:
 		var comic := Comic.new(ui_scale, tip[0])
 		comic.finished.connect(_on_tip_closed)
@@ -3196,6 +3244,11 @@ func _on_name_entered(text: String) -> void:
 		character_page.open()
 
 
+## Over whatever is up, as the rename prompt is; a page stays where it is.
+func _on_feedback_pressed() -> void:
+	_ui_layer.add_child(FeedbackPrompt.new(cloud, ui_scale))
+
+
 func _on_settings_pressed() -> void:
 	_toggle_left_page(settings_page)
 
@@ -3375,6 +3428,9 @@ func _on_reset_pressed() -> void:
 func _on_transcend_pressed() -> void:
 	if inventory.gold < TownPrices.fortune_price(FortuneTeller.TRANSCEND, _town_cell):
 		return
+	# The first opens on its comic, over the black screen: queued first, while the inventory may still be written.
+	if inventory_path == Inventory.SAVE_PATH and Comic.owed(inventory, Comic.ONE_THING):
+		_queue_comic(Comic.ONE_THING)
 	_open_transcend(false)
 
 
@@ -3497,8 +3553,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# A camp answers for itself: its X and its Break camp are the ways out, so a stray Escape cannot
 	# quietly end a night's rest. The black screen of a transcension is the same, and so is a dark run's,
-	# which a stray key must not end either.
-	if not event.is_action_pressed("ui_cancel") or _transcend_page != null or _camp != null or _dark != null:
+	# which a stray key must not end either; only the first Transcend's comic over it is let go.
+	if (not event.is_action_pressed("ui_cancel") or (_transcend_page != null and _tip_panel == null) or _camp != null
+			or _dark != null):
 		return
 	get_viewport().set_input_as_handled()
 	if _tip_panel != null:

@@ -27,11 +27,13 @@ func _run() -> void:
 	_check(await _test_a_page_stays_up_into_a_fight() == true, "page into a fight tests ran to the end")
 	_check(await _test_a_first_run_opens_on_the_comic() == true, "comic tests ran to the end")
 	_check(await _test_the_first_wall_opens_on_its_comic() == true, "wall comic tests ran to the end")
+	_check(await _test_the_first_transcend_opens_on_its_comic() == true, "transcend comic tests ran to the end")
 	_check(await _test_no_key_reaches_under_the_clouds_question() == true, "cloud question tests ran to the end")
 	_check(await _test_the_clouds_loading_stands_until_the_reload() == true, "cloud loading tests ran to the end")
 	_check(await _test_a_retry_refused_runs_the_hero_back() == true, "refused retry tests ran to the end")
 	_check(_test_every_tip_has_its_rule() == true, "tip rule tests ran to the end")
 	_check(await _test_every_page_has_its_button_and_key() == true, "page list tests ran to the end")
+	_check(await _test_the_enjoying_question() == true, "enjoying question tests ran to the end")
 	_check(await _test_the_corner_stands_in_groups() == true, "corner group tests ran to the end")
 	_check(await _test_the_skull_finds_the_cave() == true, "Gollux button tests ran to the end")
 	_check(_test_every_setting_is_saved() == true, "settings tests ran to the end")
@@ -427,6 +429,51 @@ func _test_a_page_stays_up_into_a_fight() -> bool:
 	return true
 
 
+## After the first Transcend, once and with the cloud on: "Are you enjoying the game?", marked asked as it is queued.
+## "Could be better" opens the feedback popup; Yes and Escape open nothing. Both answers are recorded, Escape not.
+func _test_the_enjoying_question() -> bool:
+	_clear()
+	var main := await _launch()
+	var on := Cloud.new("user://test_main_cloud.cfg")
+	_check(not FeedbackPrompt.owed(main.inventory, main.cloud), "never with the cloud off")
+	_check(not FeedbackPrompt.owed(main.inventory, on), "nor before the first Transcend")
+	main.inventory.tally["transcended"] = 1
+	_check(FeedbackPrompt.owed(main.inventory, on), "owed after it")
+	var answers: Array = []
+	on.transport = func(_method: int, _route: String, body: Variant, _bearer: String) -> Dictionary:
+		answers.append(body.get("enjoying", ""))
+		return {"status": 201, "data": {"sent": true}}
+	var off: Cloud = main.cloud
+	main.cloud = on
+	var prompts := func() -> int:
+		return main._ui_layer.get_children().filter(func(n: Node) -> bool: return n is FeedbackPrompt).size()
+	for answer: String in [FeedbackPrompt.BETTER, FeedbackPrompt.YES, ""]:
+		main._ask_enjoying()
+		var question: Control = main._tip_panel
+		var faces: Array = question.find_children("*", "Button", true, false) if question != null else []
+		_check(faces.map(func(made: Button) -> String: return made.text) == [FeedbackPrompt.BETTER, FeedbackPrompt.YES],
+				"the question stands with its two answers (%s)" % [faces])
+		var before: int = prompts.call()
+		if answer.is_empty():
+			var escape := InputEventAction.new()
+			escape.action = "ui_cancel"
+			escape.pressed = true
+			main._unhandled_input(escape)
+		else:
+			faces.filter(func(made: Button) -> bool: return made.text == answer)[0].pressed.emit()
+		await process_frame
+		_check(main._tip_panel == null and prompts.call() == before + int(answer == FeedbackPrompt.BETTER),
+				"%s opens %s" % [answer if answer else "Escape", "the form" if answer == FeedbackPrompt.BETTER
+						else "nothing"])
+	_check(answers == ["better", "yes"], "each answer is recorded, Escape none (%s)" % [answers])
+	_check(not FeedbackPrompt.owed(main.inventory, on), "asked once")
+	main.cloud = off
+	on.free()
+	main.queue_free()
+	await process_frame
+	return true
+
+
 ## A first run opens on the comic, once: owed only by a save no body has fallen in, never off the
 ## player's own save, marked seen as it is queued, held over the corner keys, let go by Escape; a press
 ## brings on each panel and the one after the last lets it go.
@@ -538,6 +585,40 @@ func _test_the_first_wall_opens_on_its_comic() -> bool:
 	return true
 
 
+## The first Transcend opens on its comic over the black screen, and the world after it on the second half, but only
+## past a save that was shown the first.
+func _test_the_first_transcend_opens_on_its_comic() -> bool:
+	_clear()
+	var main := await _launch()
+	var gone := Inventory.new()
+	gone.tick("transcended")
+	_check(Comic.owed(main.inventory, Comic.ONE_THING) and not Comic.owed(gone, Comic.ONE_THING),
+			"the first Transcend's comic is owed until one is made")
+	_check(not Comic.owed(main.inventory, Comic.SCALY) and not Comic.owed(gone, Comic.SCALY),
+			"the next world's is owed to no save that never saw the first")
+	gone.tips.append(Comic.ONE_THING)
+	_check(Comic.owed(gone, Comic.SCALY), "and to one that did, once it has transcended")
+	main.inventory.gold = 1e30
+	main.inventory_path = Inventory.SAVE_PATH
+	main._save_blocked = true
+	main._on_transcend_pressed()
+	_check(main._transcend_page != null and main._tip_panel is Comic and main._tip_panel.presses() == 4,
+			"Transcend puts the black screen up under the comic's four panels")
+	var escape := InputEventAction.new()
+	escape.action = "ui_cancel"
+	escape.pressed = true
+	main._unhandled_input(escape)
+	_check(main._tip_panel == null and main._transcend_page != null, "Escape lets the comic go, not the black screen")
+	main._unhandled_input(escape)
+	_check(main._transcend_page != null, "which a second Escape leaves standing")
+	_check(not Comic.owed(main.inventory, Comic.ONE_THING), "never to be shown again")
+	main.inventory_path = SCRATCH_INVENTORY
+	main._save_blocked = false
+	main.free()
+	await process_frame
+	return true
+
+
 ## The cloud's question is a pop-up like a page's: no corner key opens a page beneath it.
 func _test_no_key_reaches_under_the_clouds_question() -> bool:
 	_clear()
@@ -624,8 +705,9 @@ func _test_every_page_has_its_button_and_key() -> bool:
 	_clear()
 	var main := await _launch()
 	# The skull opens no page and has no key: it only chooses the cave's tile (`_test_the_skull_finds_the_cave`).
+	# Nor feedback, a popup (`test_cloud`).
 	var buttons: Array = Array(main._corner_buttons()).filter(func(button: Button) -> bool:
-		return button != main._gollux_button) + [main._character_button]
+		return button not in [main._gollux_button, main._feedback_button]) + [main._character_button]
 	var opened: Array = []
 	for button: Button in buttons:
 		button.pressed.emit()

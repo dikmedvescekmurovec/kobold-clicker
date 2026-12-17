@@ -373,6 +373,7 @@ Every fact derived per cell is rolled off `_seeded([env_seed, tag, cell])` (`has
 `user://map.json`: seeds, origin, window, the whole town world, land, roads, tile names, states, player cell.
 Env and state rows are one string per map row against a legend.
 `fingerprint(tileset)` hashes the three sheet tables a map is read through; `WIDENED_SHEETS` lets a save from a sheet with fewer borders load under the one sheet that widened them.
+The chart `load_from` builds to check the save is kept as `lattice` and taken by `MapBuilder.restore` (2026-12-17): `Chart.from_dict` makes every saved chunk from its seed, and checking then restoring made a deep save's whole chart twice at every start. Taken, not shared, since a chart grows with the land.
 `save` goes through `SafeFile`; `load_from(path, problem, expect_sheet)`
 
 ### Rules in full

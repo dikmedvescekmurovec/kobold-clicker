@@ -34,6 +34,8 @@ func _run() -> void:
 	_check(await _test_send_at_once() == true, "send at once tests ran to the end")
 	_check(await _test_a_held_download_is_the_ticks_to_finish() == true, "held download tests ran to the end")
 	_check(await _test_play_is_reported_for_balancing() == true, "balancing report tests ran to the end")
+	_check(await _test_feedback_is_sent() == true, "feedback tests ran to the end")
+	_check(await _test_the_feedback_popup() == true, "feedback popup tests ran to the end")
 	for path: String in [ACCOUNT, INVENTORY, MAP]:
 		SafeFile.remove(path)
 	_report("cloud")
@@ -216,6 +218,101 @@ func _test_play_is_reported_for_balancing() -> bool:
 			"with sharing on an upload carries the device and the live numbers")
 	cloud.free()
 	return true
+
+
+## Feedback goes signed out too, with only the build and platform unless the player shares play statistics.
+func _test_feedback_is_sent() -> bool:
+	var sent: Array = []
+	var cloud := _scripted({"POST /feedback": {"status": 201, "data": {"sent": true}}}, sent)
+	cloud.token = ""
+	cloud.live = func() -> Dictionary: return {"build": "v9", "platform": "Web", "per_second": 5}
+	_check(await cloud.send_feedback("More bosses", {"Bugs": "the map"}) == "", "a message the server keeps is no refusal")
+	_check(sent[0][1] == {"text": "More bosses", "topics": {"Bugs": "the map"}, "device": cloud.device,
+			"live": {"build": "v9", "platform": "Web", "per_second": 5}}, "with the numbers and device (%s)" % [sent])
+	Settings.share_stats = false
+	await cloud.send_feedback("Quiet")
+	Settings.share_stats = true
+	_check(sent[1][1] == {"text": "Quiet", "topics": {}, "live": {"build": "v9", "platform": "Web"}},
+			"sharing off sends only the build and platform (%s)" % [sent[1]])
+	await cloud.send_feedback("", {}, "yes")
+	_check(sent[2][1].enjoying == "yes" and sent[2][1].text == "", "an answer to the question goes alone")
+	cloud.transport = func(_method: int, _route: String, _body: Variant, _bearer: String) -> Dictionary:
+		return {"status": 429, "data": {"error": "Too many messages"}}
+	_check(await cloud.send_feedback("Again") == "Too many messages", "the server's refusal is said")
+	cloud.transport = func(_method: int, _route: String, _body: Variant, _bearer: String) -> Dictionary:
+		return {"status": 0, "data": {}}
+	_check(await cloud.send_feedback("Offline") == "The cloud cannot be reached", "and no answer at all")
+	_check(cloud.problem.is_empty(), "never a problem on the cloud's pages")
+	cloud.free()
+	var off := Cloud.new()
+	_check(not (await off.send_feedback("Nowhere")).is_empty(), "a cloud that is off sends nothing")
+	off.free()
+	return true
+
+
+## A tap alone may be sent, and opens a line under its topic; Send greys everything until the reply; a refusal keeps
+## it all, a send thanks; Cancel keeps a draft for the run.
+func _test_the_feedback_popup() -> bool:
+	var sent: Array = []
+	var cloud := _scripted({}, sent)
+	var answer: Array = [{"status": 0, "data": {}}]
+	cloud.transport = func(_method: int, _route: String, body: Variant, _bearer: String) -> Dictionary:
+		sent.append(body)
+		await process_frame
+		return answer[0]
+	FeedbackPrompt.draft = {"topics": {}, "text": ""}
+	var prompt := FeedbackPrompt.new(cloud, 1.0)
+	root.add_child(prompt)
+	_check(prompt._go.disabled and not prompt._details.any(func(detail: LineEdit) -> bool: return detail.visible),
+			"Send is grey with nothing tapped or typed, and no topic's line is open")
+	prompt._topics[0].pressed.emit()
+	_check(not prompt._go.disabled and prompt._topics[0].theme_type_variation == "SmallGoButton"
+			and prompt._details[0].visible and not prompt._details[1].visible,
+			"a tap is enough: the topic turns green and its own line opens under it")
+	prompt._topics[1].pressed.emit()
+	prompt._topics[1].pressed.emit()
+	_check(not prompt._details[1].visible and prompt.picked().size() == 1, "a second tap closes it again")
+	prompt._details[0].text = " the ice wall "
+	prompt._field.text = "  Love the kobold  "
+	prompt._go.pressed.emit()
+	_check(prompt._go.disabled and prompt._cancel_button.disabled and prompt._topics[1].disabled,
+			"everything waits on the reply")
+	await process_frame
+	await process_frame
+	_check(sent.size() == 1 and sent[0].text == "Love the kobold"
+			and sent[0].topics == {FeedbackPrompt.TOPICS[0]: "the ice wall"},
+			"the topics with their lines and the line at the foot go, trimmed (%s)" % [sent])
+	_check(prompt._refusal.visible and prompt._refusal.text == "The cloud cannot be reached"
+			and prompt._field.text == "  Love the kobold  " and prompt.picked().has(FeedbackPrompt.TOPICS[0])
+			and not prompt._go.disabled, "a refusal keeps it all")
+	answer[0] = {"status": 201, "data": {"sent": true}}
+	prompt._go.pressed.emit()
+	await process_frame
+	await process_frame
+	_check(prompt._field == null and _labels(prompt).has(FeedbackPrompt.THANKS), "a send is thanked")
+	_check(FeedbackPrompt.draft == {"topics": {}, "text": ""}, "and leaves no draft")
+	prompt.free()
+	prompt = FeedbackPrompt.new(cloud, 1.0)
+	root.add_child(prompt)
+	prompt._topics[5].pressed.emit()
+	prompt._details[5].text = "crash"
+	prompt._field.text = "Half a thought"
+	prompt._cancel_button.pressed.emit()
+	_check(FeedbackPrompt.draft == {"topics": {FeedbackPrompt.TOPICS[5]: "crash"}, "text": "Half a thought"},
+			"Cancel keeps a draft for the run (%s)" % [FeedbackPrompt.draft])
+	prompt.free()
+	prompt = FeedbackPrompt.new(cloud, 1.0)
+	root.add_child(prompt)
+	_check(prompt._field.text == "Half a thought" and prompt.picked() == {FeedbackPrompt.TOPICS[5]: "crash"}
+			and prompt._details[5].visible, "which the next popup opens on, its topic's line open")
+	prompt.free()
+	FeedbackPrompt.draft = {"topics": {}, "text": ""}
+	cloud.free()
+	return true
+
+
+func _labels(holder: Node) -> Array:
+	return holder.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 
 
 ## A name that is taken is a 409 the player must be told; a save another device beat is one they need not.

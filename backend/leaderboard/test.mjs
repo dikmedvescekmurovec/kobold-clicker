@@ -406,7 +406,8 @@ test("a reset empties the cloud, keeps the board, and never gives a revision out
 
 test("a body that is not a JSON object is turned away, not an error", async () => {
   const token = await signIn("google-garbler");
-  const routes = [["POST", "/logins/poll"], ["PUT", "/me/name"], ["PUT", "/save"], ["POST", "/waitlist"]];
+  const routes = [["POST", "/logins/poll"], ["PUT", "/me/name"], ["PUT", "/save"], ["POST", "/waitlist"],
+    ["POST", "/feedback"]];
   for (const [method, path] of routes) {
     // Nothing at all, then JSON that is no object.
     for (const body of [undefined, null, 5, "text", [1]]) {
@@ -547,6 +548,7 @@ test("deleting the account empties every table that keeps a player's rows", asyn
   const token = await signIn("google-erased");
   await upload(token, 0, save());
   await read("/logins", { method: "POST", token }); // a sign-in under way, started as this player
+  await read("/feedback", { method: "POST", token, body: { text: "Bye" } });
   const [tables, [{ player_id: id }]] = await sql(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND instr(sql, 'player_id') > 0",
     "SELECT player_id FROM identities WHERE subject = 'google-erased'");
@@ -572,6 +574,34 @@ test("the waiting list takes an email, again without complaint, and turns away w
   assert.equal((await join("KOBOLD@example.com")).status, 201);
   assert.equal((await join("not an email")).status, 400);
   assert.equal((await join(`${"a".repeat(250)}@b.cd`)).status, 400);
+});
+
+test("feedback is kept with its numbers, under the account when signed in", async () => {
+  const send = (body, token) => read("/feedback", { method: "POST", body, token, ip: "10.9.8.1" });
+  const device = "d".repeat(32);
+  assert.equal((await send({ text: "  More bosses please  ", live: { build: "v9" }, device }, null)).status, 201);
+  const token = await signIn("google-critic");
+  assert.equal((await send({ text: "Signed in", live: "not an object" }, token)).status, 201);
+  assert.equal((await send({ topics: { "Too slow": " the ice wall ", Bugs: "" } }, null)).status, 201,
+    "taps alone are enough, each with its detail or none");
+  assert.equal((await send({ enjoying: "yes" }, null)).status, 201, "and so is an answer to the question");
+  for (const bad of [{ text: "   " }, { text: 5 }, {}, { text: "x".repeat(2001) }, { topics: {} }, { topics: ["Bugs"] },
+    { topics: { "": "x" } }, { topics: { ["x".repeat(41)]: "" } }, { topics: { Bugs: 5 } },
+    { topics: { Bugs: "x".repeat(501) } },
+    { topics: Object.fromEntries(Array.from({ length: 11 }, (_, at) => [`t${at}`, ""])) },
+    { enjoying: "no" }, { text: "ok", enjoying: 1 }]) {
+    assert.equal((await send(bad, null)).status, 400, JSON.stringify(bad).slice(0, 40));
+  }
+  const [rows] = await sql(
+    "SELECT text, topics, enjoying, device, live, player_id IS NULL AS anonymous FROM feedback ORDER BY id");
+  assert.deepEqual(rows.map((row) => [row.text, JSON.parse(row.topics), row.enjoying, row.device,
+    JSON.parse(row.live).build ?? null, row.anonymous]), [["More bosses please", {}, null, device, "v9", 1],
+    ["Signed in", {}, null, null, null, 0], ["", { "Too slow": "the ice wall", Bugs: "" }, null, null, null, 1],
+    ["", {}, "yes", null, null, 1]]);
+});
+
+test("one address may send five feedback messages a minute", async () => {
+  assertLimited(await statusesOf(11, "/feedback", { method: "POST", ip: "10.9.9.6", body: { text: "spam" } }), 5, 201);
 });
 
 test("one address may start ten sign-ins a minute", async () => {
@@ -626,6 +656,7 @@ test("every route answers as contract.json says", async () => {
     "GET /privacy": () => ({}),
     "POST /waitlist": () => ({ body: { email: "contract@example.com" } }),
     "POST /stats": () => ({ body: { device: "c".repeat(32), inventory: save() } }),
+    "POST /feedback": () => ({ body: { text: "Contract" } }),
     "DELETE /sessions/me": () => ({ token: other }),
     "DELETE /me": () => ({ token: token() }),
   };

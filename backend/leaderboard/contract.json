@@ -21,6 +21,7 @@
     { "method": "DELETE", "path": "/save", "auth": "bearer", "reply": ["deleted"], "statuses": [200, 401] },
     { "method": "GET", "path": "/privacy", "auth": "none", "reply": "html", "statuses": [200] },
     { "method": "POST", "path": "/stats", "auth": "none", "body": ["device", "inventory", "live?"], "reply": ["kept"], "statuses": [200, 400, 413] },
+    { "method": "POST", "path": "/feedback", "auth": "bearer?", "body": ["text?", "topics?", "enjoying?", "live?", "device?"], "reply": ["sent"], "statuses": [201, 400, 413, 429] },
     { "method": "POST", "path": "/waitlist", "auth": "none", "body": ["email"], "reply": ["joined"], "statuses": [201, 400, 413, 429] },
     { "method": "DELETE", "path": "/sessions/me", "auth": "bearer", "reply": ["signed_out"], "statuses": [200, 401] },
     { "method": "DELETE", "path": "/me", "auth": "bearer", "reply": ["deleted"], "statuses": [200, 401] }

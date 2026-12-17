@@ -592,6 +592,28 @@ func _report(now: bool) -> void:
 		_uploaded_ms = Time.get_ticks_msec()
 
 
+## The player's feedback (`FeedbackPrompt`): the topics tapped, each to the detail typed under it ("" for none), and
+## the line at the foot, either may be empty; or, with `enjoying` ("yes" or "better"), the answer to "Are you enjoying
+## the game?" alone. Under the account if signed in, with the build and the platform; with `Settings.share_stats` the
+## device's id and all of `live` too. Returns the refusal to show, or "" once the server has it. Never `problem`, which
+## is the cloud save's: this works signed out and while blocked.
+func send_feedback(text: String, topics := {}, enjoying := "") -> String:
+	if not enabled():
+		return "Feedback cannot be sent from here"
+	var numbers := _live()
+	var body := {"text": text, "topics": topics, "live": numbers if Settings.share_stats
+			else {"build": numbers.get("build", ""), "platform": numbers.get("platform", "")}}
+	if not enjoying.is_empty():
+		body.enjoying = enjoying
+	if Settings.share_stats:
+		body.device = _device()
+	var reply: Dictionary = await transport.call(HTTPClient.METHOD_POST, "/feedback", body, token)
+	if reply.status == 201:
+		return ""
+	return "The cloud cannot be reached" if reply.status == 0 \
+			else str(reply.data.get("error", "The cloud said no (%d)" % reply.status))
+
+
 func _live() -> Dictionary:
 	if live.is_valid():
 		_live_kept = live.call()

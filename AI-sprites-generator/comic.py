@@ -93,9 +93,10 @@ def words(lines, lead=11):
     return m[ys.min(): ys.max() + 1, xs.min(): xs.max() + 1]
 
 
-def bubble(a, lines, x, y, tail=None):
+def bubble(a, lines, x, y, tail=None, root=None):
     """A speech balloon with its top-left at (x, y): white, an ink line round it, corners bitten off,
-    and a tail to the point `tail` (the speaker's mouth); the words centred in it."""
+    and a tail to the point `tail` (the speaker's mouth), off its foot at `root` across if given; the words
+    centred in it."""
     m = words(lines)
     th, tw = m.shape
     w, h = tw + 9, th + 7
@@ -105,7 +106,7 @@ def bubble(a, lines, x, y, tail=None):
     if tail and tail[0] < x:
         d.polygon(((x + 1, y + h // 2 - 3), (x + 1, y + h // 2 + 3), tail), fill=1)
     elif tail:
-        mid = x + w // 2 + (6 if tail[0] > x + w // 2 else -6)
+        mid = root if root is not None else x + w // 2 + (6 if tail[0] > x + w // 2 else -6)
         d.polygon(((mid - 3, y + h - 2), (mid + 3, y + h - 2), tail), fill=1)
     body = np.array(img)
     a[sv.grow(body) & ~body] = INK
@@ -1064,13 +1065,13 @@ WALL_ART = "../Assets/Potential/Comic/wall/"
 WALL_PAGES = (((4, 11, 186, 193), (194, 11, 186, 193)), ((63, 35, 257, 145),))
 
 
-def _wall_art(name):
-    return np.array(Image.open(f"{WALL_ART}{name}_1x.png").convert("RGB"))
+def _wall_art(name, art=WALL_ART):
+    return np.array(Image.open(f"{art}{name}_1x.png").convert("RGB"))
 
 
-def _on_page(name, x, y):
+def _on_page(name, x, y, art=WALL_ART):
     """A picture on a blank page with its top-left at (x, y), so the lettering is placed in page pixels."""
-    pic = _wall_art(name)
+    pic = _wall_art(name, art)
     a = np.zeros((H, W, 3), np.uint8)
     h, w = min(pic.shape[0], H - y), min(pic.shape[1], W - x)
     a[y: y + h, x: x + w] = pic[:h, :w]
@@ -1102,6 +1103,71 @@ def that_is_why_tall():
     return a
 
 
+# ---------------------------------------------------------------- "One Thing": the first transcension (2026-12-16)
+# The user's story: he pays the fortuneteller to come back human; she owns no say in what comes back, he must leave
+# all his gear, and she lets him keep one piece. ChatGPT's pictures cleaned by tools/repix.py, two squares a page.
+ONE_ART = "../Assets/Potential/Comic/transcend/"
+# Its pictures are ChatGPT's own 8x blow-ups, 157 art pixels square: two a page, centred at their own size.
+ONE_SIDE = 157
+ONE_AT = ((31, 29), (196, 29))
+ONE_PAGES = ((ONE_AT[0] + (ONE_SIDE, ONE_SIDE), ONE_AT[1] + (ONE_SIDE, ONE_SIDE)),) * 2
+
+
+def _one(name, left, at):
+    """`name`'s square in the left or right panel; `at` turns a spot on the picture into page pixels."""
+    at[:] = ONE_AT[0 if left else 1]
+    return _on_page(name, *at, ONE_ART), tuple(at)
+
+
+def _local(at, x, y):
+    return at[0] + x, at[1] + y
+
+
+def human_again():
+    at = []
+    a, o = _one("slam", True, at)
+    bubble(a, ("Make me", "human again."), *_local(at, 40, 4), tail=_local(at, 62, 58))
+    return a, o
+
+
+def not_up_to_me():
+    at = []
+    a, o = _one("cards", False, at)
+    bubble(a, ("I send you in...", "What crawls out", "the other side", "isn't up to me."), *_local(at, 2, 2),
+           tail=_local(at, 64, 70))
+    return a, o
+
+
+def all_of_it():
+    at = []
+    a, o = _one("pile", True, at)
+    bubble(a, ("You'll have to", "leave all your", "gear behind."), *_local(at, 78, 2), tail=_local(at, 120, 46))
+    bubble(a, ("All of it?!",), *_local(at, 6, 22), tail=_local(at, 36, 42))
+    return a, o
+
+
+def keep_one():
+    at = []
+    a, o = _one("sword", False, at)
+    bubble(a, ("Fine... you", "can keep one."), *_local(at, 80, 2), tail=_local(at, 120, 36))
+    return a, o
+
+
+# "Still Scaly", straight after: the rebirth, then the puddle he is still a kobold in. Both pictures are upright, a
+# phone's whole screen (ChatGPT's own pixels: 8x blow-ups taken a cell a pixel), each a page with no panel that a
+# window across stands whole (`Comic`).
+def rebirth_tall():
+    return _wall_art("rebirth", ONE_ART)
+
+
+def kidding_tall():
+    """A phone that covers the screen shows about x 22..105 of its 128 and loses some 6 rows off the top, with its
+    status bar over the next few: the bubble keeps inside that."""
+    a = _wall_art("puddle", ONE_ART)
+    bubble(a, ("...You have", "GOT to be", "kidding me."), 28, 13, tail=(64, 60), root=56)
+    return a
+
+
 FULL = ((0, 0, W, H),)
 PAGES_B =(((4, 4, 112, 102), (120, 4, 132, 102), (256, 4, 124, 102),
             (4, 110, 108, 102), (116, 110, 132, 102), (252, 110, 128, 102)),
@@ -1125,7 +1191,10 @@ SCENES_R = ((rumble, gollux_stands, glimmer, revenge),)
 STORIES = {"hoard": ((PANELS,), (SCENES,)), "selected": (PAGES_A, SCENES_A), "reborn_old": (PAGES_B, SCENES_B),
            "reborn": (PAGES_C, SCENES_C), "revenge": (PAGES_R, SCENES_R),
            "chase": ((((4, 4, 376, 208),),), ((way_he_went,),)),
-           "wall": (WALL_PAGES, ((first_snow, going_dark), (that_is_why,)))}
+           "wall": (WALL_PAGES, ((first_snow, going_dark), (that_is_why,))),
+           "one_thing": (ONE_PAGES, ((human_again, not_up_to_me), (all_of_it, keep_one))),
+           # Two pages that are only their upright pictures (`build_comic.py`'s `TALL`): no panel on the page.
+           "still_scaly": (((), ()), ((), ()))}
 
 
 def page(panels=PANELS, scenes=SCENES, upto=None):

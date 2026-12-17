@@ -336,11 +336,12 @@ place a field is looked up or changed. What each route is for:
 | `GET /privacy` | The privacy page (HTML) |
 | `POST /waitlist` | An email for the waiting list; one already on it is taken again without complaint |
 | `POST /stats` | A player not signed in: the save's numbers into `history` under the device's id (§3) |
+| `POST /feedback` | The feedback popup's tapped topics (`topics`, each to its detail) and line (`text`), either may be empty, or an answer to "Are you enjoying the game?" (`enjoying`: `yes` or `better`) into `feedback`, with the game's `live` numbers, the device's id while sharing play statistics, and the account if a token is sent; read with `tools/feedback.py` |
 
 Rules:
 
 - **Every route:** 60 requests a minute per IP address.
-- **`POST /logins`:** 10 a minute per IP address. **`POST /waitlist`:** 5.
+- **`POST /logins`:** 10 a minute per IP address. **`POST /waitlist`:** 5. **`POST /feedback`:** 5 messages kept (a refused one does not count).
 - A rate limiter that fails lets the call through, and logs it.
 - **A body** is a JSON object of at most 4 MB. Anything else is 400, or 413.
 - A sign-in polls 30 times a minute.
@@ -358,6 +359,7 @@ erDiagram
     PLAYERS ||--o{ SAVES : "keeps the last 10"
     PLAYERS ||--o{ LOGINS : "may be linking"
     PLAYERS ||--o{ HISTORY : "every upload, for balancing"
+    PLAYERS ||--o{ FEEDBACK : "sent signed in"
     PLAYERS {
         INTEGER id PK
         TEXT name UK "board name, NULL until chosen"
@@ -413,6 +415,16 @@ erDiagram
         TEXT stats "the save's progress numbers and live"
         BLOB data "the whole save, hourly and at milestones, else NULL"
     }
+    FEEDBACK {
+        INTEGER id PK
+        INTEGER sent_at
+        INTEGER player_id "NULL when not signed in"
+        TEXT device "the game's random id, with sharing on"
+        TEXT enjoying "yes or better: an answer to the question, else NULL"
+        TEXT topics "JSON object: each topic tapped to its detail"
+        TEXT text "the line at the foot, trimmed, may be empty"
+        TEXT live "build, platform and the game's numbers"
+    }
     WAITLIST {
         TEXT email PK "whatever its case"
         INTEGER joined_at
@@ -429,6 +441,7 @@ erDiagram
 - **`migrations/0005_login_pages.sql`**: a login's page id and its `done`; empties `logins` (§12).
 - **`migrations/0006_revisions.sql`**: `players.last_revision`, filled from each player's newest save.
 - **`migrations/0009_history.sql`**: `history`, a row an upload kept for balancing (§3), 2026-12-15.
+- **`migrations/0010_feedback.sql`**: `feedback`, what players send from the game's feedback button, 2026-12-17. Deleting an account takes its rows.
 
 **Schema changes are migrations.** Add the next numbered file (`migrations/0007_<what>.sql`), and never
 edit one that has been applied to the live database (`npx wrangler d1 migrations list DB --remote` shows which have been).
@@ -439,7 +452,7 @@ edit one that has been applied to the live database (`npx wrangler d1 migrations
 
 | Piece | What it does |
 |---|---|
-| `Scenes/cloud.gd` (`Cloud`) | Everything above, from the game's side. Signing in, out and deleting (`sign_in`, `cancel_sign_in`, `sign_out`, `delete_account`), the board name (`choose_name`), the board (`refresh`), syncing (`sync`, `push`, `leave`, `keep_cloud`, `keep_device`, `load_cloud`, `forget_save`), and `decide`, `summary_of`, `hash_of`, `score_text`. One lives under the root (`NODE`), so it outlives the scene's reloads. Off (`path` empty) anywhere but the player's own save. |
+| `Scenes/cloud.gd` (`Cloud`) | Everything above, from the game's side. Signing in, out and deleting (`sign_in`, `cancel_sign_in`, `sign_out`, `delete_account`), the board name (`choose_name`), the board (`refresh`), syncing (`sync`, `push`, `leave`, `keep_cloud`, `keep_device`, `load_cloud`, `forget_save`), and `decide`, `summary_of`, `hash_of`, `score_text`, and feedback (`send_feedback`, from `Scenes/UI/feedback_prompt.gd`). One lives under the root (`NODE`), so it outlives the scene's reloads. Off (`path` empty) anywhere but the player's own save. |
 | `Scenes/UI/cloud_question.gd` (`CloudQuestion`) | The question over the whole window: two saves side by side, and two answers. |
 | `Scenes/UI/settings_page.gd` | **Cloud save** section: Sign in, the four letters and Cancel while signing in, then "Signed in with Google", when it last saved, Sign out, and Delete cloud account (asked in place). Reset's question says "here and in the cloud" while signed in. |
 | `Scenes/UI/leaderboard_page.gd` | Sign in, a name to choose, or the player's row, over the board anyone may read. No explanatory sentences on the game's pages: what a button does is in its tooltip. |

@@ -234,7 +234,13 @@ func _test_saving() -> bool:
 	var problem := []
 	var save := MapSave.load_from(SCRATCH, problem)
 	_check(save != null and problem.is_empty() and not save.old_hex, "and read back (%s)" % [problem])
+	var checked := save.lattice
 	var back := MapBuilder.restore(_map, TownWorld.from_dict(save.towns), save)
+	_check(checked != null and back.lattice == checked and save.lattice == null,
+			"the chart checked as the save loaded is the one restored, its chunks made once")
+	_check(MapBuilder.restore(_map, TownWorld.from_dict(save.towns), save).lattice.to_dict() == back.lattice.to_dict(),
+			"a second restore of the same save builds the same chart again")
+	back = MapBuilder.restore(_map, TownWorld.from_dict(save.towns), MapSave.load_from(SCRATCH))
 	_check(back.charted(door) and back.player_cell == door and back.name_of(door) == view.name_of(door),
 			"the same chart, charted and named as it was")
 	_check(JSON.stringify(back.lattice.to_dict()) == JSON.stringify(view.lattice.to_dict()), "its land and paths whole")

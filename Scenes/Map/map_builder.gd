@@ -182,7 +182,9 @@ static func restore(map: HexMap, towns: TownWorld, save: MapSave, _step := WALL_
 	builder.towns = towns
 	builder.origin = save.origin
 	builder.env_seed = save.map_seed
-	builder.lattice = Chart.from_dict(save.chart)
+	# Taken, never shared: a chart grows with the land, so a second restore of this save builds its own.
+	builder.lattice = save.lattice if save.lattice != null else Chart.from_dict(save.chart)
+	save.lattice = null
 	builder.wall_step = builder.lattice.wall_step
 	builder.start_town = save.origin + builder.lattice.start_town
 	builder.cave = save.cave

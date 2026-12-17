@@ -3,13 +3,16 @@ extends Control
 ## A comic over the whole window: the one a first run opens on (`ID`; the user's story, 2026-10-29, rewritten
 ## 2026-12-11: a knight dies to Gollux, comes back a kobold, and vows to get stronger), or the one the first
 ## descent does (`REVENGE`), or the one panel after Gollux first runs off (`CHASE`; both the user's, 2026-12-14), or the
-## first wall fight does (`WALL`; the user's, 2026-12-16: snow, a shadow, then the wall a page of its own). Their
+## first wall fight does (`WALL`; the user's, 2026-12-16: snow, a shadow, then the wall a page of its own), or the
+## first Transcend (`ONE_THING`: he asks to come back human and may keep one piece), or the world after it (`SCALY`:
+## reborn, and a kobold in the puddle; both the user's, 2026-12-17). Their
 ## pictures and where each stands are `Assets/Comic/` and its `comic.json`, written by
 ## `AI-sprites-generator/build_comic.py`. A press anywhere brings on the next panel, then the next page;
 ## past the last, `finished`. Across a window a page stands whole, as drawn; held upright
 ## (taller than wide) a page's panels go down a column as a webtoon's do, at one zoom, scrolled to the
-## newest; a page drawn again for that (`tall` in `comic.json`) covers the window instead. Skip and Escape
-## (the main scene's) let it go whole.
+## newest; a page drawn again for that (`tall` in `comic.json`) covers the window instead. A page with no panels is
+## its `tall` picture alone: whole across a window, covering one held upright. Skip and Escape (the main scene's)
+## let it go whole.
 
 signal finished
 
@@ -18,6 +21,8 @@ const ID := "intro_comic"
 const REVENGE := "revenge_comic"
 const CHASE := "chase_comic"
 const WALL := "wall_comic"
+const ONE_THING := "transcend_comic"
+const SCALY := "scaly_comic"
 const FOLDER := "res://Assets/Comic/"
 const MANIFEST := FOLDER + "comic.json"
 ## Held upright, in comic pixels: the zoom is the largest whole one that fits `COLUMN` across; a panel
@@ -49,7 +54,9 @@ var _scrolled := 0.0
 
 ## Whether `inventory` is still owed the comic `story`, never having been shown it: the first run's while no
 ## body has ever fallen, the descent's while Gollux never has (a transcension keeps both counts), the chase
-## whatever he has lost before, since he only ran from 2026-12-14 on, the wall's while none has fallen in any world.
+## whatever he has lost before, since he only ran from 2026-12-14 on, the wall's while none has fallen in any world,
+## the first Transcend's while none was ever made, and the world after it only past one that showed `ONE_THING`, so a
+## save that transcended before 2026-12-17 is not shown its second half alone.
 static func owed(inventory: Inventory, story := ID) -> bool:
 	if story in inventory.tips:
 		return false
@@ -60,6 +67,10 @@ static func owed(inventory: Inventory, story := ID) -> bool:
 			return true
 		WALL:
 			return inventory.walls_ever() == 0
+		ONE_THING:
+			return int(inventory.tally.get("transcended", 0)) == 0
+		SCALY:
+			return int(inventory.tally.get("transcended", 0)) > 0 and ONE_THING in inventory.tips
 	return inventory.kills == 0
 
 
@@ -97,7 +108,7 @@ func _ready() -> void:
 
 ## A press: the next panel, the next page's first after a page's last, and past the last `finished`.
 func advance() -> void:
-	if _shown < (_pages[_page]["panels"] as Array).size():
+	if _shown < _panels(_pages[_page]):
 		_shown += 1
 	elif _page + 1 < _pages.size():
 		_page += 1
@@ -113,8 +124,13 @@ func advance() -> void:
 func presses() -> int:
 	var panels := 0
 	for page: Dictionary in _pages:
-		panels += (page["panels"] as Array).size()
+		panels += _panels(page)
 	return panels
+
+
+## A page's presses: its panels, or one for a page that is its upright picture alone.
+static func _panels(page: Dictionary) -> int:
+	return maxi(1, (page["panels"] as Array).size())
 
 
 ## The whole comic fades into the game; then goes.
@@ -148,14 +164,17 @@ func _lay_out(pop: bool) -> void:
 	var zoom := maxf(1.0, floorf(minf(view.x / _size.x, view.y / _size.y)))
 	var origin := ((view - _size * zoom) / 2.0).round()
 	var scroll := 0.0
-	if upright and page.has("tall"):
+	if page.has("tall") and (upright or panels.is_empty()):
 		var tall: Vector2 = load(FOLDER + page["tall"]).get_size()
 		var cover := ceilf(maxf(view.x / tall.x, view.y / tall.y))
-		# In a window near square the picture would be cut off: there the page stands whole, as across one.
-		if view.y / cover >= float(page.get("tall_needs", TALL_NEEDS)):
+		# In a window near square the picture would be cut off: there the page stands whole, as across one, and a
+		# page with no panels stands its picture whole, at the largest zoom that fits.
+		var covers := upright and view.y / cover >= float(page.get("tall_needs", TALL_NEEDS))
+		if covers or panels.is_empty():
+			var at_zoom := cover if covers else maxf(1.0, floorf(minf(view.x / tall.x, view.y / tall.y)))
 			_art.position = Vector2.ZERO
 			_scrolled = 0.0
-			_picture(page["tall"], ((view - tall * cover) / 2.0).round(), cover, pop)
+			_picture(page["tall"], ((view - tall * at_zoom) / 2.0).round(), at_zoom, pop)
 			return
 		upright = false
 	if upright:

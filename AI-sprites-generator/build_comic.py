@@ -18,13 +18,18 @@ from PIL import Image
 import comic
 import hollow
 
-# Each story under its id in the game (`Comic.ID`, `REVENGE`, `CHASE`), and what its pictures' names begin with.
+# Each story under its id in the game (`Comic.ID`, `REVENGE`, `CHASE`, `WALL`, `ONE_THING`, `SCALY`), and what its
+# pictures' names begin with.
 SHIPPED = {"intro_comic": ("reborn", "page"), "revenge_comic": ("revenge", "revenge"),
-           "chase_comic": ("chase", "chase"), "wall_comic": ("wall", "wall")}
+           "chase_comic": ("chase", "chase"), "wall_comic": ("wall", "wall"),
+           "transcend_comic": ("one_thing", "one"), "scaly_comic": ("still_scaly", "scaly")}
 # The pages drawn a second time for a window held upright, by story and page (from 1): the picture, and the least of
 # it, in rows down its middle, that still holds what it is of (`tall_needs`: the kobold at the wall's foot).
 TALL = {("chase_comic", 1): (lambda: hollow.vaults(tall=True), None),
-        ("wall_comic", 2): (comic.that_is_why_tall, 240)}
+        ("wall_comic", 2): (comic.that_is_why_tall, 240),
+        # A page with no panel is its upright picture alone; held upright it covers the window only while the
+        # bubble to the reflection (the puddle) shows, else it stands whole as across.
+        ("scaly_comic", 1): (comic.rebirth_tall, 150), ("scaly_comic", 2): (comic.kidding_tall, 170)}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "Comic")
 
 

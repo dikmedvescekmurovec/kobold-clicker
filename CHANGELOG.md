@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.18.0 (2026-12-16)
+## v0.18.0 (2026-12-17)
 
 ### Fights and music
 - Leftover damage from a killing blow no longer carries into the next enemy on its own. You now need **Whirlwind**, **Dominoes** or a rank IV **Headsman** for that.
@@ -8,6 +8,11 @@
 - The **Hard Lessons** curse now gives your skill node modifiers 25% increased effect. It used to make every skill point worth three times as much.
 - Music now fades from one song into the next instead of cutting off.
 - The crossed-out chest on each level in your bag is gone, so you now pick up every level's loot. The **Item filter**, unlocked at the sixth ice wall, still leaves loot behind for you.
+
+### Less waiting
+- The bag, the skill tree and the map now respond significantly faster, most of all with a big tree or a full bag.
+- Fights no longer slow the game down while loot keeps pouring in.
+- Games with a lot of charted map now load faster.
 
 ### Skill nodes
 - Skill nodes now drop much less often: 0.25% from a common enemy, was 1.5%.
@@ -27,6 +32,11 @@
 ### Crafting
 - **Orb of Transmutation** now works on rare and epic items too, turning them magic with new modifiers. The game asks before it lowers a rarity, and you can turn the question off.
 - Naming your heirloom now has **Don't show this again**, so you can skip it from then on.
+
+### Comics and feedback
+- Your first ice wall fight now opens on a short comic, and so do your first Transcend and the world after it.
+- New **Feedback** button, the speech bubble in the corner: tap what could be better, add a few words if you like, and send it straight to us.
+- After your first Transcend, the game now asks whether you're enjoying it. One tap answers, and "Could be better" opens the feedback form.
 
 ## v0.17.0 (2026-12-15)
 
